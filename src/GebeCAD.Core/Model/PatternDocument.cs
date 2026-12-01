@@ -19,6 +19,13 @@ public sealed class PatternDocument
     /// <summary>Siguiente identificador libre. Nunca retrocede, así los ids no se reutilizan.</summary>
     public int NextId { get; internal set; } = 1;
 
+    private GebeCAD.Core.Markers.Marker? marker;
+
+    /// <summary>Marcada del proyecto (la de por defecto si aún no se ha definido ninguna).</summary>
+    public GebeCAD.Core.Markers.Marker Marker => marker ?? GebeCAD.Core.Markers.Marker.CreateDefault(Sizes);
+
+    internal void SetMarker(GebeCAD.Core.Markers.Marker m) => marker = m;
+
     /// <summary>Tallas del proyecto.</summary>
     public SizeTable Sizes { get; internal set; } = SizeTable.Default;
 
@@ -50,6 +57,7 @@ public sealed class PatternDocument
         copy.lines.AddRange(lines);
         copy.pieces.AddRange(pieces);
         copy.NextId = NextId;
+        copy.marker = marker;
         return copy;
     }
 

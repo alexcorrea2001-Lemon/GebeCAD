@@ -57,7 +57,7 @@ public sealed class GbcSerializerTests : IDisposable
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 3, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 1, "name": "P2", "x": 1, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 2 } ] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 1 } ] }""")]
-    [InlineData("""{ "formatVersion": 5, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
+    [InlineData("""{ "formatVersion": 6, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "in", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 1, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 0, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
@@ -78,7 +78,7 @@ public sealed class GbcSerializerTests : IDisposable
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(doc.Lines, back.Lines);
         Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
-        Assert.Contains("\"formatVersion\": 4", GbcSerializer.Serialize(doc));
+        Assert.Contains("\"formatVersion\": 5", GbcSerializer.Serialize(doc));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class GbcSerializerTests : IDisposable
     [Fact]
     public void FutureVersion_MessageMentionsNewerVersion()
     {
-        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 5, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
+        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 6, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
         Assert.Contains("más reciente", ex.Message);
     }
 

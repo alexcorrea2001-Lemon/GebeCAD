@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -64,6 +64,7 @@ public static class GbcSerializer
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            WriteMarker(w, doc.Marker);
             w.WriteStartArray("pieces");
             foreach (var pc in doc.Pieces)
             {
@@ -174,11 +175,60 @@ public static class GbcSerializer
         if (version >= 3)
             foreach (var e in Arr(root, "pieces")) doc.InsertPiece(ReadPiece(doc, e));
 
+        if (version >= 5) doc.SetMarker(ReadMarker(doc, Prop(root, "marker")));
+
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");
         if (nextId <= maxId) throw Bad("contador de identificadores incoherente");
         doc.NextId = nextId;
         return doc;
+    }
+
+    private static void WriteMarker(Utf8JsonWriter w, GebeCAD.Core.Markers.Marker m)
+    {
+        w.WriteStartObject("marker");
+        w.WriteNumber("width", m.FabricWidthMm);
+        w.WriteStartArray("order");
+        foreach (var q in m.SizeQuantities) w.WriteNumberValue(q);
+        w.WriteEndArray();
+        w.WriteStartArray("copies");
+        foreach (var (piece, count) in m.PieceCopies.OrderBy(kv => kv.Key))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("piece", piece);
+            w.WriteNumber("count", count);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("placements");
+        foreach (var p in m.Placements)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("piece", p.Instance.PieceId);
+            w.WriteNumber("size", p.Instance.SizeIndex);
+            w.WriteNumber("copy", p.Instance.Copy);
+            w.WriteNumber("x", p.Offset.X);
+            w.WriteNumber("y", p.Offset.Y);
+            w.WriteBoolean("rotated", p.Rotated180);
+            w.WriteBoolean("flipped", p.Flipped);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    private static GebeCAD.Core.Markers.Marker ReadMarker(PatternDocument doc, JsonElement e)
+    {
+        var order = Items(e, "order").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var q) ? q : throw Bad("orden de marcada no válida")).ToArray();
+        var copies = new Dictionary<int, int>();
+        foreach (var c in Items(e, "copies"))
+            if (!copies.TryAdd(Int(c, "piece"), Int(c, "count"))) throw Bad("piezas por prenda repetidas");
+        var placements = Items(e, "placements").Select(p => new GebeCAD.Core.Markers.Placement(
+            new GebeCAD.Core.Markers.MarkerInstance(Int(p, "piece"), Int(p, "size"), Int(p, "copy")),
+            new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"))).ToArray();
+        var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements);
+        if (marker.Validate() is not null) throw Bad("marcada no válida");
+        return marker;
     }
 
     private static SizeTable ReadSizes(JsonElement e)
