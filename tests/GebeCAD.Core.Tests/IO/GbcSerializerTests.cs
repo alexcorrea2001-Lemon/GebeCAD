@@ -57,7 +57,7 @@ public sealed class GbcSerializerTests : IDisposable
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 3, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 1, "name": "P2", "x": 1, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 2 } ] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 1 } ] }""")]
-    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
+    [InlineData("""{ "formatVersion": 3, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "in", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 1, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 0, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
@@ -66,10 +66,52 @@ public sealed class GbcSerializerTests : IDisposable
     public void Deserialize_Invalid_Throws(string json) =>
         Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(json));
 
+    private const string P3 = """ "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 2, "name": "P2", "x": 50, "y": 20 }, { "id": 3, "name": "P3", "x": 100, "y": 0 } ], """;
+
+    [Fact]
+    public void RoundTrip_WithCurve()
+    {
+        var doc = new PatternDocument();
+        var s = new UndoStack(doc);
+        s.Execute(new AddGeometryCommand([new(0, 0), new(50, 20), new(100, 0)],
+            [(LineKind.Curve, [VertexRef.New(0), VertexRef.New(1), VertexRef.New(2)]), (LineKind.Straight, [VertexRef.New(0), VertexRef.New(2)])], "x"));
+        var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
+        Assert.Equal(doc.Lines, back.Lines);
+        Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
+        Assert.Contains("\"formatVersion\": 2", GbcSerializer.Serialize(doc));
+    }
+
+    [Fact]
+    public void Deserialize_V1_StillOpens()
+    {
+        var doc = GbcSerializer.Deserialize(Valid);
+        var line = Assert.Single(doc.Lines);
+        Assert.Equal(LineKind.Straight, line.Kind);
+        Assert.Equal([1, 2], line.PointIds);
+    }
+
+    [Theory]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "curve", "points": [1, 2, 9] } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "curve", "points": [1, 2] } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "straight", "points": [1, 2, 3] } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "spiral", "points": [1, 2, 3] } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "curve", "points": [1, 1, 3] } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "curve", "points": "1,2,3" } ] }""")]
+    [InlineData("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "start": 1, "end": 2 } ] }""")]
+    public void Deserialize_V2_Invalid_Throws(string json) =>
+        Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(json));
+
+    [Fact]
+    public void Deserialize_V2_Curve()
+    {
+        var doc = GbcSerializer.Deserialize("""{ "formatVersion": 2, "units": "mm", "nextId": 5,""" + P3 + """ "lines": [ { "id": 4, "kind": "curve", "points": [1, 2, 3] } ] }""");
+        Assert.Equal(LineKind.Curve, Assert.Single(doc.Lines).Kind);
+    }
+
     [Fact]
     public void FutureVersion_MessageMentionsNewerVersion()
     {
-        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 2, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
+        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 3, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
         Assert.Contains("más reciente", ex.Message);
     }
 

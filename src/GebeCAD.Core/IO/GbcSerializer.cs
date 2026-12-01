@@ -8,7 +8,8 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
+    private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
     private const int MaxNameLength = 200;
 
@@ -37,8 +38,10 @@ public static class GbcSerializer
             {
                 w.WriteStartObject();
                 w.WriteNumber("id", l.Id);
-                w.WriteNumber("start", l.StartPointId);
-                w.WriteNumber("end", l.EndPointId);
+                w.WriteString("kind", l.Kind == LineKind.Curve ? "curve" : "straight");
+                w.WriteStartArray("points");
+                foreach (var id in l.PointIds) w.WriteNumberValue(id);
+                w.WriteEndArray();
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -82,7 +85,7 @@ public static class GbcSerializer
         var version = Int(root, "formatVersion");
         if (version > FormatVersion)
             throw new GbcFormatException("Este proyecto se creó con una versión más reciente de GEBECAD. Actualiza el programa para abrirlo.");
-        if (version != FormatVersion) throw Bad("versión de formato desconocida");
+        if (version < 1) throw Bad("versión de formato desconocida");
         if (Str(root, "units") != "mm") throw Bad("unidades no admitidas");
 
         var doc = new PatternDocument();
@@ -95,11 +98,14 @@ public static class GbcSerializer
         }
         foreach (var e in Arr(root, "lines"))
         {
-            var line = new LineEntity(Id(e), Int(e, "start"), Int(e, "end"));
-            if (line.StartPointId == line.EndPointId) throw Bad("línea con los dos extremos iguales");
-            if (doc.FindPoint(line.StartPointId) is null || doc.FindPoint(line.EndPointId) is null)
-                throw Bad("una línea usa un punto que no existe");
-            if (doc.Lines.Any(l => l.Connects(line.StartPointId, line.EndPointId))) throw Bad("línea repetida");
+            var line = version == 1
+                ? new LineEntity(Id(e), Int(e, "start"), Int(e, "end"))
+                : new LineEntity(Id(e), LinePoints(e), Kind(e));
+            if (LineEntity.ValidatePointCount(line.Kind, line.PointIds.Count) is { } error) throw Bad(error.TrimEnd('.').ToLowerInvariant());
+            if (line.PointIds.Any(id => doc.FindPoint(id) is null)) throw Bad("una línea usa un punto que no existe");
+            for (var i = 1; i < line.PointIds.Count; i++)
+                if (line.PointIds[i] == line.PointIds[i - 1]) throw Bad("una línea repite un punto seguido");
+            if (line.Kind == LineKind.Straight && doc.Lines.Any(l => l.Connects(line.StartPointId, line.EndPointId))) throw Bad("línea repetida");
             doc.InsertLine(line);
         }
 
@@ -108,6 +114,23 @@ public static class GbcSerializer
         if (nextId <= maxId) throw Bad("contador de identificadores incoherente");
         doc.NextId = nextId;
         return doc;
+    }
+
+    private static LineKind Kind(JsonElement e) => Str(e, "kind") switch
+    {
+        "straight" => LineKind.Straight,
+        "curve" => LineKind.Curve,
+        _ => throw Bad("tipo de línea desconocido"),
+    };
+
+    private static int[] LinePoints(JsonElement e)
+    {
+        var arr = Prop(e, "points");
+        if (arr.ValueKind != JsonValueKind.Array) throw Bad("«points» no es una lista");
+        if (arr.GetArrayLength() > MaxLinePoints) throw Bad("línea con demasiados puntos");
+        return arr.EnumerateArray()
+            .Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i > 0 ? i : throw Bad("punto de línea no válido"))
+            .ToArray();
     }
 
     private static GbcFormatException Bad(string detail) => new($"El archivo no es válido: {detail}.");
