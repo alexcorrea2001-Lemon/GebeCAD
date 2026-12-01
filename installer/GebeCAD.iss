@@ -107,7 +107,6 @@ end;
 // Si la activa es más nueva (llegó por el botón de actualizar), no se toca.
 function VersionToInt(S: String): Int64;
 var
-  Parts: TArrayOfString;
   I: Integer;
   P: String;
 begin
