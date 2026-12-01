@@ -71,7 +71,7 @@ public partial class MainWindow : Window
     private void OnEditorChanged()
     {
         Title = $"GEBECAD Professional — {DocumentName}{(editor.Undo.IsDirty ? " *" : "")}";
-        FileNameText.Text = $"{DocumentName}{(editor.Undo.IsDirty ? " · sin guardar" : "")}";
+        FileNameText.Text = $"{DocumentName}{(editor.Undo.IsDirty ? " · sin guardar" : " · guardado")}";
         var doc = editor.Document;
         EmptyCanvasHint.Visibility = doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
@@ -98,7 +98,9 @@ public partial class MainWindow : Window
             ClearError(PointY);
             if (!GradePanel.IsKeyboardFocusWithin) BuildGradePanel(point);
         }
-        SizesButtonText.Text = $"Tallas {editor.Document.Sizes.Names[0]}–{editor.Document.Sizes.Names[^1]} · base {editor.Document.Sizes.BaseName}";
+        var sizes = editor.Document.Sizes;
+        SizesButtonText.Text = $"Base {sizes.BaseName}";
+        SizesButton.ToolTip = $"Tallas {string.Join(", ", sizes.Names)} · base {sizes.BaseName}. Pulsa para cambiarlas.";
 
         var line = editor.SelectedLine;
         LinePropsBox.Visibility = line is null ? Visibility.Collapsed : Visibility.Visible;
@@ -271,7 +273,11 @@ public partial class MainWindow : Window
         for (var i = 0; i < inputs.OptionTexts.Length; i++)
         {
             var index = i;
-            var check = new CheckBox { Content = inputs.OptionTexts[i], IsChecked = inputs.Options[i], Margin = new Thickness(0, 0, 0, 8) };
+            var check = new CheckBox
+            {
+                Content = new TextBlock { Text = inputs.OptionTexts[i], TextWrapping = TextWrapping.Wrap },
+                IsChecked = inputs.Options[i], Margin = new Thickness(0, 0, 0, 8),
+            };
             check.Checked += (_, _) => { inputs.Options[index] = true; UpdateHint(); Surface.InvalidateVisual(); };
             check.Unchecked += (_, _) => { inputs.Options[index] = false; UpdateHint(); Surface.InvalidateVisual(); };
             ToolInputsPanel.Children.Add(check);
@@ -390,7 +396,7 @@ public partial class MainWindow : Window
         foreach (var button in ToolButtons())
         {
             button.Width = collapsed ? 48 : 66;
-            button.Height = collapsed ? 42 : 54;
+            button.Height = collapsed ? 42 : 50;
             if (button.Content is StackPanel { Children.Count: > 1 } content && content.Children[1] is TextBlock label)
                 label.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -724,6 +730,15 @@ public partial class MainWindow : Window
         editor.SelectPoint(rect.CreatedPointIds[1]);
         if (gradeBoxes.Count != 5) throw new InvalidOperationException("El editor de escalado no se adapta a la nueva tabla de tallas.");
         Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+    }
+
+    /// <summary>Estado típico de trabajo para la segunda captura: sin nido de tallas, herramienta Seleccionar, pieza seleccionada.</summary>
+    internal void PrepareCleanScreenshot()
+    {
+        GradingToggle.IsChecked = false;
+        SelectTool("select");
+        if (editor.Document.Pieces.FirstOrDefault() is { } piece) editor.SelectPiece(piece.Id);
+        Surface.FitToDocument();
     }
 
     /// <summary>Guarda una imagen PNG de la ventana (para revisar el diseño en la integración continua).</summary>

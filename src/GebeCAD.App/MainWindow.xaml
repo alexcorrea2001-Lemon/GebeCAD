@@ -49,14 +49,18 @@
                     <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
                     <ToggleButton x:Name="GradingToggle" Style="{StaticResource CompactToggle}" ToolTip="Ver todas las tallas superpuestas (T)"
                                   Checked="GradingToggle_Changed" Unchecked="GradingToggle_Changed">
-                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE81E;" /><TextBlock Text="Ver tallas" /></StackPanel>
+                        <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE81E;" />
                     </ToggleButton>
-                    <Button Style="{StaticResource IconCommand}" Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base">
+                    <Button x:Name="SizesButton" Style="{StaticResource IconCommand}" Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base">
                         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" /></StackPanel>
                     </Button>
-                    <TextBlock x:Name="FileNameText" VerticalAlignment="Center" Margin="10,0,6,0" Foreground="{StaticResource MutedTextBrush}" FontSize="12" />
                 </StackPanel>
         <Menu x:Name="TopMenu" Background="Transparent" VerticalAlignment="Center" Padding="0">
+                    <Menu.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </Menu.ItemsPanel>
             <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Archivo">
                 <MenuItem Header="_Nuevo" Command="ApplicationCommands.New" InputGestureText="Ctrl+N" />
                 <MenuItem Header="_Abrir…" Command="ApplicationCommands.Open" InputGestureText="Ctrl+O" />
@@ -114,7 +118,7 @@
 
         <!-- Barra lateral de herramientas -->
         <Border x:Name="RailBorder" Grid.Row="1" Background="{StaticResource NavyBrush}" Width="152">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
                 <StackPanel x:Name="ToolPalette" Margin="4,0,4,12">
                     <Button x:Name="RailToggle" Click="RailToggle_Click" ToolTip="Encoger o ampliar la barra de herramientas" HorizontalAlignment="Left"
                             Margin="6,8,0,0" Padding="8,4" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RailTextBrush}" Cursor="Hand">
@@ -281,6 +285,7 @@
         <!-- Barra de estado -->
         <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{StaticResource StatusBackBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="12,5">
             <DockPanel>
+                <TextBlock x:Name="FileNameText" DockPanel.Dock="Right" Foreground="{StaticResource MutedTextBrush}" Margin="12,0,0,0" />
                 <TextBlock x:Name="CursorText" Width="190" Text="X 0,00  Y 0,00 cm" Foreground="{StaticResource MutedTextBrush}" />
                 <TextBlock x:Name="ZoomText" Width="100" Text="Zoom 100 %" Foreground="{StaticResource MutedTextBrush}" />
                 <TextBlock x:Name="MessageText" FontWeight="SemiBold" Margin="0,0,12,0" />

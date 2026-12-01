@@ -74,6 +74,8 @@ public partial class App : Application
                 {
                     System.IO.Directory.CreateDirectory(shots);
                     window.SaveScreenshot(System.IO.Path.Combine(shots, "ventana.png"));
+                    window.PrepareCleanScreenshot();
+                    window.SaveScreenshot(System.IO.Path.Combine(shots, "limpia.png"));
                 }
                 Console.WriteLine("Prueba de humo correcta.");
                 window.CloseWithoutPrompt();
