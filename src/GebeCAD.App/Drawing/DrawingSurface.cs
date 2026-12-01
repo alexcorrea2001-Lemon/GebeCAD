@@ -15,20 +15,22 @@ internal sealed class DrawingSurface : FrameworkElement
     private const int MaxGridLines = 1000;
     private const double ViewMargin = 60;
 
-    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xF8)));
-    private static readonly Pen MinorPen = FrozenPen(Color.FromRgb(0xEC, 0xEC, 0xE8), 1);
-    private static readonly Pen MajorPen = FrozenPen(Color.FromRgb(0xCF, 0xCF, 0xC8), 1);
-    private static readonly Pen MetrePen = FrozenPen(Color.FromRgb(0xA8, 0xA8, 0xA0), 1);
-    private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0x8A, 0x8A, 0x84), 1);
-    private static readonly Pen LinePen = FrozenPen(Color.FromRgb(0x20, 0x20, 0x20), 1.5);
-    private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x20, 0x20, 0x20), 1.5);
-    private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x00, 0x78, 0xD4), 2.5);
-    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)));
+    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xFC, 0xFC, 0xFB)));
+    private static readonly Pen MinorPen = FrozenPen(Color.FromRgb(0xF0, 0xF1, 0xF2), 1);
+    private static readonly Pen MajorPen = FrozenPen(Color.FromRgb(0xDD, 0xE1, 0xE5), 1);
+    private static readonly Pen MetrePen = FrozenPen(Color.FromRgb(0xBF, 0xC6, 0xCD), 1);
+    private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0x9A, 0xA6, 0xB2), 1);
+    private static readonly Pen LinePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
+    private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.3);
+    private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
+    private static readonly Brush PointFill = Frozen(new SolidColorBrush(Colors.White));
+    private static readonly Brush SelectedPointFill = Frozen(new SolidColorBrush(Color.FromRgb(0x1F, 0xA3, 0x9A)));
+    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x7A, 0x84, 0x8F)));
     private static readonly Typeface LabelFont = new("Segoe UI");
     private static readonly Brush PieceFill = Frozen(new SolidColorBrush(Color.FromArgb(0x22, 0x2A, 0x9D, 0x8F)));
-    private static readonly Brush PieceFillSelected = Frozen(new SolidColorBrush(Color.FromArgb(0x33, 0x00, 0x78, 0xD4)));
+    private static readonly Brush PieceFillSelected = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0x1F, 0xA3, 0x9A)));
     private static readonly Pen CutPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 2);
-    private static readonly Pen CutPenSelected = FrozenPen(Color.FromRgb(0x00, 0x78, 0xD4), 2.5);
+    private static readonly Pen CutPenSelected = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
     private static readonly Pen SewPen = DashedPen(Color.FromRgb(0x40, 0x60, 0x70), 1);
     private static readonly Pen NotchPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 1.5);
     private static readonly Pen GrainPen = FrozenPen(Color.FromRgb(0x80, 0x30, 0x10), 1.5);
@@ -103,12 +105,10 @@ internal sealed class DrawingSurface : FrameworkElement
         foreach (var p in doc.Points)
         {
             var s = View.WorldToScreen(p.Position);
-            var pen = p.Id == Editor.SelectedPointId ? SelectedPen : PointPen;
-            const double r = 4;
-            dc.DrawLine(pen, new Point(s.X - r, s.Y - r), new Point(s.X + r, s.Y + r));
-            dc.DrawLine(pen, new Point(s.X - r, s.Y + r), new Point(s.X + r, s.Y - r));
-            var label = new FormattedText(p.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, LabelBrush, dpi);
-            dc.DrawText(label, new Point(s.X + 6, s.Y - 16));
+            var selected = p.Id == Editor.SelectedPointId;
+            dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
+            var label = new FormattedText(p.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 10.5, LabelBrush, dpi);
+            dc.DrawText(label, new Point(s.X + 7, s.Y - 17));
         }
 
         Tool?.Render(dc, View);

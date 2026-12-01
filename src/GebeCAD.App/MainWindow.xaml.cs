@@ -67,6 +67,10 @@ public partial class MainWindow : Window
     private void OnEditorChanged()
     {
         Title = $"GEBECAD Professional — {DocumentName}{(editor.Undo.IsDirty ? " *" : "")}";
+        FileNameText.Text = $"{DocumentName}{(editor.Undo.IsDirty ? " · sin guardar" : "")}";
+        var doc = editor.Document;
+        EmptyCanvasHint.Visibility = doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
         UpdatePanels();
         UpdateHint();
         Surface.InvalidateVisual();
@@ -163,10 +167,51 @@ public partial class MainWindow : Window
     private void ToolMenu_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { Tag: string key }) return;
-        var button = MainToolBar.Items.OfType<RadioButton>().FirstOrDefault(b => (string?)b.Tag == key);
-        if (button is not null) button.IsChecked = true;
+        SelectTool(key);
         Surface.Focus();
     }
+
+    private static readonly Dictionary<Key, string> ToolShortcuts = new()
+    {
+        [Key.V] = "select", [Key.M] = "move", [Key.P] = "point", [Key.O] = "pointOnLine", [Key.I] = "intersection",
+        [Key.L] = "line", [Key.C] = "curve", [Key.R] = "rectangle", [Key.A] = "parallel", [Key.E] = "perpendicular",
+        [Key.K] = "piece", [Key.S] = "seam", [Key.N] = "notch", [Key.H] = "grain", [Key.D] = "measure",
+    };
+
+    private IEnumerable<RadioButton> ToolButtons() =>
+        ToolPalette.Children.OfType<WrapPanel>().SelectMany(w => w.Children.OfType<RadioButton>());
+
+    private void SelectTool(string key)
+    {
+        var button = ToolButtons().FirstOrDefault(b => (string?)b.Tag == key);
+        if (button is not null) button.IsChecked = true;
+    }
+
+    /// <summary>Atajos de una tecla para las herramientas (no actúan mientras se escribe en un campo).</summary>
+    private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.None || Keyboard.FocusedElement is TextBox) return;
+        if (!ToolShortcuts.TryGetValue(e.Key, out var key)) return;
+        SelectTool(key);
+        Surface.Focus();
+        e.Handled = true;
+    }
+
+    private void Shortcuts_Click(object? sender, RoutedEventArgs e) =>
+        MessageBox.Show(this,
+            "Herramientas\n" +
+            "  V Seleccionar · M Mover\n" +
+            "  P Punto · O Punto en línea · I Intersección\n" +
+            "  L Línea · C Curva · R Rectángulo · A Paralela · E Perpendicular\n" +
+            "  K Crear pieza · S Margen · N Piquete · H Hilo\n" +
+            "  D Medir\n\n" +
+            "Mientras dibujas\n" +
+            "  Intro, doble clic o clic derecho: terminar · Esc: cancelar\n" +
+            "  Rueda: zoom · Botón central o Espacio + arrastrar: mover la vista\n\n" +
+            "Archivo y edición\n" +
+            "  Ctrl+N Nuevo · Ctrl+O Abrir · Ctrl+S Guardar · Ctrl+Mayús+S Guardar como\n" +
+            "  Ctrl+Z Deshacer · Ctrl+Y Rehacer · Supr Borrar",
+            "Atajos de teclado", MessageBoxButton.OK, MessageBoxImage.Information);
 
     /// <summary>Muestra en el panel derecho los campos numéricos de la herramienta activa.</summary>
     private void BuildToolInputs(ToolInputs? inputs)
@@ -174,11 +219,12 @@ public partial class MainWindow : Window
         ToolInputsPanel.Children.Clear();
         ToolInputsBox.Visibility = inputs is null ? Visibility.Collapsed : Visibility.Visible;
         if (inputs is null) return;
-        ToolInputsBox.Header = inputs.Title;
+        ToolInputsTitle.Text = inputs.Title;
+        var labelStyle = (Style)FindResource("FieldLabel");
         for (var i = 0; i < inputs.Labels.Length; i++)
         {
             var index = i;
-            ToolInputsPanel.Children.Add(new TextBlock { Text = inputs.Labels[i], Margin = new Thickness(0, 0, 0, 2) });
+            ToolInputsPanel.Children.Add(new TextBlock { Text = inputs.Labels[i], Style = labelStyle });
             var box = new TextBox { Text = inputs.Values[i], Margin = new Thickness(0, 0, 0, 8) };
             box.TextChanged += (_, _) =>
             {
@@ -202,7 +248,7 @@ public partial class MainWindow : Window
         }
         if (inputs.ButtonText is { } text)
         {
-            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 2, 12, 2) };
+            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(14, 4, 14, 4) };
             button.Click += (_, _) => RunToolAction(() => tools[currentTool].Submit());
             ToolInputsPanel.Children.Add(button);
         }

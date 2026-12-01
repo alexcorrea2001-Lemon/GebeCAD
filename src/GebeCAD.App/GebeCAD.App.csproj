@@ -6,6 +6,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>GebeCAD.App</RootNamespace>
     <AssemblyName>GebeCAD.App</AssemblyName>
+    <!-- WPF0001: el tema Fluent (ThemeMode) está marcado como experimental en .NET 10 -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <ApplicationIcon>Assets\gebecad.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

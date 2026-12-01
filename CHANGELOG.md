@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## [0.5.0]
+
+Nuevo diseño, más moderno y fácil, con las mismas funciones.
+
+- Barra lateral de herramientas con iconos, agrupada en Selección, Punto, Línea, Pieza y Medir.
+- Atajos de una tecla para cada herramienta (L Línea, C Curva, R Rectángulo, K Pieza…). Lista completa en **Ayuda → Atajos de teclado**.
+- Barra de comandos con Nuevo, Abrir, Guardar, Deshacer, Rehacer y Ajustar vista.
+- Panel derecho en tarjetas: opciones de la herramienta arriba y datos de la selección debajo.
+- Aspecto de Windows 11 (controles redondeados) y colores del logo.
+- Lienzo más limpio y mensaje de bienvenida cuando el proyecto está vacío.
+
 ## [0.4.0]
 
 Piezas de patrón, en el nuevo menú **Pieza**.

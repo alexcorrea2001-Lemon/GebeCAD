@@ -9,9 +9,9 @@ namespace GebeCAD.App.Tools;
 /// <summary>Dibujo de vistas previas de las herramientas.</summary>
 internal static class Preview
 {
-    public static readonly Pen Pen = Create(Color.FromRgb(0x00, 0x78, 0xD4), 1.2, dashed: true);
-    public static readonly Pen Highlight = Create(Color.FromRgb(0x00, 0x78, 0xD4), 3, dashed: false);
-    private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x00, 0x5A, 0xA0)));
+    public static readonly Pen Pen = Create(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.4, dashed: true);
+    public static readonly Pen Highlight = Create(Color.FromRgb(0x1F, 0xA3, 0x9A), 3, dashed: false);
+    private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)));
     private static readonly Brush TextBack = Freeze(new SolidColorBrush(Color.FromArgb(0xDD, 0xFF, 0xFF, 0xFF)));
     private static readonly Typeface Font = new("Segoe UI");
 
