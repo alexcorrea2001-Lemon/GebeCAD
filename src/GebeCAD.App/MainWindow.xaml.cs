@@ -129,7 +129,7 @@ public partial class MainWindow : Window
 
     private static void ClearError(TextBox box) => box.ClearValue(Control.BorderBrushProperty);
 
-    private void Run(ICommand command)
+    private void Run(GebeCAD.Core.Commands.ICommand command)
     {
         if (editor.TryExecute(command) is { } error) ShowMessage(error);
         else MessageText.Text = "";
