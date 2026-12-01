@@ -87,12 +87,7 @@ internal sealed class DrawingSurface : FrameworkElement
 
         var doc = Editor.Document;
         foreach (var l in doc.Lines)
-        {
-            var a = View.WorldToScreen(doc.FindPoint(l.StartPointId)!.Position);
-            var b = View.WorldToScreen(doc.FindPoint(l.EndPointId)!.Position);
-            var pen = l.Id == Editor.SelectedLineId ? SelectedPen : LinePen;
-            dc.DrawLine(pen, P(a), P(b));
-        }
+            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
 
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         foreach (var p in doc.Points)
@@ -156,6 +151,14 @@ internal sealed class DrawingSurface : FrameworkElement
             e.Handled = true;
             return;
         }
+        if (Tool is not null && (e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)))
+        {
+            Tool.Finish();
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
         if (e.ChangedButton == MouseButton.Left && Tool is not null)
         {
             var s = V(pos);
@@ -209,6 +212,13 @@ internal sealed class DrawingSurface : FrameworkElement
         if (e.Key == Key.Space)
         {
             spaceDown = true;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && Tool is not null)
+        {
+            Tool.Finish();
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)

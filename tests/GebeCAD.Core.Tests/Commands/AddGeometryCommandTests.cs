@@ -130,6 +130,14 @@ public class AddGeometryCommandTests
     }
 
     [Fact]
+    public void NewPoints_AvailableBeforeExecuting_ForPreview()
+    {
+        var c = new AddGeometryCommand([new(1, 2), new(3, 4)], [], "x");
+        Assert.Equal([new Vec2(1, 2), new Vec2(3, 4)], c.NewPoints);
+        Assert.Empty(doc.Points);
+    }
+
+    [Fact]
     public void LinePolyline_StraightIsTwoPoints()
     {
         var a = Point(0, 0);

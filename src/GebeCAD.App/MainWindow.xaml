@@ -34,6 +34,22 @@
                 <Separator />
                 <MenuItem Header="_Borrar" Command="ApplicationCommands.Delete" InputGestureText="Supr" />
             </MenuItem>
+            <MenuItem Header="_Punto">
+                <MenuItem Header="_Punto" Tag="point" Click="ToolMenu_Click" />
+                <MenuItem Header="Punto en _línea" Tag="pointOnLine" Click="ToolMenu_Click" />
+                <MenuItem Header="_Intersección" Tag="intersection" Click="ToolMenu_Click" />
+            </MenuItem>
+            <MenuItem Header="_Línea">
+                <MenuItem Header="_Línea entre dos puntos" Tag="line" Click="ToolMenu_Click" />
+                <MenuItem Header="_Curva" Tag="curve" Click="ToolMenu_Click" />
+                <MenuItem Header="_Rectángulo" Tag="rectangle" Click="ToolMenu_Click" />
+                <Separator />
+                <MenuItem Header="P_aralela" Tag="parallel" Click="ToolMenu_Click" />
+                <MenuItem Header="P_erpendicular" Tag="perpendicular" Click="ToolMenu_Click" />
+            </MenuItem>
+            <MenuItem Header="_Medir">
+                <MenuItem Header="_Distancia" Tag="measure" Click="ToolMenu_Click" />
+            </MenuItem>
             <MenuItem Header="_Ver">
                 <MenuItem Header="_Ajustar a la vista" Click="Fit_Click" />
             </MenuItem>
@@ -44,11 +60,21 @@
             </MenuItem>
         </Menu>
 
-        <ToolBar DockPanel.Dock="Top" ToolBarTray.IsLocked="True">
+        <ToolBar x:Name="MainToolBar" DockPanel.Dock="Top" ToolBarTray.IsLocked="True">
             <RadioButton x:Name="SelectToolButton" Content="Seleccionar" GroupName="tools" Tag="select" Checked="Tool_Checked" Padding="8,2" />
-            <RadioButton Content="Punto" GroupName="tools" Tag="point" Checked="Tool_Checked" Padding="8,2" />
-            <RadioButton Content="Línea" GroupName="tools" Tag="line" Checked="Tool_Checked" Padding="8,2" />
             <RadioButton Content="Mover" GroupName="tools" Tag="move" Checked="Tool_Checked" Padding="8,2" />
+            <Separator />
+            <RadioButton Content="Punto" GroupName="tools" Tag="point" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Punto en línea" GroupName="tools" Tag="pointOnLine" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Intersección" GroupName="tools" Tag="intersection" Checked="Tool_Checked" Padding="8,2" />
+            <Separator />
+            <RadioButton Content="Línea" GroupName="tools" Tag="line" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Curva" GroupName="tools" Tag="curve" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Rectángulo" GroupName="tools" Tag="rectangle" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Paralela" GroupName="tools" Tag="parallel" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Perpendicular" GroupName="tools" Tag="perpendicular" Checked="Tool_Checked" Padding="8,2" />
+            <Separator />
+            <RadioButton Content="Medir" GroupName="tools" Tag="measure" Checked="Tool_Checked" Padding="8,2" />
         </ToolBar>
 
         <StatusBar DockPanel.Dock="Bottom">
@@ -71,6 +97,10 @@
         <Border DockPanel.Dock="Right" Width="270" Background="#F0F0EE" BorderBrush="#D0D0CC" BorderThickness="1,0,0,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="10">
+                    <GroupBox x:Name="ToolInputsBox" Margin="0,0,0,10" Padding="6" Visibility="Collapsed">
+                        <StackPanel x:Name="ToolInputsPanel" />
+                    </GroupBox>
+
                     <GroupBox x:Name="NewPointBox" Header="Nuevo punto" Margin="0,0,0,10" Padding="6">
                         <Grid>
                             <Grid.ColumnDefinitions>

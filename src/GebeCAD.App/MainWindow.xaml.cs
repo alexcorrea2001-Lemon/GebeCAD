@@ -34,6 +34,13 @@ public partial class MainWindow : Window
             ["point"] = new PointTool(editor, ShowMessage),
             ["line"] = new LineTool(editor, () => Surface.View, ShowMessage),
             ["move"] = new MoveTool(editor, () => Surface.View),
+            ["pointOnLine"] = new PointOnLineTool(editor, () => Surface.View, ShowMessage),
+            ["intersection"] = new IntersectionTool(editor, () => Surface.View, ShowMessage),
+            ["curve"] = new CurveTool(editor, () => Surface.View, ShowMessage),
+            ["rectangle"] = new RectangleTool(editor, () => Surface.View, ShowMessage),
+            ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage),
+            ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
+            ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult),
         };
 
         Surface.Editor = editor;
@@ -83,9 +90,9 @@ public partial class MainWindow : Window
         LinePropsBox.Visibility = line is null ? Visibility.Collapsed : Visibility.Visible;
         if (line is not null)
         {
-            var a = editor.Document.FindPoint(line.StartPointId)!;
-            var b = editor.Document.FindPoint(line.EndPointId)!;
-            LineInfoText.Text = $"{a.Name} → {b.Name}\nLongitud: {InputParser.FormatCm(editor.Document.LineLength(line))} cm";
+            var names = string.Join(" → ", line.PointIds.Select(id => editor.Document.FindPoint(id)!.Name));
+            var kind = line.Kind == LineKind.Curve ? "Curva" : "Recta";
+            LineInfoText.Text = $"{kind}: {names}\nLongitud: {InputParser.FormatCm(editor.Document.LineLength(line))} cm";
         }
 
         EmptyHint.Visibility = point is null && line is null ? Visibility.Visible : Visibility.Collapsed;
@@ -95,7 +102,20 @@ public partial class MainWindow : Window
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
 
-    private void ShowMessage(string message) => MessageText.Text = message;
+    private void ShowMessage(string message)
+    {
+        MessageText.Foreground = ErrorBrush;
+        MessageText.Text = message;
+    }
+
+    private void ShowResult(string message)
+    {
+        MessageText.Foreground = ResultBrush;
+        MessageText.Text = message;
+    }
+
+    private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x00, 0x20));
+    private static readonly Brush ResultBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x5A, 0xA0));
 
     private void ShowError(string message) =>
         MessageBox.Show(this, message, "GEBECAD", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -107,7 +127,64 @@ public partial class MainWindow : Window
         currentTool = key;
         Surface.Tool = tools[key];
         MessageText.Text = "";
+        BuildToolInputs(tools[key].Inputs);
         UpdatePanels();
+        UpdateHint();
+        Surface.InvalidateVisual();
+    }
+
+    private void ToolMenu_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string key }) return;
+        var button = MainToolBar.Items.OfType<RadioButton>().FirstOrDefault(b => (string?)b.Tag == key);
+        if (button is not null) button.IsChecked = true;
+        Surface.Focus();
+    }
+
+    /// <summary>Muestra en el panel derecho los campos numéricos de la herramienta activa.</summary>
+    private void BuildToolInputs(ToolInputs? inputs)
+    {
+        ToolInputsPanel.Children.Clear();
+        ToolInputsBox.Visibility = inputs is null ? Visibility.Collapsed : Visibility.Visible;
+        if (inputs is null) return;
+        ToolInputsBox.Header = inputs.Title;
+        for (var i = 0; i < inputs.Labels.Length; i++)
+        {
+            var index = i;
+            ToolInputsPanel.Children.Add(new TextBlock { Text = inputs.Labels[i], Margin = new Thickness(0, 0, 0, 2) });
+            var box = new TextBox { Text = inputs.Values[i], Margin = new Thickness(0, 0, 0, 8) };
+            box.TextChanged += (_, _) =>
+            {
+                inputs.Values[index] = box.Text;
+                Surface.InvalidateVisual();
+            };
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                RunToolAction(() => tools[currentTool].Submit());
+            };
+            ToolInputsPanel.Children.Add(box);
+        }
+        if (inputs.HasPercentOption)
+        {
+            var check = new CheckBox { Content = "Es un porcentaje (%) de la línea", IsChecked = inputs.Percent, Margin = new Thickness(0, 0, 0, 8) };
+            check.Checked += (_, _) => { inputs.Percent = true; Surface.InvalidateVisual(); };
+            check.Unchecked += (_, _) => { inputs.Percent = false; Surface.InvalidateVisual(); };
+            ToolInputsPanel.Children.Add(check);
+        }
+        if (inputs.ButtonText is { } text)
+        {
+            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 2, 12, 2) };
+            button.Click += (_, _) => RunToolAction(() => tools[currentTool].Submit());
+            ToolInputsPanel.Children.Add(button);
+        }
+    }
+
+    private void RunToolAction(Action action)
+    {
+        MessageText.Text = "";
+        action();
         UpdateHint();
         Surface.InvalidateVisual();
     }

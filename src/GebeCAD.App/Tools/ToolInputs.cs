@@ -1,0 +1,46 @@
+using GebeCAD.Core.Input;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>Campos numéricos (en cm) que una herramienta muestra en el panel derecho.</summary>
+internal sealed class ToolInputs
+{
+    public ToolInputs(string title, params (string Label, string Default)[] fields)
+    {
+        Title = title;
+        Labels = fields.Select(f => f.Label).ToArray();
+        Values = fields.Select(f => f.Default).ToArray();
+    }
+
+    public string Title { get; }
+    public string[] Labels { get; }
+    public string[] Values { get; }
+
+    /// <summary>Si hay casilla «%» para leer el primer campo como porcentaje.</summary>
+    public bool HasPercentOption { get; init; }
+    public bool Percent { get; set; }
+
+    /// <summary>Acción del botón del panel (y de Intro en los campos); null si no hay botón.</summary>
+    public string? ButtonText { get; init; }
+
+    /// <summary>Lee el campo como medida en cm y la devuelve en mm. Si no es válido, informa y devuelve false.</summary>
+    public bool TryGetMm(int index, Action<string> report, out double mm)
+    {
+        if (InputParser.TryParseCm(Values[index], out mm)) return true;
+        report($"«{Labels[index]}» no es un número válido. Escribe, por ejemplo, 12,5");
+        return false;
+    }
+
+    /// <summary>Lee el campo como número sin unidades (por ejemplo un porcentaje).</summary>
+    public bool TryGetNumber(int index, Action<string> report, out double value)
+    {
+        if (InputParser.TryParseCm(Values[index], out var tenths))
+        {
+            value = tenths / 10;
+            return true;
+        }
+        value = 0;
+        report($"«{Labels[index]}» no es un número válido.");
+        return false;
+    }
+}

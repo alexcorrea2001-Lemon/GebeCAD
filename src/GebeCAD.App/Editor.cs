@@ -79,15 +79,14 @@ internal sealed class Editor
         return best;
     }
 
-    public LineEntity? HitLine(Vec2 screenPx, ViewTransform view, double tolerancePx = 5)
+    public LineEntity? HitLine(Vec2 screenPx, ViewTransform view, double tolerancePx = 6)
     {
         LineEntity? best = null;
         var bestDist = tolerancePx;
         foreach (var l in Document.Lines)
         {
-            var a = view.WorldToScreen(Document.FindPoint(l.StartPointId)!.Position);
-            var b = view.WorldToScreen(Document.FindPoint(l.EndPointId)!.Position);
-            var d = DistanceToSegment(screenPx, a, b);
+            var screenPts = Document.LinePolyline(l).Select(view.WorldToScreen).ToArray();
+            var d = Polyline.Closest(screenPts, screenPx).Distance;
             if (d <= bestDist)
             {
                 best = l;
@@ -95,15 +94,6 @@ internal sealed class Editor
             }
         }
         return best;
-    }
-
-    private static double DistanceToSegment(Vec2 p, Vec2 a, Vec2 b)
-    {
-        var ab = b - a;
-        var len2 = ab.X * ab.X + ab.Y * ab.Y;
-        if (len2 < 1e-12) return p.DistanceTo(a);
-        var t = Math.Clamp(((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y) / len2, 0, 1);
-        return p.DistanceTo(a + ab * t);
     }
 
     private void OnDocumentChanged()

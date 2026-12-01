@@ -19,6 +19,9 @@ public sealed class AddGeometryCommand(
     private int[] lineIds = [];
 
     public string Description => description;
+
+    /// <summary>Posiciones de los puntos que creará (sirve para la vista previa sin ejecutar).</summary>
+    public IReadOnlyList<Vec2> NewPoints => points;
     public IReadOnlyList<int> CreatedPointIds => pointIds;
     public IReadOnlyList<int> CreatedLineIds => lineIds;
 

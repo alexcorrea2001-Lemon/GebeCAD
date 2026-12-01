@@ -1,0 +1,60 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.View;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>Dibujo de vistas previas de las herramientas.</summary>
+internal static class Preview
+{
+    public static readonly Pen Pen = Create(Color.FromRgb(0x00, 0x78, 0xD4), 1.2, dashed: true);
+    public static readonly Pen Highlight = Create(Color.FromRgb(0x00, 0x78, 0xD4), 3, dashed: false);
+    private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x00, 0x5A, 0xA0)));
+    private static readonly Brush TextBack = Freeze(new SolidColorBrush(Color.FromArgb(0xDD, 0xFF, 0xFF, 0xFF)));
+    private static readonly Typeface Font = new("Segoe UI");
+
+    public static void Polyline(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> worldPts, Pen pen)
+    {
+        if (worldPts.Count < 2) return;
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(P(view.WorldToScreen(worldPts[0])), false, false);
+            for (var i = 1; i < worldPts.Count; i++) ctx.LineTo(P(view.WorldToScreen(worldPts[i])), true, false);
+        }
+        g.Freeze();
+        dc.DrawGeometry(null, pen, g);
+    }
+
+    public static void Marker(DrawingContext dc, ViewTransform view, Vec2 world)
+    {
+        var s = view.WorldToScreen(world);
+        dc.DrawEllipse(null, Highlight, P(s), 5, 5);
+    }
+
+    public static void Label(DrawingContext dc, Vec2 screen, string text, double pixelsPerDip)
+    {
+        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 12, TextBrush, pixelsPerDip);
+        var origin = new Point(screen.X + 12, screen.Y + 10);
+        dc.DrawRectangle(TextBack, null, new Rect(origin.X - 3, origin.Y - 1, ft.Width + 6, ft.Height + 2));
+        dc.DrawText(ft, origin);
+    }
+
+    public static Point P(Vec2 v) => new(v.X, v.Y);
+
+    private static Pen Create(Color c, double thickness, bool dashed)
+    {
+        var pen = new Pen(new SolidColorBrush(c), thickness);
+        if (dashed) pen.DashStyle = DashStyles.Dash;
+        pen.Freeze();
+        return pen;
+    }
+
+    private static Brush Freeze(Brush b)
+    {
+        b.Freeze();
+        return b;
+    }
+}
