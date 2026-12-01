@@ -55,6 +55,11 @@ public sealed class PatternDocument
 
     public event Action? Changed;
 
+    public PatternDocument() { }
+
+    /// <summary>Documento nuevo con una tabla de tallas concreta (la de los ajustes del usuario).</summary>
+    public PatternDocument(SizeTable sizes) => Sizes = sizes;
+
     public PointEntity? FindPoint(int id) => points.Find(p => p.Id == id);
 
     public LineEntity? FindLine(int id) => lines.Find(l => l.Id == id);

@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Commands;
 /// Crea una pieza a partir de las líneas de su contorno, elegidas en cualquier orden.
 /// Las encadena por sus puntos; deben cerrar un único contorno sin sobrar ninguna.
 /// </summary>
-public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name = null) : ICommand
+public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name = null, double seamMm = PieceEntity.DefaultSeamMm) : ICommand
 {
     private PieceEntity? created;
 
@@ -19,9 +19,10 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
     {
         if (created is null)
         {
+            if (PieceEntity.ValidateSeam(seamMm) is { } seamError) throw new ArgumentException(seamError);
             var edges = Chain(doc, lineIds);
             var id = doc.AllocateId();
-            var seams = Enumerable.Repeat(PieceEntity.DefaultSeamMm, edges.Count).ToArray();
+            var seams = Enumerable.Repeat(seamMm, edges.Count).ToArray();
             var draft = new PieceEntity(id, name ?? $"Pieza {doc.Pieces.Count + 1}", edges, seams, [], Vec2.Zero, new Vec2(0, 1));
             var sew = doc.PieceSewLine(draft);
             if (Math.Abs(Polygon.SignedArea(sew)) < 1)
