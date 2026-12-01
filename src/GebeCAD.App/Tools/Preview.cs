@@ -44,6 +44,13 @@ internal static class Preview
 
     public static Point P(Vec2 v) => new(v.X, v.Y);
 
+    public static double PixelsPerDip =>
+        Application.Current?.MainWindow is { } w ? VisualTreeHelper.GetDpi(w).PixelsPerDip : 1;
+
+    /// <summary>Etiqueta junto al cursor (en coordenadas del mundo).</summary>
+    public static void LabelAt(DrawingContext dc, ViewTransform view, Vec2 world, string text) =>
+        Label(dc, view.WorldToScreen(world), text, PixelsPerDip);
+
     private static Pen Create(Color c, double thickness, bool dashed)
     {
         var pen = new Pen(new SolidColorBrush(c), thickness);

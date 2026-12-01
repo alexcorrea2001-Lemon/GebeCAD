@@ -52,6 +52,8 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
         if (startId is not int id || editor.Document.FindPoint(id) is not { } start) return;
         var a = v.WorldToScreen(start.Position);
         dc.DrawLine(PreviewPen, new Point(a.X, a.Y), new Point(cursorPx.X, cursorPx.Y));
+        var end = v.ScreenToWorld(cursorPx);
+        Preview.LabelAt(dc, v, end, $"{GebeCAD.Core.Input.InputParser.FormatCm(start.Position.DistanceTo(end))} cm");
     }
 
     private static Pen CreatePreviewPen()

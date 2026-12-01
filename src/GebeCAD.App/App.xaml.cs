@@ -13,6 +13,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        AddCompactStyles();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => ErrorLog.Write(a.ExceptionObject as Exception);
 
@@ -25,6 +26,34 @@ public partial class App : Application
         var window = new global::GebeCAD.App.MainWindow(e.Args.FirstOrDefault());
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// Estilos compactos basados en los del tema de Windows 11. Se crean al arrancar porque el tema
+    /// solo está disponible en ejecución (un BasedOn en XAML no lo encontraría).
+    /// </summary>
+    private void AddCompactStyles()
+    {
+        Style Compact(Type type, Thickness padding)
+        {
+            var style = new Style(type, TryFindResource(type) as Style);
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.PaddingProperty, padding));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.MarginProperty, new Thickness(1, 0, 1, 0)));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.MinHeightProperty, 0.0));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.MinWidthProperty, 0.0));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.FontSizeProperty, 12.5));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.BackgroundProperty, System.Windows.Media.Brushes.Transparent));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.BorderThicknessProperty, new Thickness(0)));
+            return style;
+        }
+
+        Resources["IconCommand"] = Compact(typeof(System.Windows.Controls.Button), new Thickness(8, 4, 8, 4));
+        Resources["CompactToggle"] = Compact(typeof(System.Windows.Controls.Primitives.ToggleButton), new Thickness(8, 4, 8, 4));
+
+        var menuItem = new Style(typeof(System.Windows.Controls.MenuItem), TryFindResource(typeof(System.Windows.Controls.MenuItem)) as Style);
+        menuItem.Setters.Add(new Setter(System.Windows.Controls.Control.PaddingProperty, new Thickness(9, 4, 9, 4)));
+        menuItem.Setters.Add(new Setter(System.Windows.Controls.Control.MinHeightProperty, 0.0));
+        Resources["TopMenuItem"] = menuItem;
     }
 
     private const string SmokeTestArg = "--smoke-test";

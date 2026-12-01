@@ -14,6 +14,7 @@ internal sealed class DrawingSurface : FrameworkElement
     private const double MinGridSpacingPx = 6;
     private const int MaxGridLines = 1000;
     private const double ViewMargin = 60;
+    private const double MinPixelsPerMmForLabels = 0.6;
 
     private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xFC, 0xFC, 0xFB)));
     private static readonly Pen MinorPen = FrozenPen(Color.FromRgb(0xF0, 0xF1, 0xF2), 1);
@@ -24,6 +25,8 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.3);
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
     private static readonly Brush PointFill = Frozen(new SolidColorBrush(Colors.White));
+    private static readonly Pen HoverPen = FrozenPen(Color.FromArgb(0x90, 0x1F, 0xA3, 0x9A), 5);
+    private static readonly Pen HoverRingPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.6);
     private static readonly Brush SelectedPointFill = Frozen(new SolidColorBrush(Color.FromRgb(0x1F, 0xA3, 0x9A)));
     private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x7A, 0x84, 0x8F)));
     private static readonly Typeface LabelFont = new("Segoe UI");
@@ -36,6 +39,8 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen GrainPen = FrozenPen(Color.FromRgb(0x80, 0x30, 0x10), 1.5);
     private static readonly Brush PieceLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x30, 0x40)));
 
+    private int? hoverPointId;
+    private int? hoverLineId;
     private bool initialized;
     private bool panning;
     private bool spaceDown;
@@ -69,6 +74,13 @@ internal sealed class DrawingSurface : FrameworkElement
     public void ResetView()
     {
         View.FitTo(Vec2.Zero, new Vec2(1000, 600), Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
+        AfterViewChange();
+    }
+
+    /// <summary>Zoom alrededor del centro de la vista (teclado y botones).</summary>
+    public void ZoomCentered(double factor)
+    {
+        View.ZoomAt(new Vec2(ActualWidth / 2, ActualHeight / 2), factor);
         AfterViewChange();
     }
 
@@ -109,14 +121,19 @@ internal sealed class DrawingSurface : FrameworkElement
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
         foreach (var piece in doc.Pieces) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
 
+        if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } hoverLine)
+            Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         foreach (var l in doc.Lines)
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
+        var showLabels = View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         foreach (var p in doc.Points)
         {
             var s = View.WorldToScreen(p.Position);
             var selected = p.Id == Editor.SelectedPointId;
             dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
+            if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
+            if (!showLabels && !selected && p.Id != hoverPointId) continue;
             var label = new FormattedText(p.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 10.5, LabelBrush, dpi);
             dc.DrawText(label, new Point(s.X + 7, s.Y - 17));
         }
@@ -274,6 +291,7 @@ internal sealed class DrawingSurface : FrameworkElement
         if (e.ChangedButton == MouseButton.Left && Tool is not null)
         {
             var s = V(pos);
+            CaptureMouse();
             Tool.OnMouseDown(s, View.ScreenToWorld(s));
             ToolStateChanged?.Invoke();
             InvalidateVisual();
@@ -294,6 +312,11 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         var s = V(pos);
         var world = View.ScreenToWorld(s);
+        if (Editor is not null)
+        {
+            hoverPointId = Editor.HitPoint(s, View)?.Id;
+            hoverLineId = hoverPointId is null ? Editor.HitLine(s, View)?.Id : null;
+        }
         Tool?.OnMouseMove(s, world);
         CursorMoved?.Invoke(world);
         InvalidateVisual();
@@ -307,6 +330,15 @@ internal sealed class DrawingSurface : FrameworkElement
             panning = false;
             ReleaseMouseCapture();
             Cursor = Cursors.Cross;
+            return;
+        }
+        if (e.ChangedButton == MouseButton.Left && Tool is not null)
+        {
+            var s = V(e.GetPosition(this));
+            Tool.OnMouseUp(s, View.ScreenToWorld(s));
+            ReleaseMouseCapture();
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
         }
     }
 

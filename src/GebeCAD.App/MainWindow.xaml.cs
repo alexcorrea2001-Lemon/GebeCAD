@@ -24,9 +24,13 @@ public partial class MainWindow : Window
     private string? filePath;
     private bool skipClosePrompt;
 
+    private readonly UiSettings settings = UiSettings.Load();
+
     public MainWindow(string? fileToOpen = null)
     {
         InitializeComponent();
+        if (TryFindResource("TopMenuItem") is Style menuStyle) TopMenu.ItemContainerStyle = menuStyle;
+        SetRailCollapsed(settings.RailCollapsed);
 
         tools = new()
         {
@@ -88,7 +92,7 @@ public partial class MainWindow : Window
         PointPropsBox.Visibility = point is null ? Visibility.Collapsed : Visibility.Visible;
         if (point is not null)
         {
-            PointNameText.Text = point.Name;
+            if (!PointName.IsKeyboardFocused) PointName.Text = point.Name;
             PointX.Text = InputParser.FormatCm(point.Position.X);
             PointY.Text = InputParser.FormatCm(point.Position.Y);
             ClearError(PointX);
@@ -194,7 +198,23 @@ public partial class MainWindow : Window
     /// <summary>Atajos de una tecla para las herramientas (no actúan mientras se escribe en un campo).</summary>
     private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.None || Keyboard.FocusedElement is TextBox) return;
+        if (Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || Keyboard.FocusedElement is TextBox) return;
+        switch (e.Key)
+        {
+            case Key.Add or Key.OemPlus:
+                Surface.ZoomCentered(1.25);
+                e.Handled = true;
+                return;
+            case Key.Subtract or Key.OemMinus:
+                Surface.ZoomCentered(1 / 1.25);
+                e.Handled = true;
+                return;
+            case Key.D0 or Key.NumPad0:
+                Surface.FitToDocument();
+                e.Handled = true;
+                return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (e.Key == Key.T)
         {
             GradingToggle.IsChecked = GradingToggle.IsChecked != true;
@@ -349,6 +369,53 @@ public partial class MainWindow : Window
         if (editor.SelectedPiece is not { } piece || PieceName.Text.Trim() == piece.Name) return;
         Run(new RenamePieceCommand(piece.Id, PieceName.Text));
         Surface.Focus();
+    }
+
+    // ── Barra lateral, zoom y nombre de punto ───────────────────────────
+
+    private void RailToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        SetRailCollapsed(!settings.RailCollapsed);
+        settings.Save();
+    }
+
+    /// <summary>Barra lateral solo con iconos (plegada) o con iconos y nombres.</summary>
+    private void SetRailCollapsed(bool collapsed)
+    {
+        settings.RailCollapsed = collapsed;
+        RailBorder.Width = collapsed ? 60 : 140;
+        foreach (var section in ToolPalette.Children.OfType<TextBlock>())
+            section.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var panel in ToolPalette.Children.OfType<WrapPanel>())
+            panel.Margin = collapsed ? new Thickness(0, 6, 0, 0) : new Thickness(0);
+        foreach (var button in ToolButtons())
+        {
+            button.Width = collapsed ? 48 : 60;
+            button.Height = collapsed ? 42 : 54;
+            if (button.Content is StackPanel { Children.Count: > 1 } content && content.Children[1] is TextBlock label)
+                label.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void ZoomIn_Click(object? sender, RoutedEventArgs e) => Surface.ZoomCentered(1.25);
+
+    private void ZoomOut_Click(object? sender, RoutedEventArgs e) => Surface.ZoomCentered(1 / 1.25);
+
+    private void PointName_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        RenameSelectedPoint();
+        Surface.Focus();
+    }
+
+    private void PointName_LostFocus(object? sender, KeyboardFocusChangedEventArgs e) => RenameSelectedPoint();
+
+    private void RenameSelectedPoint()
+    {
+        if (editor.SelectedPoint is not { } point || PointName.Text.Trim() == point.Name) return;
+        Run(new RenamePointCommand(point.Id, PointName.Text));
+        if (editor.SelectedPoint is { } p) PointName.Text = p.Name;
     }
 
     // ── Escalado ────────────────────────────────────────────────────────
@@ -647,6 +714,12 @@ public partial class MainWindow : Window
         editor.SelectPoint(rect.CreatedPointIds[2]);
         if (gradeBoxes.Count != 4) throw new InvalidOperationException("El editor de escalado no muestra los 4 saltos.");
         Must(new SetSizeTableCommand(["34", "36", "38", "40", "42", "44"], 3));
+        Must(new RenamePointCommand(rect.CreatedPointIds[0], "Cintura"));
+        SetRailCollapsed(true);
+        UpdateLayout();
+        SetRailCollapsed(false);
+        Surface.ZoomCentered(1.25);
+        Surface.ZoomCentered(0.8);
         editor.SelectPoint(rect.CreatedPointIds[1]);
         if (gradeBoxes.Count != 5) throw new InvalidOperationException("El editor de escalado no se adapta a la nueva tabla de tallas.");
         Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);

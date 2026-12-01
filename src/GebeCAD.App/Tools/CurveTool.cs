@@ -50,7 +50,9 @@ internal sealed class CurveTool(Editor editor, Func<ViewTransform> view, Action<
     {
         if (clicks.Count == 0) return;
         var pts = clicks.Select(c => c.Position).Append(cursor).ToList();
-        Preview.Polyline(dc, v, pts.Count >= 3 ? CatmullRom.Sample(pts, 24) : pts, Preview.Pen);
+        var shape = pts.Count >= 3 ? CatmullRom.Sample(pts, 24) : pts;
+        Preview.Polyline(dc, v, shape, Preview.Pen);
+        Preview.LabelAt(dc, v, cursor, $"{GebeCAD.Core.Input.InputParser.FormatCm(Polyline.Length(shape))} cm");
         foreach (var c in clicks) Preview.Marker(dc, v, c.Position);
     }
 

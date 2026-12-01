@@ -9,6 +9,7 @@ internal interface ITool
     string Hint { get; }
     void OnMouseDown(Vec2 screenPx, Vec2 worldMm);
     void OnMouseMove(Vec2 screenPx, Vec2 worldMm) { }
+    void OnMouseUp(Vec2 screenPx, Vec2 worldMm) { }
 
     /// <summary>Intro, doble clic o clic derecho: terminar lo que se está construyendo.</summary>
     void Finish() { }

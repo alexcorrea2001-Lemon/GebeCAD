@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## [0.7.0]
+
+Más fácil y mejor acabado.
+
+- **Barra superior en una sola fila**, más baja: menú a la izquierda y comandos como iconos a la derecha.
+- **Barra lateral plegable** (botón ☰): solo iconos o iconos con nombre. Se recuerda para la próxima vez.
+- **Arrastra los puntos** con Seleccionar: ves en vivo cómo cambian líneas y piezas. Mayús: solo horizontal o vertical.
+- **Resaltado** del punto o la línea que hay bajo el cursor.
+- **Medidas en vivo** al dibujar líneas, curvas y rectángulos.
+- **Cambia el nombre de los puntos** en su tarjeta.
+- **Zoom con el teclado**: + y − para acercar y alejar, 0 para ver todo.
+- Los nombres de los puntos se ocultan cuando alejas mucho la vista.
+
 ## [0.6.0]
 
 Escalado, como en AccuMark pero más directo.
