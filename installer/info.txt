@@ -1,0 +1,23 @@
+﻿GEBECAD Professional
+CAD de patronaje textil para Windows.
+
+Antes de instalar, conviene que sepas:
+
+  • Funciona sin conexión a Internet.
+  • No recoge ni envía datos tuyos.
+  • Solo se conecta a Internet cuando tú pulsas
+    «Ayuda → Buscar actualizaciones», y comprueba la firma
+    digital de cada actualización antes de instalarla.
+  • No necesita permisos de administrador: se instala
+    solo para tu usuario.
+  • Tus proyectos (.gbc) se guardan donde tú elijas;
+    desinstalar el programa no los borra.
+
+Condiciones de uso
+
+GEBECAD se ofrece gratis. No está permitido venderlo.
+Todos los derechos reservados. Las condiciones definitivas
+de uso se publicarán cuando la licencia esté lista.
+
+Esta es una versión de prueba: no la uses todavía para
+trabajos importantes.

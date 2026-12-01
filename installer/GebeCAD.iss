@@ -1,4 +1,4 @@
-; Instalador de GEBECAD Professional (Inno Setup 6).
+﻿; Instalador de GEBECAD Professional (Inno Setup 6).
 ; Se compila en GitHub Actions:  iscc /DMyVersion=0.2.0 /DPkgDir=..\out\pkg /DOutDir=..\out installer\GebeCAD.iss
 ; Instala solo para el usuario actual, sin permisos de administrador, en la misma
 ; carpeta que usa el botón de actualizar (%LocalAppData%\GebeCAD).
@@ -22,7 +22,12 @@ AppPublisher=GEBECAD
 AppPublisherURL=https://github.com/alexcorrea2001-Lemon/GebeCAD
 AppCopyright=Todos los derechos reservados.
 DefaultDirName={localappdata}\GebeCAD
-DisableDirPage=yes
+DisableDirPage=no
+DisableWelcomePage=no
+DisableReadyPage=no
+DisableFinishedPage=no
+UsePreviousAppDir=yes
+InfoBeforeFile=info.txt
 DefaultGroupName=GEBECAD Professional
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -37,6 +42,9 @@ UninstallDisplayName=GEBECAD Professional
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=images\wizard-100.bmp,images\wizard-125.bmp,images\wizard-150.bmp,images\wizard-200.bmp
+WizardSmallImageFile=images\small-100.bmp,images\small-125.bmp,images\small-150.bmp,images\small-200.bmp
+WizardImageStretch=no
 CloseApplications=yes
 RestartApplications=no
 
@@ -44,7 +52,8 @@ RestartApplications=no
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Crear un icono en el escritorio"; GroupDescription: "Iconos:"
+Name: "desktopicon"; Description: "Crear un icono en el &escritorio"; GroupDescription: "Accesos directos:"
+Name: "startmenuicon"; Description: "Crear un acceso en el menú &Inicio"; GroupDescription: "Accesos directos:"
 
 [Files]
 Source: "{#PkgDir}\GebeCAD.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -52,18 +61,48 @@ Source: "{#PkgDir}\LEEME.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PkgDir}\versions\{#MyVersion}\*"; DestDir: "{app}\versions\{#MyVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\GEBECAD Professional"; Filename: "{app}\GebeCAD.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\GEBECAD Professional"; Filename: "{app}\GebeCAD.exe"; WorkingDir: "{app}"; Tasks: startmenuicon
 Name: "{autodesktop}\GEBECAD Professional"; Filename: "{app}\GebeCAD.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\GebeCAD.exe"; Description: "Abrir GEBECAD Professional"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\GebeCAD.exe"; Description: "Abrir GEBECAD ahora"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\versions"
 Type: files; Name: "{app}\current.txt"
 Type: files; Name: "{app}\previous.txt"
 
+[Messages]
+es.WelcomeLabel1=Bienvenido al asistente de instalación de GEBECAD Professional
+es.WelcomeLabel2=Este asistente instalará [name/ver] en tu ordenador.%n%nSe instala solo para tu usuario y no necesita permisos de administrador.%n%nPulsa Siguiente para continuar.
+es.FinishedHeadingLabel=GEBECAD Professional está instalado
+
 [Code]
+// La carpeta debe poder escribirse sin permisos de administrador; si no, el botón
+// de actualizar no podría instalar versiones nuevas.
+function IsProtectedDir(Dir: String): Boolean;
+var
+  D: String;
+begin
+  D := Lowercase(AddBackslash(Dir));
+  Result :=
+    (Pos(Lowercase(AddBackslash(ExpandConstant('{commonpf64}'))), D) = 1) or
+    (Pos(Lowercase(AddBackslash(ExpandConstant('{commonpf32}'))), D) = 1) or
+    (Pos(Lowercase(AddBackslash(ExpandConstant('{win}'))), D) = 1);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpSelectDir) and IsProtectedDir(WizardDirValue) then
+  begin
+    MsgBox('En esa carpeta GEBECAD no podría actualizarse sin permisos de administrador.' + #13#10 + #13#10 +
+           'Elige otra carpeta, por ejemplo la que viene por defecto:' + #13#10 +
+           ExpandConstant('{localappdata}\GebeCAD'), mbError, MB_OK);
+    Result := False;
+  end;
+end;
+
 // Activa la versión instalada. Si había otra activa, queda como anterior (Mayús al abrir).
 // Si la activa es más nueva (llegó por el botón de actualizar), no se toca.
 function VersionToInt(S: String): Int64;
