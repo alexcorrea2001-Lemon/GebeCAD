@@ -1,0 +1,63 @@
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+public sealed class UndoStack(PatternDocument document)
+{
+    private readonly List<ICommand> done = [];
+    private readonly Stack<ICommand> undone = new();
+    // Posición de la pila en el último guardado; -1 si ya no se puede alcanzar.
+    private int savedAt;
+
+    public PatternDocument Document { get; } = document;
+
+    public bool CanUndo => done.Count > 0;
+    public bool CanRedo => undone.Count > 0;
+    public bool IsDirty => savedAt != done.Count;
+
+    public string? UndoDescription => CanUndo ? done[^1].Description : null;
+    public string? RedoDescription => CanRedo ? undone.Peek().Description : null;
+
+    public event Action? StateChanged;
+
+    public void Execute(ICommand command)
+    {
+        command.Do(Document);
+        if (savedAt > done.Count) savedAt = -1;
+        done.Add(command);
+        undone.Clear();
+        Notify();
+    }
+
+    public void Undo()
+    {
+        if (!CanUndo) return;
+        var c = done[^1];
+        c.Undo(Document);
+        done.RemoveAt(done.Count - 1);
+        undone.Push(c);
+        Notify();
+    }
+
+    public void Redo()
+    {
+        if (!CanRedo) return;
+        var c = undone.Peek();
+        c.Do(Document);
+        undone.Pop();
+        done.Add(c);
+        Notify();
+    }
+
+    public void MarkSaved()
+    {
+        savedAt = done.Count;
+        StateChanged?.Invoke();
+    }
+
+    private void Notify()
+    {
+        Document.RaiseChanged();
+        StateChanged?.Invoke();
+    }
+}
