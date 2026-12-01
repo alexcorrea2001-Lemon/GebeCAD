@@ -16,7 +16,16 @@ if (string.IsNullOrWhiteSpace(pem))
     return 2;
 }
 
-var signature = Signer.SignFile(args[0], pem);
+byte[] signature;
+try
+{
+    signature = Signer.SignFile(args[0], pem);
+}
+catch (Exception e) when (e is ArgumentException or FormatException or System.Security.Cryptography.CryptographicException)
+{
+    Console.Error.WriteLine("El secreto GEBECAD_SIGNING_KEY no contiene una clave válida. Vuelve a pegar el contenido COMPLETO de GEBECAD_SIGNING_KEY.txt.");
+    return 1;
+}
 if (!SignatureVerifier.VerifyFile(args[0], signature))
 {
     Console.Error.WriteLine("La clave de firma no corresponde a la clave pública incluida en la aplicación.");
