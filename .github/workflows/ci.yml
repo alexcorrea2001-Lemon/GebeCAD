@@ -33,7 +33,8 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
           foreach ($f in Get-ChildItem capturas -Filter *.png -ErrorAction SilentlyContinue) {
             "CAPTURA-INICIO $($f.Name)"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) { "B64 " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)) }
             "CAPTURA-FIN"
           }
       - name: Guardar capturas de la ventana
