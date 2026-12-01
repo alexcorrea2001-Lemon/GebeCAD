@@ -1,0 +1,172 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Windows;
+using GebeCAD.Core.Update;
+
+namespace GebeCAD.App.Update;
+
+/// <summary>
+/// «Buscar actualizaciones»: la única parte del programa que usa Internet, y solo cuando
+/// el usuario la pide. Nada se instala sin verificar la firma.
+/// </summary>
+internal static class UpdateService
+{
+    private const long MaxDownloadBytes = 1024L * 1024 * 1024;
+    private static readonly HttpClient Http = CreateClient();
+
+    public static async Task CheckAndInstallAsync(MainWindow owner)
+    {
+        var layout = InstallLayout.FromAppDirectory(AppContext.BaseDirectory);
+        if (layout is null)
+        {
+            Info(owner, "Las actualizaciones automáticas solo funcionan en la versión instalada desde el .zip oficial.");
+            return;
+        }
+
+        var release = await FetchLatestAsync(owner);
+        if (release is null) return;
+
+        if (release.Version <= App.CurrentVersion)
+        {
+            Info(owner, $"Ya tienes la última versión ({App.CurrentVersion}).");
+            return;
+        }
+
+        var notes = release.Notes.Length > 1500 ? release.Notes[..1500] + "…" : release.Notes;
+        var question =
+            $"Hay una versión nueva: {release.Version} (tienes la {App.CurrentVersion}).\n\n" +
+            (notes.Length > 0 ? $"Novedades:\n{notes}\n\n" : "") +
+            "¿Descargar e instalar ahora? GEBECAD se cerrará y se volverá a abrir.";
+        if (MessageBox.Show(owner, question, "GEBECAD — Actualización", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+        if (!owner.ConfirmDiscardChanges()) return;
+
+        if (!await DownloadVerifyInstallAsync(owner, layout, release)) return;
+
+        var launcher = Path.Combine(layout.Root, "GebeCAD.exe");
+        var exe = File.Exists(launcher) ? launcher : layout.AppExe(release.Version);
+        try
+        {
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        {
+            Info(owner, $"La versión {release.Version} está instalada. Cierra GEBECAD y vuelve a abrirlo.");
+            return;
+        }
+        owner.CloseWithoutPrompt();
+    }
+
+    private static async Task<ReleaseInfo?> FetchLatestAsync(Window owner)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var response = await Http.GetAsync(ReleaseInfo.LatestReleaseApi, cts.Token);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                Info(owner, "Todavía no hay ninguna versión publicada.");
+                return null;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                Warn(owner, $"No se ha podido comprobar si hay actualizaciones (GitHub respondió {(int)response.StatusCode}). Inténtalo más tarde.");
+                return null;
+            }
+            var release = ReleaseInfo.ParseLatestRelease(await response.Content.ReadAsStringAsync(cts.Token));
+            if (release is null)
+                Warn(owner, "La última versión publicada no tiene un paquete válido para Windows. Inténtalo más tarde.");
+            return release;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Warn(owner, "No se ha podido comprobar si hay actualizaciones. Revisa tu conexión a Internet.");
+            return null;
+        }
+    }
+
+    private static async Task<bool> DownloadVerifyInstallAsync(MainWindow owner, InstallLayout layout, ReleaseInfo release)
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "GebeCAD-update");
+        var zipPath = Path.Combine(tempDir, ReleaseInfo.ZipName(release.Version));
+        var progress = new DownloadWindow { Owner = owner };
+        owner.IsEnabled = false;
+        progress.Show();
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var signature = await Http.GetByteArrayAsync(release.SigUrl, progress.Token);
+            await DownloadAsync(release.ZipUrl, zipPath, progress);
+
+            progress.SetStatus("Comprobando la firma…");
+            if (!await Task.Run(() => SignatureVerifier.VerifyFile(zipPath, signature)))
+            {
+                Warn(owner, "La firma del paquete descargado no es válida, así que no se ha instalado nada. Tu versión actual sigue intacta.");
+                return false;
+            }
+
+            progress.SetStatus("Instalando…");
+            await Task.Run(() => UpdateInstaller.Install(layout, zipPath, release.Version));
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Info(owner, "Actualización cancelada. No se ha cambiado nada.");
+            return false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException
+                                       or InvalidDataException or InvalidOperationException)
+        {
+            ErrorLog.Write(ex);
+            Warn(owner, $"No se ha podido instalar la actualización. Tu versión actual sigue intacta.\n\n{ex.Message}");
+            return false;
+        }
+        finally
+        {
+            progress.Close();
+            owner.IsEnabled = true;
+            try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch (IOException) { }
+        }
+    }
+
+    private static async Task DownloadAsync(Uri url, string path, DownloadWindow progress)
+    {
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, progress.Token);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength;
+        if (total > MaxDownloadBytes) throw new InvalidDataException("El paquete es demasiado grande.");
+
+        await using var input = await response.Content.ReadAsStreamAsync(progress.Token);
+        await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        var buffer = new byte[81920];
+        long received = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, progress.Token)) > 0)
+        {
+            received += read;
+            if (received > MaxDownloadBytes) throw new InvalidDataException("El paquete es demasiado grande.");
+            await output.WriteAsync(buffer.AsMemory(0, read), progress.Token);
+            progress.Report(received, total);
+        }
+    }
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 })
+        {
+            Timeout = TimeSpan.FromMinutes(15),
+            MaxResponseContentBufferSize = 4 * 1024 * 1024,
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"GebeCAD/{App.CurrentVersion}");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+
+    private static void Info(Window owner, string message) =>
+        MessageBox.Show(owner, message, "GEBECAD — Actualización", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private static void Warn(Window owner, string message) =>
+        MessageBox.Show(owner, message, "GEBECAD — Actualización", MessageBoxButton.OK, MessageBoxImage.Warning);
+}

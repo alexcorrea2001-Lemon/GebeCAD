@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, ITool> tools;
     private string currentTool = "select";
     private string? filePath;
+    private bool skipClosePrompt;
 
     public MainWindow(string? fileToOpen = null)
     {
@@ -266,7 +267,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (!e.Cancel && !ConfirmDiscardChanges()) e.Cancel = true;
+        if (!e.Cancel && !skipClosePrompt && !ConfirmDiscardChanges()) e.Cancel = true;
     }
 
     private void Exit_Click(object? sender, RoutedEventArgs e) => Close();
@@ -311,6 +312,23 @@ public partial class MainWindow : Window
             "Licencia pendiente de definir. Todos los derechos reservados.",
             "Acerca de GEBECAD", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private void Update_Click(object? sender, RoutedEventArgs e) =>
-        MessageBox.Show(this, "Disponible en la siguiente versión.", "GEBECAD");
+    private async void Update_Click(object? sender, RoutedEventArgs e)
+    {
+        UpdateMenuItem.IsEnabled = false;
+        try
+        {
+            await Update.UpdateService.CheckAndInstallAsync(this);
+        }
+        finally
+        {
+            UpdateMenuItem.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Cierra sin volver a preguntar por cambios (el usuario ya respondió antes de actualizar).</summary>
+    internal void CloseWithoutPrompt()
+    {
+        skipClosePrompt = true;
+        Close();
+    }
 }
