@@ -72,6 +72,7 @@ internal sealed class SettingsWindow : Window
         var reset = new Button { Content = "Restablecer", Padding = new Thickness(14, 5, 14, 5) };
         reset.Click += (_, _) => ResetToDefaults();
         var ok = new Button { Content = "Guardar", IsDefault = true, Padding = new Thickness(18, 5, 18, 5), Margin = new Thickness(0, 0, 8, 0) };
+        if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) ok.Style = accent;
         ok.Click += (_, _) => Accept();
         var cancel = new Button { Content = "Cancelar", IsCancel = true, Padding = new Thickness(18, 5, 18, 5) };
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
