@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -23,6 +23,12 @@ public static class GbcSerializer
             w.WriteNumber("formatVersion", FormatVersion);
             w.WriteString("units", "mm");
             w.WriteNumber("nextId", doc.NextId);
+            w.WriteStartObject("sizes");
+            w.WriteStartArray("names");
+            foreach (var n in doc.Sizes.Names) w.WriteStringValue(n);
+            w.WriteEndArray();
+            w.WriteNumber("base", doc.Sizes.BaseIndex);
+            w.WriteEndObject();
             w.WriteStartArray("points");
             foreach (var p in doc.Points)
             {
@@ -31,6 +37,18 @@ public static class GbcSerializer
                 w.WriteString("name", p.Name);
                 w.WriteNumber("x", p.Position.X);
                 w.WriteNumber("y", p.Position.Y);
+                if (p.Grade is { } grade)
+                {
+                    w.WriteStartArray("grade");
+                    foreach (var step in grade)
+                    {
+                        w.WriteStartArray();
+                        w.WriteNumberValue(step.X);
+                        w.WriteNumberValue(step.Y);
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -126,12 +144,19 @@ public static class GbcSerializer
         if (Str(root, "units") != "mm") throw Bad("unidades no admitidas");
 
         var doc = new PatternDocument();
+        if (version >= 4) doc.Sizes = ReadSizes(Prop(root, "sizes"));
         foreach (var e in Arr(root, "points"))
         {
             var pos = new Vec2(Num(e, "x"), Num(e, "y"));
             var name = Str(e, "name");
             if (name.Length > MaxNameLength) throw Bad("nombre de punto demasiado largo");
-            doc.InsertPoint(new PointEntity(Id(e), name, pos));
+            var point = new PointEntity(Id(e), name, pos);
+            if (version >= 4 && e.TryGetProperty("grade", out var g))
+            {
+                point.Grade = ReadGrade(g);
+                if (PointEntity.ValidateGrade(point.Grade, doc.Sizes) is not null) throw Bad("regla de escalado no válida");
+            }
+            doc.InsertPoint(point);
         }
         foreach (var e in Arr(root, "lines"))
         {
@@ -154,6 +179,26 @@ public static class GbcSerializer
         if (nextId <= maxId) throw Bad("contador de identificadores incoherente");
         doc.NextId = nextId;
         return doc;
+    }
+
+    private static SizeTable ReadSizes(JsonElement e)
+    {
+        var names = Items(e, "names").Select(n => n.ValueKind == JsonValueKind.String ? n.GetString()! : throw Bad("nombre de talla no válido")).ToArray();
+        var baseIndex = Int(e, "base");
+        if (SizeTable.Validate(names, baseIndex) is not null) throw Bad("tabla de tallas no válida");
+        return new SizeTable(names, baseIndex);
+    }
+
+    private static Vec2[] ReadGrade(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Array || e.GetArrayLength() > SizeTable.MaxSizes) throw Bad("regla de escalado no válida");
+        return e.EnumerateArray().Select(step =>
+        {
+            if (step.ValueKind != JsonValueKind.Array || step.GetArrayLength() != 2) throw Bad("regla de escalado no válida");
+            var xy = step.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d)
+                ? d : throw Bad("regla de escalado no válida")).ToArray();
+            return new Vec2(xy[0], xy[1]);
+        }).ToArray();
     }
 
     private static PieceEntity ReadPiece(PatternDocument doc, JsonElement e)

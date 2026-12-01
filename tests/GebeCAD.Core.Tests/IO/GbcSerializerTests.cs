@@ -57,7 +57,7 @@ public sealed class GbcSerializerTests : IDisposable
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 3, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 1, "name": "P2", "x": 1, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 2 } ] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 1 } ] }""")]
-    [InlineData("""{ "formatVersion": 4, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
+    [InlineData("""{ "formatVersion": 5, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "in", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 1, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 0, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
@@ -78,7 +78,7 @@ public sealed class GbcSerializerTests : IDisposable
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(doc.Lines, back.Lines);
         Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
-        Assert.Contains("\"formatVersion\": 3", GbcSerializer.Serialize(doc));
+        Assert.Contains("\"formatVersion\": 4", GbcSerializer.Serialize(doc));
     }
 
     [Fact]
@@ -144,10 +144,49 @@ public sealed class GbcSerializerTests : IDisposable
     public void Piece_Invalid_Throws(string pieces) =>
         Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(V3(pieces)));
 
+    private const string V4Points = """ "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0, "grade": [[1, 0], [2, 0]] }, { "id": 2, "name": "P2", "x": 10, "y": 0 } ], "lines": [], "pieces": [] """;
+
+    private static string V4(string sizes, string points = V4Points) =>
+        """{ "formatVersion": 4, "units": "mm", "nextId": 3, """ + sizes + "," + points + " }";
+
+    [Fact]
+    public void RoundTrip_SizesAndGrades()
+    {
+        var doc = GbcSerializer.Deserialize(V4(""" "sizes": { "names": ["S", "M", "L"], "base": 1 } """));
+        Assert.Equal(["S", "M", "L"], doc.Sizes.Names);
+        Assert.Equal(1, doc.Sizes.BaseIndex);
+        Assert.Equal([new Vec2(1, 0), new Vec2(2, 0)], doc.FindPoint(1)!.Grade);
+        Assert.Null(doc.FindPoint(2)!.Grade);
+        var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
+        Assert.Equal(doc.Sizes, back.Sizes);
+        Assert.Equal(doc.FindPoint(1)!.Grade, back.FindPoint(1)!.Grade);
+    }
+
+    [Fact]
+    public void V3_OpensWithDefaultSizes()
+    {
+        var doc = GbcSerializer.Deserialize(Valid);
+        Assert.Equal(SizeTable.Default, doc.Sizes);
+    }
+
+    [Theory]
+    [InlineData(""" "sizes": { "names": ["S", "M"], "base": 0 } """)]
+    [InlineData(""" "sizes": { "names": ["S", "S", "L"], "base": 0 } """)]
+    [InlineData(""" "sizes": { "names": ["S", "M", "L"], "base": 3 } """)]
+    [InlineData(""" "sizes": { "names": [], "base": 0 } """)]
+    [InlineData(""" "sizes": { "names": ["S", 5, "L"], "base": 0 } """)]
+    public void Sizes_Or_Grades_Invalid_Throws(string sizes) =>
+        Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(V4(sizes)));
+
+    [Fact]
+    public void Grade_NotANumber_Throws() =>
+        Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(V4(""" "sizes": { "names": ["S", "M", "L"], "base": 1 } """,
+            """ "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0, "grade": [[1, "a"], [2, 0]] } ], "lines": [], "pieces": [] """)));
+
     [Fact]
     public void FutureVersion_MessageMentionsNewerVersion()
     {
-        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 4, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
+        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 5, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
         Assert.Contains("más reciente", ex.Message);
     }
 
