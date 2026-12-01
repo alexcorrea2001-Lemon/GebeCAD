@@ -25,6 +25,14 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x00, 0x78, 0xD4), 2.5);
     private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)));
     private static readonly Typeface LabelFont = new("Segoe UI");
+    private static readonly Brush PieceFill = Frozen(new SolidColorBrush(Color.FromArgb(0x22, 0x2A, 0x9D, 0x8F)));
+    private static readonly Brush PieceFillSelected = Frozen(new SolidColorBrush(Color.FromArgb(0x33, 0x00, 0x78, 0xD4)));
+    private static readonly Pen CutPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 2);
+    private static readonly Pen CutPenSelected = FrozenPen(Color.FromRgb(0x00, 0x78, 0xD4), 2.5);
+    private static readonly Pen SewPen = DashedPen(Color.FromRgb(0x40, 0x60, 0x70), 1);
+    private static readonly Pen NotchPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 1.5);
+    private static readonly Pen GrainPen = FrozenPen(Color.FromRgb(0x80, 0x30, 0x10), 1.5);
+    private static readonly Brush PieceLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x30, 0x40)));
 
     private bool initialized;
     private bool panning;
@@ -86,10 +94,12 @@ internal sealed class DrawingSurface : FrameworkElement
         if (Editor is null) return;
 
         var doc = Editor.Document;
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        foreach (var piece in doc.Pieces) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+
         foreach (var l in doc.Lines)
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
 
-        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         foreach (var p in doc.Points)
         {
             var s = View.WorldToScreen(p.Position);
@@ -102,6 +112,60 @@ internal sealed class DrawingSurface : FrameworkElement
         }
 
         Tool?.Render(dc, View);
+    }
+
+    private void DrawPiece(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, bool selected, double dpi)
+    {
+        var doc = Editor!.Document;
+        IReadOnlyList<Vec2> cut, sew;
+        try
+        {
+            cut = doc.PieceCutLine(piece);
+            sew = doc.PieceSewLine(piece);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(P(View.WorldToScreen(cut[0])), true, true);
+            for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(View.WorldToScreen(cut[i])), true, false);
+        }
+        g.Freeze();
+        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, selected ? CutPenSelected : CutPen, g);
+        Preview.Polyline(dc, View, [.. sew, sew[0]], SewPen);
+
+        foreach (var notch in piece.Notches)
+        {
+            var (outer, inner) = doc.NotchGeometry(piece, notch);
+            dc.DrawLine(NotchPen, P(View.WorldToScreen(outer)), P(View.WorldToScreen(inner)));
+        }
+
+        DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
+
+        var c = View.WorldToScreen(Polygon.Centroid(sew));
+        var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
+        dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));
+    }
+
+    private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)
+    {
+        var d = b - a;
+        var len = d.Length;
+        if (len < 2) return;
+        dc.DrawLine(GrainPen, P(a), P(b));
+        var u = d * (1 / len);
+        var n = new Vec2(-u.Y, u.X);
+        const double head = 9;
+        foreach (var (tip, dir) in new[] { (b, u), (a, u * -1) })
+        {
+            var back = tip - dir * head;
+            dc.DrawLine(GrainPen, P(tip), P(back + n * (head / 2)));
+            dc.DrawLine(GrainPen, P(tip), P(back - n * (head / 2)));
+        }
     }
 
     private void DrawGrid(DrawingContext dc, double w, double h)
@@ -256,6 +320,13 @@ internal sealed class DrawingSurface : FrameworkElement
     {
         b.Freeze();
         return b;
+    }
+
+    private static Pen DashedPen(Color c, double thickness)
+    {
+        var pen = new Pen(new SolidColorBrush(c), thickness) { DashStyle = new DashStyle([6, 4], 0) };
+        pen.Freeze();
+        return pen;
     }
 
     private static Pen FrozenPen(Color c, double thickness)

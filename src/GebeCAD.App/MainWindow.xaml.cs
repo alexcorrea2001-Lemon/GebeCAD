@@ -41,6 +41,10 @@ public partial class MainWindow : Window
             ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage),
             ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
             ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult),
+            ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage),
+            ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
+            ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
+            ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
         };
 
         Surface.Editor = editor;
@@ -95,7 +99,30 @@ public partial class MainWindow : Window
             LineInfoText.Text = $"{kind}: {names}\nLongitud: {InputParser.FormatCm(editor.Document.LineLength(line))} cm";
         }
 
-        EmptyHint.Visibility = point is null && line is null ? Visibility.Visible : Visibility.Collapsed;
+        var piece = editor.SelectedPiece;
+        PiecePropsBox.Visibility = piece is null ? Visibility.Collapsed : Visibility.Visible;
+        if (piece is not null)
+        {
+            if (!PieceName.IsKeyboardFocused) PieceName.Text = piece.Name;
+            try
+            {
+                var sew = editor.Document.PieceSewLine(piece);
+                var cut = editor.Document.PieceCutLine(piece);
+                var seams = piece.SeamMm.Distinct().Select(InputParser.FormatCm);
+                PieceInfoText.Text =
+                    $"Perímetro de costura: {InputParser.FormatCm(Polygon.Perimeter(sew))} cm\n" +
+                    $"Perímetro de corte: {InputParser.FormatCm(Polygon.Perimeter(cut))} cm\n" +
+                    $"Área (con margen): {Math.Abs(Polygon.SignedArea(cut)) / 100:0.0} cm²\n" +
+                    $"Margen: {string.Join(" / ", seams)} cm\n" +
+                    $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}";
+            }
+            catch (ArgumentException e)
+            {
+                PieceInfoText.Text = e.Message;
+            }
+        }
+
+        EmptyHint.Visibility = point is null && line is null && piece is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateHint() => HintText.Text = tools[currentTool].Hint;
@@ -166,11 +193,11 @@ public partial class MainWindow : Window
             };
             ToolInputsPanel.Children.Add(box);
         }
-        if (inputs.HasPercentOption)
+        if (inputs.OptionText is { } optionText)
         {
-            var check = new CheckBox { Content = "Es un porcentaje (%) de la línea", IsChecked = inputs.Percent, Margin = new Thickness(0, 0, 0, 8) };
-            check.Checked += (_, _) => { inputs.Percent = true; Surface.InvalidateVisual(); };
-            check.Unchecked += (_, _) => { inputs.Percent = false; Surface.InvalidateVisual(); };
+            var check = new CheckBox { Content = optionText, IsChecked = inputs.Option, Margin = new Thickness(0, 0, 0, 8) };
+            check.Checked += (_, _) => { inputs.Option = true; Surface.InvalidateVisual(); };
+            check.Unchecked += (_, _) => { inputs.Option = false; Surface.InvalidateVisual(); };
             ToolInputsPanel.Children.Add(check);
         }
         if (inputs.ButtonText is { } text)
@@ -251,6 +278,20 @@ public partial class MainWindow : Window
         if (!TryRead(PointX, out var x) || !TryRead(PointY, out var y)) return;
         var delta = new Vec2(x, y) - p.Position;
         if (!delta.NearlyEquals(Vec2.Zero)) Run(new MovePointCommand(p.Id, delta));
+    }
+
+    private void PieceName_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        RenamePiece_Click(sender, e);
+    }
+
+    private void RenamePiece_Click(object? sender, RoutedEventArgs e)
+    {
+        if (editor.SelectedPiece is not { } piece || PieceName.Text.Trim() == piece.Name) return;
+        Run(new RenamePieceCommand(piece.Id, PieceName.Text));
+        Surface.Focus();
     }
 
     // ── Archivo ─────────────────────────────────────────────────────────
@@ -356,7 +397,7 @@ public partial class MainWindow : Window
     private void Redo_CanExecute(object? sender, CanExecuteRoutedEventArgs e) => e.CanExecute = editor.Undo.CanRedo;
 
     private void Delete_CanExecute(object? sender, CanExecuteRoutedEventArgs e) =>
-        e.CanExecute = editor.SelectedPointId is not null || editor.SelectedLineId is not null;
+        e.CanExecute = editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
@@ -375,6 +416,7 @@ public partial class MainWindow : Window
         tools[currentTool].Cancel();
         if (editor.SelectedPointId is int p) Run(new DeletePointCommand(p));
         else if (editor.SelectedLineId is int l) Run(new DeleteLineCommand(l));
+        else if (editor.SelectedPieceId is int pc) Run(new DeletePieceCommand(pc));
     }
 
     // ── Ver y Ayuda ─────────────────────────────────────────────────────

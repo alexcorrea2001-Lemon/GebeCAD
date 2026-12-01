@@ -50,6 +50,12 @@
             <MenuItem Header="_Medir">
                 <MenuItem Header="_Distancia" Tag="measure" Click="ToolMenu_Click" />
             </MenuItem>
+            <MenuItem Header="P_ieza">
+                <MenuItem Header="_Crear pieza" Tag="piece" Click="ToolMenu_Click" />
+                <MenuItem Header="_Margen de costura" Tag="seam" Click="ToolMenu_Click" />
+                <MenuItem Header="_Piquete" Tag="notch" Click="ToolMenu_Click" />
+                <MenuItem Header="Línea de _hilo" Tag="grain" Click="ToolMenu_Click" />
+            </MenuItem>
             <MenuItem Header="_Ver">
                 <MenuItem Header="_Ajustar a la vista" Click="Fit_Click" />
             </MenuItem>
@@ -73,6 +79,12 @@
             <RadioButton Content="Rectángulo" GroupName="tools" Tag="rectangle" Checked="Tool_Checked" Padding="8,2" />
             <RadioButton Content="Paralela" GroupName="tools" Tag="parallel" Checked="Tool_Checked" Padding="8,2" />
             <RadioButton Content="Perpendicular" GroupName="tools" Tag="perpendicular" Checked="Tool_Checked" Padding="8,2" />
+            <Separator />
+            <Separator />
+            <RadioButton Content="Crear pieza" GroupName="tools" Tag="piece" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Margen" GroupName="tools" Tag="seam" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Piquete" GroupName="tools" Tag="notch" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Hilo" GroupName="tools" Tag="grain" Checked="Tool_Checked" Padding="8,2" />
             <Separator />
             <RadioButton Content="Medir" GroupName="tools" Tag="measure" Checked="Tool_Checked" Padding="8,2" />
         </ToolBar>
@@ -165,8 +177,17 @@
                         <TextBlock x:Name="LineInfoText" TextWrapping="Wrap" />
                     </GroupBox>
 
+                    <GroupBox x:Name="PiecePropsBox" Header="Pieza seleccionada" Margin="0,0,0,10" Padding="6">
+                        <StackPanel>
+                            <TextBlock Text="Nombre" Margin="0,0,0,2" />
+                            <TextBox x:Name="PieceName" Margin="0,0,0,6" KeyDown="PieceName_KeyDown" />
+                            <Button Content="Cambiar nombre" HorizontalAlignment="Right" Padding="12,2" Margin="0,0,0,8" Click="RenamePiece_Click" />
+                            <TextBlock x:Name="PieceInfoText" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </GroupBox>
+
                     <TextBlock x:Name="EmptyHint" TextWrapping="Wrap" Foreground="#606060"
-                               Text="Selecciona un punto o una línea para ver sus datos." />
+                               Text="Selecciona un punto, una línea o una pieza para ver sus datos." />
                 </StackPanel>
             </ScrollViewer>
         </Border>

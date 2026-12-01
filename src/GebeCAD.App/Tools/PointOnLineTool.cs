@@ -12,7 +12,7 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
     private LineEntity? hover;
     private bool hoverFromStart;
 
-    public ToolInputs Inputs { get; } = new("Punto en línea", ("Distancia (cm o %)", "5")) { HasPercentOption = true };
+    public ToolInputs Inputs { get; } = new("Punto en línea", ("Distancia (cm o %)", "5")) { OptionText = "Es un porcentaje (%) de la línea" };
 
     public string Hint => "Punto en línea: haz clic en la línea, cerca del extremo desde el que quieres medir";
 
@@ -46,7 +46,7 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
     {
         try
         {
-            if (Inputs.Percent)
+            if (Inputs.Option)
                 return Inputs.TryGetNumber(0, onError, out var pct) ? Construct.PointOnLinePercent(editor.Document, line, fromStart, pct) : null;
             return Inputs.TryGetMm(0, onError, out var mm) ? Construct.PointOnLine(editor.Document, line, fromStart, mm) : null;
         }

@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.4.0]
+
+Piezas de patrón, en el nuevo menú **Pieza**.
+
+- **Crear pieza**: clic en las líneas del contorno en cualquier orden y Intro. Se crea con margen de 1 cm y línea de hilo.
+- **Margen de costura** por tramo o para todo el contorno. La línea de corte se calcula sola, con esquinas en punta.
+- **Piquetes** sobre el contorno (con imán a los puntos).
+- **Línea de hilo**: dos clics dentro de la pieza.
+- Selecciona una pieza haciendo clic dentro: nombre editable, perímetros de costura y de corte, área, márgenes y piquetes. Supr borra la pieza (sus líneas se quedan).
+- La pieza sigue a sus líneas: si mueves un punto, la pieza, su margen y sus piquetes se adaptan.
+- Formato de proyecto .gbc versión 3. Los proyectos anteriores se siguen abriendo.
+
 ## [0.3.0]
 
 Herramientas de construcción, organizadas como en AccuMark en los menús Punto, Línea y Medir.

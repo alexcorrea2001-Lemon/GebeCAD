@@ -14,9 +14,11 @@ internal sealed class Editor
     public UndoStack Undo { get; private set; } = null!;
     public int? SelectedPointId { get; private set; }
     public int? SelectedLineId { get; private set; }
+    public int? SelectedPieceId { get; private set; }
 
     public PointEntity? SelectedPoint => SelectedPointId is int id ? Document.FindPoint(id) : null;
     public LineEntity? SelectedLine => SelectedLineId is int id ? Document.FindLine(id) : null;
+    public PieceEntity? SelectedPiece => SelectedPieceId is int id ? Document.FindPiece(id) : null;
 
     /// <summary>Cambió el documento, la selección o el estado de guardado.</summary>
     public event Action? Changed;
@@ -30,6 +32,7 @@ internal sealed class Editor
         doc.Changed += OnDocumentChanged;
         SelectedPointId = null;
         SelectedLineId = null;
+        SelectedPieceId = null;
         Changed?.Invoke();
     }
 
@@ -37,6 +40,7 @@ internal sealed class Editor
     {
         SelectedPointId = id;
         SelectedLineId = null;
+        SelectedPieceId = null;
         Changed?.Invoke();
     }
 
@@ -44,7 +48,30 @@ internal sealed class Editor
     {
         SelectedLineId = id;
         SelectedPointId = null;
+        SelectedPieceId = null;
         Changed?.Invoke();
+    }
+
+    public void SelectPiece(int? id)
+    {
+        SelectedPieceId = id;
+        SelectedPointId = null;
+        SelectedLineId = null;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Tramo de contorno bajo el cursor: la línea y la pieza que la usa (si la línea es de dos piezas,
+    /// la que contiene el clic). Null si no hay contorno de pieza cerca.
+    /// </summary>
+    public (PieceEntity Piece, LineEntity Line)? HitPieceEdge(Vec2 screenPx, Vec2 worldMm, ViewTransform view)
+    {
+        var line = HitLine(screenPx, view, 8);
+        if (line is null) return null;
+        var owners = Document.Pieces.Where(p => p.UsesLine(line.Id)).ToList();
+        if (owners.Count == 0) return null;
+        var inside = owners.FirstOrDefault(p => Polygon.Contains(Document.PieceSewLine(p), worldMm));
+        return (inside ?? owners[^1], line);
     }
 
     public void ClearSelection() => SelectPoint(null);
@@ -100,6 +127,7 @@ internal sealed class Editor
     {
         if (SelectedPointId is int p && Document.FindPoint(p) is null) SelectedPointId = null;
         if (SelectedLineId is int l && Document.FindLine(l) is null) SelectedLineId = null;
+        if (SelectedPieceId is int pc && Document.FindPiece(pc) is null) SelectedPieceId = null;
         Changed?.Invoke();
     }
 }

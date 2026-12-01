@@ -16,9 +16,9 @@ internal sealed class ToolInputs
     public string[] Labels { get; }
     public string[] Values { get; }
 
-    /// <summary>Si hay casilla «%» para leer el primer campo como porcentaje.</summary>
-    public bool HasPercentOption { get; init; }
-    public bool Percent { get; set; }
+    /// <summary>Texto de una casilla opcional (por ejemplo «Es un porcentaje»), o null si no hay casilla.</summary>
+    public string? OptionText { get; init; }
+    public bool Option { get; set; }
 
     /// <summary>Acción del botón del panel (y de Intro en los campos); null si no hay botón.</summary>
     public string? ButtonText { get; init; }
