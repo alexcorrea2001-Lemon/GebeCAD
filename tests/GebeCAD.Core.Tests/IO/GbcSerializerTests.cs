@@ -53,6 +53,7 @@ public sealed class GbcSerializerTests : IDisposable
     [InlineData("[]")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 1, "name": "P1", "x": "NaN", "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 1, "name": "P1", "x": 1e400, "y": 0 } ], "lines": [] }""")]
+    [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 1, "name": "P1", "x": 1e300, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 3, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 1, "name": "P2", "x": 1, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 2 } ] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 1 } ] }""")]

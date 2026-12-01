@@ -6,9 +6,15 @@ public readonly record struct Vec2(double X, double Y)
     /// <summary>Tolerancia geométrica en milímetros.</summary>
     public const double Tolerance = 1e-6;
 
+    /// <summary>Máximo valor absoluto de una coordenada, en mm (1000 km). Lo comparten la entrada, los comandos y el formato .gbc.</summary>
+    public const double MaxAbsCoordinate = 1e9;
+
     public static readonly Vec2 Zero = new(0, 0);
 
     public bool IsFinite => double.IsFinite(X) && double.IsFinite(Y);
+
+    /// <summary>Finito y dentro de ±<see cref="MaxAbsCoordinate"/>.</summary>
+    public bool IsWithinLimits => IsFinite && Math.Abs(X) <= MaxAbsCoordinate && Math.Abs(Y) <= MaxAbsCoordinate;
 
     public double Length => Math.Sqrt(X * X + Y * Y);
 

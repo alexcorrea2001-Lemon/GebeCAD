@@ -121,7 +121,7 @@ public static class GbcSerializer
     private static int Id(JsonElement e) => Int(e, "id") is var id and > 0 ? id : throw Bad("identificador no válido");
 
     private static double Num(JsonElement e, string name) =>
-        Prop(e, name) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) && double.IsFinite(d)
+        Prop(e, name) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) && double.IsFinite(d) && Math.Abs(d) <= Vec2.MaxAbsCoordinate
             ? d : throw Bad($"«{name}» no es un número válido");
 
     private static string Str(JsonElement e, string name) =>

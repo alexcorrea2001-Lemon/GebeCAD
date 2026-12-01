@@ -11,7 +11,7 @@ public sealed class AddPointCommand(Vec2 position, string? name = null) : IComma
 
     public void Do(PatternDocument doc)
     {
-        if (!position.IsFinite) throw new ArgumentException("Las coordenadas del punto no son válidas.");
+        if (!position.IsWithinLimits) throw new ArgumentException("Las coordenadas del punto no son válidas o están demasiado lejos.");
         if (CreatedId == 0) CreatedId = doc.AllocateId();
         doc.InsertPoint(new PointEntity(CreatedId, name ?? $"P{CreatedId}", position));
     }

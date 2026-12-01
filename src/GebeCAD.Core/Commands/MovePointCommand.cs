@@ -13,7 +13,7 @@ public sealed class MovePointCommand(int pointId, Vec2 delta) : ICommand
     {
         var p = doc.PointOf(pointId);
         var target = p.Position + delta;
-        if (!target.IsFinite) throw new ArgumentException("El desplazamiento no es válido.");
+        if (!target.IsWithinLimits) throw new ArgumentException("El desplazamiento no es válido o lleva el punto demasiado lejos.");
         original = p.Position;
         doc.SetPosition(pointId, target);
     }

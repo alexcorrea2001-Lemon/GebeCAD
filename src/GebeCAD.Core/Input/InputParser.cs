@@ -6,7 +6,7 @@ namespace GebeCAD.Core.Input;
 /// <summary>Lectura y escritura de medidas que teclea el usuario, en centímetros.</summary>
 public static partial class InputParser
 {
-    private const double MaxAbsMm = 1e9;
+    private const double MaxAbsMm = GebeCAD.Core.Geometry.Vec2.MaxAbsCoordinate;
 
     [GeneratedRegex(@"^[+-]?(\d+(\.\d*)?|\.\d+)$")]
     private static partial Regex NumberPattern();
