@@ -3,6 +3,7 @@ name: Publicar versión
 on:
   push:
     tags: ['v*']
+  workflow_dispatch: # prueba: compila el paquete sin firmar ni publicar
 
 permissions:
   contents: write
@@ -22,7 +23,7 @@ jobs:
         shell: pwsh
         run: |
           $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no coincide con la versión $v de Directory.Build.props" }
+          if ("${{ github.event_name }}" -eq "push" -and "v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no coincide con la versión $v de Directory.Build.props" }
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Pruebas
@@ -42,7 +43,15 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pkg), "$PWD/out/GebeCAD-$env:VERSION-win-x64.zip")
 
+      - name: Guardar paquete de prueba
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paquete-prueba
+          path: out/*.zip
+
       - name: Firmar paquete
+        if: github.event_name == 'push'
         env:
           GEBECAD_SIGNING_KEY: ${{ secrets.GEBECAD_SIGNING_KEY }}
         shell: pwsh
@@ -52,6 +61,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Crear publicación en GitHub
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           $lines = Get-Content CHANGELOG.md -Encoding utf8
