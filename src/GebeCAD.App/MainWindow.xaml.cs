@@ -45,6 +45,7 @@ public partial class MainWindow : Window
             ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
             ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
+            ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
         };
 
         Surface.Editor = editor;
@@ -92,7 +93,9 @@ public partial class MainWindow : Window
             PointY.Text = InputParser.FormatCm(point.Position.Y);
             ClearError(PointX);
             ClearError(PointY);
+            if (!GradePanel.IsKeyboardFocusWithin) BuildGradePanel(point);
         }
+        SizesButtonText.Text = $"Tallas {editor.Document.Sizes.Names[0]}–{editor.Document.Sizes.Names[^1]} · base {editor.Document.Sizes.BaseName}";
 
         var line = editor.SelectedLine;
         LinePropsBox.Visibility = line is null ? Visibility.Collapsed : Visibility.Visible;
@@ -176,6 +179,7 @@ public partial class MainWindow : Window
         [Key.V] = "select", [Key.M] = "move", [Key.P] = "point", [Key.O] = "pointOnLine", [Key.I] = "intersection",
         [Key.L] = "line", [Key.C] = "curve", [Key.R] = "rectangle", [Key.A] = "parallel", [Key.E] = "perpendicular",
         [Key.K] = "piece", [Key.S] = "seam", [Key.N] = "notch", [Key.H] = "grain", [Key.D] = "measure",
+        [Key.G] = "copyGrade",
     };
 
     private IEnumerable<RadioButton> ToolButtons() =>
@@ -191,6 +195,12 @@ public partial class MainWindow : Window
     private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.None || Keyboard.FocusedElement is TextBox) return;
+        if (e.Key == Key.T)
+        {
+            GradingToggle.IsChecked = GradingToggle.IsChecked != true;
+            e.Handled = true;
+            return;
+        }
         if (!ToolShortcuts.TryGetValue(e.Key, out var key)) return;
         SelectTool(key);
         Surface.Focus();
@@ -204,7 +214,7 @@ public partial class MainWindow : Window
             "  P Punto · O Punto en línea · I Intersección\n" +
             "  L Línea · C Curva · R Rectángulo · A Paralela · E Perpendicular\n" +
             "  K Crear pieza · S Margen · N Piquete · H Hilo\n" +
-            "  D Medir\n\n" +
+            "  D Medir · G Copiar escalado · T Ver todas las tallas\n\n" +
             "Mientras dibujas\n" +
             "  Intro, doble clic o clic derecho: terminar · Esc: cancelar\n" +
             "  Rueda: zoom · Botón central o Espacio + arrastrar: mover la vista\n\n" +
@@ -239,11 +249,12 @@ public partial class MainWindow : Window
             };
             ToolInputsPanel.Children.Add(box);
         }
-        if (inputs.OptionText is { } optionText)
+        for (var i = 0; i < inputs.OptionTexts.Length; i++)
         {
-            var check = new CheckBox { Content = optionText, IsChecked = inputs.Option, Margin = new Thickness(0, 0, 0, 8) };
-            check.Checked += (_, _) => { inputs.Option = true; Surface.InvalidateVisual(); };
-            check.Unchecked += (_, _) => { inputs.Option = false; Surface.InvalidateVisual(); };
+            var index = i;
+            var check = new CheckBox { Content = inputs.OptionTexts[i], IsChecked = inputs.Options[i], Margin = new Thickness(0, 0, 0, 8) };
+            check.Checked += (_, _) => { inputs.Options[index] = true; UpdateHint(); Surface.InvalidateVisual(); };
+            check.Unchecked += (_, _) => { inputs.Options[index] = false; UpdateHint(); Surface.InvalidateVisual(); };
             ToolInputsPanel.Children.Add(check);
         }
         if (inputs.ButtonText is { } text)
@@ -338,6 +349,118 @@ public partial class MainWindow : Window
         if (editor.SelectedPiece is not { } piece || PieceName.Text.Trim() == piece.Name) return;
         Run(new RenamePieceCommand(piece.Id, PieceName.Text));
         Surface.Focus();
+    }
+
+    // ── Escalado ────────────────────────────────────────────────────────
+
+    private readonly List<(TextBox Dx, TextBox Dy)> gradeBoxes = [];
+
+    /// <summary>Editor de la regla de escalado del punto seleccionado: un ΔX y ΔY por salto de talla.</summary>
+    private void BuildGradePanel(PointEntity point)
+    {
+        GradePanel.Children.Clear();
+        gradeBoxes.Clear();
+        var sizes = editor.Document.Sizes;
+        GradePanel.Children.Add(new TextBlock { Text = "Escalado", Style = (Style)FindResource("CardTitle") });
+        if (sizes.StepCount == 0)
+        {
+            GradePanel.Children.Add(new TextBlock { Text = "Solo hay una talla. Añade tallas en «Tallas».", TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        GradePanel.Children.Add(new TextBlock
+        {
+            Text = point.Grade is null ? "Este punto no escala. Escribe los incrementos en cm y pulsa «Aplicar regla»." : $"Incrementos en cm desde la talla base {sizes.BaseName}.",
+            Style = (Style)FindResource("FieldLabel"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+        });
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        void Cell(UIElement e, int row, int col)
+        {
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, col);
+            grid.Children.Add(e);
+        }
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Cell(new TextBlock { Text = "Salto", Style = (Style)FindResource("FieldLabel") }, 0, 0);
+        Cell(new TextBlock { Text = "ΔX", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
+        Cell(new TextBlock { Text = "ΔY", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
+        for (var i = 0; i < sizes.StepCount; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var step = point.Grade?[i] ?? Vec2.Zero;
+            var dx = new TextBox { Text = InputParser.FormatCm(step.X), Margin = new Thickness(6, 0, 0, 4) };
+            var dy = new TextBox { Text = InputParser.FormatCm(step.Y), Margin = new Thickness(6, 0, 0, 4) };
+            dx.KeyDown += GradeBox_KeyDown;
+            dy.KeyDown += GradeBox_KeyDown;
+            Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center }, i + 1, 0);
+            Cell(dx, i + 1, 1);
+            Cell(dy, i + 1, 2);
+            gradeBoxes.Add((dx, dy));
+        }
+        GradePanel.Children.Add(grid);
+
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        var same = new Button { Content = "Igual en todos", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Copia el primer salto a todos los demás" };
+        same.Click += (_, _) =>
+        {
+            foreach (var (dx, dy) in gradeBoxes.Skip(1))
+            {
+                dx.Text = gradeBoxes[0].Dx.Text;
+                dy.Text = gradeBoxes[0].Dy.Text;
+            }
+            ApplyGrade();
+        };
+        var apply = new Button { Content = "Aplicar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 0, 6) };
+        apply.Click += (_, _) => ApplyGrade();
+        buttons.Children.Add(same);
+        buttons.Children.Add(apply);
+        if (point.Grade is not null)
+        {
+            var remove = new Button { Content = "Quitar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 6) };
+            remove.Click += (_, _) => Run(new SetGradeCommand(point.Id, null));
+            buttons.Children.Add(remove);
+        }
+        GradePanel.Children.Add(buttons);
+    }
+
+    private void GradeBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        ApplyGrade();
+    }
+
+    private void ApplyGrade()
+    {
+        if (editor.SelectedPoint is not { } point) return;
+        var steps = new List<Vec2>();
+        foreach (var (dx, dy) in gradeBoxes)
+        {
+            if (!TryRead(dx, out var x) || !TryRead(dy, out var y)) return;
+            steps.Add(new Vec2(x, y));
+        }
+        Run(new SetGradeCommand(point.Id, steps));
+        Surface.Focus();
+        BuildGradePanel(point);
+    }
+
+    private void GradingToggle_Changed(object? sender, RoutedEventArgs e)
+    {
+        Surface.ShowGrading = GradingToggle.IsChecked == true;
+        ShowGradingMenu.IsChecked = Surface.ShowGrading;
+        Surface.InvalidateVisual();
+    }
+
+    private void ShowGradingMenu_Click(object? sender, RoutedEventArgs e) => GradingToggle.IsChecked = ShowGradingMenu.IsChecked;
+
+    private void Sizes_Click(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new SizeTableWindow(editor.Document.Sizes) { Owner = this };
+        if (dialog.ShowDialog() == true) Run(new SetSizeTableCommand(dialog.Names, dialog.BaseIndex));
+        if (editor.SelectedPoint is { } p) BuildGradePanel(p);
     }
 
     // ── Archivo ─────────────────────────────────────────────────────────
@@ -517,8 +640,15 @@ public partial class MainWindow : Window
             Surface.InvalidateVisual();
             Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
         }
+        Must(new SetGradeCommand(rect.CreatedPointIds[2], [new Vec2(10, 10), new Vec2(10, 10), new Vec2(10, 10), new Vec2(10, 10)]));
+        Must(new CopyGradeCommand(rect.CreatedPointIds[2], rect.CreatedPointIds[1], true, false));
+        GradingToggle.IsChecked = true;
         editor.SelectLine(rect.CreatedLineIds[1]);
-        editor.SelectPoint(rect.CreatedPointIds[0]);
+        editor.SelectPoint(rect.CreatedPointIds[2]);
+        if (gradeBoxes.Count != 4) throw new InvalidOperationException("El editor de escalado no muestra los 4 saltos.");
+        Must(new SetSizeTableCommand(["34", "36", "38", "40", "42", "44"], 3));
+        editor.SelectPoint(rect.CreatedPointIds[1]);
+        if (gradeBoxes.Count != 5) throw new InvalidOperationException("El editor de escalado no se adapta a la nueva tabla de tallas.");
         Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
     }
 

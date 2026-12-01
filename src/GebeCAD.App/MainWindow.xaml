@@ -71,6 +71,12 @@
             <MenuItem Header="_Medir">
                 <MenuItem Header="_Distancia" Tag="measure" Click="ToolMenu_Click" InputGestureText="D" />
             </MenuItem>
+            <MenuItem Header="_Escalado">
+                <MenuItem Header="_Tabla de tallas…" Click="Sizes_Click" />
+                <MenuItem x:Name="ShowGradingMenu" Header="_Ver todas las tallas" IsCheckable="True" Click="ShowGradingMenu_Click" InputGestureText="T" />
+                <Separator />
+                <MenuItem Header="_Copiar escalado" Tag="copyGrade" Click="ToolMenu_Click" InputGestureText="G" />
+            </MenuItem>
             <MenuItem Header="_Ver">
                 <MenuItem Header="_Ajustar a la vista" Click="Fit_Click" />
             </MenuItem>
@@ -102,6 +108,13 @@
                 </Button>
                 <Button Click="Fit_Click" ToolTip="Ver todo el patrón" Margin="0,0,4,0" Padding="10,5">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE740;" /><TextBlock Text="Ajustar vista" /></StackPanel>
+                </Button>
+                <ToggleButton x:Name="GradingToggle" ToolTip="Ver todas las tallas superpuestas (T)" Margin="12,0,4,0" Padding="10,5"
+                              Checked="GradingToggle_Changed" Unchecked="GradingToggle_Changed">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE81E;" /><TextBlock Text="Ver tallas" /></StackPanel>
+                </ToggleButton>
+                <Button Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base" Margin="0,0,4,0" Padding="10,5">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" /></StackPanel>
                 </Button>
                 <TextBlock x:Name="FileNameText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{StaticResource MutedTextBrush}" FontSize="12.5" />
@@ -170,6 +183,13 @@
                         </RadioButton>
                     </WrapPanel>
 
+                    <TextBlock Style="{StaticResource RailSection}" Text="ESCALADO" />
+                    <WrapPanel>
+                        <RadioButton Style="{StaticResource ToolButton}" Tag="copyGrade" Checked="Tool_Checked" ToolTip="Copiar la regla de escalado de un punto a otros (G)">
+                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconCopyGrade}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Copiar regla" /></StackPanel>
+                        </RadioButton>
+                    </WrapPanel>
+
                     <TextBlock Style="{StaticResource RailSection}" Text="MEDIR" />
                     <WrapPanel>
                         <RadioButton Style="{StaticResource ToolButton}" Tag="measure" Checked="Tool_Checked" ToolTip="Medir la distancia entre dos puntos (D)">
@@ -235,6 +255,7 @@
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Y (cm)" />
                             <TextBox x:Name="PointY" Margin="0,0,0,10" Tag="props" KeyDown="NumberBox_KeyDown" />
                             <Button Content="Aplicar" HorizontalAlignment="Right" Padding="14,4" Click="ApplyPoint_Click" />
+                            <StackPanel x:Name="GradePanel" Margin="0,14,0,0" />
                         </StackPanel>
                     </Border>
 

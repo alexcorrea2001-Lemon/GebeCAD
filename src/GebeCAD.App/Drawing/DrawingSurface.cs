@@ -53,6 +53,15 @@ internal sealed class DrawingSurface : FrameworkElement
     public Editor? Editor { get; set; }
     public ITool? Tool { get; set; }
 
+    /// <summary>Dibujar todas las tallas superpuestas (nido de escalado).</summary>
+    public bool ShowGrading { get; set; }
+
+    private static readonly Color[] SizeColors =
+    [
+        Color.FromRgb(0xE0, 0x6C, 0x3C), Color.FromRgb(0x3C, 0x8D, 0xD9), Color.FromRgb(0x8E, 0x5C, 0xD6),
+        Color.FromRgb(0xD9, 0xA4, 0x1E), Color.FromRgb(0xC8, 0x3E, 0x8C), Color.FromRgb(0x4B, 0xA8, 0x4F),
+    ];
+
     public event Action<Vec2>? CursorMoved;
     public event Action? ViewChanged;
     public event Action? ToolStateChanged;
@@ -97,6 +106,7 @@ internal sealed class DrawingSurface : FrameworkElement
 
         var doc = Editor.Document;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        if (ShowGrading) DrawGradingNest(dc, doc, dpi);
         foreach (var piece in doc.Pieces) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
 
         foreach (var l in doc.Lines)
@@ -149,6 +159,44 @@ internal sealed class DrawingSurface : FrameworkElement
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
         dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));
+    }
+
+    private void DrawGradingNest(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, double dpi)
+    {
+        var sizes = doc.Sizes;
+        var colorIndex = 0;
+        var legendY = 12.0;
+        for (var k = 0; k < sizes.Count; k++)
+        {
+            var isBase = k == sizes.BaseIndex;
+            var color = isBase ? Color.FromRgb(0x2B, 0x33, 0x3D) : SizeColors[colorIndex++ % SizeColors.Length];
+            if (!isBase)
+            {
+                var pen = new Pen(new SolidColorBrush(color), 1.1);
+                pen.Freeze();
+                var sized = doc.ForSize(k);
+                foreach (var l in sized.Lines) Preview.Polyline(dc, View, sized.LinePolyline(l), pen);
+                foreach (var piece in sized.Pieces)
+                {
+                    try
+                    {
+                        var cut = sized.PieceCutLine(piece);
+                        Preview.Polyline(dc, View, [.. cut, cut[0]], pen);
+                    }
+                    catch (ArgumentException)
+                    {
+                    }
+                }
+            }
+
+            var swatch = new SolidColorBrush(color);
+            swatch.Freeze();
+            dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);
+            var text = new FormattedText(isBase ? $"{sizes.Names[k]} (base)" : sizes.Names[k], CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, LabelFont, 12, swatch, dpi);
+            dc.DrawText(text, new Point(30, legendY));
+            legendY += 20;
+        }
     }
 
     private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)

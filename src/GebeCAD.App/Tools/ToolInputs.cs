@@ -16,9 +16,16 @@ internal sealed class ToolInputs
     public string[] Labels { get; }
     public string[] Values { get; }
 
-    /// <summary>Texto de una casilla opcional (por ejemplo «Es un porcentaje»), o null si no hay casilla.</summary>
-    public string? OptionText { get; init; }
-    public bool Option { get; set; }
+    /// <summary>Textos de las casillas opcionales (por ejemplo «Es un porcentaje»).</summary>
+    public string[] OptionTexts { get; init; } = [];
+
+    private bool[]? options;
+
+    /// <summary>Estado de cada casilla, en el mismo orden que <see cref="OptionTexts"/>.</summary>
+    public bool[] Options => options ??= new bool[OptionTexts.Length];
+
+    /// <summary>Estado de la primera casilla.</summary>
+    public bool Option => Options.Length > 0 && Options[0];
 
     /// <summary>Acción del botón del panel (y de Intro en los campos); null si no hay botón.</summary>
     public string? ButtonText { get; init; }

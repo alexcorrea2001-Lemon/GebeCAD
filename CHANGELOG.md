@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## [0.6.0]
+
+Escalado, como en AccuMark pero más directo.
+
+- **Tabla de tallas** del proyecto (botón «Tallas» o menú Escalado). Por defecto 36–44 con base 40.
+- **Regla de escalado por punto**: selecciona un punto y escribe ΔX y ΔY para cada salto de talla, en su tarjeta. Botón «Igual en todos» para repetir el primer salto.
+- **Ver tallas** (T): todas las tallas superpuestas en colores, con leyenda. Las líneas, curvas y piezas (con su margen) siguen a sus puntos en cada talla.
+- **Copiar escalado** (G) de un punto a otros, con opción de invertir X o Y para piezas simétricas.
+- Si cambias el número de tallas, las reglas se ajustan solas.
+- Formato de proyecto .gbc versión 4. Los proyectos anteriores se siguen abriendo.
+
 ## [0.5.0]
 
 Nuevo diseño, más moderno y fácil, con las mismas funciones.

@@ -10,7 +10,7 @@ internal sealed class SeamTool(Editor editor, Func<ViewTransform> view, Action<s
 {
     private (int PieceId, int LineId)? hover;
 
-    public ToolInputs Inputs { get; } = new("Margen de costura", ("Margen (cm)", "1")) { OptionText = "Aplicar a todo el contorno" };
+    public ToolInputs Inputs { get; } = new("Margen de costura", ("Margen (cm)", "1")) { OptionTexts = ["Aplicar a todo el contorno"] };
 
     public string Hint => Inputs.Option
         ? "Margen: haz clic en el contorno de una pieza para aplicarlo a todos sus tramos"
