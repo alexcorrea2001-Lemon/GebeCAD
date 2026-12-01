@@ -1,4 +1,145 @@
 <Window x:Class="GebeCAD.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="GEBECAD Professional" Width="1200" Height="800" />
+        xmlns:drawing="clr-namespace:GebeCAD.App.Drawing"
+        Title="GEBECAD Professional" Width="1280" Height="800"
+        WindowStartupLocation="CenterScreen">
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.New" Executed="New_Executed" />
+        <CommandBinding Command="ApplicationCommands.Open" Executed="Open_Executed" />
+        <CommandBinding Command="ApplicationCommands.Save" Executed="Save_Executed" />
+        <CommandBinding Command="ApplicationCommands.SaveAs" Executed="SaveAs_Executed" />
+        <CommandBinding Command="ApplicationCommands.Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Delete" Executed="Delete_Executed" CanExecute="Delete_CanExecute" />
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="S" Modifiers="Control+Shift" Command="ApplicationCommands.SaveAs" />
+    </Window.InputBindings>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_Archivo">
+                <MenuItem Header="_Nuevo" Command="ApplicationCommands.New" InputGestureText="Ctrl+N" />
+                <MenuItem Header="_Abrir…" Command="ApplicationCommands.Open" InputGestureText="Ctrl+O" />
+                <MenuItem Header="_Guardar" Command="ApplicationCommands.Save" InputGestureText="Ctrl+S" />
+                <MenuItem Header="Guardar _como…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Mayús+S" />
+                <Separator />
+                <MenuItem Header="_Salir" Click="Exit_Click" />
+            </MenuItem>
+            <MenuItem Header="_Editar">
+                <MenuItem Header="_Deshacer" Command="ApplicationCommands.Undo" InputGestureText="Ctrl+Z" />
+                <MenuItem Header="_Rehacer" Command="ApplicationCommands.Redo" InputGestureText="Ctrl+Y" />
+                <Separator />
+                <MenuItem Header="_Borrar" Command="ApplicationCommands.Delete" InputGestureText="Supr" />
+            </MenuItem>
+            <MenuItem Header="_Ver">
+                <MenuItem Header="_Ajustar a la vista" Click="Fit_Click" />
+            </MenuItem>
+            <MenuItem Header="Ay_uda">
+                <MenuItem x:Name="UpdateMenuItem" Header="Buscar _actualizaciones…" Click="Update_Click" />
+                <Separator />
+                <MenuItem Header="_Acerca de GEBECAD" Click="About_Click" />
+            </MenuItem>
+        </Menu>
+
+        <ToolBar DockPanel.Dock="Top" ToolBarTray.IsLocked="True">
+            <RadioButton x:Name="SelectToolButton" Content="Seleccionar" GroupName="tools" Tag="select" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Punto" GroupName="tools" Tag="point" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Línea" GroupName="tools" Tag="line" Checked="Tool_Checked" Padding="8,2" />
+            <RadioButton Content="Mover" GroupName="tools" Tag="move" Checked="Tool_Checked" Padding="8,2" />
+        </ToolBar>
+
+        <StatusBar DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock x:Name="CursorText" Width="190" Text="X 0,00  Y 0,00 cm" />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock x:Name="ZoomText" Width="90" Text="Zoom 100 %" />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock x:Name="MessageText" Foreground="#B00020" FontWeight="SemiBold" />
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock x:Name="HintText" Foreground="#505050" />
+            </StatusBarItem>
+        </StatusBar>
+
+        <Border DockPanel.Dock="Right" Width="270" Background="#F0F0EE" BorderBrush="#D0D0CC" BorderThickness="1,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="10">
+                    <GroupBox x:Name="NewPointBox" Header="Nuevo punto" Margin="0,0,0,10" Padding="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="X (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="NewPointX" Grid.Column="1" Margin="0,0,0,6" Text="0" Tag="new" KeyDown="NumberBox_KeyDown" />
+                            <TextBlock Grid.Row="1" Text="Y (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="NewPointY" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" Text="0" Tag="new" KeyDown="NumberBox_KeyDown" />
+                            <Button Grid.Row="2" Grid.ColumnSpan="2" Content="Crear punto" HorizontalAlignment="Right" Padding="12,2" Click="CreatePoint_Click" />
+                        </Grid>
+                    </GroupBox>
+
+                    <GroupBox x:Name="MoveBox" Header="Mover punto seleccionado" Margin="0,0,0,10" Padding="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Δx (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="MoveDx" Grid.Column="1" Margin="0,0,0,6" Text="0" Tag="move" KeyDown="NumberBox_KeyDown" />
+                            <TextBlock Grid.Row="1" Text="Δy (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="MoveDy" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" Text="0" Tag="move" KeyDown="NumberBox_KeyDown" />
+                            <Button Grid.Row="2" Grid.ColumnSpan="2" Content="Mover" HorizontalAlignment="Right" Padding="12,2" Click="Move_Click" />
+                        </Grid>
+                    </GroupBox>
+
+                    <GroupBox x:Name="PointPropsBox" Header="Punto seleccionado" Margin="0,0,0,10" Padding="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Nombre" Margin="0,0,8,6" />
+                            <TextBlock x:Name="PointNameText" Grid.Column="1" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBlock Grid.Row="1" Text="X (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="PointX" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" Tag="props" KeyDown="NumberBox_KeyDown" />
+                            <TextBlock Grid.Row="2" Text="Y (cm)" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <TextBox x:Name="PointY" Grid.Row="2" Grid.Column="1" Margin="0,0,0,6" Tag="props" KeyDown="NumberBox_KeyDown" />
+                            <Button Grid.Row="3" Grid.ColumnSpan="2" Content="Aplicar" HorizontalAlignment="Right" Padding="12,2" Click="ApplyPoint_Click" />
+                        </Grid>
+                    </GroupBox>
+
+                    <GroupBox x:Name="LinePropsBox" Header="Línea seleccionada" Margin="0,0,0,10" Padding="6">
+                        <TextBlock x:Name="LineInfoText" TextWrapping="Wrap" />
+                    </GroupBox>
+
+                    <TextBlock x:Name="EmptyHint" TextWrapping="Wrap" Foreground="#606060"
+                               Text="Selecciona un punto o una línea para ver sus datos." />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <drawing:DrawingSurface x:Name="Surface" />
+    </DockPanel>
+</Window>

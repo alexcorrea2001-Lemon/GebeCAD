@@ -1,0 +1,257 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using GebeCAD.App.Tools;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.View;
+
+namespace GebeCAD.App.Drawing;
+
+/// <summary>Área de dibujo: rejilla en cm, puntos y líneas, zoom y desplazamiento.</summary>
+internal sealed class DrawingSurface : FrameworkElement
+{
+    private const double MinGridSpacingPx = 6;
+    private const int MaxGridLines = 1000;
+    private const double ViewMargin = 60;
+
+    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xF8)));
+    private static readonly Pen MinorPen = FrozenPen(Color.FromRgb(0xEC, 0xEC, 0xE8), 1);
+    private static readonly Pen MajorPen = FrozenPen(Color.FromRgb(0xCF, 0xCF, 0xC8), 1);
+    private static readonly Pen MetrePen = FrozenPen(Color.FromRgb(0xA8, 0xA8, 0xA0), 1);
+    private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0x8A, 0x8A, 0x84), 1);
+    private static readonly Pen LinePen = FrozenPen(Color.FromRgb(0x20, 0x20, 0x20), 1.5);
+    private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x20, 0x20, 0x20), 1.5);
+    private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x00, 0x78, 0xD4), 2.5);
+    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)));
+    private static readonly Typeface LabelFont = new("Segoe UI");
+
+    private bool initialized;
+    private bool panning;
+    private bool spaceDown;
+    private Point lastPan;
+
+    public DrawingSurface()
+    {
+        Focusable = true;
+        FocusVisualStyle = null;
+        ClipToBounds = true;
+        Cursor = Cursors.Cross;
+    }
+
+    public ViewTransform View { get; } = new();
+    public Editor? Editor { get; set; }
+    public ITool? Tool { get; set; }
+
+    public event Action<Vec2>? CursorMoved;
+    public event Action? ViewChanged;
+    public event Action? ToolStateChanged;
+
+    public void ResetView()
+    {
+        View.FitTo(Vec2.Zero, new Vec2(1000, 600), Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
+        AfterViewChange();
+    }
+
+    public void FitToDocument()
+    {
+        var points = Editor?.Document.Points;
+        if (points is null || points.Count == 0)
+        {
+            ResetView();
+            return;
+        }
+        var min = new Vec2(points.Min(p => p.Position.X), points.Min(p => p.Position.Y));
+        var max = new Vec2(points.Max(p => p.Position.X), points.Max(p => p.Position.Y));
+        View.FitTo(min, max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
+        AfterViewChange();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        if (!initialized && ActualWidth > 0 && ActualHeight > 0)
+        {
+            initialized = true;
+            ResetView();
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var w = ActualWidth;
+        var h = ActualHeight;
+        dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
+        DrawGrid(dc, w, h);
+        if (Editor is null) return;
+
+        var doc = Editor.Document;
+        foreach (var l in doc.Lines)
+        {
+            var a = View.WorldToScreen(doc.FindPoint(l.StartPointId)!.Position);
+            var b = View.WorldToScreen(doc.FindPoint(l.EndPointId)!.Position);
+            var pen = l.Id == Editor.SelectedLineId ? SelectedPen : LinePen;
+            dc.DrawLine(pen, P(a), P(b));
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        foreach (var p in doc.Points)
+        {
+            var s = View.WorldToScreen(p.Position);
+            var pen = p.Id == Editor.SelectedPointId ? SelectedPen : PointPen;
+            const double r = 4;
+            dc.DrawLine(pen, new Point(s.X - r, s.Y - r), new Point(s.X + r, s.Y + r));
+            dc.DrawLine(pen, new Point(s.X - r, s.Y + r), new Point(s.X + r, s.Y - r));
+            var label = new FormattedText(p.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, LabelBrush, dpi);
+            dc.DrawText(label, new Point(s.X + 6, s.Y - 16));
+        }
+
+        Tool?.Render(dc, View);
+    }
+
+    private void DrawGrid(DrawingContext dc, double w, double h)
+    {
+        var min = View.ScreenToWorld(new Vec2(0, h));
+        var max = View.ScreenToWorld(new Vec2(w, 0));
+        DrawGridLevel(dc, 10, MinorPen, min, max, w, h);
+        DrawGridLevel(dc, 100, MajorPen, min, max, w, h);
+        DrawGridLevel(dc, 1000, MetrePen, min, max, w, h);
+
+        var o = View.WorldToScreen(Vec2.Zero);
+        var ox = Math.Round(o.X) + 0.5;
+        var oy = Math.Round(o.Y) + 0.5;
+        dc.DrawLine(AxisPen, new Point(ox, 0), new Point(ox, h));
+        dc.DrawLine(AxisPen, new Point(0, oy), new Point(w, oy));
+    }
+
+    private void DrawGridLevel(DrawingContext dc, double stepMm, Pen pen, Vec2 min, Vec2 max, double w, double h)
+    {
+        if (stepMm * View.PixelsPerMm < MinGridSpacingPx) return;
+        long x0 = (long)Math.Ceiling(min.X / stepMm), x1 = (long)Math.Floor(max.X / stepMm);
+        long y0 = (long)Math.Ceiling(min.Y / stepMm), y1 = (long)Math.Floor(max.Y / stepMm);
+        if (x1 - x0 > MaxGridLines || y1 - y0 > MaxGridLines) return;
+        for (var i = x0; i <= x1; i++)
+        {
+            var x = Math.Round(View.WorldToScreen(new Vec2(i * stepMm, 0)).X) + 0.5;
+            dc.DrawLine(pen, new Point(x, 0), new Point(x, h));
+        }
+        for (var j = y0; j <= y1; j++)
+        {
+            var y = Math.Round(View.WorldToScreen(new Vec2(0, j * stepMm)).Y) + 0.5;
+            dc.DrawLine(pen, new Point(0, y), new Point(w, y));
+        }
+    }
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        Focus();
+        var pos = e.GetPosition(this);
+        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && spaceDown))
+        {
+            panning = true;
+            lastPan = pos;
+            CaptureMouse();
+            Cursor = Cursors.SizeAll;
+            e.Handled = true;
+            return;
+        }
+        if (e.ChangedButton == MouseButton.Left && Tool is not null)
+        {
+            var s = V(pos);
+            Tool.OnMouseDown(s, View.ScreenToWorld(s));
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var pos = e.GetPosition(this);
+        if (panning)
+        {
+            View.Pan(new Vec2(pos.X - lastPan.X, pos.Y - lastPan.Y));
+            lastPan = pos;
+            AfterViewChange();
+            return;
+        }
+        var s = V(pos);
+        var world = View.ScreenToWorld(s);
+        Tool?.OnMouseMove(s, world);
+        CursorMoved?.Invoke(world);
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (panning && (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left))
+        {
+            panning = false;
+            ReleaseMouseCapture();
+            Cursor = Cursors.Cross;
+        }
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        View.ZoomAt(V(e.GetPosition(this)), e.Delta > 0 ? 1.2 : 1 / 1.2);
+        AfterViewChange();
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Space)
+        {
+            spaceDown = true;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            Tool?.Cancel();
+            Editor?.ClearSelection();
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Key == Key.Space) spaceDown = false;
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+        spaceDown = false;
+    }
+
+    private void AfterViewChange()
+    {
+        InvalidateVisual();
+        ViewChanged?.Invoke();
+    }
+
+    private static Point P(Vec2 v) => new(v.X, v.Y);
+    private static Vec2 V(Point p) => new(p.X, p.Y);
+
+    private static Brush Frozen(Brush b)
+    {
+        b.Freeze();
+        return b;
+    }
+
+    private static Pen FrozenPen(Color c, double thickness)
+    {
+        var pen = new Pen(new SolidColorBrush(c), thickness);
+        pen.Freeze();
+        return pen;
+    }
+}
