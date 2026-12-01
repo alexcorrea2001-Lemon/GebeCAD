@@ -31,6 +31,11 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }
           Get-Content out.txt, err.txt
           if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
+          foreach ($f in Get-ChildItem capturas -Filter *.png -ErrorAction SilentlyContinue) {
+            "CAPTURA-INICIO $($f.Name)"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            "CAPTURA-FIN"
+          }
       - name: Guardar capturas de la ventana
         if: always()
         uses: actions/upload-artifact@v4
