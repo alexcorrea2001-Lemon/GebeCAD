@@ -13,18 +13,31 @@ public static class Construct
 {
     private static (LineKind, IReadOnlyList<VertexRef>) Line(LineKind kind, params VertexRef[] v) => (kind, v);
 
-    public static AddGeometryCommand Rectangle(Vec2 corner, double widthMm, double heightMm)
+    /// <summary>Rectángulo de ancho × alto desde una esquina; si la esquina es un punto existente, se usa ese punto.</summary>
+    public static AddGeometryCommand Rectangle(Vec2 corner, double widthMm, double heightMm, int? cornerPointId = null)
     {
         if (!double.IsFinite(widthMm) || !double.IsFinite(heightMm) || Math.Abs(widthMm) <= Vec2.Tolerance || Math.Abs(heightMm) <= Vec2.Tolerance)
             throw new ArgumentException("El ancho y el alto deben ser distintos de cero.");
-        Vec2[] pts = [corner, corner + new Vec2(widthMm, 0), corner + new Vec2(widthMm, heightMm), corner + new Vec2(0, heightMm)];
+        Vec2[] others = [corner + new Vec2(widthMm, 0), corner + new Vec2(widthMm, heightMm), corner + new Vec2(0, heightMm)];
+        // Sin punto existente, los puntos nuevos son [esquina, +ancho, +ancho+alto, +alto] (en ese orden).
+        var existing = cornerPointId is not null;
+        Vec2[] pts = existing ? others : [corner, .. others];
+        VertexRef V(int k) => existing ? (k == 0 ? VertexRef.Existing(cornerPointId!.Value) : VertexRef.New(k - 1)) : VertexRef.New(k);
         return new AddGeometryCommand(pts,
         [
-            Line(LineKind.Straight, VertexRef.New(0), VertexRef.New(1)),
-            Line(LineKind.Straight, VertexRef.New(1), VertexRef.New(2)),
-            Line(LineKind.Straight, VertexRef.New(2), VertexRef.New(3)),
-            Line(LineKind.Straight, VertexRef.New(3), VertexRef.New(0)),
+            Line(LineKind.Straight, V(0), V(1)),
+            Line(LineKind.Straight, V(1), V(2)),
+            Line(LineKind.Straight, V(2), V(3)),
+            Line(LineKind.Straight, V(3), V(0)),
         ], "Rectángulo");
+    }
+
+    /// <summary>Recta entre dos clics: cada extremo es un punto existente (si se hizo clic sobre él) o uno nuevo.</summary>
+    public static AddGeometryCommand Line((int? ExistingId, Vec2 Position) start, (int? ExistingId, Vec2 Position) end)
+    {
+        if (start.Position.NearlyEquals(end.Position) || (start.ExistingId is not null && start.ExistingId == end.ExistingId))
+            throw new ArgumentException("Los dos extremos de la línea no pueden estar en el mismo sitio.");
+        return Curve([start, end]);
     }
 
     public static AddGeometryCommand PointOnLine(PatternDocument doc, LineEntity line, bool fromStart, double distanceMm)

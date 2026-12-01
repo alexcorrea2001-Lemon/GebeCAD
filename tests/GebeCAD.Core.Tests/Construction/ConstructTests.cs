@@ -204,6 +204,32 @@ public class ConstructTests
     }
 
     [Fact]
+    public void Rectangle_FromExistingCorner_ReusesIt()
+    {
+        var p = new AddPointCommand(new Vec2(10, 10));
+        stack.Execute(p);
+        var c = Construct.Rectangle(new Vec2(10, 10), 50, 60, cornerPointId: p.CreatedId);
+        stack.Execute(c);
+        Assert.Equal(3, c.CreatedPointIds.Count);
+        Assert.Equal(4, doc.Points.Count);
+        Assert.Contains(doc.Lines, l => l.Uses(p.CreatedId));
+    }
+
+    [Fact]
+    public void Line_BetweenExistingPoints_CreatesNoPoints()
+    {
+        var a = Straight(new(0, 0), new(10, 0));
+        var c = Construct.Line((a.StartPointId, Vec2.Zero), (null, new Vec2(0, 50)));
+        stack.Execute(c);
+        Assert.Single(c.CreatedPointIds);
+        Assert.Equal(a.StartPointId, doc.FindLine(c.CreatedLineIds[0])!.StartPointId);
+    }
+
+    [Fact]
+    public void Line_SamePlace_Throws() =>
+        Assert.Throws<ArgumentException>(() => stack.Execute(Construct.Line((null, new Vec2(5, 5)), (null, new Vec2(5, 5)))));
+
+    [Fact]
     public void Measure_3_4_5()
     {
         var m = Construct.Measure(new Vec2(0, 0), new Vec2(30, -40));
