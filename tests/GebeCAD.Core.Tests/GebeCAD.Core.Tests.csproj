@@ -12,5 +12,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\GebeCAD.Core\GebeCAD.Core.csproj" />
+    <ProjectReference Include="..\..\tools\GebeCAD.Sign\GebeCAD.Sign.csproj" />
   </ItemGroup>
 </Project>

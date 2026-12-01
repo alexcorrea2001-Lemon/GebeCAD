@@ -1,0 +1,64 @@
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Comprobar que la etiqueta coincide con la versión
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no coincide con la versión $v de Directory.Build.props" }
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Pruebas
+        run: dotnet test tests/GebeCAD.Core.Tests -c Release
+
+      - name: Compilar paquete
+        shell: pwsh
+        run: |
+          $pkg = "out/pkg"
+          dotnet publish src/GebeCAD.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -o "$pkg/versions/$env:VERSION"
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish src/GebeCAD.Launcher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/launcher
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item out/launcher/GebeCAD.exe "$pkg/GebeCAD.exe"
+          Set-Content -Path "$pkg/current.txt" -Value $env:VERSION -NoNewline
+          Copy-Item docs/INSTALAR.md "$pkg/LEEME.md"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pkg), "$PWD/out/GebeCAD-$env:VERSION-win-x64.zip")
+
+      - name: Firmar paquete
+        env:
+          GEBECAD_SIGNING_KEY: ${{ secrets.GEBECAD_SIGNING_KEY }}
+        shell: pwsh
+        run: |
+          $zip = "out/GebeCAD-$env:VERSION-win-x64.zip"
+          dotnet run --project tools/GebeCAD.Sign -c Release -- $zip "$zip.sig"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Crear publicación en GitHub
+        shell: pwsh
+        run: |
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = [array]::IndexOf($lines, "## [$env:VERSION]")
+          if ($start -lt 0) { throw "CHANGELOG.md no tiene la sección ## [$env:VERSION]" }
+          $notes = @()
+          for ($i = $start + 1; $i -lt $lines.Count -and -not $lines[$i].StartsWith("## "); $i++) { $notes += $lines[$i] }
+          ($notes -join "`n").Trim() | Out-File -FilePath out/notas.md -Encoding utf8
+          $zip = "out/GebeCAD-$env:VERSION-win-x64.zip"
+          gh release create "v$env:VERSION" $zip "$zip.sig" --title "GEBECAD Professional $env:VERSION" --notes-file out/notas.md

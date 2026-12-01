@@ -2,7 +2,8 @@
 
 CAD de patronaje textil para Windows, gratuito y sin conexión.
 
-> **Estado:** en fase de diseño. Todavía no hay una versión utilizable.
+> **Estado:** primera versión de prueba (0.1.0): puntos, líneas, medidas exactas,
+> guardar/abrir y actualización desde el programa.
 
 ## Objetivo
 
@@ -13,10 +14,17 @@ pensada para patronistas, talleres y empresas textiles:
 - No recopila datos ni hace conexiones ocultas.
 - Guarda los proyectos de forma segura frente a cierres inesperados.
 
+## Instalación
+
+Descarga el `.zip` de [Releases](https://github.com/alexcorrea2001-Lemon/GebeCAD/releases) y sigue
+[estas instrucciones](docs/INSTALAR.md).
+
 ## Documentación
 
 - [Documento maestro de especificaciones](docs/GEBECAD_Professional_Documento_Maestro.md)
 - [Diseño de la entrega 1](docs/superpowers/specs/2026-12-01-entrega-1-design.md)
+- [Lista de comprobación de la entrega 1](docs/pruebas/entrega-1.md)
+- [Seguridad](SECURITY.md) · [Historial de versiones](CHANGELOG.md)
 
 ## Licencia
 
