@@ -490,6 +490,38 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Prueba de humo: dibuja un patrón con todo tipo de elementos y activa cada herramienta.</summary>
+    internal void RunSmokeTest()
+    {
+        void Must(GebeCAD.Core.Commands.ICommand c)
+        {
+            if (editor.TryExecute(c) is { } error) throw new InvalidOperationException(error);
+        }
+
+        var rect = GebeCAD.Core.Construction.Construct.Rectangle(Vec2.Zero, 200, 300);
+        Must(rect);
+        Must(GebeCAD.Core.Construction.Construct.Curve([(null, new Vec2(300, 0)), (null, new Vec2(350, 80)), (null, new Vec2(420, 20))]));
+        var piece = new CreatePieceCommand(rect.CreatedLineIds);
+        Must(piece);
+        Must(new SetSeamCommand(piece.CreatedId, 0, 20));
+        Must(new AddNotchCommand(piece.CreatedId, rect.CreatedLineIds[0], 50));
+        editor.SelectPiece(piece.CreatedId);
+        Surface.FitToDocument();
+
+        foreach (var key in tools.Keys)
+        {
+            SelectTool(key);
+            if (currentTool != key) throw new InvalidOperationException($"No se pudo activar la herramienta «{key}».");
+            Surface.Tool!.OnMouseMove(new Vec2(100, 100), Surface.View.ScreenToWorld(new Vec2(100, 100)));
+            UpdateLayout();
+            Surface.InvalidateVisual();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        }
+        editor.SelectLine(rect.CreatedLineIds[1]);
+        editor.SelectPoint(rect.CreatedPointIds[0]);
+        Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+    }
+
     /// <summary>Cierra sin volver a preguntar por cambios (el usuario ya respondió antes de actualizar).</summary>
     internal void CloseWithoutPrompt()
     {

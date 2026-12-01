@@ -22,3 +22,11 @@ jobs:
         run: dotnet build src/GebeCAD.App -c Release
       - name: Compilar lanzador
         run: dotnet build src/GebeCAD.Launcher -c Release
+      - name: Prueba de humo (abre la ventana real y usa todas las herramientas)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "src/GebeCAD.App/bin/Release/net10.0-windows/GebeCAD.App.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }
+          Get-Content out.txt, err.txt
+          if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
