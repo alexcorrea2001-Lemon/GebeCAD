@@ -3,6 +3,8 @@ name: Publicar versión
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['installer/**', '.github/workflows/release.yml', 'src/GebeCAD.App/Assets/**']
   workflow_dispatch:
     inputs:
       publicar:
@@ -16,9 +18,10 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
     env:
       GH_TOKEN: ${{ github.token }}
+      PUBLICAR: ${{ startsWith(github.ref, 'refs/tags/') || inputs.publicar == true }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -29,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          if ("${{ github.event_name }}" -eq "push" -and "v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no coincide con la versión $v de Directory.Build.props" }
+          if ("${{ startsWith(github.ref, 'refs/tags/') }}" -eq "true" -and "v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no coincide con la versión $v de Directory.Build.props" }
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Pruebas
@@ -49,15 +52,28 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pkg), "$PWD/out/GebeCAD-$env:VERSION-win-x64.zip")
 
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          & $iscc "/DMyVersion=$env:VERSION" "/DPkgDir=$PWD\out\pkg" "/DOutDir=$PWD\out" installer\GebeCAD.iss
+          if ($LASTEXITCODE) { exit 1 }
+
       - name: Guardar paquete de prueba
-        if: github.event_name == 'workflow_dispatch' && !inputs.publicar
+        if: env.PUBLICAR != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: paquete-prueba
-          path: out/*.zip
+          path: |
+            out/*.zip
+            out/GebeCAD-Setup-*.exe
 
       - name: Firmar paquete
-        if: github.event_name == 'push' || inputs.publicar
+        if: env.PUBLICAR == 'true'
         env:
           GEBECAD_SIGNING_KEY: ${{ secrets.GEBECAD_SIGNING_KEY }}
         shell: pwsh
@@ -67,7 +83,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Crear publicación en GitHub
-        if: github.event_name == 'push' || inputs.publicar
+        if: env.PUBLICAR == 'true'
         shell: pwsh
         run: |
           $lines = Get-Content CHANGELOG.md -Encoding utf8
@@ -77,4 +93,4 @@ jobs:
           for ($i = $start + 1; $i -lt $lines.Count -and -not $lines[$i].StartsWith("## "); $i++) { $notes += $lines[$i] }
           ($notes -join "`n").Trim() | Out-File -FilePath out/notas.md -Encoding utf8
           $zip = "out/GebeCAD-$env:VERSION-win-x64.zip"
-          gh release create "v$env:VERSION" $zip "$zip.sig" --target "${{ github.sha }}" --title "GEBECAD Professional $env:VERSION" --notes-file out/notas.md
+          gh release create "v$env:VERSION" "out/GebeCAD-Setup-$env:VERSION.exe" $zip "$zip.sig" --target "${{ github.sha }}" --title "GEBECAD Professional $env:VERSION" --notes-file out/notas.md

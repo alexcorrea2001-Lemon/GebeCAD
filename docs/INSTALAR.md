@@ -1,14 +1,16 @@
 # Instalar GEBECAD Professional
 
-1. Descarga `GebeCAD-x.y.z-win-x64.zip` de la página de versiones (Releases) de GitHub.
-2. Haz clic derecho en el .zip → **Extraer todo…** y elige una carpeta tuya, por ejemplo
-   `C:\Users\<tu usuario>\AppData\Local\GebeCAD` o `Documentos\GebeCAD`.
-   No lo extraigas en `Archivos de programa`: ahí no se podría actualizar sin permisos de administrador.
-3. Abre **GebeCAD.exe**.
-4. La primera vez Windows puede mostrar «Windows protegió su PC», porque el programa no tiene
-   un certificado de pago. Pulsa **Más información → Ejecutar de todas formas**.
+1. En la página de versiones (Releases) de GitHub, descarga **GebeCAD-Setup-x.y.z.exe**.
+2. Ábrelo. Windows puede mostrar «Windows protegió su PC» porque el programa no tiene un
+   certificado de pago: pulsa **Más información → Ejecutar de todas formas**.
+3. Deja marcada la casilla **Crear un icono en el escritorio** y pulsa **Instalar**.
 
-Consejo: haz clic derecho en GebeCAD.exe → **Mostrar más opciones → Enviar a → Escritorio (crear acceso directo)**.
+Se instala solo para tu usuario, en `%LocalAppData%\GebeCAD`, sin permisos de administrador.
+Si ya tenías una versión anterior descomprimida en esa carpeta, la sustituye.
+Para desinstalarlo: **Configuración → Aplicaciones → Aplicaciones instaladas → GEBECAD Professional**.
+
+También existe el `.zip` (GebeCAD-x.y.z-win-x64.zip): es el paquete que usa el botón de actualizar
+y sirve para usarlo sin instalar (descomprimir y abrir GebeCAD.exe).
 
 ## Actualizar
 

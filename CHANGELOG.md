@@ -1,5 +1,11 @@
 # Historial de versiones
 
+## [0.2.0]
+
+- Instalador `GebeCAD-Setup-0.2.0.exe`: crea el icono en el escritorio y en el menú Inicio, y se puede desinstalar desde «Aplicaciones instaladas» de Windows. No pide permisos de administrador.
+- Logo de GEBECAD en la ventana, la barra de tareas y el escritorio.
+- Si escribes una medida absurdamente grande, se rechaza en lugar de crear un punto que luego no se podría guardar.
+
 ## [0.1.0]
 
 Primera versión de prueba.

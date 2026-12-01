@@ -5,6 +5,7 @@
     <AssemblyName>GebeCAD</AssemblyName>
     <RootNamespace>GebeCAD.Launcher</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>..\GebeCAD.App\Assets\gebecad.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GebeCAD.Core\GebeCAD.Core.csproj" />

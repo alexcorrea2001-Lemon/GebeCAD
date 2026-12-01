@@ -6,7 +6,12 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>GebeCAD.App</RootNamespace>
     <AssemblyName>GebeCAD.App</AssemblyName>
+    <ApplicationIcon>Assets\gebecad.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\gebecad.ico" />
+    <None Remove="Assets\gebecad-1024.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GebeCAD.Core\GebeCAD.Core.csproj" />
   </ItemGroup>
