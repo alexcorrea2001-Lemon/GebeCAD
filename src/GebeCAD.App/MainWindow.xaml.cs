@@ -124,7 +124,7 @@ public partial class MainWindow : Window
                 PieceInfoText.Text =
                     $"Perímetro de costura: {InputParser.FormatCm(Polygon.Perimeter(sew))} cm\n" +
                     $"Perímetro de corte: {InputParser.FormatCm(Polygon.Perimeter(cut))} cm\n" +
-                    $"Área (con margen): {Math.Abs(Polygon.SignedArea(cut)) / 100:0.0} cm²\n" +
+                    $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
                     $"Margen: {string.Join(" / ", seams)} cm\n" +
                     $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}";
             }
