@@ -129,9 +129,6 @@
                         <RadioButton x:Name="SelectToolButton" Style="{StaticResource ToolButton}" Tag="select" Checked="Tool_Checked" ToolTip="Seleccionar (V)">
                             <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconSelect}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Seleccionar" /></StackPanel>
                         </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="measure" Checked="Tool_Checked" ToolTip="Medir la distancia entre dos puntos (D)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconMeasure}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Medir" /></StackPanel>
-                        </RadioButton>
                         <RadioButton Style="{StaticResource ToolButton}" Tag="move" Checked="Tool_Checked" ToolTip="Mover un punto una distancia exacta (M)">
                             <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconMove}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Mover" /></StackPanel>
                         </RadioButton>
@@ -189,6 +186,9 @@
                     <WrapPanel>
                         <RadioButton Style="{StaticResource ToolButton}" Tag="copyGrade" Checked="Tool_Checked" ToolTip="Copiar la regla de escalado de un punto a otros (G)">
                             <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconCopyGrade}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Copiar regla" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource ToolButton}" Tag="measure" Checked="Tool_Checked" ToolTip="Medir la distancia entre dos puntos (D)">
+                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconMeasure}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Medir" /></StackPanel>
                         </RadioButton>
                     </WrapPanel>
 
