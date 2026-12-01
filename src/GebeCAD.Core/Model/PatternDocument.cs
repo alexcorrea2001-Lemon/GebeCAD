@@ -33,6 +33,14 @@ public sealed class PatternDocument
         return point.Position + delta;
     }
 
+    /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
+    public PatternDocument WithPointAt(int pointId, Vec2 position)
+    {
+        var copy = ForSize(Sizes.BaseIndex);
+        copy.PointOf(pointId).Position = position;
+        return copy;
+    }
+
     /// <summary>Copia del documento con los puntos en la talla indicada (para dibujar y medir esa talla).</summary>
     public PatternDocument ForSize(int sizeIndex)
     {
