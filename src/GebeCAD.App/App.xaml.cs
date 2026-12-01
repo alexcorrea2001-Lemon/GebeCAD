@@ -69,6 +69,12 @@ public partial class App : Application
             try
             {
                 window.RunSmokeTest();
+                var shots = Environment.GetEnvironmentVariable("GEBECAD_SCREENSHOTS");
+                if (!string.IsNullOrEmpty(shots))
+                {
+                    System.IO.Directory.CreateDirectory(shots);
+                    window.SaveScreenshot(System.IO.Path.Combine(shots, "ventana.png"));
+                }
                 Console.WriteLine("Prueba de humo correcta.");
                 window.CloseWithoutPrompt();
                 Shutdown(0);

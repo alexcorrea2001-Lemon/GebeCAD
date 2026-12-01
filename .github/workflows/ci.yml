@@ -26,7 +26,15 @@ jobs:
         shell: pwsh
         run: |
           $exe = Resolve-Path "src/GebeCAD.App/bin/Release/net10.0-windows/GebeCAD.App.exe"
+          $env:GEBECAD_SCREENSHOTS = "$PWD\capturas"
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }
           Get-Content out.txt, err.txt
           if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
+      - name: Guardar capturas de la ventana
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas/
+          if-no-files-found: ignore

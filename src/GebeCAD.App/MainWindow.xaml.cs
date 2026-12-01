@@ -726,6 +726,28 @@ public partial class MainWindow : Window
         Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
     }
 
+    /// <summary>Guarda una imagen PNG de la ventana (para revisar el diseño en la integración continua).</summary>
+    internal void SaveScreenshot(string path)
+    {
+        UpdateLayout();
+        Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        var content = (FrameworkElement)Content;
+        var width = (int)Math.Ceiling(content.ActualWidth);
+        var height = (int)Math.Ceiling(content.ActualHeight);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, width, height));
+        }
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var file = File.Create(path);
+        encoder.Save(file);
+    }
+
     /// <summary>Cierra sin volver a preguntar por cambios (el usuario ya respondió antes de actualizar).</summary>
     internal void CloseWithoutPrompt()
     {
