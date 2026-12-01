@@ -8,7 +8,8 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
+    private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
     private const int MaxNameLength = 200;
@@ -42,6 +43,42 @@ public static class GbcSerializer
                 w.WriteStartArray("points");
                 foreach (var id in l.PointIds) w.WriteNumberValue(id);
                 w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("pieces");
+            foreach (var pc in doc.Pieces)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("id", pc.Id);
+                w.WriteString("name", pc.Name);
+                w.WriteStartArray("edges");
+                foreach (var e in pc.Edges)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("line", e.LineId);
+                    w.WriteBoolean("reversed", e.Reversed);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteStartArray("seams");
+                foreach (var sm in pc.SeamMm) w.WriteNumberValue(sm);
+                w.WriteEndArray();
+                w.WriteStartArray("notches");
+                foreach (var n in pc.Notches)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("line", n.LineId);
+                    w.WriteNumber("along", n.AlongMm);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteStartObject("grain");
+                w.WriteNumber("x1", pc.GrainStart.X);
+                w.WriteNumber("y1", pc.GrainStart.Y);
+                w.WriteNumber("x2", pc.GrainEnd.X);
+                w.WriteNumber("y2", pc.GrainEnd.Y);
+                w.WriteEndObject();
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -109,12 +146,55 @@ public static class GbcSerializer
             doc.InsertLine(line);
         }
 
-        var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).DefaultIfEmpty(0).Max();
+        if (version >= 3)
+            foreach (var e in Arr(root, "pieces")) doc.InsertPiece(ReadPiece(doc, e));
+
+        var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");
         if (nextId <= maxId) throw Bad("contador de identificadores incoherente");
         doc.NextId = nextId;
         return doc;
     }
+
+    private static PieceEntity ReadPiece(PatternDocument doc, JsonElement e)
+    {
+        var name = Str(e, "name");
+        if (PieceEntity.ValidateName(name) is not null) throw Bad("nombre de pieza no válido");
+        var edges = Items(e, "edges").Select(x => new PieceEdge(Int(x, "line"), Bool(x, "reversed"))).ToArray();
+        var seams = Items(e, "seams").Select(x => x.ValueKind == JsonValueKind.Number && x.TryGetDouble(out var d) && PieceEntity.ValidateSeam(d) is null
+            ? d : throw Bad("margen de costura no válido")).ToArray();
+        if (edges.Length == 0 || seams.Length != edges.Length) throw Bad("la pieza no tiene un margen por tramo");
+        if (edges.Select(x => x.LineId).Distinct().Count() != edges.Length) throw Bad("una pieza repite una línea");
+        if (edges.Any(x => doc.FindLine(x.LineId) is null)) throw Bad("una pieza usa una línea que no existe");
+        for (var i = 0; i < edges.Length; i++)
+        {
+            var a = doc.FindLine(edges[i].LineId)!;
+            var b = doc.FindLine(edges[(i + 1) % edges.Length].LineId)!;
+            var aEnd = edges[i].Reversed ? a.StartPointId : a.EndPointId;
+            var bStart = edges[(i + 1) % edges.Length].Reversed ? b.EndPointId : b.StartPointId;
+            if (aEnd != bStart) throw Bad("el contorno de una pieza no está cerrado");
+        }
+        var notches = Items(e, "notches").Select(x => new Notch(Int(x, "line"), Num(x, "along"))).ToArray();
+        if (notches.Any(n => !edges.Any(x => x.LineId == n.LineId) || n.AlongMm < 0)) throw Bad("piquete fuera del contorno");
+        var g = Prop(e, "grain");
+        var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")));
+        return piece;
+    }
+
+    private static JsonElement.ArrayEnumerator Items(JsonElement e, string name)
+    {
+        var arr = Prop(e, name);
+        if (arr.ValueKind != JsonValueKind.Array) throw Bad($"«{name}» no es una lista");
+        if (arr.GetArrayLength() > MaxPieceItems) throw Bad($"«{name}» tiene demasiados elementos");
+        return arr.EnumerateArray();
+    }
+
+    private static bool Bool(JsonElement e, string name) => Prop(e, name).ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => throw Bad($"«{name}» no es verdadero/falso"),
+    };
 
     private static LineKind Kind(JsonElement e) => Str(e, "kind") switch
     {

@@ -57,7 +57,7 @@ public sealed class GbcSerializerTests : IDisposable
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 3, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 1, "name": "P2", "x": 1, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 2 } ] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 4, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [ { "id": 3, "start": 1, "end": 1 } ] }""")]
-    [InlineData("""{ "formatVersion": 3, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
+    [InlineData("""{ "formatVersion": 4, "units": "mm", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "in", "nextId": 1, "points": [], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 1, "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
     [InlineData("""{ "formatVersion": 1, "units": "mm", "nextId": 2, "points": [ { "id": 0, "name": "P1", "x": 0, "y": 0 } ], "lines": [] }""")]
@@ -78,7 +78,7 @@ public sealed class GbcSerializerTests : IDisposable
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(doc.Lines, back.Lines);
         Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
-        Assert.Contains("\"formatVersion\": 2", GbcSerializer.Serialize(doc));
+        Assert.Contains("\"formatVersion\": 3", GbcSerializer.Serialize(doc));
     }
 
     [Fact]
@@ -108,10 +108,46 @@ public sealed class GbcSerializerTests : IDisposable
         Assert.Equal(LineKind.Curve, Assert.Single(doc.Lines).Kind);
     }
 
+    private const string Rect = """ "points": [ { "id": 1, "name": "P1", "x": 0, "y": 0 }, { "id": 2, "name": "P2", "x": 100, "y": 0 }, { "id": 3, "name": "P3", "x": 100, "y": 100 } ], "lines": [ { "id": 4, "kind": "straight", "points": [1, 2] }, { "id": 5, "kind": "straight", "points": [2, 3] }, { "id": 6, "kind": "straight", "points": [3, 1] } ], """;
+
+    private static string V3(string pieces) => """{ "formatVersion": 3, "units": "mm", "nextId": 8,""" + Rect + pieces + " }";
+
+    private const string GoodPiece = """ "pieces": [ { "id": 7, "name": "Delantero", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10, 15], "notches": [ { "line": 4, "along": 30 } ], "grain": { "x1": 50, "y1": 10, "x2": 50, "y2": 60 } } ] """;
+
+    [Fact]
+    public void RoundTrip_WithPiece()
+    {
+        var doc = GbcSerializer.Deserialize(V3(GoodPiece));
+        var piece = Assert.Single(doc.Pieces);
+        Assert.Equal("Delantero", piece.Name);
+        Assert.Equal(15, piece.SeamMm[2], 9);
+        var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
+        Assert.Equal(piece, Assert.Single(back.Pieces));
+    }
+
+    [Fact]
+    public void V2_StillOpens_WithoutPieces()
+    {
+        var doc = GbcSerializer.Deserialize("""{ "formatVersion": 2, "units": "mm", "nextId": 7,""" + Rect.TrimEnd().TrimEnd(',') + " }");
+        Assert.Empty(doc.Pieces);
+        Assert.Equal(3, doc.Lines.Count);
+    }
+
+    [Theory]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false } ], "seams": [10, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, -1, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10, 10], "notches": [ { "line": 99, "along": 3 } ], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": true }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": 0, "y2": 10 } } ] """)]
+    [InlineData(""" "pieces": [ { "id": 7, "name": "A", "edges": [ { "line": 4, "reversed": false }, { "line": 5, "reversed": false }, { "line": 6, "reversed": false } ], "seams": [10, 10, 10], "notches": [], "grain": { "x1": 0, "y1": 0, "x2": "x", "y2": 10 } } ] """)]
+    public void Piece_Invalid_Throws(string pieces) =>
+        Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(V3(pieces)));
+
     [Fact]
     public void FutureVersion_MessageMentionsNewerVersion()
     {
-        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 3, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
+        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 4, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
         Assert.Contains("más reciente", ex.Message);
     }
 
