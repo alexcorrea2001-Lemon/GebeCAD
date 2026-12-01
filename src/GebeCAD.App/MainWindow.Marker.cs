@@ -53,7 +53,7 @@ public partial class MainWindow
 
         // Orden de marcada
         var order = new StackPanel();
-        order.Children.Add(Title("Orden de marcada"));
+        order.Children.Add(CardHeading("Orden de marcada"));
         order.Children.Add(Field($"Ancho de la tela ({Units.Symbol})"));
         var widthBox = new TextBox { Text = Units.Format(marker.FabricWidthMm), Margin = new Thickness(0, 0, 0, 10) };
         order.Children.Add(widthBox);
@@ -90,7 +90,7 @@ public partial class MainWindow
         // Bandeja
         var pending = MarkerGeometry.Unplaced(doc, marker);
         var tray = new StackPanel();
-        tray.Children.Add(Title(pending.Count == 0 ? "Bandeja" : $"Bandeja · {pending.Count} pendiente{(pending.Count == 1 ? "" : "s")}"));
+        tray.Children.Add(CardHeading(pending.Count == 0 ? "Bandeja" : $"Bandeja · {pending.Count} pendiente{(pending.Count == 1 ? "" : "s")}"));
         if (pending.Count == 0)
         {
             tray.Children.Add(new TextBlock
@@ -126,7 +126,7 @@ public partial class MainWindow
         {
             var p = marker.Placements[sel];
             var selected = new StackPanel();
-            selected.Children.Add(Title("Pieza seleccionada"));
+            selected.Children.Add(CardHeading("Pieza seleccionada"));
             selected.Children.Add(new TextBlock
             {
                 Text = $"{selPiece.Name} · talla {doc.Sizes.Names[p.Instance.SizeIndex]}" + (p.Rotated180 ? " · girada 180°" : "") + (p.Flipped ? " · volteada" : ""),
@@ -148,7 +148,7 @@ public partial class MainWindow
         var required = MarkerGeometry.RequiredInstances(doc, marker).Count;
         var problems = MarkerGeometry.Problems(doc, marker).Count;
         var result = new StackPanel();
-        result.Children.Add(Title("Resultado"));
+        result.Children.Add(CardHeading("Resultado"));
         result.Children.Add(new TextBlock
         {
             Text = $"Largo: {Units.Format(length)} {Units.Symbol}\n" +
@@ -210,7 +210,7 @@ public partial class MainWindow
 
     private Border Card(UIElement content) => new() { Style = (Style)FindResource("Card"), Child = content };
 
-    private TextBlock Title(string text) => new() { Text = text, Style = (Style)FindResource("CardTitle") };
+    private TextBlock CardHeading(string text) => new() { Text = text, Style = (Style)FindResource("CardTitle") };
 
     private TextBlock Field(string text, double top = 0) =>
         new() { Text = text, Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(0, top, 0, 3) };

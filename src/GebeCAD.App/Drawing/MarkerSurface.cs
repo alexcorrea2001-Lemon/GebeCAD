@@ -154,7 +154,7 @@ internal sealed class MarkerSurface : FrameworkElement
         Changed();
     }
 
-    private bool Run(ICommand command)
+    private bool Run(GebeCAD.Core.Commands.ICommand command)
     {
         if (Editor!.TryExecute(command) is { } error)
         {
