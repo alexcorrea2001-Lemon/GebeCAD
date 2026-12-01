@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.10.0]
+
+**Marcada manual** (selector «Patrón | Marcada» arriba, o Ctrl+1 / Ctrl+2).
+
+- **Orden de marcada**: ancho de la tela, cantidad por talla y piezas por prenda (por ejemplo, manga × 2).
+- **Bandeja** con las piezas pendientes: clic en una y clic en la tela para dejarla.
+- **Se arrima sola** a la izquierda hasta tocar otra pieza o el inicio de la tela (se puede desactivar).
+- Clic en una pieza colocada para moverla; **R** gira 180°, **F** voltea, **B** arrima, **Supr** la devuelve a la bandeja.
+- **Solapes y piezas fuera de la tela en rojo**.
+- **Largo** de la marcada y **aprovechamiento** en vivo.
+- Todo se deshace con Ctrl+Z y se guarda en el proyecto (.gbc versión 5).
+
 ## [0.9.0]
 
 **Ajustes** (botón ⚙ arriba a la derecha, Archivo → Ajustes o Ctrl+,).

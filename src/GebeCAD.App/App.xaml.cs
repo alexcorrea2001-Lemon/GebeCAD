@@ -78,6 +78,9 @@ public partial class App : Application
                     window.SaveScreenshot(System.IO.Path.Combine(shots, "limpia.png"));
                     window.SaveSettingsScreenshot(System.IO.Path.Combine(shots, "ajustes.png"));
                 }
+                window.RunMarkerSmokeTest();
+                if (!string.IsNullOrEmpty(shots)) window.SaveScreenshot(System.IO.Path.Combine(shots, "marcada.png"));
+                window.LeaveMarkerMode();
                 Console.WriteLine("Prueba de humo correcta.");
                 window.CloseWithoutPrompt();
                 Shutdown(0);

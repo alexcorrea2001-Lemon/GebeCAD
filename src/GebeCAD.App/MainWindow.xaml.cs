@@ -61,6 +61,14 @@ public partial class MainWindow : Window
         };
 
         Surface.Editor = editor;
+        MarkerArea.Editor = editor;
+        MarkerArea.Report += ShowMessage;
+        MarkerArea.StateChanged += () =>
+        {
+            BuildMarkerPanel();
+            UpdateHint();
+        };
+        MarkerArea.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
@@ -201,8 +209,13 @@ public partial class MainWindow : Window
         Title = $"GEBECAD Professional — {DocumentName}{(editor.Undo.IsDirty ? " *" : "")}";
         FileNameText.Text = $"{DocumentName}{(editor.Undo.IsDirty ? " · sin guardar" : " · guardado")}";
         var doc = editor.Document;
-        EmptyCanvasHint.Visibility = doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
+        EmptyCanvasHint.Visibility = !markerMode && doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
+        if (markerMode)
+        {
+            BuildMarkerPanel();
+            MarkerArea.InvalidateVisual();
+        }
         UpdatePanels();
         UpdateHint();
         Surface.InvalidateVisual();
@@ -211,6 +224,14 @@ public partial class MainWindow : Window
 
     private void UpdatePanels()
     {
+        if (markerMode)
+        {
+            foreach (var child in ((Panel)MarkerPanel.Parent).Children.OfType<FrameworkElement>())
+                child.Visibility = child == MarkerPanel ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+        MarkerPanel.Visibility = Visibility.Collapsed;
+        EmptyHint.Visibility = Visibility.Visible;
         NewPointBox.Visibility = currentTool == "point" ? Visibility.Visible : Visibility.Collapsed;
         MoveBox.Visibility = currentTool == "move" ? Visibility.Visible : Visibility.Collapsed;
         MoveBox.IsEnabled = editor.SelectedPointId is not null;
@@ -265,7 +286,7 @@ public partial class MainWindow : Window
         EmptyHint.Visibility = point is null && line is null && piece is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateHint() => HintText.Text = Units.Text(tools[currentTool].Hint);
+    private void UpdateHint() => HintText.Text = Units.Text(markerMode ? MarkerArea.Hint : tools[currentTool].Hint);
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
 
@@ -327,7 +348,32 @@ public partial class MainWindow : Window
     /// <summary>Atajos de una tecla para las herramientas (no actúan mientras se escribe en un campo).</summary>
     private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2)
+        {
+            (e.Key == Key.D1 ? PatternModeButton : MarkerModeButton).IsChecked = true;
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || Keyboard.FocusedElement is TextBox) return;
+        if (markerMode)
+        {
+            // En la marcada, las letras son de la marcada (R girar, F voltear, B arrimar) y las gestiona su área.
+            if (e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or Key.D0 or Key.NumPad0)
+            {
+                if (e.Key is Key.D0 or Key.NumPad0) MarkerArea.FitToFabric();
+                else
+                {
+                    MarkerArea.View.ZoomAt(new Vec2(MarkerArea.ActualWidth / 2, MarkerArea.ActualHeight / 2), e.Key is Key.Add or Key.OemPlus ? 1.25 : 0.8);
+                    MarkerArea.InvalidateVisual();
+                }
+                e.Handled = true;
+            }
+            else if (!MarkerArea.IsKeyboardFocused && e.Key is Key.R or Key.F or Key.B or Key.Escape)
+            {
+                MarkerArea.Focus();
+            }
+            return;
+        }
         switch (e.Key)
         {
             case Key.Add or Key.OemPlus:
@@ -530,9 +576,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ZoomIn_Click(object? sender, RoutedEventArgs e) => Surface.ZoomCentered(1.25);
+    private void ZoomIn_Click(object? sender, RoutedEventArgs e) => ZoomActive(1.25);
 
-    private void ZoomOut_Click(object? sender, RoutedEventArgs e) => Surface.ZoomCentered(1 / 1.25);
+    private void ZoomOut_Click(object? sender, RoutedEventArgs e) => ZoomActive(1 / 1.25);
+
+    private void ZoomActive(double factor)
+    {
+        if (!markerMode)
+        {
+            Surface.ZoomCentered(factor);
+            return;
+        }
+        MarkerArea.View.ZoomAt(new Vec2(MarkerArea.ActualWidth / 2, MarkerArea.ActualHeight / 2), factor);
+        MarkerArea.InvalidateVisual();
+    }
 
     private void PointName_KeyDown(object? sender, KeyEventArgs e)
     {
@@ -773,22 +830,31 @@ public partial class MainWindow : Window
     private void Redo_CanExecute(object? sender, CanExecuteRoutedEventArgs e) => e.CanExecute = editor.Undo.CanRedo;
 
     private void Delete_CanExecute(object? sender, CanExecuteRoutedEventArgs e) =>
-        e.CanExecute = editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
+        e.CanExecute = markerMode
+            ? MarkerArea.SelectedIndex is not null
+            : editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
         tools[currentTool].Cancel();
+        MarkerArea.CancelHold();
         editor.Undo.Undo();
     }
 
     private void Redo_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
         tools[currentTool].Cancel();
+        MarkerArea.CancelHold();
         editor.Undo.Redo();
     }
 
     private void Delete_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
+        if (markerMode)
+        {
+            MarkerArea.ReturnSelectedToTray();
+            return;
+        }
         tools[currentTool].Cancel();
         if (editor.SelectedPointId is int p) Run(new DeletePointCommand(p));
         else if (editor.SelectedLineId is int l) Run(new DeleteLineCommand(l));
@@ -797,7 +863,11 @@ public partial class MainWindow : Window
 
     // ── Ver y Ayuda ─────────────────────────────────────────────────────
 
-    private void Fit_Click(object? sender, RoutedEventArgs e) => Surface.FitToDocument();
+    private void Fit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (markerMode) MarkerArea.FitToFabric();
+        else Surface.FitToDocument();
+    }
 
     private void About_Click(object? sender, RoutedEventArgs e) =>
         MessageBox.Show(this,
