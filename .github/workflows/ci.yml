@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pruebas
+        run: dotnet test tests/GebeCAD.Core.Tests -c Release
+      - name: Compilar aplicación
+        run: dotnet build src/GebeCAD.App -c Release
+      - name: Compilar lanzador
+        run: dotnet build src/GebeCAD.Launcher -c Release
