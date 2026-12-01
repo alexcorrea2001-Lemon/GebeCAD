@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.IO;
@@ -10,9 +11,15 @@ public sealed record RecoveryEntry(string SessionId, string? OriginalPath, DateT
 /// Guardado automático de recuperación: cada sesión escribe su copia en una carpeta propia del
 /// usuario y la borra al cerrar bien. Las copias que quedan son de sesiones que se cerraron mal.
 /// </summary>
+/// <summary>Datos de una copia de recuperación (archivo .json junto a la copia .gbc).</summary>
+internal sealed record RecoveryMeta(string? OriginalPath, DateTime SavedAtUtc);
+
+/// <summary>JSON generado al compilar: funciona aunque el programa se publique recortado.</summary>
+[JsonSerializable(typeof(RecoveryMeta))]
+internal sealed partial class RecoveryJsonContext : JsonSerializerContext;
+
 public sealed class RecoveryStore(string directory, string sessionId)
 {
-    private sealed record Meta(string? OriginalPath, DateTime SavedAtUtc);
 
     private string OwnGbc => Path.Combine(directory, sessionId + ".gbc");
     private string OwnMeta => Path.Combine(directory, sessionId + ".json");
@@ -21,7 +28,7 @@ public sealed class RecoveryStore(string directory, string sessionId)
     {
         Directory.CreateDirectory(directory);
         GbcSerializer.Save(doc, OwnGbc);
-        AtomicFileWriter.WriteAllText(OwnMeta, JsonSerializer.Serialize(new Meta(originalPath, DateTime.UtcNow)));
+        AtomicFileWriter.WriteAllText(OwnMeta, JsonSerializer.Serialize(new RecoveryMeta(originalPath, DateTime.UtcNow), RecoveryJsonContext.Default.RecoveryMeta));
         DeleteQuietly(OwnGbc + ".bak");
         DeleteQuietly(OwnMeta + ".bak");
     }
@@ -45,7 +52,7 @@ public sealed class RecoveryStore(string directory, string sessionId)
             try
             {
                 if (new FileInfo(metaPath).Length > 64 * 1024) continue;
-                var meta = JsonSerializer.Deserialize<Meta>(File.ReadAllText(metaPath));
+                var meta = JsonSerializer.Deserialize(File.ReadAllText(metaPath), RecoveryJsonContext.Default.RecoveryMeta);
                 if (meta is not null) found.Add(new RecoveryEntry(id, meta.OriginalPath, meta.SavedAtUtc, gbc, metaPath));
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)

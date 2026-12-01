@@ -22,6 +22,8 @@ jobs:
         run: dotnet build src/GebeCAD.App -c Release
       - name: Compilar lanzador
         run: dotnet build src/GebeCAD.Launcher -c Release
+      - name: Empaquetar el lanzador como en la publicación (recortado)
+        run: dotnet publish src/GebeCAD.Launcher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/launcher-check
       - name: Prueba de humo (abre la ventana real y usa todas las herramientas)
         shell: pwsh
         run: |
