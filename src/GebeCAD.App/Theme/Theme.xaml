@@ -56,7 +56,7 @@
     <Style x:Key="ToolButton" TargetType="RadioButton">
         <Setter Property="GroupName" Value="tools" />
         <Setter Property="Foreground" Value="{StaticResource RailTextBrush}" />
-        <Setter Property="Width" Value="60" />
+        <Setter Property="Width" Value="66" />
         <Setter Property="Height" Value="54" />
         <Setter Property="Margin" Value="2" />
         <Setter Property="Cursor" Value="Hand" />
@@ -87,7 +87,7 @@
         <Setter Property="Margin" Value="0,3,0,0" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        <Setter Property="MaxWidth" Value="58" />
+        <Setter Property="MaxWidth" Value="64" />
     </Style>
 
     <Style x:Key="RailSection" TargetType="TextBlock">
@@ -117,6 +117,41 @@
         <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+
+    <!-- Menú superior compacto (plantilla propia: el tema de Windows 11 impone una altura grande) -->
+    <Style x:Key="TopMenuHeader" TargetType="MenuItem">
+        <Setter Property="Padding" Value="9,4" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="#1F2933" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="Bd" CornerRadius="5" Background="Transparent" Padding="{TemplateBinding Padding}" Margin="1,3">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </Border>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
+                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Border Background="White" BorderBrush="#D5DBE1" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,2,10,10" MinWidth="200">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.16" />
+                                </Border.Effect>
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle" />
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#EDF1F4" />
+                        </Trigger>
+                        <Trigger Property="IsSubmenuOpen" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#E2E8ED" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="GlyphOnly" TargetType="TextBlock">

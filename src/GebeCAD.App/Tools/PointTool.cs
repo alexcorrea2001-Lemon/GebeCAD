@@ -1,16 +1,41 @@
+using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
 
-internal sealed class PointTool(Editor editor, Action<string> report) : ITool
+/// <summary>
+/// Punto: clic donde quieras. Si haces clic sobre una línea, el punto se pone exactamente en ella;
+/// si haces clic sobre un punto que ya existe, se selecciona (no se duplica).
+/// </summary>
+internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
-    public string Hint => "Punto: haz clic donde quieras el punto, o escribe X e Y a la derecha y pulsa Intro";
+    private Vec2? preview;
+
+    public string Hint => "Punto: clic donde quieras (sobre una línea queda en ella), o escribe X e Y a la derecha y pulsa Intro";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        var command = new AddPointCommand(worldMm);
+        if (editor.HitPoint(screenPx, view()) is { } existing)
+        {
+            editor.SelectPoint(existing.Id);
+            report($"Ya hay un punto aquí ({existing.Name}); lo he seleccionado.");
+            return;
+        }
+        var command = new AddPointCommand(Place(screenPx, worldMm));
         if (editor.TryExecute(command) is { } error) report(error);
         else editor.SelectPoint(command.CreatedId);
     }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) =>
+        preview = editor.HitPoint(screenPx, view()) is null ? Place(screenPx, worldMm) : null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (preview is { } p) Preview.Marker(dc, v, p);
+    }
+
+    private Vec2 Place(Vec2 screenPx, Vec2 worldMm) =>
+        editor.HitLine(screenPx, view()) is { } line ? Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point : worldMm;
 }

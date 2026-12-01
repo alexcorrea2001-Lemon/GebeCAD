@@ -38,6 +38,16 @@ internal sealed class ToolInputs
         return false;
     }
 
+    /// <summary>Campo opcional en cm: vacío = null (sin valor). Si tiene texto no válido, informa y devuelve false.</summary>
+    public bool TryGetOptionalMm(int index, Action<string> report, out double? mm)
+    {
+        mm = null;
+        if (string.IsNullOrWhiteSpace(Values[index])) return true;
+        if (!TryGetMm(index, report, out var value)) return false;
+        mm = value;
+        return true;
+    }
+
     /// <summary>Lee el campo como número sin unidades (por ejemplo un porcentaje).</summary>
     public bool TryGetNumber(int index, Action<string> report, out double value)
     {

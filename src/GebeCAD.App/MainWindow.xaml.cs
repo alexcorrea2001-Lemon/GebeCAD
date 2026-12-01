@@ -29,13 +29,12 @@ public partial class MainWindow : Window
     public MainWindow(string? fileToOpen = null)
     {
         InitializeComponent();
-        if (TryFindResource("TopMenuItem") is Style menuStyle) TopMenu.ItemContainerStyle = menuStyle;
         SetRailCollapsed(settings.RailCollapsed);
 
         tools = new()
         {
             ["select"] = new SelectTool(editor, () => Surface.View),
-            ["point"] = new PointTool(editor, ShowMessage),
+            ["point"] = new PointTool(editor, () => Surface.View, ShowMessage),
             ["line"] = new LineTool(editor, () => Surface.View, ShowMessage),
             ["move"] = new MoveTool(editor, () => Surface.View),
             ["pointOnLine"] = new PointOnLineTool(editor, () => Surface.View, ShowMessage),
@@ -383,14 +382,14 @@ public partial class MainWindow : Window
     private void SetRailCollapsed(bool collapsed)
     {
         settings.RailCollapsed = collapsed;
-        RailBorder.Width = collapsed ? 60 : 140;
+        RailBorder.Width = collapsed ? 60 : 152;
         foreach (var section in ToolPalette.Children.OfType<TextBlock>())
             section.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         foreach (var panel in ToolPalette.Children.OfType<WrapPanel>())
             panel.Margin = collapsed ? new Thickness(0, 6, 0, 0) : new Thickness(0);
         foreach (var button in ToolButtons())
         {
-            button.Width = collapsed ? 48 : 60;
+            button.Width = collapsed ? 48 : 66;
             button.Height = collapsed ? 42 : 54;
             if (button.Content is StackPanel { Children.Count: > 1 } content && content.Children[1] is TextBlock label)
                 label.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -691,7 +690,9 @@ public partial class MainWindow : Window
         var rect = GebeCAD.Core.Construction.Construct.Rectangle(Vec2.Zero, 200, 300);
         Must(rect);
         Must(GebeCAD.Core.Construction.Construct.Curve([(null, new Vec2(300, 0)), (null, new Vec2(350, 80)), (null, new Vec2(420, 20))]));
-        var piece = new CreatePieceCommand(rect.CreatedLineIds);
+        var contour = GebeCAD.Core.Construction.Contours.FindAt(editor.Document, new Vec2(100, 150))
+            ?? throw new InvalidOperationException("No se encontró el contorno del rectángulo.");
+        var piece = new CreatePieceCommand(contour);
         Must(piece);
         Must(new SetSeamCommand(piece.CreatedId, 0, 20));
         Must(new AddNotchCommand(piece.CreatedId, rect.CreatedLineIds[0], 50));

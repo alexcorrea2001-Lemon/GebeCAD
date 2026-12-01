@@ -28,7 +28,9 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen HoverPen = FrozenPen(Color.FromArgb(0x90, 0x1F, 0xA3, 0x9A), 5);
     private static readonly Pen HoverRingPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.6);
     private static readonly Brush SelectedPointFill = Frozen(new SolidColorBrush(Color.FromRgb(0x1F, 0xA3, 0x9A)));
-    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x7A, 0x84, 0x8F)));
+    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x5F, 0x6B, 0x78)));
+    private static readonly Brush LabelStrongBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)));
+    private static readonly Brush LabelBackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD8, 0xFC, 0xFC, 0xFB)));
     private static readonly Typeface LabelFont = new("Segoe UI");
     private static readonly Brush PieceFill = Frozen(new SolidColorBrush(Color.FromArgb(0x22, 0x2A, 0x9D, 0x8F)));
     private static readonly Brush PieceFillSelected = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0x1F, 0xA3, 0x9A)));
@@ -127,15 +129,29 @@ internal sealed class DrawingSurface : FrameworkElement
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
         var showLabels = View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
+        // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
+        // puntos en el mismo lugar (así los nombres no se pisan).
+        var groups = new List<(Vec2 Screen, List<GebeCAD.Core.Model.PointEntity> Points)>();
         foreach (var p in doc.Points)
         {
             var s = View.WorldToScreen(p.Position);
             var selected = p.Id == Editor.SelectedPointId;
             dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
             if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
-            if (!showLabels && !selected && p.Id != hoverPointId) continue;
-            var label = new FormattedText(p.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 10.5, LabelBrush, dpi);
-            dc.DrawText(label, new Point(s.X + 7, s.Y - 17));
+            var group = groups.FindIndex(g => g.Screen.DistanceTo(s) < 2);
+            if (group < 0) groups.Add((s, [p]));
+            else groups[group].Points.Add(p);
+        }
+        foreach (var (s, pts) in groups)
+        {
+            var important = pts.Any(p => p.Id == Editor.SelectedPointId || p.Id == hoverPointId);
+            if (!showLabels && !important) continue;
+            var text = pts.Count <= 3 ? string.Join(" · ", pts.Select(p => p.Name)) : $"{pts[0].Name} · {pts[1].Name} +{pts.Count - 2}";
+            var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11,
+                important ? LabelStrongBrush : LabelBrush, dpi);
+            var origin = new Point(s.X + 8, s.Y - label.Height - 5);
+            dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(origin.X - 3, origin.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
+            dc.DrawText(label, origin);
         }
 
         Tool?.Render(dc, View);

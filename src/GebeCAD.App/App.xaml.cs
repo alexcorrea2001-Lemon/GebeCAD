@@ -50,10 +50,6 @@ public partial class App : Application
         Resources["IconCommand"] = Compact(typeof(System.Windows.Controls.Button), new Thickness(8, 4, 8, 4));
         Resources["CompactToggle"] = Compact(typeof(System.Windows.Controls.Primitives.ToggleButton), new Thickness(8, 4, 8, 4));
 
-        var menuItem = new Style(typeof(System.Windows.Controls.MenuItem), TryFindResource(typeof(System.Windows.Controls.MenuItem)) as Style);
-        menuItem.Setters.Add(new Setter(System.Windows.Controls.Control.PaddingProperty, new Thickness(9, 4, 9, 4)));
-        menuItem.Setters.Add(new Setter(System.Windows.Controls.Control.MinHeightProperty, 0.0));
-        Resources["TopMenuItem"] = menuItem;
     }
 
     private const string SmokeTestArg = "--smoke-test";

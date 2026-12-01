@@ -90,6 +90,22 @@ internal sealed class Editor
         }
     }
 
+    /// <summary>Imán: el punto existente bajo el cursor (su id y posición) o la posición libre.</summary>
+    public (int? ExistingId, Vec2 Position) Snap(Vec2 screenPx, Vec2 worldMm, ViewTransform view) =>
+        HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, worldMm);
+
+    /// <summary>Restringe la dirección desde <paramref name="from"/> a múltiplos de 45° (con Mayús).</summary>
+    public static Vec2 ConstrainAngle(Vec2 from, Vec2 to)
+    {
+        var d = to - from;
+        if (d.Length < 1e-9) return to;
+        var step = Math.PI / 4;
+        var angle = Math.Round(Math.Atan2(d.Y, d.X) / step) * step;
+        var dir = new Vec2(Math.Cos(angle), Math.Sin(angle));
+        var length = d.X * dir.X + d.Y * dir.Y;
+        return from + dir * length;
+    }
+
     public PointEntity? HitPoint(Vec2 screenPx, ViewTransform view, double radiusPx = 8)
     {
         PointEntity? best = null;

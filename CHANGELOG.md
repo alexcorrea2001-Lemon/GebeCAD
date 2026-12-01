@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.8.0]
+
+Pulido de la interfaz y de las herramientas.
+
+- **Menú superior compacto** de verdad (el de Windows 11 era demasiado alto), con desplegables limpios.
+- **Nombres de los puntos legibles**: con fondo suave, y si hay varios puntos en el mismo sitio se muestran juntos («P2 · P3») en vez de pisarse.
+- **Barra lateral** más ordenada: nombres completos («Perpendicular»).
+- **Línea**: ahora empieza y termina en cualquier sitio (con imán a los puntos) y sigue encadenando hasta Esc. Muestra longitud y ángulo; Mayús fija ángulos de 45°; campo opcional de longitud fija.
+- **Punto**: si haces clic sobre una línea, el punto queda exactamente en ella; sobre un punto existente, lo selecciona en vez de duplicarlo.
+- **Rectángulo**: si pones la esquina sobre un punto, usa ese punto (sin duplicados).
+- **Crear pieza con un clic** dentro de un contorno cerrado (se ilumina al pasar el ratón). Sigue funcionando elegir las líneas una a una.
+
 ## [0.7.0]
 
 Más fácil y mejor acabado.

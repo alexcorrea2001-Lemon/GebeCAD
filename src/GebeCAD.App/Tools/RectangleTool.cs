@@ -17,13 +17,17 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     public string Hint => "Rectángulo: haz clic en la esquina inferior izquierda, o escribe X e Y y pulsa «Crear»";
 
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm) => Create(Snap(screenPx, worldMm));
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        var (id, corner) = editor.Snap(screenPx, worldMm, view());
+        Create(corner, id);
+    }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = Snap(screenPx, worldMm);
 
     public void Submit()
     {
-        if (Inputs.TryGetMm(2, report, out var x) && Inputs.TryGetMm(3, report, out var y)) Create(new Vec2(x, y));
+        if (Inputs.TryGetMm(2, report, out var x) && Inputs.TryGetMm(3, report, out var y)) Create(new Vec2(x, y), null);
     }
 
     public void Render(DrawingContext dc, ViewTransform v)
@@ -33,12 +37,12 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
         Preview.LabelAt(dc, v, cursor + new Vec2(w, 0), $"{GebeCAD.Core.Input.InputParser.FormatCm(Math.Abs(w))} × {GebeCAD.Core.Input.InputParser.FormatCm(Math.Abs(h))} cm");
     }
 
-    private void Create(Vec2 corner)
+    private void Create(Vec2 corner, int? cornerPointId)
     {
         if (!Size(report, out var w, out var h)) return;
         try
         {
-            var command = Construct.Rectangle(corner, w, h);
+            var command = Construct.Rectangle(corner, w, h, cornerPointId);
             if (editor.TryExecute(command) is { } error) report(error);
             else editor.ClearSelection();
         }

@@ -56,8 +56,8 @@
                     </Button>
                     <TextBlock x:Name="FileNameText" VerticalAlignment="Center" Margin="10,0,6,0" Foreground="{StaticResource MutedTextBrush}" FontSize="12" />
                 </StackPanel>
-        <Menu x:Name="TopMenu" Background="Transparent" VerticalAlignment="Center" FontSize="12.5">
-            <MenuItem Header="_Archivo">
+        <Menu x:Name="TopMenu" Background="Transparent" VerticalAlignment="Center" Padding="0">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Archivo">
                 <MenuItem Header="_Nuevo" Command="ApplicationCommands.New" InputGestureText="Ctrl+N" />
                 <MenuItem Header="_Abrir…" Command="ApplicationCommands.Open" InputGestureText="Ctrl+O" />
                 <MenuItem Header="_Guardar" Command="ApplicationCommands.Save" InputGestureText="Ctrl+S" />
@@ -65,18 +65,18 @@
                 <Separator />
                 <MenuItem Header="_Salir" Click="Exit_Click" />
             </MenuItem>
-            <MenuItem Header="_Editar">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Editar">
                 <MenuItem Header="_Deshacer" Command="ApplicationCommands.Undo" InputGestureText="Ctrl+Z" />
                 <MenuItem Header="_Rehacer" Command="ApplicationCommands.Redo" InputGestureText="Ctrl+Y" />
                 <Separator />
                 <MenuItem Header="_Borrar" Command="ApplicationCommands.Delete" InputGestureText="Supr" />
             </MenuItem>
-            <MenuItem Header="_Punto">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Punto">
                 <MenuItem Header="_Punto" Tag="point" Click="ToolMenu_Click" InputGestureText="P" />
                 <MenuItem Header="Punto en _línea" Tag="pointOnLine" Click="ToolMenu_Click" InputGestureText="O" />
                 <MenuItem Header="_Intersección" Tag="intersection" Click="ToolMenu_Click" InputGestureText="I" />
             </MenuItem>
-            <MenuItem Header="_Línea">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Línea">
                 <MenuItem Header="_Línea entre dos puntos" Tag="line" Click="ToolMenu_Click" InputGestureText="L" />
                 <MenuItem Header="_Curva" Tag="curve" Click="ToolMenu_Click" InputGestureText="C" />
                 <MenuItem Header="_Rectángulo" Tag="rectangle" Click="ToolMenu_Click" InputGestureText="R" />
@@ -84,25 +84,25 @@
                 <MenuItem Header="P_aralela" Tag="parallel" Click="ToolMenu_Click" InputGestureText="A" />
                 <MenuItem Header="P_erpendicular" Tag="perpendicular" Click="ToolMenu_Click" InputGestureText="E" />
             </MenuItem>
-            <MenuItem Header="P_ieza">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="P_ieza">
                 <MenuItem Header="_Crear pieza" Tag="piece" Click="ToolMenu_Click" InputGestureText="K" />
                 <MenuItem Header="_Margen de costura" Tag="seam" Click="ToolMenu_Click" InputGestureText="S" />
                 <MenuItem Header="_Piquete" Tag="notch" Click="ToolMenu_Click" InputGestureText="N" />
                 <MenuItem Header="Línea de _hilo" Tag="grain" Click="ToolMenu_Click" InputGestureText="H" />
             </MenuItem>
-            <MenuItem Header="_Medir">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Medir">
                 <MenuItem Header="_Distancia" Tag="measure" Click="ToolMenu_Click" InputGestureText="D" />
             </MenuItem>
-            <MenuItem Header="_Escalado">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Escalado">
                 <MenuItem Header="_Tabla de tallas…" Click="Sizes_Click" />
                 <MenuItem x:Name="ShowGradingMenu" Header="_Ver todas las tallas" IsCheckable="True" Click="ShowGradingMenu_Click" InputGestureText="T" />
                 <Separator />
                 <MenuItem Header="_Copiar escalado" Tag="copyGrade" Click="ToolMenu_Click" InputGestureText="G" />
             </MenuItem>
-            <MenuItem Header="_Ver">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="_Ver">
                 <MenuItem Header="_Ajustar a la vista" Click="Fit_Click" />
             </MenuItem>
-            <MenuItem Header="Ay_uda">
+            <MenuItem Style="{StaticResource TopMenuHeader}" Header="Ay_uda">
                 <MenuItem x:Name="UpdateMenuItem" Header="Buscar _actualizaciones…" Click="Update_Click" />
                 <MenuItem Header="_Atajos de teclado" Click="Shortcuts_Click" />
                 <Separator />
@@ -113,7 +113,7 @@
         </Border>
 
         <!-- Barra lateral de herramientas -->
-        <Border x:Name="RailBorder" Grid.Row="1" Background="{StaticResource NavyBrush}" Width="140">
+        <Border x:Name="RailBorder" Grid.Row="1" Background="{StaticResource NavyBrush}" Width="152">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="ToolPalette" Margin="4,0,4,12">
                     <Button x:Name="RailToggle" Click="RailToggle_Click" ToolTip="Encoger o ampliar la barra de herramientas" HorizontalAlignment="Left"
@@ -158,7 +158,7 @@
                             <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconParallel}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Paralela" /></StackPanel>
                         </RadioButton>
                         <RadioButton Style="{StaticResource ToolButton}" Tag="perpendicular" Checked="Tool_Checked" ToolTip="Perpendicular (E)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPerpendicular}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Perpend." /></StackPanel>
+                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPerpendicular}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Perpendicular" /></StackPanel>
                         </RadioButton>
                     </WrapPanel>
 

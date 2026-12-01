@@ -1,65 +1,82 @@
-using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
-using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
 
+/// <summary>
+/// Línea: clic en el inicio y clic en el final, en cualquier sitio (con imán a los puntos). Sigue
+/// encadenando desde el último punto hasta pulsar Esc, Intro o clic derecho. Mayús: ángulos de 45°.
+/// Con «Longitud», el segundo clic solo da la dirección.
+/// </summary>
 internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
-    private static readonly Pen PreviewPen = CreatePreviewPen();
-    private int? startId;
-    private Vec2 cursorPx;
+    private (int? ExistingId, Vec2 Position)? start;
+    private Vec2 cursor;
 
-    public string Hint => startId is null
-        ? "Línea: haz clic en el primer punto"
-        : "Línea: haz clic en el segundo punto (Esc para cancelar)";
+    public ToolInputs Inputs { get; } = new("Línea", ("Longitud fija (cm, opcional)", ""));
+
+    public string Hint => start is null
+        ? "Línea: haz clic en el inicio (sobre un punto o en cualquier sitio)"
+        : "Línea: haz clic en el final. Sigue encadenando; Esc, Intro o clic derecho para terminar. Mayús: ángulos de 45°";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        var hit = editor.HitPoint(screenPx, view());
-        if (hit is null)
+        var snapped = editor.Snap(screenPx, worldMm, view());
+        if (start is not { } a || (a.ExistingId is int id && editor.Document.FindPoint(id) is null))
         {
-            report("Haz clic sobre un punto existente.");
+            start = snapped;
             return;
         }
-
-        if (startId is not int start || editor.Document.FindPoint(start) is null)
+        if (!Inputs.TryGetOptionalMm(0, report, out var fixedLength)) return;
+        var end = Target(a, snapped, fixedLength);
+        try
         {
-            startId = hit.Id;
-            editor.SelectPoint(hit.Id);
-            return;
+            var command = Construct.Line(a, end);
+            if (editor.TryExecute(command) is { } error)
+            {
+                report(error);
+                return;
+            }
+            var line = editor.Document.FindLine(command.CreatedLineIds[0])!;
+            editor.SelectLine(line.Id);
+            start = (line.EndPointId, editor.Document.FindPoint(line.EndPointId)!.Position);
         }
-
-        var command = new AddLineCommand(start, hit.Id);
-        if (editor.TryExecute(command) is { } error)
+        catch (ArgumentException e)
         {
-            report(error);
-            return;
+            report(e.Message);
         }
-        startId = null;
-        editor.SelectLine(command.CreatedId);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) =>
-        cursorPx = editor.HitPoint(screenPx, view()) is { } p ? view().WorldToScreen(p.Position) : screenPx;
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = editor.Snap(screenPx, worldMm, view()).Position;
 
-    public void Cancel() => startId = null;
+    public void Finish() => start = null;
+
+    public void Cancel() => start = null;
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (startId is not int id || editor.Document.FindPoint(id) is not { } start) return;
-        var a = v.WorldToScreen(start.Position);
-        dc.DrawLine(PreviewPen, new Point(a.X, a.Y), new Point(cursorPx.X, cursorPx.Y));
-        var end = v.ScreenToWorld(cursorPx);
-        Preview.LabelAt(dc, v, end, $"{GebeCAD.Core.Input.InputParser.FormatCm(start.Position.DistanceTo(end))} cm");
+        if (start is not { } a) return;
+        Inputs.TryGetOptionalMm(0, _ => { }, out var fixedLength);
+        var end = Target(a, (null, cursor), fixedLength).Position;
+        Preview.Polyline(dc, v, [a.Position, end], Preview.Pen);
+        Preview.Marker(dc, v, a.Position);
+        var d = end - a.Position;
+        var angle = Math.Atan2(d.Y, d.X) * 180 / Math.PI;
+        Preview.LabelAt(dc, v, end, $"{InputParser.FormatCm(d.Length)} cm · {angle:0.#}°");
     }
 
-    private static Pen CreatePreviewPen()
+    /// <summary>Final de la línea: con Mayús a 45°, y con longitud fija si se ha escrito.</summary>
+    private static (int? ExistingId, Vec2 Position) Target((int? ExistingId, Vec2 Position) a, (int? ExistingId, Vec2 Position) b, double? fixedLength)
     {
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4)), 1) { DashStyle = DashStyles.Dash };
-        pen.Freeze();
-        return pen;
+        var constrained = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (!constrained && fixedLength is null) return b;
+        var to = constrained ? Editor.ConstrainAngle(a.Position, b.Position) : b.Position;
+        if (fixedLength is double len && (to - a.Position).Length > 1e-9)
+            to = a.Position + (to - a.Position) * (len / (to - a.Position).Length);
+        return (null, to);
     }
 }
