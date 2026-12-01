@@ -1,0 +1,77 @@
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+/// <summary>Base de los comandos que modifican una pieza: guardan la versión anterior para deshacer.</summary>
+public abstract class PieceEditCommand(int pieceId) : ICommand
+{
+    private PieceEntity? before;
+    private PieceEntity? after;
+
+    public abstract string Description { get; }
+
+    /// <summary>Devuelve la pieza modificada o lanza ArgumentException si el cambio no es válido.</summary>
+    protected abstract PieceEntity Apply(PatternDocument doc, PieceEntity piece);
+
+    public void Do(PatternDocument doc)
+    {
+        before = doc.PieceOf(pieceId);
+        after ??= Apply(doc, before);
+        doc.ReplacePiece(after);
+    }
+
+    public void Undo(PatternDocument doc) => doc.ReplacePiece(before!);
+}
+
+/// <summary>Margen de costura de un tramo (o de todos si <c>edgeIndex</c> es null).</summary>
+public sealed class SetSeamCommand(int pieceId, int? edgeIndex, double seamMm) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Margen de costura";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (PieceEntity.ValidateSeam(seamMm) is { } error) throw new ArgumentException(error);
+        if (edgeIndex is int i && (i < 0 || i >= piece.Edges.Count)) throw new ArgumentException("Ese tramo no es de la pieza.");
+        var seams = piece.SeamMm.Select((s, k) => edgeIndex is null || k == edgeIndex ? seamMm : s).ToArray();
+        return piece.WithSeams(seams);
+    }
+}
+
+public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Piquete";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (!piece.UsesLine(lineId)) throw new ArgumentException("El piquete debe ir en el contorno de la pieza.");
+        var length = doc.LineLength(doc.LineOf(lineId));
+        if (!double.IsFinite(alongMm)) throw new ArgumentException("Posición de piquete no válida.");
+        var along = Math.Clamp(alongMm, 0, length);
+        if (piece.Notches.Any(n => n.LineId == lineId && Math.Abs(n.AlongMm - along) < 0.5))
+            throw new ArgumentException("Ya hay un piquete en ese sitio.");
+        return piece.WithNotches([.. piece.Notches, new Notch(lineId, along)]);
+    }
+}
+
+public sealed class SetGrainCommand(int pieceId, GebeCAD.Core.Geometry.Vec2 start, GebeCAD.Core.Geometry.Vec2 end) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Línea de hilo";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (!start.IsWithinLimits || !end.IsWithinLimits) throw new ArgumentException("Posición de la línea de hilo no válida.");
+        if (start.DistanceTo(end) < 1) throw new ArgumentException("La línea de hilo es demasiado corta.");
+        return piece.WithGrain(start, end);
+    }
+}
+
+public sealed class RenamePieceCommand(int pieceId, string name) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Renombrar pieza";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (PieceEntity.ValidateName(name) is { } error) throw new ArgumentException(error);
+        return piece.WithName(name.Trim());
+    }
+}
