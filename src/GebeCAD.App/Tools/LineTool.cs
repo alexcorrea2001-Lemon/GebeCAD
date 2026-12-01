@@ -66,7 +66,7 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
         Preview.Marker(dc, v, a.Position);
         var d = end - a.Position;
         var angle = Math.Atan2(d.Y, d.X) * 180 / Math.PI;
-        Preview.LabelAt(dc, v, end, $"{InputParser.FormatCm(d.Length)} cm · {angle:0.#}°");
+        Preview.LabelAt(dc, v, end, $"{Units.Format(d.Length)} {Units.Symbol} · {angle:0.#}°");
     }
 
     /// <summary>Final de la línea: con Mayús a 45°, y con longitud fija si se ha escrito.</summary>

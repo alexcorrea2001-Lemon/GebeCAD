@@ -24,10 +24,19 @@ public partial class MainWindow : Window
     private string? filePath;
     private bool skipClosePrompt;
 
-    private readonly UiSettings settings = UiSettings.Load();
+    private UiSettings settings = UiSettings.Load();
+    private readonly bool smokeTest;
+    private readonly RecoveryStore recovery = new(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GebeCAD", "recuperacion"),
+        $"sesion-{Environment.ProcessId}-{DateTime.UtcNow:yyyyMMddHHmmss}");
+    private readonly System.Windows.Threading.DispatcherTimer autosaveTimer = new();
 
-    public MainWindow(string? fileToOpen = null)
+    /// <summary>Abrir Ajustes (Ctrl+,).</summary>
+    public static readonly RoutedCommand SettingsCommand = new("Ajustes", typeof(MainWindow));
+
+    public MainWindow(string? fileToOpen = null, bool smokeTest = false)
     {
+        this.smokeTest = smokeTest;
         InitializeComponent();
         SetRailCollapsed(settings.RailCollapsed);
 
@@ -44,7 +53,7 @@ public partial class MainWindow : Window
             ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage),
             ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
             ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult),
-            ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage),
+            ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
             ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
             ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
@@ -52,16 +61,135 @@ public partial class MainWindow : Window
         };
 
         Surface.Editor = editor;
-        Surface.CursorMoved += w => CursorText.Text = $"X {InputParser.FormatCm(w.X)}  Y {InputParser.FormatCm(w.Y)} cm";
+        Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
         editor.Changed += OnEditorChanged;
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable));
+
+        autosaveTimer.Tick += (_, _) => WriteRecoveryCopy();
+        ApplySettings(settings, LengthUnit.Cm);
 
         SelectToolButton.IsChecked = true;
         OnEditorChanged();
 
-        if (fileToOpen is not null)
-            Loaded += (_, _) => OpenFile(fileToOpen);
+        if (!smokeTest) Loaded += async (_, _) => await OnFirstLoadedAsync(fileToOpen);
+    }
+
+    // ── Ajustes, copia de recuperación y aviso de actualizaciones ───────
+
+    private async Task OnFirstLoadedAsync(string? fileToOpen)
+    {
+        if (fileToOpen is not null) OpenFile(fileToOpen);
+        else OfferRecovery();
+        if (settings.CheckUpdatesOnStart && await Update.UpdateService.CheckQuietlyAsync() is { } newer)
+            ShowResult($"Hay una versión nueva ({newer}). Instálala con Ayuda → Buscar actualizaciones.");
+    }
+
+    /// <summary>Si la última vez GEBECAD se cerró mal y dejó trabajo sin guardar, ofrece recuperarlo.</summary>
+    private void OfferRecovery()
+    {
+        var orphans = recovery.FindOrphans();
+        if (orphans.Count == 0) return;
+        var latest = orphans[0];
+        var name = latest.OriginalPath is null ? "un proyecto sin título" : $"«{Path.GetFileName(latest.OriginalPath)}»";
+        var answer = MessageBox.Show(this,
+            $"GEBECAD no se cerró correctamente la última vez y hay trabajo sin guardar de {name} " +
+            $"({latest.SavedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}).\n\n¿Quieres recuperarlo?\n\n" +
+            "Si eliges «No», esa copia se borrará.",
+            "Recuperar trabajo", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes)
+        {
+            try
+            {
+                editor.Reset(recovery.Read(latest));
+                filePath = null;
+                Surface.FitToDocument();
+                ShowResult(latest.OriginalPath is null
+                    ? "Trabajo recuperado. Guárdalo con Ctrl+S."
+                    : $"Trabajo recuperado. Guárdalo con Ctrl+S (el original era {Path.GetFileName(latest.OriginalPath)}).");
+                WriteRecoveryCopy(force: true);
+            }
+            catch (Exception ex) when (ex is GbcFormatException or IOException or UnauthorizedAccessException)
+            {
+                ShowError($"No se ha podido recuperar el trabajo.\n\n{ex.Message}");
+            }
+        }
+        foreach (var orphan in orphans) recovery.Discard(orphan);
+    }
+
+    private void WriteRecoveryCopy(bool force = false)
+    {
+        if (smokeTest || (!force && !editor.Undo.IsDirty)) return;
+        try
+        {
+            recovery.Write(editor.Document, filePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(ex);
+        }
+    }
+
+    private void Settings_Click(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsWindow(settings) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        var oldUnit = Units.Current;
+        settings = dialog.Result;
+        settings.Save();
+        ApplySettings(settings, oldUnit);
+        ShowResult("Ajustes guardados.");
+    }
+
+    private void ApplySettings(UiSettings s, LengthUnit oldUnit)
+    {
+        var newUnit = LengthUnit.FromCode(s.Unit);
+        Units.Current = newUnit;
+        if (newUnit != oldUnit) ConvertToolInputs(oldUnit, newUnit);
+        ApplyUnitLabels(this);
+        BuildToolInputs(tools[currentTool].Inputs);
+
+        Surface.ShowGrid = s.ShowGrid;
+        Surface.ShowPointNames = s.ShowPointNames;
+        editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
+        SetRailCollapsed(s.RailCollapsed);
+
+        autosaveTimer.Stop();
+        if (s.AutosaveMinutes > 0 && !smokeTest)
+        {
+            autosaveTimer.Interval = TimeSpan.FromMinutes(s.AutosaveMinutes);
+            autosaveTimer.Start();
+        }
+        else recovery.Clear();
+
+        OnEditorChanged();
+        CursorText.Text = $"X {Units.Format(0)}  Y {Units.Format(0)} {Units.Symbol}";
+    }
+
+    /// <summary>Al cambiar de unidad, convierte los valores escritos en los campos de las herramientas.</summary>
+    private void ConvertToolInputs(LengthUnit from, LengthUnit to)
+    {
+        foreach (var inputs in tools.Values.Select(t => t.Inputs).OfType<ToolInputs>())
+        {
+            for (var i = 0; i < inputs.Values.Length; i++)
+            {
+                var isLength = inputs.Labels[i].Contains("(cm", StringComparison.Ordinal);
+                var isPercent = inputs.Labels[i].Contains('%') && inputs.Option;
+                if (isLength && !isPercent && from.TryParse(inputs.Values[i], out var mm)) inputs.Values[i] = to.Format(mm);
+            }
+        }
+    }
+
+    /// <summary>Cambia «(cm)» por la unidad actual en las etiquetas fijas de la ventana.</summary>
+    private static void ApplyUnitLabels(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is TextBlock tb && (tb.Text.Contains("(cm)") || tb.Text.Contains("(mm)")))
+                tb.Text = tb.Text.Replace("(cm)", $"({Units.Symbol})").Replace("(mm)", $"({Units.Symbol})");
+            ApplyUnitLabels(child);
+        }
     }
 
     // ── Estado y paneles ────────────────────────────────────────────────
@@ -92,8 +220,8 @@ public partial class MainWindow : Window
         if (point is not null)
         {
             if (!PointName.IsKeyboardFocused) PointName.Text = point.Name;
-            PointX.Text = InputParser.FormatCm(point.Position.X);
-            PointY.Text = InputParser.FormatCm(point.Position.Y);
+            PointX.Text = Units.Format(point.Position.X);
+            PointY.Text = Units.Format(point.Position.Y);
             ClearError(PointX);
             ClearError(PointY);
             if (!GradePanel.IsKeyboardFocusWithin) BuildGradePanel(point);
@@ -108,7 +236,7 @@ public partial class MainWindow : Window
         {
             var names = string.Join(" → ", line.PointIds.Select(id => editor.Document.FindPoint(id)!.Name));
             var kind = line.Kind == LineKind.Curve ? "Curva" : "Recta";
-            LineInfoText.Text = $"{kind}: {names}\nLongitud: {InputParser.FormatCm(editor.Document.LineLength(line))} cm";
+            LineInfoText.Text = $"{kind}: {names}\nLongitud: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}";
         }
 
         var piece = editor.SelectedPiece;
@@ -120,12 +248,12 @@ public partial class MainWindow : Window
             {
                 var sew = editor.Document.PieceSewLine(piece);
                 var cut = editor.Document.PieceCutLine(piece);
-                var seams = piece.SeamMm.Distinct().Select(InputParser.FormatCm);
+                var seams = piece.SeamMm.Distinct().Select(Units.Format);
                 PieceInfoText.Text =
-                    $"Perímetro de costura: {InputParser.FormatCm(Polygon.Perimeter(sew))} cm\n" +
-                    $"Perímetro de corte: {InputParser.FormatCm(Polygon.Perimeter(cut))} cm\n" +
+                    $"Perímetro de costura: {Units.Format(Polygon.Perimeter(sew))} {Units.Symbol}\n" +
+                    $"Perímetro de corte: {Units.Format(Polygon.Perimeter(cut))} {Units.Symbol}\n" +
                     $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
-                    $"Margen: {string.Join(" / ", seams)} cm\n" +
+                    $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
                     $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}";
             }
             catch (ArgumentException e)
@@ -137,14 +265,14 @@ public partial class MainWindow : Window
         EmptyHint.Visibility = point is null && line is null && piece is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateHint() => HintText.Text = tools[currentTool].Hint;
+    private void UpdateHint() => HintText.Text = Units.Text(tools[currentTool].Hint);
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
 
     private void ShowMessage(string message)
     {
         MessageText.Foreground = ErrorBrush;
-        MessageText.Text = message;
+        MessageText.Text = Units.Text(message);
     }
 
     private void ShowResult(string message)
@@ -255,7 +383,7 @@ public partial class MainWindow : Window
         for (var i = 0; i < inputs.Labels.Length; i++)
         {
             var index = i;
-            ToolInputsPanel.Children.Add(new TextBlock { Text = inputs.Labels[i], Style = labelStyle });
+            ToolInputsPanel.Children.Add(new TextBlock { Text = Units.Text(inputs.Labels[i]), Style = labelStyle });
             var box = new TextBox { Text = inputs.Values[i], Margin = new Thickness(0, 0, 0, 8) };
             box.TextChanged += (_, _) =>
             {
@@ -302,7 +430,7 @@ public partial class MainWindow : Window
 
     private bool TryRead(TextBox box, out double mm)
     {
-        if (InputParser.TryParseCm(box.Text, out mm))
+        if (Units.TryParse(box.Text, out mm))
         {
             ClearError(box);
             return true;
@@ -441,7 +569,7 @@ public partial class MainWindow : Window
         }
         GradePanel.Children.Add(new TextBlock
         {
-            Text = point.Grade is null ? "Este punto no escala. Escribe los incrementos en cm y pulsa «Aplicar regla»." : $"Incrementos en cm desde la talla base {sizes.BaseName}.",
+            Text = Units.Text(point.Grade is null ? "Este punto no escala. Escribe los incrementos en cm y pulsa «Aplicar regla»." : $"Incrementos en cm desde la talla base {sizes.BaseName}."),
             Style = (Style)FindResource("FieldLabel"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -463,8 +591,8 @@ public partial class MainWindow : Window
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var step = point.Grade?[i] ?? Vec2.Zero;
-            var dx = new TextBox { Text = InputParser.FormatCm(step.X), Margin = new Thickness(6, 0, 0, 4) };
-            var dy = new TextBox { Text = InputParser.FormatCm(step.Y), Margin = new Thickness(6, 0, 0, 4) };
+            var dx = new TextBox { Text = Units.Format(step.X), Margin = new Thickness(6, 0, 0, 4) };
+            var dy = new TextBox { Text = Units.Format(step.Y), Margin = new Thickness(6, 0, 0, 4) };
             dx.KeyDown += GradeBox_KeyDown;
             dy.KeyDown += GradeBox_KeyDown;
             Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center }, i + 1, 0);
@@ -555,7 +683,8 @@ public partial class MainWindow : Window
     {
         if (!ConfirmDiscardChanges()) return;
         filePath = null;
-        editor.Reset(new PatternDocument());
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable));
+        recovery.Clear();
         Surface.ResetView();
     }
 
@@ -620,6 +749,7 @@ public partial class MainWindow : Window
         }
         filePath = path;
         editor.Undo.MarkSaved();
+        recovery.Clear();
         return true;
     }
 
@@ -627,6 +757,11 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
         if (!e.Cancel && !skipClosePrompt && !ConfirmDiscardChanges()) e.Cancel = true;
+        if (!e.Cancel)
+        {
+            autosaveTimer.Stop();
+            recovery.Clear();
+        }
     }
 
     private void Exit_Click(object? sender, RoutedEventArgs e) => Close();
@@ -722,6 +857,16 @@ public partial class MainWindow : Window
         if (gradeBoxes.Count != 4) throw new InvalidOperationException("El editor de escalado no muestra los 4 saltos.");
         Must(new SetSizeTableCommand(["34", "36", "38", "40", "42", "44"], 3));
         Must(new RenamePointCommand(rect.CreatedPointIds[0], "Cintura"));
+
+        // Ajustes: la ventana se construye bien y cambiar a mm y volver a cm no rompe nada.
+        _ = new SettingsWindow(settings);
+        var mm = settings.Clone();
+        mm.Unit = "mm";
+        mm.ShowGrid = false;
+        ApplySettings(mm, LengthUnit.Cm);
+        if (!PointX.Text.Contains(',') || Units.Symbol != "mm") throw new InvalidOperationException("El cambio a milímetros no se aplicó.");
+        ApplySettings(settings, LengthUnit.Mm);
+        if (Units.Symbol != "cm") throw new InvalidOperationException("No se volvió a centímetros.");
         SetRailCollapsed(true);
         UpdateLayout();
         SetRailCollapsed(false);
@@ -742,11 +887,28 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Guarda una imagen PNG de la ventana (para revisar el diseño en la integración continua).</summary>
-    internal void SaveScreenshot(string path)
+    internal void SaveScreenshot(string path) => SaveWindowImage(this, path);
+
+    /// <summary>Abre la ventana de Ajustes, guarda su imagen y la cierra (solo para la prueba de humo).</summary>
+    internal void SaveSettingsScreenshot(string path)
     {
-        UpdateLayout();
-        Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
-        var content = (FrameworkElement)Content;
+        var dialog = new SettingsWindow(settings) { Owner = this };
+        dialog.Show();
+        try
+        {
+            SaveWindowImage(dialog, path);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    private static void SaveWindowImage(Window window, string path)
+    {
+        window.UpdateLayout();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        var content = (FrameworkElement)window.Content;
         var width = (int)Math.Ceiling(content.ActualWidth);
         var height = (int)Math.Ceiling(content.ActualHeight);
         var visual = new DrawingVisual();

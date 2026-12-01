@@ -1,13 +1,40 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GebeCAD.Core.IO;
+using GebeCAD.Core.Model;
 
 namespace GebeCAD.App;
 
-/// <summary>Preferencias de la interfaz que se recuerdan entre sesiones (solo en este ordenador).</summary>
+/// <summary>Ajustes de GEBECAD que se recuerdan entre sesiones (solo en este ordenador).</summary>
 internal sealed class UiSettings
 {
+    // Interfaz
     public bool RailCollapsed { get; set; }
+
+    // Medidas
+    public string Unit { get; set; } = "cm";
+
+    // Dibujo
+    public bool ShowGrid { get; set; } = true;
+    public bool ShowPointNames { get; set; } = true;
+    public bool SnapToPoints { get; set; } = true;
+
+    // Proyectos nuevos
+    public double DefaultSeamMm { get; set; } = PieceEntity.DefaultSeamMm;
+    public string[] DefaultSizes { get; set; } = [.. SizeTable.Default.Names];
+    public int DefaultBaseIndex { get; set; } = SizeTable.Default.BaseIndex;
+
+    // Seguridad del trabajo
+    /// <summary>Minutos entre copias de recuperación; 0 = desactivado.</summary>
+    public int AutosaveMinutes { get; set; } = 5;
+
+    // Actualizaciones (desactivado por defecto: nunca se conecta sin que el usuario lo pida)
+    public bool CheckUpdatesOnStart { get; set; }
+
+    [JsonIgnore]
+    public SizeTable DefaultSizeTable =>
+        SizeTable.Validate(DefaultSizes, DefaultBaseIndex) is null ? new SizeTable(DefaultSizes, DefaultBaseIndex) : SizeTable.Default;
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GebeCAD", "ajustes.json");
@@ -18,7 +45,7 @@ internal sealed class UiSettings
         {
             var info = new FileInfo(FilePath);
             if (!info.Exists || info.Length > 64 * 1024) return new UiSettings();
-            return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings();
+            return (JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings()).Normalized();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -26,12 +53,28 @@ internal sealed class UiSettings
         }
     }
 
+    /// <summary>Corrige valores fuera de rango (por ejemplo si alguien edita el archivo a mano).</summary>
+    public UiSettings Normalized()
+    {
+        if (Unit is not ("cm" or "mm")) Unit = "cm";
+        if (PieceEntity.ValidateSeam(DefaultSeamMm) is not null) DefaultSeamMm = PieceEntity.DefaultSeamMm;
+        if (DefaultSizes is null || SizeTable.Validate(DefaultSizes, DefaultBaseIndex) is not null)
+        {
+            DefaultSizes = [.. SizeTable.Default.Names];
+            DefaultBaseIndex = SizeTable.Default.BaseIndex;
+        }
+        AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
+        return this;
+    }
+
+    public UiSettings Clone() => (UiSettings)MemberwiseClone();
+
     public void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFileWriter.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            AtomicFileWriter.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

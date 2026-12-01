@@ -59,6 +59,26 @@ internal static class UpdateService
         owner.CloseWithoutPrompt();
     }
 
+    /// <summary>
+    /// Comprobación silenciosa al abrir (solo si el usuario lo activó en Ajustes): devuelve la versión
+    /// nueva si la hay, o null. No muestra mensajes ni lanza errores.
+    /// </summary>
+    public static async Task<AppVersion?> CheckQuietlyAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await Http.GetAsync(ReleaseInfo.LatestReleaseApi, cts.Token);
+            if (!response.IsSuccessStatusCode) return null;
+            var release = ReleaseInfo.ParseLatestRelease(await response.Content.ReadAsStringAsync(cts.Token));
+            return release is not null && release.Version > App.CurrentVersion ? release.Version : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private static async Task<ReleaseInfo?> FetchLatestAsync(Window owner)
     {
         try

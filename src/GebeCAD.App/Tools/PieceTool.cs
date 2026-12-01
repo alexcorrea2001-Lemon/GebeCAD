@@ -10,7 +10,7 @@ namespace GebeCAD.App.Tools;
 /// Crear pieza: un clic dentro de un contorno cerrado la crea al momento. También se pueden elegir
 /// las líneas una a una (clic en ellas) y terminar con Intro o clic derecho.
 /// </summary>
-internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<string> report, Func<double> defaultSeamMm) : ITool
 {
     private readonly List<int> chosen = [];
     private IReadOnlyList<int>? hoverContour;
@@ -65,7 +65,7 @@ internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<
 
     private void Create(IReadOnlyList<int> lineIds)
     {
-        var command = new CreatePieceCommand(lineIds);
+        var command = new CreatePieceCommand(lineIds, seamMm: defaultSeamMm());
         if (editor.TryExecute(command) is { } error)
         {
             report(error);

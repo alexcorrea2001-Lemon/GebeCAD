@@ -34,7 +34,7 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
     {
         if (!Size(_ => { }, out var w, out var h)) return;
         Preview.Polyline(dc, v, [cursor, cursor + new Vec2(w, 0), cursor + new Vec2(w, h), cursor + new Vec2(0, h), cursor], Preview.Pen);
-        Preview.LabelAt(dc, v, cursor + new Vec2(w, 0), $"{GebeCAD.Core.Input.InputParser.FormatCm(Math.Abs(w))} × {GebeCAD.Core.Input.InputParser.FormatCm(Math.Abs(h))} cm");
+        Preview.LabelAt(dc, v, cursor + new Vec2(w, 0), $"{Units.Format(Math.Abs(w))} × {Units.Format(Math.Abs(h))} {Units.Symbol}");
     }
 
     private void Create(Vec2 corner, int? cornerPointId)

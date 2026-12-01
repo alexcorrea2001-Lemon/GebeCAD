@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.9.0]
+
+**Ajustes** (botón ⚙ arriba a la derecha, Archivo → Ajustes o Ctrl+,).
+
+- **Unidades**: centímetros o milímetros para escribir y ver todas las medidas. Los valores escritos en las herramientas se convierten solos.
+- **Dibujo**: mostrar u ocultar la rejilla y los nombres de los puntos; activar o desactivar el imán a los puntos.
+- **Proyectos nuevos**: margen de costura y tabla de tallas por defecto.
+- **Copia de recuperación automática** (cada 5 minutos por defecto): si GEBECAD se cierra de forma inesperada, al volver a abrirlo te ofrece recuperar el trabajo.
+- **Buscar actualizaciones al abrir** (desactivado de serie: GEBECAD no se conecta a Internet si no lo pides).
+- **Barra de herramientas compacta**, también desde Ajustes.
+- Todos los ajustes se recuerdan en este ordenador.
+
 ## [0.8.0]
 
 Pulido de la interfaz y de las herramientas.

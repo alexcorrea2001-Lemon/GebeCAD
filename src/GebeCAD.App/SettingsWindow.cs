@@ -1,0 +1,177 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using GebeCAD.Core.Input;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.App;
+
+/// <summary>Ventana de Ajustes: medidas, dibujo, proyectos nuevos, seguridad del trabajo, actualizaciones e interfaz.</summary>
+internal sealed class SettingsWindow : Window
+{
+    private readonly UiSettings working;
+    private readonly ComboBox unitBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox gridBox = Check("Mostrar la rejilla");
+    private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
+    private readonly CheckBox snapBox = Check("Imán a los puntos (al hacer clic cerca de un punto, se usa ese punto)");
+    private readonly TextBox seamBox = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock seamLabel = Label("");
+    private readonly TextBox sizesBox = new();
+    private readonly ComboBox baseBox = new() { MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox autosaveBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox updatesBox = Check("Buscar actualizaciones al abrir GEBECAD (se conecta a GitHub solo para eso)");
+    private readonly CheckBox railBox = Check("Barra de herramientas compacta (solo iconos)");
+    private readonly TextBlock errorText = new() { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8) };
+    private LengthUnit seamUnit;
+
+    private static readonly int[] AutosaveChoices = [0, 1, 2, 5, 10, 15, 30];
+
+    public SettingsWindow(UiSettings current)
+    {
+        working = current.Clone();
+        seamUnit = LengthUnit.FromCode(working.Unit);
+        Title = "Ajustes de GEBECAD";
+        Width = 540;
+        Height = 680;
+        MinHeight = 400;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ResizeMode = ResizeMode.CanResize;
+        FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
+        Background = (Brush)Application.Current.FindResource("InspectorBackBrush");
+
+        unitBox.Items.Add(new ComboBoxItem { Content = "Centímetros (cm)", Tag = "cm" });
+        unitBox.Items.Add(new ComboBoxItem { Content = "Milímetros (mm)", Tag = "mm" });
+        unitBox.SelectedIndex = working.Unit == "mm" ? 1 : 0;
+        unitBox.SelectionChanged += (_, _) => ConvertSeamToSelectedUnit();
+
+        gridBox.IsChecked = working.ShowGrid;
+        namesBox.IsChecked = working.ShowPointNames;
+        snapBox.IsChecked = working.SnapToPoints;
+        seamBox.Text = seamUnit.Format(working.DefaultSeamMm);
+        seamLabel.Text = $"Margen de costura de las piezas nuevas ({seamUnit.Symbol})";
+        sizesBox.Text = string.Join(", ", working.DefaultSizes);
+        sizesBox.TextChanged += (_, _) => RefreshBase(baseBox.SelectedItem as string);
+        RefreshBase(working.DefaultSizes[working.DefaultBaseIndex]);
+        foreach (var m in AutosaveChoices)
+            autosaveBox.Items.Add(new ComboBoxItem { Content = m == 0 ? "Desactivado" : $"Cada {m} minuto{(m == 1 ? "" : "s")}", Tag = m });
+        autosaveBox.SelectedIndex = Math.Max(0, Array.IndexOf(AutosaveChoices, working.AutosaveMinutes));
+        updatesBox.IsChecked = working.CheckUpdatesOnStart;
+        railBox.IsChecked = working.RailCollapsed;
+
+        var panel = new StackPanel { Margin = new Thickness(16, 16, 16, 8) };
+        panel.Children.Add(Card("Medidas", Label("Unidad para escribir y ver las medidas"), unitBox));
+        panel.Children.Add(Card("Dibujo", gridBox, namesBox, snapBox));
+        panel.Children.Add(Card("Proyectos nuevos", seamLabel, seamBox, Spacer(),
+            Label("Tallas, de menor a mayor, separadas por comas"), sizesBox, Spacer(), Label("Talla base"), baseBox));
+        panel.Children.Add(Card("Seguridad del trabajo", Label("Copia de recuperación automática"), autosaveBox,
+            Hint("Si GEBECAD se cierra de forma inesperada, al volver a abrirlo te ofrecerá recuperar el trabajo. La copia no sustituye a tu archivo: guarda con Ctrl+S.")));
+        panel.Children.Add(Card("Actualizaciones", updatesBox, Hint("Si está desactivado, GEBECAD nunca se conecta a Internet salvo que pulses Ayuda → Buscar actualizaciones.")));
+        panel.Children.Add(Card("Interfaz", railBox));
+        panel.Children.Add(errorText);
+
+        var reset = new Button { Content = "Restablecer", Padding = new Thickness(14, 5, 14, 5) };
+        reset.Click += (_, _) => ResetToDefaults();
+        var ok = new Button { Content = "Guardar", IsDefault = true, Padding = new Thickness(18, 5, 18, 5), Margin = new Thickness(0, 0, 8, 0) };
+        ok.Click += (_, _) => Accept();
+        var cancel = new Button { Content = "Cancelar", IsCancel = true, Padding = new Thickness(18, 5, 18, 5) };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        right.Children.Add(ok);
+        right.Children.Add(cancel);
+        var buttons = new DockPanel { Margin = new Thickness(16, 8, 16, 16), LastChildFill = false };
+        DockPanel.SetDock(right, Dock.Right);
+        buttons.Children.Add(right);
+        buttons.Children.Add(reset);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Content = root;
+    }
+
+    /// <summary>Ajustes aceptados (solo válido si DialogResult es true).</summary>
+    public UiSettings Result => working;
+
+    private static CheckBox Check(string text) =>
+        new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 2, 0, 8) };
+
+    private static TextBlock Label(string text) =>
+        new() { Text = text, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
+
+    private static TextBlock Hint(string text) =>
+        new() { Text = text, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+
+    private static FrameworkElement Spacer() => new Border { Height = 10 };
+
+    private static Border Card(string title, params UIElement[] children)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.FindResource("CardTitle") });
+        foreach (var c in children) stack.Children.Add(c);
+        return new Border { Style = (Style)Application.Current.FindResource("Card"), Child = stack };
+    }
+
+    private string SelectedUnitCode => (unitBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "cm";
+
+    private void ConvertSeamToSelectedUnit()
+    {
+        var newUnit = LengthUnit.FromCode(SelectedUnitCode);
+        if (seamUnit.TryParse(seamBox.Text, out var mm)) seamBox.Text = newUnit.Format(mm);
+        seamUnit = newUnit;
+        seamLabel.Text = $"Margen de costura de las piezas nuevas ({seamUnit.Symbol})";
+    }
+
+    private string[] ParseSizes() => sizesBox.Text.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    private void RefreshBase(string? keep)
+    {
+        var names = ParseSizes();
+        baseBox.ItemsSource = names;
+        baseBox.SelectedItem = names.Contains(keep) ? keep : names.Length > 0 ? names[names.Length / 2] : null;
+    }
+
+    private void ResetToDefaults()
+    {
+        var d = new UiSettings();
+        unitBox.SelectedIndex = 0;
+        gridBox.IsChecked = d.ShowGrid;
+        namesBox.IsChecked = d.ShowPointNames;
+        snapBox.IsChecked = d.SnapToPoints;
+        seamBox.Text = seamUnit.Format(d.DefaultSeamMm);
+        sizesBox.Text = string.Join(", ", d.DefaultSizes);
+        RefreshBase(d.DefaultSizes[d.DefaultBaseIndex]);
+        autosaveBox.SelectedIndex = Array.IndexOf(AutosaveChoices, d.AutosaveMinutes);
+        updatesBox.IsChecked = d.CheckUpdatesOnStart;
+        railBox.IsChecked = d.RailCollapsed;
+        errorText.Text = "";
+    }
+
+    private void Accept()
+    {
+        if (!seamUnit.TryParse(seamBox.Text, out var seamMm) || PieceEntity.ValidateSeam(seamMm) is not null)
+        {
+            errorText.Text = $"El margen de costura no es válido (entre 0 y 100 cm).";
+            seamBox.Focus();
+            return;
+        }
+        var sizes = ParseSizes();
+        var baseIndex = Array.IndexOf(sizes, baseBox.SelectedItem as string);
+        if (SizeTable.Validate(sizes, baseIndex) is { } sizeError)
+        {
+            errorText.Text = sizeError;
+            sizesBox.Focus();
+            return;
+        }
+        working.Unit = SelectedUnitCode;
+        working.ShowGrid = gridBox.IsChecked == true;
+        working.ShowPointNames = namesBox.IsChecked == true;
+        working.SnapToPoints = snapBox.IsChecked == true;
+        working.DefaultSeamMm = seamMm;
+        working.DefaultSizes = sizes;
+        working.DefaultBaseIndex = baseIndex;
+        working.AutosaveMinutes = (int)((autosaveBox.SelectedItem as ComboBoxItem)?.Tag ?? 5);
+        working.CheckUpdatesOnStart = updatesBox.IsChecked == true;
+        working.RailCollapsed = railBox.IsChecked == true;
+        DialogResult = true;
+    }
+}

@@ -60,6 +60,9 @@ internal sealed class DrawingSurface : FrameworkElement
     public Editor? Editor { get; set; }
     public ITool? Tool { get; set; }
 
+    public bool ShowGrid { get; set; } = true;
+    public bool ShowPointNames { get; set; } = true;
+
     /// <summary>Dibujar todas las tallas superpuestas (nido de escalado).</summary>
     public bool ShowGrading { get; set; }
 
@@ -115,7 +118,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var w = ActualWidth;
         var h = ActualHeight;
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
-        DrawGrid(dc, w, h);
+        if (ShowGrid) DrawGrid(dc, w, h);
         if (Editor is null) return;
 
         var doc = Editor.Document;
@@ -127,7 +130,7 @@ internal sealed class DrawingSurface : FrameworkElement
             Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         foreach (var l in doc.Lines)
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
-        var showLabels = View.PixelsPerMm >= MinPixelsPerMmForLabels;
+        var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
         // puntos en el mismo lugar (así los nombres no se pisan).

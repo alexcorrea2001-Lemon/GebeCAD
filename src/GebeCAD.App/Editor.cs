@@ -16,6 +16,9 @@ internal sealed class Editor
     public int? SelectedLineId { get; private set; }
     public int? SelectedPieceId { get; private set; }
 
+    /// <summary>Radio del imán a puntos, en píxeles (más pequeño si el imán está desactivado en Ajustes).</summary>
+    public double SnapRadiusPx { get; set; } = 8;
+
     public PointEntity? SelectedPoint => SelectedPointId is int id ? Document.FindPoint(id) : null;
     public LineEntity? SelectedLine => SelectedLineId is int id ? Document.FindLine(id) : null;
     public PieceEntity? SelectedPiece => SelectedPieceId is int id ? Document.FindPiece(id) : null;
@@ -106,10 +109,10 @@ internal sealed class Editor
         return from + dir * length;
     }
 
-    public PointEntity? HitPoint(Vec2 screenPx, ViewTransform view, double radiusPx = 8)
+    public PointEntity? HitPoint(Vec2 screenPx, ViewTransform view, double? radiusPx = null)
     {
         PointEntity? best = null;
-        var bestDist = radiusPx;
+        var bestDist = radiusPx ?? SnapRadiusPx;
         foreach (var p in Document.Points)
         {
             var d = view.WorldToScreen(p.Position).DistanceTo(screenPx);

@@ -33,8 +33,8 @@ internal sealed class ToolInputs
     /// <summary>Lee el campo como medida en cm y la devuelve en mm. Si no es válido, informa y devuelve false.</summary>
     public bool TryGetMm(int index, Action<string> report, out double mm)
     {
-        if (InputParser.TryParseCm(Values[index], out mm)) return true;
-        report($"«{Labels[index]}» no es un número válido. Escribe, por ejemplo, 12,5");
+        if (Units.TryParse(Values[index], out mm)) return true;
+        report($"«{Units.Text(Labels[index])}» no es un número válido. Escribe, por ejemplo, 12,5");
         return false;
     }
 

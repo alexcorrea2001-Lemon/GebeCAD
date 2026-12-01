@@ -95,6 +95,6 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         }
         Preview.Marker(dc, v, dragTarget);
         var d = dragTarget - dragOrigin;
-        Preview.LabelAt(dc, v, dragTarget, $"Δx {InputParser.FormatCm(d.X)}  Δy {InputParser.FormatCm(d.Y)} cm");
+        Preview.LabelAt(dc, v, dragTarget, $"Δx {Units.Format(d.X)}  Δy {Units.Format(d.Y)} {Units.Symbol}");
     }
 }

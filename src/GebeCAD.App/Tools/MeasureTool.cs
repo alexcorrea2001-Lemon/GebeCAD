@@ -43,7 +43,7 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
     private static string Describe(Vec2 a, Vec2 b)
     {
         var (d, dx, dy) = Construct.Measure(a, b);
-        return $"{InputParser.FormatCm(d)} cm   (Δx {InputParser.FormatCm(dx)}  Δy {InputParser.FormatCm(dy)})";
+        return $"{Units.Format(d)} {Units.Symbol}   (Δx {Units.Format(dx)}  Δy {Units.Format(dy)})";
     }
 
     private Vec2 Snap(Vec2 screenPx, Vec2 worldMm) => editor.HitPoint(screenPx, view())?.Position ?? worldMm;

@@ -62,7 +62,7 @@ public partial class App : Application
     private void RunSmokeTest()
     {
         smokeTest = true;
-        var window = new global::GebeCAD.App.MainWindow();
+        var window = new global::GebeCAD.App.MainWindow(null, smokeTest: true);
         MainWindow = window;
         window.ContentRendered += (_, _) =>
         {
@@ -76,6 +76,7 @@ public partial class App : Application
                     window.SaveScreenshot(System.IO.Path.Combine(shots, "ventana.png"));
                     window.PrepareCleanScreenshot();
                     window.SaveScreenshot(System.IO.Path.Combine(shots, "limpia.png"));
+                    window.SaveSettingsScreenshot(System.IO.Path.Combine(shots, "ajustes.png"));
                 }
                 Console.WriteLine("Prueba de humo correcta.");
                 window.CloseWithoutPrompt();

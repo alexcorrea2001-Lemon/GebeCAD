@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:drawing="clr-namespace:GebeCAD.App.Drawing"
+        xmlns:local="clr-namespace:GebeCAD.App"
         Title="GEBECAD Professional" Width="1360" Height="860" MinWidth="980" MinHeight="620"
         Icon="pack://application:,,,/Assets/gebecad.ico"
         FontFamily="{StaticResource UiFont}"
@@ -15,9 +16,11 @@
         <CommandBinding Command="ApplicationCommands.Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Delete" Executed="Delete_Executed" CanExecute="Delete_CanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SettingsCommand}" Executed="Settings_Click" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Key="S" Modifiers="Control+Shift" Command="ApplicationCommands.SaveAs" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{x:Static local:MainWindow.SettingsCommand}" />
     </Window.InputBindings>
 
     <Grid>
@@ -54,6 +57,8 @@
                     <Button x:Name="SizesButton" Style="{StaticResource IconCommand}" Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base">
                         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" /></StackPanel>
                     </Button>
+                    <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
+                    <Button Style="{StaticResource IconCommand}" Click="Settings_Click" ToolTip="Ajustes (Ctrl+,)" Margin="1,0,4,0"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE713;" /></Button>
                 </StackPanel>
         <Menu x:Name="TopMenu" Background="Transparent" VerticalAlignment="Center" Padding="0">
                     <Menu.ItemsPanel>
@@ -66,6 +71,8 @@
                 <MenuItem Header="_Abrir…" Command="ApplicationCommands.Open" InputGestureText="Ctrl+O" />
                 <MenuItem Header="_Guardar" Command="ApplicationCommands.Save" InputGestureText="Ctrl+S" />
                 <MenuItem Header="Guardar _como…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Mayús+S" />
+                <Separator />
+                <MenuItem Header="A_justes…" Click="Settings_Click" InputGestureText="Ctrl+," />
                 <Separator />
                 <MenuItem Header="_Salir" Click="Exit_Click" />
             </MenuItem>
