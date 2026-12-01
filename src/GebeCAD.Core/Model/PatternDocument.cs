@@ -23,8 +23,14 @@ public sealed class PatternDocument
 
     public LineEntity? FindLine(int id) => lines.Find(l => l.Id == id);
 
-    public double LineLength(LineEntity line) =>
-        PointOf(line.StartPointId).Position.DistanceTo(PointOf(line.EndPointId).Position);
+    /// <summary>Puntos por los que pasa la línea (sus puntos de definición), en orden.</summary>
+    public IReadOnlyList<Vec2> LineVertices(LineEntity line) => line.PointIds.Select(id => PointOf(id).Position).ToArray();
+
+    /// <summary>Polilínea que representa la línea: la recta tal cual o la curva muestreada.</summary>
+    public IReadOnlyList<Vec2> LinePolyline(LineEntity line) =>
+        line.Kind == LineKind.Curve ? CatmullRom.Sample(LineVertices(line)) : LineVertices(line);
+
+    public double LineLength(LineEntity line) => Polyline.Length(LinePolyline(line));
 
     internal PointEntity PointOf(int id) =>
         FindPoint(id) ?? throw new ArgumentException($"El punto {id} no existe.");

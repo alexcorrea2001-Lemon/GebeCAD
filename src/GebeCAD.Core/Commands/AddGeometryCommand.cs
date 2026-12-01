@@ -1,0 +1,80 @@
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+/// <summary>
+/// Crea a la vez puntos nuevos y líneas (rectas o curvas) que usan puntos nuevos o existentes.
+/// Lo valida todo antes de tocar el documento: si algo no es válido, no cambia nada.
+/// Se deshace como una sola operación.
+/// </summary>
+public sealed class AddGeometryCommand(
+    IReadOnlyList<Vec2> newPoints,
+    IReadOnlyList<(LineKind Kind, IReadOnlyList<VertexRef> Vertices)> lines,
+    string description) : ICommand
+{
+    private readonly Vec2[] points = newPoints.ToArray();
+    private readonly (LineKind Kind, VertexRef[] Vertices)[] lineSpecs = lines.Select(l => (l.Kind, l.Vertices.ToArray())).ToArray();
+    private int[] pointIds = [];
+    private int[] lineIds = [];
+
+    public string Description => description;
+    public IReadOnlyList<int> CreatedPointIds => pointIds;
+    public IReadOnlyList<int> CreatedLineIds => lineIds;
+
+    public void Do(PatternDocument doc)
+    {
+        Validate(doc);
+        if (pointIds.Length == 0 && lineIds.Length == 0)
+        {
+            pointIds = points.Select(_ => doc.AllocateId()).ToArray();
+            lineIds = lineSpecs.Select(_ => doc.AllocateId()).ToArray();
+        }
+        for (var i = 0; i < points.Length; i++)
+            doc.InsertPoint(new PointEntity(pointIds[i], $"P{pointIds[i]}", points[i]));
+        for (var i = 0; i < lineSpecs.Length; i++)
+            doc.InsertLine(new LineEntity(lineIds[i], lineSpecs[i].Vertices.Select(Resolve).ToArray(), lineSpecs[i].Kind));
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        foreach (var id in lineIds) doc.RemoveLine(id);
+        foreach (var id in pointIds) doc.RemovePoint(id);
+    }
+
+    private int Resolve(VertexRef v) => v.IsNew ? pointIds[v.Value] : v.Value;
+
+    private void Validate(PatternDocument doc)
+    {
+        if (points.Any(p => !p.IsWithinLimits))
+            throw new ArgumentException("Hay coordenadas no válidas o demasiado lejos.");
+
+        var newStraights = new List<(int, int)>();
+        foreach (var (kind, vertices) in lineSpecs)
+        {
+            if (LineEntity.ValidatePointCount(kind, vertices.Length) is { } error) throw new ArgumentException(error);
+            foreach (var v in vertices)
+            {
+                if (v.IsNew ? v.Value < 0 || v.Value >= points.Length : doc.FindPoint(v.Value) is null)
+                    throw new ArgumentException("Una línea usa un punto que no existe.");
+            }
+            for (var i = 1; i < vertices.Length; i++)
+            {
+                if (Position(doc, vertices[i - 1]).NearlyEquals(Position(doc, vertices[i])))
+                    throw new ArgumentException("Una línea no puede pasar dos veces seguidas por el mismo sitio.");
+            }
+            if (kind == LineKind.Straight)
+            {
+                var (a, b) = (vertices[0], vertices[1]);
+                if (!a.IsNew && !b.IsNew)
+                {
+                    if (doc.Lines.Any(l => l.Connects(a.Value, b.Value)) || newStraights.Contains((Math.Min(a.Value, b.Value), Math.Max(a.Value, b.Value))))
+                        throw new ArgumentException("Ya existe una línea entre esos dos puntos.");
+                    newStraights.Add((Math.Min(a.Value, b.Value), Math.Max(a.Value, b.Value)));
+                }
+            }
+        }
+    }
+
+    private Vec2 Position(PatternDocument doc, VertexRef v) => v.IsNew ? points[v.Value] : doc.PointOf(v.Value).Position;
+}
