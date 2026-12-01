@@ -324,6 +324,7 @@ public partial class MainWindow : Window
     private void ToolMenu_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { Tag: string key }) return;
+        PatternModeButton.IsChecked = true;
         SelectTool(key);
         Surface.Focus();
     }

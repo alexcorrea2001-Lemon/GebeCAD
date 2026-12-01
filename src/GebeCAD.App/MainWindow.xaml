@@ -61,7 +61,7 @@
                         <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE81E;" />
                     </ToggleButton>
                     <Button x:Name="SizesButton" Style="{StaticResource IconCommand}" Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base">
-                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" /></StackPanel>
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" Visibility="Collapsed" /></StackPanel>
                     </Button>
                     <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
                     <Button Style="{StaticResource IconCommand}" Click="Settings_Click" ToolTip="Ajustes (Ctrl+,)" Margin="1,0,4,0"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE713;" /></Button>
