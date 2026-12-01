@@ -1,0 +1,75 @@
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+/// <summary>Pone (o quita, con null) la regla de escalado de un punto.</summary>
+public sealed class SetGradeCommand(int pointId, IReadOnlyList<Vec2>? steps) : ICommand
+{
+    private readonly Vec2[]? newSteps = steps?.ToArray();
+    private IReadOnlyList<Vec2>? before;
+
+    public string Description => "Regla de escalado";
+
+    public void Do(PatternDocument doc)
+    {
+        var point = doc.PointOf(pointId);
+        if (PointEntity.ValidateGrade(newSteps, doc.Sizes) is { } error) throw new ArgumentException(error);
+        before = point.Grade;
+        point.Grade = newSteps;
+    }
+
+    public void Undo(PatternDocument doc) => doc.PointOf(pointId).Grade = before;
+}
+
+/// <summary>Copia la regla de escalado de un punto a otro, pudiendo invertir X o Y.</summary>
+public sealed class CopyGradeCommand(int fromPointId, int toPointId, bool flipX, bool flipY) : ICommand
+{
+    private IReadOnlyList<Vec2>? before;
+
+    public string Description => "Copiar escalado";
+
+    public void Do(PatternDocument doc)
+    {
+        if (fromPointId == toPointId) throw new ArgumentException("Elige un punto distinto al de origen.");
+        var source = doc.PointOf(fromPointId).Grade ?? throw new ArgumentException("El punto de origen no tiene regla de escalado.");
+        var target = doc.PointOf(toPointId);
+        before = target.Grade;
+        target.Grade = source.Select(s => new Vec2(flipX ? -s.X : s.X, flipY ? -s.Y : s.Y)).ToArray();
+    }
+
+    public void Undo(PatternDocument doc) => doc.PointOf(toPointId).Grade = before;
+}
+
+/// <summary>
+/// Cambia la tabla de tallas. Ajusta las reglas de todos los puntos: conserva los saltos que ya
+/// tenían y, si hay más saltos, repite el último incremento.
+/// </summary>
+public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseIndex) : ICommand
+{
+    private SizeTable? before;
+    private Dictionary<int, IReadOnlyList<Vec2>?> gradesBefore = [];
+
+    public string Description => "Tabla de tallas";
+
+    public void Do(PatternDocument doc)
+    {
+        var table = new SizeTable(names, baseIndex);
+        before = doc.Sizes;
+        gradesBefore = doc.Points.ToDictionary(p => p.Id, p => p.Grade);
+        foreach (var p in doc.Points)
+        {
+            if (p.Grade is not { } g) continue;
+            p.Grade = table.StepCount == 0 ? null
+                : Enumerable.Range(0, table.StepCount).Select(i => i < g.Count ? g[i] : g.Count > 0 ? g[^1] : Vec2.Zero).ToArray();
+        }
+        doc.Sizes = table;
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        doc.Sizes = before!;
+        foreach (var (id, grade) in gradesBefore)
+            if (doc.FindPoint(id) is { } p) p.Grade = grade;
+    }
+}

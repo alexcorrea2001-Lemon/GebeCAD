@@ -19,6 +19,32 @@ public sealed class PatternDocument
     /// <summary>Siguiente identificador libre. Nunca retrocede, así los ids no se reutilizan.</summary>
     public int NextId { get; internal set; } = 1;
 
+    /// <summary>Tallas del proyecto.</summary>
+    public SizeTable Sizes { get; internal set; } = SizeTable.Default;
+
+    /// <summary>Posición de un punto en una talla: la base más los incrementos de su regla hasta esa talla.</summary>
+    public Vec2 GradedPosition(PointEntity point, int sizeIndex)
+    {
+        if (sizeIndex < 0 || sizeIndex >= Sizes.Count) throw new ArgumentOutOfRangeException(nameof(sizeIndex));
+        if (point.Grade is not { } steps || steps.Count != Sizes.StepCount) return point.Position;
+        var delta = Vec2.Zero;
+        for (var i = Sizes.BaseIndex; i < sizeIndex; i++) delta += steps[i];
+        for (var i = sizeIndex; i < Sizes.BaseIndex; i++) delta -= steps[i];
+        return point.Position + delta;
+    }
+
+    /// <summary>Copia del documento con los puntos en la talla indicada (para dibujar y medir esa talla).</summary>
+    public PatternDocument ForSize(int sizeIndex)
+    {
+        var copy = new PatternDocument { Sizes = Sizes };
+        foreach (var p in points)
+            copy.points.Add(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
+        copy.lines.AddRange(lines);
+        copy.pieces.AddRange(pieces);
+        copy.NextId = NextId;
+        return copy;
+    }
+
     public event Action? Changed;
 
     public PointEntity? FindPoint(int id) => points.Find(p => p.Id == id);
