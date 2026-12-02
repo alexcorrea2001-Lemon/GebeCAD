@@ -5,6 +5,8 @@ using System.Windows.Media;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
+using MouseAction = GebeCAD.Core.Input.MouseAction;
+using MouseEvent = GebeCAD.Core.Input.MouseEvent;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
