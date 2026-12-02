@@ -1,0 +1,121 @@
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
+
+namespace GebeCAD.Core.Tests.Input;
+
+public class MouseChordTests
+{
+    private static readonly Vec2 A = new(10, 10);
+    private static readonly Vec2 B = new(12, 11);
+
+    private static MouseAction[] Actions(IReadOnlyList<MouseEvent> events) => events.Select(e => e.Action).ToArray();
+
+    [Fact]
+    public void LeftClick_ActsOnRelease_AtThePressPosition()
+    {
+        var m = new MouseChord();
+        Assert.Empty(m.LeftDown(A, 1));
+        var up = m.LeftUp(B);
+        Assert.Equal([MouseAction.Click], Actions(up));
+        Assert.Equal(A, up[0].Position);
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void LeftPress_ForDragTools_ActsAtOnce()
+    {
+        var m = new MouseChord { ActsOnPress = true };
+        Assert.Equal([MouseAction.Press], Actions(m.LeftDown(A, 1)));
+        Assert.Empty(m.LeftUp(B));
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void DoubleClick_Finishes_AndSwallowsRelease()
+    {
+        var m = new MouseChord();
+        m.LeftDown(A, 1);
+        m.LeftUp(A);
+        Assert.Equal([MouseAction.DoubleClick], Actions(m.LeftDown(A, 2)));
+        Assert.Empty(m.LeftUp(A));
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void RightClick_Finishes_OnRelease()
+    {
+        var m = new MouseChord();
+        Assert.Empty(m.RightDown(A));
+        Assert.Equal([MouseAction.Finish], Actions(m.RightUp(A)));
+    }
+
+    [Fact]
+    public void Chord_LeftThenRight()
+    {
+        var m = new MouseChord();
+        Assert.Empty(m.LeftDown(A, 1));
+        Assert.Empty(m.RightDown(B));
+        Assert.Empty(m.LeftUp(B));
+        var up = m.RightUp(B);
+        Assert.Equal([MouseAction.Chord], Actions(up));
+        Assert.Equal(A, up[0].Position);
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void Chord_RightThenLeft_ReleaseLeftFirst()
+    {
+        var m = new MouseChord();
+        var all = new List<MouseEvent>();
+        all.AddRange(m.RightDown(A));
+        all.AddRange(m.LeftDown(B, 1));
+        all.AddRange(m.LeftUp(B));
+        all.AddRange(m.RightUp(B));
+        Assert.Equal([MouseAction.Chord], Actions(all));
+        Assert.Equal(A, all[0].Position);
+    }
+
+    [Fact]
+    public void Chord_AfterPress_CancelsThePress()
+    {
+        var m = new MouseChord { ActsOnPress = true };
+        var all = new List<MouseEvent>();
+        all.AddRange(m.LeftDown(A, 1));
+        all.AddRange(m.RightDown(A));
+        all.AddRange(m.RightUp(A));
+        all.AddRange(m.LeftUp(A));
+        Assert.Equal([MouseAction.Press, MouseAction.CancelPress, MouseAction.Chord], Actions(all));
+    }
+
+    [Fact]
+    public void Reset_MidChord_EmitsNothing()
+    {
+        var m = new MouseChord();
+        m.LeftDown(A, 1);
+        m.RightDown(A);
+        m.Reset();
+        Assert.True(m.IsIdle);
+        Assert.Empty(m.LeftUp(A));
+        Assert.Empty(m.RightUp(A));
+    }
+
+    [Fact]
+    public void UpWithoutDown_EmitsNothing()
+    {
+        var m = new MouseChord();
+        Assert.Empty(m.LeftUp(A));
+        Assert.Empty(m.RightUp(A));
+    }
+
+    [Fact]
+    public void AfterAChord_TheNextClickIsNormal()
+    {
+        var m = new MouseChord();
+        m.LeftDown(A, 1);
+        m.RightDown(A);
+        m.LeftUp(A);
+        m.RightUp(A);
+        m.LeftDown(B, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(B)));
+    }
+}
