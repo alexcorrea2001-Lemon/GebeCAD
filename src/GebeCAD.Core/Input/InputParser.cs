@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace GebeCAD.Core.Input;
 
@@ -8,17 +7,14 @@ public static partial class InputParser
 {
     private const double MaxAbsMm = GebeCAD.Core.Geometry.Vec2.MaxAbsCoordinate;
 
-    [GeneratedRegex(@"^[+-]?(\d+(\.\d*)?|\.\d+)$")]
-    private static partial Regex NumberPattern();
-
-    /// <summary>Acepta coma o punto decimal (no separador de miles). Devuelve milímetros.</summary>
+    /// <summary>
+    /// Acepta coma o punto decimal (no separador de miles) y operaciones de la calculadora
+    /// («10+2,5», «(40-2)/4»). Devuelve milímetros.
+    /// </summary>
     public static bool TryParseCm(string? text, out double mm)
     {
         mm = 0;
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        var t = text.Trim().Replace(',', '.');
-        if (!NumberPattern().IsMatch(t)) return false;
-        if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var cm)) return false;
+        if (!Calculator.TryEvaluate(text, out var cm, out var percent) || percent) return false;
         var value = cm * 10;
         if (!double.IsFinite(value) || Math.Abs(value) > MaxAbsMm) return false;
         mm = value;

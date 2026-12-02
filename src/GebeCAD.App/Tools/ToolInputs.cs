@@ -48,14 +48,10 @@ internal sealed class ToolInputs
         return true;
     }
 
-    /// <summary>Lee el campo como número sin unidades (por ejemplo un porcentaje).</summary>
+    /// <summary>Lee el campo como número sin unidades (por ejemplo un porcentaje); acepta operaciones y «%» final.</summary>
     public bool TryGetNumber(int index, Action<string> report, out double value)
     {
-        if (InputParser.TryParseCm(Values[index], out var tenths))
-        {
-            value = tenths / 10;
-            return true;
-        }
+        if (Calculator.TryEvaluate(Values[index], out value, out _)) return true;
         value = 0;
         report($"«{Labels[index]}» no es un número válido.");
         return false;
