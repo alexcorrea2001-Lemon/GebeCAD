@@ -132,8 +132,8 @@ public partial class MainWindow
         var noGrid = settings.Clone();
         noGrid.ShowGrid = !settings.ShowGrid;
         var keep = settings;
-        ApplySettings(noGrid, Units.Current);
         settings = noGrid;
+        ApplySettings(settings, Units.Current);
         ribbon.SelectedTab = "Ver";
         if (ribbon.IsMarked("showGrid") != noGrid.ShowGrid) throw new InvalidOperationException("El botón Rejilla no refleja el ajuste.");
         settings = keep;

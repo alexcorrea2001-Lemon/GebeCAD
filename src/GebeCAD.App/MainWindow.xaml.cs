@@ -177,6 +177,7 @@ public partial class MainWindow : Window
 
         OnEditorChanged();
         CursorText.Text = $"X {Units.Format(0)}  Y {Units.Format(0)} {Units.Symbol}";
+        CommandStateChanged?.Invoke();
     }
 
     /// <summary>Al cambiar de unidad, convierte los valores escritos en los campos de las herramientas.</summary>
