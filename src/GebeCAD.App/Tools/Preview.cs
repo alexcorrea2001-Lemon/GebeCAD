@@ -42,6 +42,48 @@ internal static class Preview
         dc.DrawText(ft, origin);
     }
 
+    private static readonly Pen ArrowPen = Create(Color.FromRgb(0xE0, 0x6C, 0x3C), 2.4, dashed: false);
+
+    /// <summary>
+    /// Flecha de dirección sobre una línea: sale del extremo elegido (inicio o fin) y avanza en el sentido
+    /// en que se mide, hasta el punto que se va a crear (o un tercio de la línea). Con el largo total al lado.
+    /// </summary>
+    public static void DirectionArrow(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> line, bool fromStart, Vec2? target)
+    {
+        if (line.Count < 2) return;
+        var pts = fromStart ? line : line.Reverse().ToArray();
+        var total = GebeCAD.Core.Geometry.Polyline.Length(pts);
+        if (total <= 0) return;
+        var reach = target is { } t ? Math.Clamp(GebeCAD.Core.Geometry.Polyline.Closest(pts, t).Along, total * 0.08, total) : total / 3;
+        var path = new List<Vec2> { pts[0] };
+        var walked = 0.0;
+        for (var i = 1; i < pts.Count && walked < reach; i++)
+        {
+            var seg = pts[i].DistanceTo(pts[i - 1]);
+            if (walked + seg >= reach)
+            {
+                path.Add(pts[i - 1] + (pts[i] - pts[i - 1]) * ((reach - walked) / seg));
+                break;
+            }
+            path.Add(pts[i]);
+            walked += seg;
+        }
+        Polyline(dc, view, path, ArrowPen);
+        var tip = view.WorldToScreen(path[^1]);
+        var back = view.WorldToScreen(path.Count > 1 ? path[^2] : pts[0]);
+        var d = tip - back;
+        if (d.Length > 0.1)
+        {
+            var u = d * (1 / d.Length);
+            var n = new Vec2(-u.Y, u.X);
+            var b = tip - u * 11;
+            dc.DrawLine(ArrowPen, P(tip), P(b + n * 6));
+            dc.DrawLine(ArrowPen, P(tip), P(b - n * 6));
+        }
+        dc.DrawEllipse(ArrowPen.Brush, null, P(view.WorldToScreen(pts[0])), 4, 4);
+        Label(dc, view.WorldToScreen(pts[0]), $"{(fromStart ? "Ini" : "Fin")} · largo {Units.Format(total)} {Units.Symbol}", PixelsPerDip);
+    }
+
     public static Point P(Vec2 v) => new(v.X, v.Y);
 
     public static double PixelsPerDip =>

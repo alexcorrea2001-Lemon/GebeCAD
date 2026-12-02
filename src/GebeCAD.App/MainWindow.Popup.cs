@@ -1,3 +1,4 @@
+using GebeCAD.App.Chrome;
 using GebeCAD.Core.Geometry;
 
 namespace GebeCAD.App;
@@ -6,6 +7,24 @@ namespace GebeCAD.App;
 public partial class MainWindow
 {
     private int popupRequests;
+    private ValuePopup? valuePopup;
 
-    private void OnPopupRequested(Vec2 screenPx, Vec2 worldMm) => popupRequests++;
+    private ValuePopup Values => valuePopup ??= new ValuePopup(Surface, OnPopupChanged, ShowMessage);
+
+    private void OnPopupRequested(Vec2 screenPx, Vec2 worldMm)
+    {
+        popupRequests++;
+        if (markerMode) return;
+        MessageText.Text = "";
+        var tool = tools[currentTool];
+        if (Values.Show(tool, screenPx, worldMm, editor.Snap(screenPx, worldMm, Surface.View)) is { } why) ShowMessage(why);
+    }
+
+    private void OnPopupChanged()
+    {
+        BuildToolInputs(tools[currentTool].Inputs);
+        UpdatePanels();
+        UpdateHint();
+        Surface.InvalidateVisual();
+    }
 }

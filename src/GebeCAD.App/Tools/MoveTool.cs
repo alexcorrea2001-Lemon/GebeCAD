@@ -16,6 +16,13 @@ internal sealed class MoveTool(Editor editor, Func<ViewTransform> view, Action<s
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm) =>
         editor.SelectPoint(editor.HitPoint(screenPx, view())?.Id);
 
+    /// <summary>Valores exactos sobre un punto: lo elige y lo mueve.</summary>
+    public void ApplyAt(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (editor.HitPoint(screenPx, view()) is { } p) editor.SelectPoint(p.Id);
+        Submit();
+    }
+
     public void Submit()
     {
         if (editor.SelectedPointId is not int id)

@@ -18,6 +18,13 @@ internal interface ITool
     void Submit() { }
 
     void Cancel() { }
+
+    /// <summary>Valores exactos aceptados: el clic que se haría en esa posición, con los valores escritos.</summary>
+    void ApplyAt(Vec2 screenPx, Vec2 worldMm)
+    {
+        OnMouseDown(screenPx, worldMm);
+        OnMouseUp(screenPx, worldMm);
+    }
     void Render(DrawingContext dc, ViewTransform view) { }
 
     /// <summary>Campos numéricos de la herramienta, o null si no tiene.</summary>

@@ -54,6 +54,49 @@ public partial class MainWindow
         editor.Undo.Undo();
         Execute("select");
 
+        // Valores exactos: Punto en línea sobre la línea de abajo, desde «Fin», al 25 %.
+        var bottom = editor.Document.Lines.First(l =>
+        {
+            var v = editor.Document.LineVertices(l);
+            return v.Count == 2 && Math.Abs(v[0].Y) < 1e-6 && Math.Abs(v[1].Y) < 1e-6 && Math.Abs(Math.Abs(v[0].X - v[1].X) - 200) < 1e-6;
+        });
+        var ends = editor.Document.LineVertices(bottom);
+        var overLine = Surface.View.WorldToScreen(new GebeCAD.Core.Geometry.Vec2(60, 0));
+        Execute("pointOnLine");
+        OnPopupRequested(overLine, Surface.View.ScreenToWorld(overLine));
+        if (!Values.IsOpen) throw new InvalidOperationException("El pop-up no se abrió sobre la línea.");
+        Values.SetFromStart(false);
+        Values.SetValue(0, "25%");
+        UpdateLayout();
+        Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        if (Shot("popup.png") is { } popupShot) SaveElementImage(Values.Content!, popupShot);
+        if (Shot("popup-flecha.png") is { } arrowShot) SaveScreenshot(arrowShot);
+        var before = editor.Document.Points.Count;
+        if (!Values.Accept()) throw new InvalidOperationException("El pop-up no aceptó «25%».");
+        var expected = ends[1] + (ends[0] - ends[1]) * 0.25;
+        var created = editor.Document.Points.Skip(before).SingleOrDefault()
+            ?? throw new InvalidOperationException("Aceptar el pop-up no creó el punto.");
+        if (!created.Position.NearlyEquals(expected)) throw new InvalidOperationException($"Punto en {created.Position}, se esperaba {expected}.");
+        editor.Undo.Undo();
+
+        // Rectángulo: la esquina se rellena con la posición del pop-up.
+        Execute("rectangle");
+        var at = Surface.View.WorldToScreen(new GebeCAD.Core.Geometry.Vec2(500, 500));
+        OnPopupRequested(at, Surface.View.ScreenToWorld(at));
+        var rectInputs = tools["rectangle"].Inputs!;
+        if (rectInputs.Values[2] != Units.Format(500) || rectInputs.Values[3] != Units.Format(500))
+            throw new InvalidOperationException($"La esquina no se rellenó: {rectInputs.Values[2]} / {rectInputs.Values[3]}.");
+        Values.Close();
+
+        // Sin campos o fuera de una línea: no se abre y se explica.
+        Execute("piece");
+        OnPopupRequested(at, Surface.View.ScreenToWorld(at));
+        if (Values.IsOpen) throw new InvalidOperationException("El pop-up se abrió en una herramienta sin valores.");
+        Execute("pointOnLine");
+        OnPopupRequested(new GebeCAD.Core.Geometry.Vec2(Surface.ActualWidth - 5, Surface.ActualHeight - 5), Surface.View.ScreenToWorld(new GebeCAD.Core.Geometry.Vec2(Surface.ActualWidth - 5, Surface.ActualHeight - 5)));
+        if (Values.IsOpen) throw new InvalidOperationException("El pop-up se abrió fuera de una línea.");
+        Execute("select");
+
         // Guía del paso: sin el nombre repetido y con la leyenda adecuada.
         foreach (var c in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
