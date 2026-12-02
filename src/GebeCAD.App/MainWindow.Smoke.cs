@@ -1,4 +1,5 @@
 using System.IO;
+using GebeCAD.Core.Ui;
 
 namespace GebeCAD.App;
 
@@ -19,6 +20,40 @@ public partial class MainWindow
             throw new InvalidOperationException("La tecla R no debe tener herramienta en el patrón.");
 
         SaveDialogScreenshot(new ShortcutsWindow { Owner = this }, Shot("atajos.png"));
+        Execute("select");
+
+        // Cinta: cada pestaña, altura máxima, panel de Archivo y ventana estrecha.
+        var originalTab = ribbon.SelectedTab;
+        foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))
+        {
+            ribbon.SelectedTab = tab;
+            UpdateLayout();
+            if (RibbonBorder.ActualHeight > 96)
+                throw new InvalidOperationException($"La cinta mide {RibbonBorder.ActualHeight:0} px en «{tab}» (máximo 96).");
+            if (Shot($"cinta-{tab.ToLowerInvariant()}.png") is { } path) SaveElementImage(RibbonBorder, path);
+        }
+        Console.WriteLine($"Altura de la cinta: {RibbonBorder.ActualHeight:0} px");
+        ribbon.SelectedTab = "Crear";
+        Execute("rectangle");
+        ribbon.Refresh();
+
+        var realRecent = settings.RecentFiles;
+        settings.RecentFiles = [@"C:\Patrones\Camisa\Delantero.gbc", @"C:\Patrones\Camisa\Espalda.gbc", @"D:\Clientes\Falda capa.gbc"];
+        filePanel.Show(ribbon.TabsBar.Children[0]);
+        UpdateLayout();
+        Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        if (!filePanel.IsOpen || filePanel.Content is null) throw new InvalidOperationException("El panel de Archivo no se abrió.");
+        if (Shot("archivo.png") is { } filePath) SaveElementImage(filePanel.Content, filePath);
+        filePanel.Close();
+        settings.RecentFiles = realRecent;
+
+        var width = Width;
+        Width = MinWidth;
+        UpdateLayout();
+        if (Shot("cinta-estrecha.png") is { } narrow) SaveScreenshot(narrow);
+        Width = width;
+        UpdateLayout();
+        ribbon.SelectedTab = originalTab;
         Execute("select");
     }
 }

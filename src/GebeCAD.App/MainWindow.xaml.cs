@@ -60,6 +60,8 @@ public partial class MainWindow : Window
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
         };
 
+        BuildRibbon();
+
         Surface.Editor = editor;
         MarkerArea.Editor = editor;
         MarkerArea.Report += ShowMessage;
@@ -665,12 +667,9 @@ public partial class MainWindow : Window
     private void GradingToggle_Changed(object? sender, RoutedEventArgs e)
     {
         Surface.ShowGrading = GradingToggle.IsChecked == true;
-        ShowGradingMenu.IsChecked = Surface.ShowGrading;
         Surface.InvalidateVisual();
         CommandStateChanged?.Invoke();
     }
-
-    private void ShowGradingMenu_Click(object? sender, RoutedEventArgs e) => GradingToggle.IsChecked = ShowGradingMenu.IsChecked;
 
     private void Sizes_Click(object? sender, RoutedEventArgs e)
     {
@@ -731,6 +730,7 @@ public partial class MainWindow : Window
         filePath = path;
         editor.Reset(doc);
         Surface.FitToDocument();
+        AddRecent(path);
     }
 
     private void Save_Executed(object? sender, ExecutedRoutedEventArgs e) => Save();
@@ -766,6 +766,7 @@ public partial class MainWindow : Window
         filePath = path;
         editor.Undo.MarkSaved();
         recovery.Clear();
+        AddRecent(path);
         return true;
     }
 
@@ -836,16 +837,19 @@ public partial class MainWindow : Window
             "Licencia pendiente de definir. Todos los derechos reservados.",
             "Acerca de GEBECAD", MessageBoxButton.OK, MessageBoxImage.Information);
 
+    private bool updating;
+
     private async void Update_Click(object? sender, RoutedEventArgs e)
     {
-        UpdateMenuItem.IsEnabled = false;
+        if (updating) return;
+        updating = true;
         try
         {
             await Update.UpdateService.CheckAndInstallAsync(this);
         }
         finally
         {
-            UpdateMenuItem.IsEnabled = true;
+            updating = false;
         }
     }
 
@@ -942,7 +946,14 @@ public partial class MainWindow : Window
     {
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
-        var content = (FrameworkElement)window.Content;
+        SaveElementImage((FrameworkElement)window.Content, path);
+    }
+
+    /// <summary>Guarda la imagen de un elemento (una parte de la ventana o el contenido de un panel emergente).</summary>
+    internal static void SaveElementImage(FrameworkElement content, string path)
+    {
+        content.UpdateLayout();
+        content.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
         var width = (int)Math.Ceiling(content.ActualWidth);
         var height = (int)Math.Ceiling(content.ActualHeight);
         var visual = new DrawingVisual();

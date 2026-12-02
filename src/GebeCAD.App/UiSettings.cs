@@ -12,6 +12,12 @@ internal sealed class UiSettings
     // Interfaz
     public bool RailCollapsed { get; set; }
 
+    /// <summary>Última pestaña elegida en la cinta.</summary>
+    public string? RibbonTab { get; set; }
+
+    /// <summary>Proyectos abiertos o guardados hace poco, el más reciente primero.</summary>
+    public string[]? RecentFiles { get; set; }
+
     // Medidas
     public string Unit { get; set; } = "cm";
 
@@ -64,6 +70,8 @@ internal sealed class UiSettings
             DefaultBaseIndex = SizeTable.Default.BaseIndex;
         }
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
+        if (RibbonTab is not null && (RibbonTab == "Archivo" || !GebeCAD.Core.Ui.CommandCatalog.Tabs.Contains(RibbonTab))) RibbonTab = null;
+        RecentFiles = GebeCAD.Core.Ui.RecentFiles.Remove(RecentFiles, "").Take(GebeCAD.Core.Ui.RecentFiles.Max).ToArray();
         return this;
     }
 
