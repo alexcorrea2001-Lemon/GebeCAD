@@ -79,4 +79,12 @@ public class CommandCatalogTests
         Assert.Equal(ToolIds, CommandCatalog.DefaultQuickBar);
         Assert.All(CommandCatalog.DefaultQuickBar, id => Assert.Equal(UiCommandKind.Tool, CommandCatalog.Find(id)!.Kind));
     }
+
+    [Fact]
+    public void ShortNames_FitTheQuickBar()
+    {
+        Assert.All(CommandCatalog.All, c => Assert.InRange(CommandCatalog.ShortName(c.Id).Length, 1, 13));
+        Assert.Equal("Margen", CommandCatalog.ShortName("seam"));
+        Assert.Equal("Seleccionar", CommandCatalog.ShortName("select"));
+    }
 }

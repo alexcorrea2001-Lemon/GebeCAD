@@ -42,9 +42,25 @@ public partial class MainWindow
             QuickIcons.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Se completa con la barra rápida.</summary>
+    private QuickBarView quickBar = null!;
+
+    private void BuildQuickBar()
+    {
+        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute);
+        quickBar.SetCommands(QuickBar.Normalize(settings.QuickBar));
+        quickBar.Changed += ids =>
+        {
+            settings.QuickBar = ids;
+            if (!smokeTest) settings.Save();
+        };
+        SetRailCollapsed(settings.RailCollapsed);
+        CommandStateChanged += quickBar.Refresh;
+    }
+
     private void AddToQuickBar(string id)
     {
+        quickBar.Add(id);
+        ShowResult($"«{CommandCatalog.Find(id)?.Name}» está ahora en la barra rápida.");
     }
 
     private void AddRecent(string path)

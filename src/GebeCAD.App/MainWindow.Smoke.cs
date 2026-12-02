@@ -62,5 +62,23 @@ public partial class MainWindow
         UpdateLayout();
         ribbon.SelectedTab = originalTab;
         Execute("select");
+
+        // Barra rápida: añadir sin repetir, quitar, plegar y desplegar.
+        var originalBar = quickBar.Ids.ToArray();
+        AddToQuickBar("save");
+        AddToQuickBar("save");
+        quickBar.Add("showGrading");
+        if (quickBar.Ids.Count(i => i == "save") != 1) throw new InvalidOperationException("La barra rápida repite un comando.");
+        quickBar.SetCommands(QuickBar.Remove(quickBar.Ids.ToArray(), "measure"));
+        if (quickBar.Ids.Contains("measure")) throw new InvalidOperationException("No se quitó «Medir» de la barra rápida.");
+        Execute("seam");
+        if (Shot("barra-rapida.png") is { } bar) SaveScreenshot(bar);
+        SetRailCollapsed(true);
+        UpdateLayout();
+        if (Shot("barra-rapida-plegada.png") is { } folded) SaveScreenshot(folded);
+        SetRailCollapsed(false);
+        quickBar.SetCommands(originalBar);
+        settings.QuickBar = null;
+        Execute("select");
     }
 }

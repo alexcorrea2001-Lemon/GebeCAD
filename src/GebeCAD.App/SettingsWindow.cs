@@ -20,7 +20,8 @@ internal sealed class SettingsWindow : Window
     private readonly ComboBox baseBox = new() { MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox autosaveBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox updatesBox = Check("Buscar actualizaciones al abrir GEBECAD (se conecta a GitHub solo para eso)");
-    private readonly CheckBox railBox = Check("Barra de herramientas compacta (solo iconos)");
+    private readonly CheckBox railBox = Check("Barra rápida compacta (solo iconos)");
+    private readonly Button resetQuickBar = new() { Content = "Restablecer barra rápida", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock errorText = new() { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8) };
     private LengthUnit seamUnit;
 
@@ -66,7 +67,14 @@ internal sealed class SettingsWindow : Window
         panel.Children.Add(Card("Seguridad del trabajo", Label("Copia de recuperación automática"), autosaveBox,
             Hint("Si GEBECAD se cierra de forma inesperada, al volver a abrirlo te ofrecerá recuperar el trabajo. La copia no sustituye a tu archivo: guarda con Ctrl+S.")));
         panel.Children.Add(Card("Actualizaciones", updatesBox, Hint("Si está desactivado, GEBECAD nunca se conecta a Internet salvo que pulses Ayuda → Buscar actualizaciones.")));
-        panel.Children.Add(Card("Interfaz", railBox));
+        resetQuickBar.Click += (_, _) =>
+        {
+            working.QuickBar = null;
+            resetQuickBar.Content = "Se restablecerá al guardar";
+            resetQuickBar.IsEnabled = false;
+        };
+        panel.Children.Add(Card("Interfaz", railBox, resetQuickBar,
+            Hint("Vuelve a poner en la barra rápida las herramientas de serie. Para añadir o quitar una, usa el clic derecho en la cinta o en la barra.")));
         panel.Children.Add(errorText);
 
         var reset = new Button { Content = "Restablecer", Padding = new Thickness(14, 5, 14, 5) };

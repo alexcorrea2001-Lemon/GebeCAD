@@ -68,6 +68,18 @@ public static class CommandCatalog
     public static IReadOnlyList<string> GroupsOf(string tab) =>
         All.Where(c => c.Tab == tab).Select(c => c.Group).Distinct().ToArray();
 
+    private static readonly Dictionary<string, string> Short = new()
+    {
+        ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
+        ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo",
+        ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
+        ["search"] = "Buscar", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
+    };
+
+    /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>
+    public static string ShortName(string id) =>
+        Short.TryGetValue(id, out var s) ? s : Find(id)?.Name.TrimEnd('…') ?? id;
+
     /// <summary>Barra rápida de serie: las herramientas de la antigua barra lateral, en su orden.</summary>
     public static IReadOnlyList<string> DefaultQuickBar { get; } =
     [

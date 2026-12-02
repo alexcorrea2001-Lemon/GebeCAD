@@ -38,7 +38,6 @@ public partial class MainWindow : Window
     {
         this.smokeTest = smokeTest;
         InitializeComponent();
-        SetRailCollapsed(settings.RailCollapsed);
 
         tools = new()
         {
@@ -61,6 +60,7 @@ public partial class MainWindow : Window
         };
 
         BuildRibbon();
+        BuildQuickBar();
 
         Surface.Editor = editor;
         MarkerArea.Editor = editor;
@@ -80,7 +80,7 @@ public partial class MainWindow : Window
         autosaveTimer.Tick += (_, _) => WriteRecoveryCopy();
         ApplySettings(settings, LengthUnit.Cm);
 
-        SelectToolButton.IsChecked = true;
+        ActivateTool("select");
         OnEditorChanged();
 
         if (!smokeTest) Loaded += async (_, _) => await OnFirstLoadedAsync(fileToOpen);
@@ -163,6 +163,7 @@ public partial class MainWindow : Window
         Surface.ShowGrid = s.ShowGrid;
         Surface.ShowPointNames = s.ShowPointNames;
         editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
+        if (!quickBar.Ids.SequenceEqual(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar))) quickBar.SetCommands(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar));
         SetRailCollapsed(s.RailCollapsed);
 
         autosaveTimer.Stop();
@@ -310,19 +311,10 @@ public partial class MainWindow : Window
     private void ShowError(string message) =>
         MessageBox.Show(this, message, "GEBECAD", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-    private void Tool_Checked(object? sender, RoutedEventArgs e)
-    {
-        if (tools is null || syncingButtons || sender is not RadioButton { Tag: string key }) return;
-        ActivateTool(key);
-    }
-
     private void ToolMenu_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string key }) Execute(key);
     }
-
-    private IEnumerable<RadioButton> ToolButtons() =>
-        ToolPalette.Children.OfType<WrapPanel>().SelectMany(w => w.Children.OfType<RadioButton>());
 
     private void SelectTool(string key) => ActivateTool(key);
 
@@ -518,22 +510,12 @@ public partial class MainWindow : Window
         settings.Save();
     }
 
-    /// <summary>Barra lateral solo con iconos (plegada) o con iconos y nombres.</summary>
+    /// <summary>Barra rápida solo con iconos (plegada) o con iconos y nombres.</summary>
     private void SetRailCollapsed(bool collapsed)
     {
         settings.RailCollapsed = collapsed;
         RailBorder.Width = collapsed ? 60 : 152;
-        foreach (var section in ToolPalette.Children.OfType<TextBlock>())
-            section.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var panel in ToolPalette.Children.OfType<WrapPanel>())
-            panel.Margin = collapsed ? new Thickness(0, 6, 0, 0) : new Thickness(0);
-        foreach (var button in ToolButtons())
-        {
-            button.Width = collapsed ? 48 : 66;
-            button.Height = collapsed ? 42 : 50;
-            if (button.Content is StackPanel { Children.Count: > 1 } content && content.Children[1] is TextBlock label)
-                label.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        }
+        quickBar.Collapsed = collapsed;
     }
 
     private void ZoomIn_Click(object? sender, RoutedEventArgs e) => ZoomActive(1.25);

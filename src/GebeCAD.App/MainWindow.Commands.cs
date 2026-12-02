@@ -91,22 +91,7 @@ public partial class MainWindow
             UpdateHint();
             Surface.InvalidateVisual();
         }
-        SyncToolButtons();
         CommandStateChanged?.Invoke();
     }
-
-    private bool syncingButtons;
-
-    private void SyncToolButtons()
-    {
-        syncingButtons = true;
-        try
-        {
-            foreach (var b in ToolButtons()) b.IsChecked = (string?)b.Tag == currentTool;
-        }
-        finally
-        {
-            syncingButtons = false;
-        }
     }
 }

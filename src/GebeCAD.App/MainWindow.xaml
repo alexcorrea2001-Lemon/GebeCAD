@@ -79,78 +79,11 @@
         <Border x:Name="RailBorder" Grid.Row="1" Background="{StaticResource NavyBrush}" Width="152">
             <ScrollViewer VerticalScrollBarVisibility="Hidden">
                 <StackPanel x:Name="ToolPalette" Margin="4,0,4,12">
-                    <Button x:Name="RailToggle" Click="RailToggle_Click" ToolTip="Encoger o ampliar la barra de herramientas" HorizontalAlignment="Left"
+                    <Button x:Name="RailToggle" Click="RailToggle_Click" ToolTip="Encoger o ampliar la barra rápida" HorizontalAlignment="Left"
                             Margin="6,8,0,0" Padding="8,4" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RailTextBrush}" Cursor="Hand">
                         <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE700;" />
                     </Button>
-                    <TextBlock Style="{StaticResource RailSection}" Text="SELECCIÓN" />
-                    <WrapPanel>
-                        <RadioButton x:Name="SelectToolButton" Style="{StaticResource ToolButton}" Tag="select" Checked="Tool_Checked" ToolTip="Seleccionar (V)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconSelect}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Seleccionar" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="move" Checked="Tool_Checked" ToolTip="Mover un punto una distancia exacta (X)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconMove}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Mover" /></StackPanel>
-                        </RadioButton>
-                    </WrapPanel>
-
-                    <TextBlock Style="{StaticResource RailSection}" Text="PUNTO" />
-                    <WrapPanel>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="point" Checked="Tool_Checked" ToolTip="Punto (P)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPoint}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Punto" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="pointOnLine" Checked="Tool_Checked" ToolTip="Punto en línea, a una distancia o porcentaje (O)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPointOnLine}" /><TextBlock Style="{StaticResource ToolLabel}" Text="En línea" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="intersection" Checked="Tool_Checked" ToolTip="Intersección de dos líneas (I)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconIntersection}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Cruce" /></StackPanel>
-                        </RadioButton>
-                    </WrapPanel>
-
-                    <TextBlock Style="{StaticResource RailSection}" Text="LÍNEA" />
-                    <WrapPanel>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="line" Checked="Tool_Checked" ToolTip="Línea entre dos puntos (L)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconLine}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Línea" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="curve" Checked="Tool_Checked" ToolTip="Curva por puntos (C)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconCurve}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Curva" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="rectangle" Checked="Tool_Checked" ToolTip="Rectángulo de ancho × alto (M)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconRectangle}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Rectángulo" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="parallel" Checked="Tool_Checked" ToolTip="Paralela a una distancia (A)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconParallel}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Paralela" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="perpendicular" Checked="Tool_Checked" ToolTip="Perpendicular (E)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPerpendicular}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Perpendicular" /></StackPanel>
-                        </RadioButton>
-                    </WrapPanel>
-
-                    <TextBlock Style="{StaticResource RailSection}" Text="PIEZA" />
-                    <WrapPanel>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="piece" Checked="Tool_Checked" ToolTip="Crear pieza con las líneas del contorno (K)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconPiece}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Pieza" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="seam" Checked="Tool_Checked" ToolTip="Margen de costura (S)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconSeam}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Margen" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="notch" Checked="Tool_Checked" ToolTip="Piquete en el contorno (N)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconNotch}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Piquete" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="grain" Checked="Tool_Checked" ToolTip="Línea de hilo (H)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconGrain}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Hilo" /></StackPanel>
-                        </RadioButton>
-                    </WrapPanel>
-
-                    <TextBlock Style="{StaticResource RailSection}" Text="ESCALADO Y MEDIDA" />
-                    <WrapPanel>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="copyGrade" Checked="Tool_Checked" ToolTip="Copiar la regla de escalado de un punto a otros (G)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconCopyGrade}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Copiar regla" /></StackPanel>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ToolButton}" Tag="measure" Checked="Tool_Checked" ToolTip="Medir la distancia entre dos puntos (D)">
-                            <StackPanel><Path Style="{StaticResource ToolIcon}" Data="{StaticResource IconMeasure}" /><TextBlock Style="{StaticResource ToolLabel}" Text="Medir" /></StackPanel>
-                        </RadioButton>
-                    </WrapPanel>
-
+                    <WrapPanel x:Name="QuickBarPanel" Margin="0,6,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Border>
