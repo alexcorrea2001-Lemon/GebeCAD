@@ -72,6 +72,12 @@ public partial class MainWindow
         if (Shot("popup.png") is { } popupShot) SaveElementImage(Values.Content!, popupShot);
         if (Shot("popup-flecha.png") is { } arrowShot) SaveScreenshot(arrowShot);
         var before = editor.Document.Points.Count;
+        // Un valor imposible (más largo que la línea) no cierra el pop-up: se puede corregir ahí mismo.
+        Values.SetValue(0, "500");
+        Values.Accept();
+        if (!Values.IsOpen || editor.Document.Points.Count != before)
+            throw new InvalidOperationException("Con un valor imposible el pop-up se cerró o creó algo.");
+        Values.SetValue(0, "25%");
         if (!Values.Accept()) throw new InvalidOperationException("El pop-up no aceptó «25%».");
         var expected = ends[1] + (ends[0] - ends[1]) * 0.25;
         var created = editor.Document.Points.Skip(before).SingleOrDefault()
@@ -121,6 +127,17 @@ public partial class MainWindow
         if (Shot("buscador.png") is { } searchShot) SaveElementImage(Palette.Content, searchShot);
         Palette.Close();
         Execute("select");
+
+        // Ajustes que cambian interruptores de la cinta: los botones se actualizan al momento.
+        var noGrid = settings.Clone();
+        noGrid.ShowGrid = !settings.ShowGrid;
+        var keep = settings;
+        ApplySettings(noGrid, Units.Current);
+        settings = noGrid;
+        ribbon.SelectedTab = "Ver";
+        if (ribbon.IsMarked("showGrid") != noGrid.ShowGrid) throw new InvalidOperationException("El botón Rejilla no refleja el ajuste.");
+        settings = keep;
+        ApplySettings(keep, Units.Current);
 
         // Cinta: cada pestaña, altura máxima, panel de Archivo y ventana estrecha.
         var originalTab = ribbon.SelectedTab;

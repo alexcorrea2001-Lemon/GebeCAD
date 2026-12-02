@@ -109,6 +109,9 @@ internal sealed class Ribbon
             button.Tag = isChecked(id) ? "on" : null;
     }
 
+    /// <summary>¿El botón del comando está marcado? (para la prueba de humo).</summary>
+    public bool IsMarked(string id) => buttons.Any(b => b.Id == id && (string?)b.Button.Tag == "on");
+
     private StackPanel BuildBody(string tab)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 6, 0) };
