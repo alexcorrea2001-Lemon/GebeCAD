@@ -1,5 +1,22 @@
 # Historial de versiones
 
+## [0.11.0]
+
+**Menú nuevo por tareas y valores exactos junto al cursor**, pensado para quien viene de AccuMark y para quien empieza.
+
+- **Cinta por tareas**: Archivo, Crear, Editar, Modificar, Avanzado, Verificar, Escalado y Ver, con botones con icono y nombre agrupados (Punto, Línea, Pieza, Piquete…). Solo aparecen herramientas que funcionan. Recuerda la última pestaña.
+- **Archivo** abre un panel con las acciones y los **archivos recientes** (hasta 8). Si uno ya no existe, avisa y lo quita.
+- **Barra rápida** a la izquierda: trae las herramientas de siempre y se personaliza con el clic derecho (en la cinta: «Añadir a la barra rápida»; en la barra: quitar, subir, bajar). Se restablece desde Ajustes.
+- **Guía del paso** encima del lienzo: qué herramienta usas, qué toca hacer ahora y qué hace cada botón del ratón.
+- **Buscador de comandos (Ctrl+K)**: escribe «costura», «paralela»… e Intro.
+- **Valores exactos (pop-up)**: pulsa **izquierdo + derecho a la vez** (como en AccuMark) o **Tab** sobre el lienzo. Es «el clic que harías ahí, pero con valores escritos». En Punto en línea: **Ini / Fin**, valor o **%** y una **flecha** que muestra desde dónde y hacia dónde se mide.
+- **Calculadora en todos los campos**: puedes escribir `12,5+3`, `(40-2)/4` o `50%`.
+- **Teclas de AccuMark**: **M** = Rectángulo. Mover punto pasa a la **X**.
+- Las herramientas de un solo clic actúan **al soltar** el botón, para que el doble botón no deje hecho el primer clic. Seleccionar y arrastrar no cambian.
+- **Atajos de teclado** en una ventana propia, generada con todas las herramientas.
+- **Más fluido**: la geometría (curvas, costuras, tallas) ya no se recalcula en cada movimiento del ratón.
+- **Nombres de los puntos** que nunca se pisan; **Ver todo** incluye la costura.
+
 ## [0.10.0]
 
 **Marcada manual** (selector «Patrón | Marcada» arriba, o Ctrl+1 / Ctrl+2).

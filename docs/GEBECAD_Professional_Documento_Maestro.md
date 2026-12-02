@@ -1038,6 +1038,11 @@ Pendiente:
   2026-12-02   D-026; nuevo pilar 0.8     Decisión del usuario. Se
                (facilidad, soltura y      aplica a lo nuevo y obliga a
                fluidez)                   revisar lo ya construido.
+  2026-12-02   Versión 0.11: cinta por     Decisiones del usuario: cinta
+               tareas, barra rápida,      (opción A), catálogo único de
+               guía del paso, Ctrl+K,     comandos y teclas de AccuMark
+               pop-up de valores          (M = Rectángulo; Mover en X).
+               exactos y calculadora
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
