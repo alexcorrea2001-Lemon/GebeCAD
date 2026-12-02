@@ -13,7 +13,17 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
 {
     private Vec2? preview;
 
+    public ToolInputs Inputs { get; } = new("Punto", ("X (cm)", "0"), ("Y (cm)", "0")) { ButtonText = "Crear punto", PositionField = 0 };
+
     public string Hint => "Punto: clic donde quieras (sobre una línea queda en ella), o escribe X e Y a la derecha y pulsa Intro";
+
+    public void Submit()
+    {
+        if (!Inputs.TryGetMm(0, report, out var x) || !Inputs.TryGetMm(1, report, out var y)) return;
+        var command = new AddPointCommand(new Vec2(x, y));
+        if (editor.TryExecute(command) is { } error) report(error);
+        else editor.SelectPoint(command.CreatedId);
+    }
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {

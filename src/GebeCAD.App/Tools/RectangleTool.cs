@@ -13,6 +13,7 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
     public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm)", "20"), ("Alto (cm)", "30"), ("Esquina X (cm)", "0"), ("Esquina Y (cm)", "0"))
     {
         ButtonText = "Crear en X, Y",
+        PositionField = 2,
     };
 
     public string Hint => "Rectángulo: haz clic en la esquina inferior izquierda, o escribe X e Y y pulsa «Crear»";

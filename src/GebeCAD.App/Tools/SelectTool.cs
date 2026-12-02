@@ -22,6 +22,8 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
     private Vec2 dragTarget;
     private bool dragging;
 
+    public bool ActsOnPress => true;
+
     public string Hint => dragging
         ? "Suelta para dejar el punto. Mayús: solo horizontal o vertical · Esc: cancelar"
         : "Seleccionar: clic en un punto, una línea o dentro de una pieza. Arrastra un punto para moverlo";

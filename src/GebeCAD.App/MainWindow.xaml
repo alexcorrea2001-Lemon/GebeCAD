@@ -119,28 +119,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="NewPointBox" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="Nuevo punto" />
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="X (cm)" />
-                            <TextBox x:Name="NewPointX" Margin="0,0,0,8" Text="0" Tag="new" KeyDown="NumberBox_KeyDown" />
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Y (cm)" />
-                            <TextBox x:Name="NewPointY" Margin="0,0,0,10" Text="0" Tag="new" KeyDown="NumberBox_KeyDown" />
-                            <Button Content="Crear punto" HorizontalAlignment="Right" Padding="14,4" Click="CreatePoint_Click" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border x:Name="MoveBox" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="Mover punto seleccionado" />
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Δx (cm)" />
-                            <TextBox x:Name="MoveDx" Margin="0,0,0,8" Text="0" Tag="move" KeyDown="NumberBox_KeyDown" />
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Δy (cm)" />
-                            <TextBox x:Name="MoveDy" Margin="0,0,0,10" Text="0" Tag="move" KeyDown="NumberBox_KeyDown" />
-                            <Button Content="Mover" HorizontalAlignment="Right" Padding="14,4" Click="Move_Click" />
-                        </StackPanel>
-                    </Border>
-
                     <Border x:Name="PointPropsBox" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Punto seleccionado" />

@@ -23,6 +23,37 @@ public partial class MainWindow
         SaveDialogScreenshot(new ShortcutsWindow { Owner = this }, Shot("atajos.png"));
         Execute("select");
 
+        // Ratón: el clic actúa al soltar; los dos botones a la vez piden los valores exactos sin crear nada.
+        void Click(System.Windows.Input.MouseButton b, GebeCAD.Core.Geometry.Vec2 at)
+        {
+            Surface.Simulate(b, true, at);
+            Surface.Simulate(b, false, at);
+        }
+        var a = new GebeCAD.Core.Geometry.Vec2(Surface.ActualWidth - 60, 40);
+        Execute("point");
+        var points = editor.Document.Points.Count;
+        Surface.Simulate(System.Windows.Input.MouseButton.Left, true, a);
+        if (editor.Document.Points.Count != points) throw new InvalidOperationException("El punto se creó al pulsar, no al soltar.");
+        Surface.Simulate(System.Windows.Input.MouseButton.Left, false, a);
+        if (editor.Document.Points.Count != points + 1) throw new InvalidOperationException("El clic no creó el punto.");
+        var requests = popupRequests;
+        Surface.Simulate(System.Windows.Input.MouseButton.Left, true, a + new GebeCAD.Core.Geometry.Vec2(-30, 30));
+        Surface.Simulate(System.Windows.Input.MouseButton.Right, true, a + new GebeCAD.Core.Geometry.Vec2(-30, 30));
+        Surface.Simulate(System.Windows.Input.MouseButton.Left, false, a + new GebeCAD.Core.Geometry.Vec2(-30, 30));
+        Surface.Simulate(System.Windows.Input.MouseButton.Right, false, a + new GebeCAD.Core.Geometry.Vec2(-30, 30));
+        if (popupRequests != requests + 1 || editor.Document.Points.Count != points + 1)
+            throw new InvalidOperationException("El doble botón no pidió los valores exactos o creó un punto.");
+        Execute("curve");
+        var lines = editor.Document.Lines.Count;
+        Click(System.Windows.Input.MouseButton.Left, a + new GebeCAD.Core.Geometry.Vec2(-50, 60));
+        Click(System.Windows.Input.MouseButton.Left, a + new GebeCAD.Core.Geometry.Vec2(-25, 90));
+        Click(System.Windows.Input.MouseButton.Left, a + new GebeCAD.Core.Geometry.Vec2(0, 70));
+        Click(System.Windows.Input.MouseButton.Right, a + new GebeCAD.Core.Geometry.Vec2(0, 70));
+        if (editor.Document.Lines.Count != lines + 1) throw new InvalidOperationException("La curva no se creó con el clic derecho.");
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+        Execute("select");
+
         // Guía del paso: sin el nombre repetido y con la leyenda adecuada.
         foreach (var c in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {

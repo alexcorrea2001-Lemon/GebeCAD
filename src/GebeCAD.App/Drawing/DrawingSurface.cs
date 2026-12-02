@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
@@ -300,12 +301,18 @@ internal sealed class DrawingSurface : FrameworkElement
         }
     }
 
+    private readonly MouseChord chord = new();
+    private bool pressActive;
+
+    /// <summary>Doble botón (izquierdo + derecho) o Tab: abrir los valores exactos en esa posición.</summary>
+    public event Action<Vec2, Vec2>? PopupRequested;
+
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
         Focus();
         var pos = e.GetPosition(this);
-        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && spaceDown))
+        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && spaceDown && chord.IsIdle))
         {
             panning = true;
             lastPan = pos;
@@ -314,23 +321,13 @@ internal sealed class DrawingSurface : FrameworkElement
             e.Handled = true;
             return;
         }
-        if (Tool is not null && (e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)))
-        {
-            Tool.Finish();
-            ToolStateChanged?.Invoke();
-            InvalidateVisual();
-            e.Handled = true;
-            return;
-        }
-        if (e.ChangedButton == MouseButton.Left && Tool is not null)
-        {
-            var s = V(pos);
-            CaptureMouse();
-            Tool.OnMouseDown(s, View.ScreenToWorld(s));
-            ToolStateChanged?.Invoke();
-            InvalidateVisual();
-            e.Handled = true;
-        }
+        if (Tool is null) return;
+        chord.ActsOnPress = Tool.ActsOnPress;
+        if (e.ChangedButton == MouseButton.Left) Dispatch(chord.LeftDown(V(pos), e.ClickCount));
+        else if (e.ChangedButton == MouseButton.Right) Dispatch(chord.RightDown(V(pos)));
+        else return;
+        if (!chord.IsIdle) CaptureMouse();
+        e.Handled = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -366,14 +363,91 @@ internal sealed class DrawingSurface : FrameworkElement
             Cursor = Cursors.Cross;
             return;
         }
-        if (e.ChangedButton == MouseButton.Left && Tool is not null)
+        if (Tool is null) return;
+        var s = V(e.GetPosition(this));
+        if (e.ChangedButton == MouseButton.Left)
         {
-            var s = V(e.GetPosition(this));
-            Tool.OnMouseUp(s, View.ScreenToWorld(s));
-            ReleaseMouseCapture();
-            ToolStateChanged?.Invoke();
-            InvalidateVisual();
+            var events = chord.LeftUp(s);
+            if (pressActive && events.Count == 0)
+            {
+                // Herramientas de arrastre: reciben el soltar como siempre.
+                pressActive = false;
+                Tool.OnMouseUp(s, View.ScreenToWorld(s));
+                ToolStateChanged?.Invoke();
+                InvalidateVisual();
+            }
+            Dispatch(events);
         }
+        else if (e.ChangedButton == MouseButton.Right) Dispatch(chord.RightUp(s));
+        if (chord.IsIdle && IsMouseCaptured) ReleaseMouseCapture();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (chord.IsIdle) return;
+        // Captura perdida a mitad de una pulsación (otra ventana, Alt+Tab): no se hace nada.
+        chord.Reset();
+        if (pressActive) Tool?.Cancel();
+        pressActive = false;
+        panning = false;
+        Cursor = Cursors.Cross;
+        ToolStateChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    /// <summary>Lleva a la herramienta lo que el autómata del ratón ha decidido.</summary>
+    private void Dispatch(IReadOnlyList<MouseEvent> events)
+    {
+        if (Tool is null) return;
+        chord.ActsOnPress = Tool.ActsOnPress;
+        foreach (var ev in events)
+        {
+            var world = View.ScreenToWorld(ev.Position);
+            switch (ev.Action)
+            {
+                case MouseAction.Press:
+                    pressActive = true;
+                    Tool.OnMouseDown(ev.Position, world);
+                    break;
+                case MouseAction.Click:
+                    Tool.OnMouseDown(ev.Position, world);
+                    Tool.OnMouseUp(ev.Position, world);
+                    break;
+                case MouseAction.DoubleClick or MouseAction.Finish:
+                    Tool.Finish();
+                    break;
+                case MouseAction.CancelPress:
+                    pressActive = false;
+                    Tool.Cancel();
+                    break;
+                case MouseAction.Chord:
+                    PopupRequested?.Invoke(ev.Position, world);
+                    break;
+            }
+        }
+        if (events.Count == 0) return;
+        ToolStateChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    /// <summary>Prueba de humo: simula pulsaciones de ratón sin ratón real.</summary>
+    internal void Simulate(MouseButton button, bool down, Vec2 screenPx, int clickCount = 1)
+    {
+        chord.ActsOnPress = Tool?.ActsOnPress ?? false;
+        var events = (button, down) switch
+        {
+            (MouseButton.Left, true) => chord.LeftDown(screenPx, clickCount),
+            (MouseButton.Left, false) => chord.LeftUp(screenPx),
+            (MouseButton.Right, true) => chord.RightDown(screenPx),
+            _ => chord.RightUp(screenPx),
+        };
+        if (button == MouseButton.Left && !down && pressActive && events.Count == 0)
+        {
+            pressActive = false;
+            Tool?.OnMouseUp(screenPx, View.ScreenToWorld(screenPx));
+        }
+        Dispatch(events);
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -390,6 +464,12 @@ internal sealed class DrawingSurface : FrameworkElement
         if (e.Key == Key.Space)
         {
             spaceDown = true;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && IsMouseOver && Tool is not null)
+        {
+            var p = V(Mouse.GetPosition(this));
+            PopupRequested?.Invoke(p, View.ScreenToWorld(p));
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && Tool is not null)

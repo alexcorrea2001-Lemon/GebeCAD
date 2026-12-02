@@ -23,6 +23,12 @@ internal interface ITool
     /// <summary>Campos numéricos de la herramienta, o null si no tiene.</summary>
     ToolInputs? Inputs => null;
 
+    /// <summary>
+    /// Actúa al pulsar el botón izquierdo (seleccionar y arrastrar). Las demás reciben el clic al soltar,
+    /// para que el doble botón (valores exactos) no deje hecho el primer clic.
+    /// </summary>
+    bool ActsOnPress => false;
+
     /// <summary>Se termina con clic derecho, Intro o doble clic (líneas encadenadas, curvas, piezas).</summary>
     bool UsesFinish => false;
 

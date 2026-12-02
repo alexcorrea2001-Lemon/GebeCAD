@@ -44,7 +44,7 @@ public partial class MainWindow : Window
             ["select"] = new SelectTool(editor, () => Surface.View),
             ["point"] = new PointTool(editor, () => Surface.View, ShowMessage),
             ["line"] = new LineTool(editor, () => Surface.View, ShowMessage),
-            ["move"] = new MoveTool(editor, () => Surface.View),
+            ["move"] = new MoveTool(editor, () => Surface.View, ShowMessage),
             ["pointOnLine"] = new PointOnLineTool(editor, () => Surface.View, ShowMessage),
             ["intersection"] = new IntersectionTool(editor, () => Surface.View, ShowMessage),
             ["curve"] = new CurveTool(editor, () => Surface.View, ShowMessage),
@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
+        Surface.PopupRequested += OnPopupRequested;
         editor.Changed += OnEditorChanged;
         editor.Reset(new PatternDocument(settings.DefaultSizeTable));
 
@@ -235,9 +236,6 @@ public partial class MainWindow : Window
         }
         MarkerPanel.Visibility = Visibility.Collapsed;
         EmptyHint.Visibility = Visibility.Visible;
-        NewPointBox.Visibility = currentTool == "point" ? Visibility.Visible : Visibility.Collapsed;
-        MoveBox.Visibility = currentTool == "move" ? Visibility.Visible : Visibility.Collapsed;
-        MoveBox.IsEnabled = editor.SelectedPointId is not null;
 
         var point = editor.SelectedPoint;
         PointPropsBox.Visibility = point is null ? Visibility.Collapsed : Visibility.Visible;
@@ -466,30 +464,8 @@ public partial class MainWindow : Window
         e.Handled = true;
         switch ((sender as FrameworkElement)?.Tag as string)
         {
-            case "new": CreatePoint_Click(sender, e); break;
-            case "move": Move_Click(sender, e); break;
             case "props": ApplyPoint_Click(sender, e); break;
         }
-    }
-
-    private void CreatePoint_Click(object? sender, RoutedEventArgs e)
-    {
-        if (!TryRead(NewPointX, out var x) || !TryRead(NewPointY, out var y)) return;
-        var command = new AddPointCommand(new Vec2(x, y));
-        Run(command);
-        if (command.CreatedId != 0 && editor.Document.FindPoint(command.CreatedId) is not null)
-            editor.SelectPoint(command.CreatedId);
-    }
-
-    private void Move_Click(object? sender, RoutedEventArgs e)
-    {
-        if (editor.SelectedPointId is not int id)
-        {
-            ShowMessage("Primero haz clic en el punto que quieres mover.");
-            return;
-        }
-        if (!TryRead(MoveDx, out var dx) || !TryRead(MoveDy, out var dy)) return;
-        Run(new MovePointCommand(id, new Vec2(dx, dy)));
     }
 
     private void ApplyPoint_Click(object? sender, RoutedEventArgs e)

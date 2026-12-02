@@ -27,6 +27,12 @@ internal sealed class ToolInputs
     /// <summary>Estado de la primera casilla.</summary>
     public bool Option => Options.Length > 0 && Options[0];
 
+    /// <summary>
+    /// Índice del campo X de una posición (el Y es el siguiente). El pop-up de valores exactos lo rellena
+    /// con la posición donde se abrió. Null si la herramienta no tiene campos de posición.
+    /// </summary>
+    public int? PositionField { get; init; }
+
     /// <summary>Acción del botón del panel (y de Intro en los campos); null si no hay botón.</summary>
     public string? ButtonText { get; init; }
 
