@@ -80,7 +80,7 @@ public partial class MainWindow
     private void ActivateTool(string key)
     {
         if (!tools.ContainsKey(key)) return;
-        if (key != currentTool)
+        if (key != currentTool || Surface.Tool is null)
         {
             tools[currentTool].Cancel();
             currentTool = key;
@@ -92,6 +92,5 @@ public partial class MainWindow
             Surface.InvalidateVisual();
         }
         CommandStateChanged?.Invoke();
-    }
     }
 }
