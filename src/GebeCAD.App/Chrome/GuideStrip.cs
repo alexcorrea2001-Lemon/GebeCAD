@@ -11,12 +11,12 @@ namespace GebeCAD.App.Chrome;
 internal sealed class GuideStrip : Border
 {
     private readonly TextBlock tool = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-    private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
     private readonly TextBlock legend = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
 
     public GuideStrip()
     {
-        Height = 30;
+        MinHeight = 30;
         Padding = new Thickness(12, 0, 12, 0);
         Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF6, 0xF5));
         BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush");
@@ -36,7 +36,6 @@ internal sealed class GuideStrip : Border
     {
         tool.Text = toolName;
         step.Text = Guide.StepOf(hint);
-        step.ToolTip = step.Text;
         legend.Text = Guide.Legend(finish, popup);
     }
 
@@ -45,7 +44,6 @@ internal sealed class GuideStrip : Border
     {
         tool.Text = "Marcada";
         step.Text = hint;
-        step.ToolTip = hint;
         legend.Text = "Esc: cancelar";
     }
 }
