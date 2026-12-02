@@ -303,8 +303,12 @@ public partial class MainWindow : Window
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
 
+    /// <summary>Errores mostrados desde que se abrió la ventana (el pop-up lo usa para saber si se rechazaron sus valores).</summary>
+    private int messagesShown;
+
     private void ShowMessage(string message)
     {
+        messagesShown++;
         MessageText.Foreground = ErrorBrush;
         MessageText.Text = Units.Text(message);
     }

@@ -9,7 +9,7 @@ public partial class MainWindow
     private int popupRequests;
     private ValuePopup? valuePopup;
 
-    private ValuePopup Values => valuePopup ??= new ValuePopup(Surface, OnPopupChanged, ShowMessage);
+    private ValuePopup Values => valuePopup ??= new ValuePopup(Surface, OnPopupChanged, ShowMessage, () => messagesShown);
 
     private void OnPopupRequested(Vec2 screenPx, Vec2 worldMm)
     {

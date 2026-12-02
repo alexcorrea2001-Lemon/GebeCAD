@@ -20,6 +20,7 @@ internal sealed class ValuePopup
     private readonly UIElement placementTarget;
     private readonly Action changed;
     private readonly Action<string> report;
+    private readonly Func<int> errorCount;
     private readonly Popup popup;
     private readonly List<TextBox> boxes = [];
     private ITool? tool;
@@ -29,11 +30,13 @@ internal sealed class ValuePopup
     private ToggleButton? ini, fin, cm, pct;
 
     /// <param name="changed">Algo cambió (repintar el lienzo y el panel).</param>
-    public ValuePopup(UIElement placementTarget, Action changed, Action<string> report)
+    /// <param name="errorCount">Número de errores mostrados hasta ahora (para saber si la herramienta rechazó los valores).</param>
+    public ValuePopup(UIElement placementTarget, Action changed, Action<string> report, Func<int> errorCount)
     {
         this.placementTarget = placementTarget;
         this.changed = changed;
         this.report = report;
+        this.errorCount = errorCount;
         popup = new Popup
         {
             PlacementTarget = placementTarget,
@@ -124,9 +127,21 @@ internal sealed class ValuePopup
         }
         var (t, s, w) = (tool, screen, world);
         var positional = inputs.PositionField is not null;
-        // La herramienta actúa con el extremo elegido; después se cierra y se limpia.
+        var errors = errorCount();
+        // La herramienta actúa con el extremo elegido.
         if (positional) t.Submit();
         else t.ApplyAt(s, w);
+        if (errorCount() != errors)
+        {
+            // La herramienta no pudo con esos valores (y ya dijo por qué): se corrigen aquí mismo.
+            changed();
+            if (boxes.Count > 0)
+            {
+                boxes[0].Focus();
+                boxes[0].SelectAll();
+            }
+            return false;
+        }
         popup.IsOpen = false;
         changed();
         return true;
