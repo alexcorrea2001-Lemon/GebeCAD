@@ -11,6 +11,8 @@ internal sealed class CurveTool(Editor editor, Func<ViewTransform> view, Action<
     private readonly List<(int? ExistingId, Vec2 Position)> clicks = [];
     private Vec2 cursor;
 
+    public bool UsesFinish => true;
+
     public string Hint => clicks.Count switch
     {
         0 => "Curva: haz clic en el primer punto",

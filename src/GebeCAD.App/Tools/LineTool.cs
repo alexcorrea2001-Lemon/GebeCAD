@@ -19,6 +19,8 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public ToolInputs Inputs { get; } = new("Línea", ("Longitud fija (cm, opcional)", ""));
 
+    public bool UsesFinish => true;
+
     public string Hint => start is null
         ? "Línea: haz clic en el inicio (sobre un punto o en cualquier sitio)"
         : "Línea: haz clic en el final. Sigue encadenando; Esc, Intro o clic derecho para terminar. Mayús: ángulos de 45°";

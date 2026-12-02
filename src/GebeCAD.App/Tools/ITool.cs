@@ -22,4 +22,10 @@ internal interface ITool
 
     /// <summary>Campos numéricos de la herramienta, o null si no tiene.</summary>
     ToolInputs? Inputs => null;
+
+    /// <summary>Se termina con clic derecho, Intro o doble clic (líneas encadenadas, curvas, piezas).</summary>
+    bool UsesFinish => false;
+
+    /// <summary>Admite valores exactos junto al cursor (doble botón o Tab).</summary>
+    bool HasPopup => Inputs is not null;
 }

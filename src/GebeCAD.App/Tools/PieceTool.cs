@@ -15,6 +15,8 @@ internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<
     private readonly List<int> chosen = [];
     private IReadOnlyList<int>? hoverContour;
 
+    public bool UsesFinish => true;
+
     public string Hint => chosen.Count == 0
         ? "Crear pieza: clic dentro de un contorno cerrado (o en sus líneas una a una)"
         : $"Crear pieza: {chosen.Count} línea(s) elegidas. Sigue, o pulsa Intro / clic derecho para crear la pieza (Esc cancela)";

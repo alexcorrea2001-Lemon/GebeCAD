@@ -23,6 +23,16 @@ public partial class MainWindow
         SaveDialogScreenshot(new ShortcutsWindow { Owner = this }, Shot("atajos.png"));
         Execute("select");
 
+        // Guía del paso: sin el nombre repetido y con la leyenda adecuada.
+        foreach (var c in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
+        {
+            Execute(c.Id);
+            if (string.IsNullOrWhiteSpace(guide.StepText)) throw new InvalidOperationException($"La guía está vacía en «{c.Id}».");
+        }
+        Execute("parallel");
+        if (guide.StepText != "Haz clic en la línea o curva") throw new InvalidOperationException($"Guía inesperada: «{guide.StepText}».");
+        Execute("select");
+
         // Cinta: cada pestaña, altura máxima, panel de Archivo y ventana estrecha.
         var originalTab = ribbon.SelectedTab;
         foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))

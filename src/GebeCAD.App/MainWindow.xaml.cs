@@ -289,7 +289,19 @@ public partial class MainWindow : Window
         EmptyHint.Visibility = point is null && line is null && piece is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateHint() => HintText.Text = Units.Text(markerMode ? MarkerArea.Hint : tools[currentTool].Hint);
+    private readonly Chrome.GuideStrip guide = new();
+
+    private void UpdateHint()
+    {
+        if (GuideHost.Content is null) GuideHost.Content = guide;
+        if (markerMode)
+        {
+            guide.ShowMarker(Units.Text(MarkerArea.Hint));
+            return;
+        }
+        var tool = tools[currentTool];
+        guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup);
+    }
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
 

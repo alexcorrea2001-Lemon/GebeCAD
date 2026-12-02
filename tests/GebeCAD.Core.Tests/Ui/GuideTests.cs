@@ -1,0 +1,22 @@
+using GebeCAD.Core.Ui;
+
+namespace GebeCAD.Core.Tests.Ui;
+
+public class GuideTests
+{
+    [Theory]
+    [InlineData("Paralela: haz clic en la línea o curva", "Haz clic en la línea o curva")]
+    [InlineData("Copiar escalado: haz clic en el punto que ya tiene la regla", "Haz clic en el punto que ya tiene la regla")]
+    [InlineData("Suelta para dejar el punto. Mayús: solo horizontal o vertical", "Suelta para dejar el punto. Mayús: solo horizontal o vertical")]
+    [InlineData("Crear pieza: 2 línea(s) elegidas. Sigue", "2 línea(s) elegidas. Sigue")]
+    [InlineData("", "")]
+    public void StepOf_DropsTheToolNamePrefix(string hint, string step) => Assert.Equal(step, Guide.StepOf(hint));
+
+    [Fact]
+    public void Legend_ListsOnlyWhatApplies()
+    {
+        Assert.Equal("Clic derecho: terminar · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: true, popup: true));
+        Assert.Equal("Esc: cancelar", Guide.Legend(finish: false, popup: false));
+        Assert.Equal("Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: false, popup: true));
+    }
+}
