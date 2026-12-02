@@ -26,6 +26,22 @@ public partial class MainWindow
         CommandStateChanged += ribbon.Refresh;
     }
 
+    /// <summary>
+    /// Si las pestañas no caben junto al selector de modo y los iconos rápidos, se ocultan los iconos
+    /// (todos están también en la cinta): las pestañas tienen prioridad.
+    /// </summary>
+    private void RibbonBorder_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (ribbon is null) return;
+        QuickIcons.Visibility = Visibility.Visible;
+        var right = (FrameworkElement)QuickIcons.Parent;
+        ribbon.TabsBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        right.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var available = RibbonBorder.ActualWidth - RibbonBorder.Padding.Left - RibbonBorder.Padding.Right;
+        if (ribbon.TabsBar.DesiredSize.Width + right.DesiredSize.Width + 8 > available)
+            QuickIcons.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>Se completa con la barra rápida.</summary>
     private void AddToQuickBar(string id)
     {

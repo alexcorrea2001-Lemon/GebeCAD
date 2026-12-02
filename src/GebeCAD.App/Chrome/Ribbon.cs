@@ -143,7 +143,7 @@ internal sealed class Ribbon
         var button = new Button
         {
             Style = (Style)Application.Current.FindResource("RibbonButton"),
-            Content = new StackPanel { Children = { Icon(command), new TextBlock { Text = command.Name.TrimEnd('…'), Style = (Style)Application.Current.FindResource("RibbonLabel") } } },
+            Content = new StackPanel { Children = { Icon(command, 18), new TextBlock { Text = command.Name.TrimEnd('…'), Style = (Style)Application.Current.FindResource("RibbonLabel") } } },
             ToolTip = CommandTip(command),
         };
         button.Click += (_, _) => execute(command.Id);

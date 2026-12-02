@@ -257,7 +257,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Back" CornerRadius="6" Padding="5,3" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                    <Border x:Name="Back" CornerRadius="6" Padding="5,2" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

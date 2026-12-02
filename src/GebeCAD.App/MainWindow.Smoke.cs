@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using GebeCAD.Core.Ui;
 
 namespace GebeCAD.App;
@@ -50,6 +51,12 @@ public partial class MainWindow
         var width = Width;
         Width = MinWidth;
         UpdateLayout();
+        UpdateLayout();
+        var lastTab = ribbon.TabsBar.Children[^1];
+        var tabEnd = lastTab.TranslatePoint(new Point(lastTab.RenderSize.Width, 0), RibbonBorder).X;
+        var rightStart = ((FrameworkElement)QuickIcons.Parent).TranslatePoint(new Point(0, 0), RibbonBorder).X;
+        if (tabEnd > rightStart + 1)
+            throw new InvalidOperationException($"En ventana estrecha las pestañas quedan tapadas ({tabEnd:0} > {rightStart:0}).");
         if (Shot("cinta-estrecha.png") is { } narrow) SaveScreenshot(narrow);
         Width = width;
         UpdateLayout();
