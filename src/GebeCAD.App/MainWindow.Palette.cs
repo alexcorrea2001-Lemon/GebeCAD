@@ -1,9 +1,18 @@
+using System.Windows.Input;
+using GebeCAD.App.Chrome;
+
 namespace GebeCAD.App;
 
 public partial class MainWindow
 {
-    /// <summary>Buscador de comandos (Ctrl+K).</summary>
-    private void OpenCommandPalette()
-    {
-    }
+    /// <summary>Buscar comando (Ctrl+K).</summary>
+    public static readonly RoutedCommand SearchCommand = new("Buscar", typeof(MainWindow));
+
+    private CommandPalette? palette;
+
+    private CommandPalette Palette => palette ??= new CommandPalette(CanvasArea, Execute);
+
+    private void OpenCommandPalette() => Palette.Open();
+
+    private void Search_Executed(object? sender, ExecutedRoutedEventArgs e) => Execute("search");
 }

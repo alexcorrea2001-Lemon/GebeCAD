@@ -33,6 +33,21 @@ public partial class MainWindow
         if (guide.StepText != "Haz clic en la línea o curva") throw new InvalidOperationException($"Guía inesperada: «{guide.StepText}».");
         Execute("select");
 
+        // Buscador: «costu» → Margen de costura; Intro lo activa.
+        Execute("search");
+        UpdateLayout();
+        if (!Palette.IsOpen) throw new InvalidOperationException("El buscador no se abrió.");
+        Palette.Query = "costu";
+        if (Palette.Results.Count == 0 || Palette.Results[0].Id != "seam") throw new InvalidOperationException("El buscador no encuentra «costu».");
+        Palette.RunSelected();
+        if (currentTool != "seam" || Palette.IsOpen) throw new InvalidOperationException("Intro en el buscador no activó Margen de costura.");
+        Execute("search");
+        Palette.Query = "pa";
+        UpdateLayout();
+        if (Shot("buscador.png") is { } searchShot) SaveElementImage(Palette.Content, searchShot);
+        Palette.Close();
+        Execute("select");
+
         // Cinta: cada pestaña, altura máxima, panel de Archivo y ventana estrecha.
         var originalTab = ribbon.SelectedTab;
         foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))

@@ -17,10 +17,12 @@
         <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Delete" Executed="Delete_Executed" CanExecute="Delete_CanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SettingsCommand}" Executed="Settings_Click" />
+        <CommandBinding Command="{x:Static local:MainWindow.SearchCommand}" Executed="Search_Executed" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Key="S" Modifiers="Control+Shift" Command="ApplicationCommands.SaveAs" />
         <KeyBinding Key="OemComma" Modifiers="Control" Command="{x:Static local:MainWindow.SettingsCommand}" />
+        <KeyBinding Key="K" Modifiers="Control" Command="{x:Static local:MainWindow.SearchCommand}" />
     </Window.InputBindings>
 
     <Grid>
@@ -89,7 +91,7 @@
         </Border>
 
         <!-- Lienzo -->
-        <DockPanel Grid.Row="1" Grid.Column="1">
+        <DockPanel x:Name="CanvasArea" Grid.Row="1" Grid.Column="1">
         <ContentControl x:Name="GuideHost" DockPanel.Dock="Top" Focusable="False" />
         <Grid>
             <drawing:DrawingSurface x:Name="Surface" />
