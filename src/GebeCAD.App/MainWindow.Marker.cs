@@ -41,6 +41,7 @@ public partial class MainWindow
             Surface.Focus();
         }
         OnEditorChanged();
+        CommandStateChanged?.Invoke();
     }
 
     /// <summary>Panel derecho de la marcada. No se reconstruye mientras se escribe en uno de sus campos.</summary>

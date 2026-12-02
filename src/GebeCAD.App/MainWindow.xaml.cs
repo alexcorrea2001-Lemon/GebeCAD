@@ -310,41 +310,19 @@ public partial class MainWindow : Window
 
     private void Tool_Checked(object? sender, RoutedEventArgs e)
     {
-        if (tools is null || sender is not RadioButton { Tag: string key }) return;
-        tools[currentTool].Cancel();
-        currentTool = key;
-        Surface.Tool = tools[key];
-        MessageText.Text = "";
-        BuildToolInputs(tools[key].Inputs);
-        UpdatePanels();
-        UpdateHint();
-        Surface.InvalidateVisual();
+        if (tools is null || syncingButtons || sender is not RadioButton { Tag: string key }) return;
+        ActivateTool(key);
     }
 
     private void ToolMenu_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { Tag: string key }) return;
-        PatternModeButton.IsChecked = true;
-        SelectTool(key);
-        Surface.Focus();
+        if (sender is MenuItem { Tag: string key }) Execute(key);
     }
-
-    private static readonly Dictionary<Key, string> ToolShortcuts = new()
-    {
-        [Key.V] = "select", [Key.M] = "move", [Key.P] = "point", [Key.O] = "pointOnLine", [Key.I] = "intersection",
-        [Key.L] = "line", [Key.C] = "curve", [Key.R] = "rectangle", [Key.A] = "parallel", [Key.E] = "perpendicular",
-        [Key.K] = "piece", [Key.S] = "seam", [Key.N] = "notch", [Key.H] = "grain", [Key.D] = "measure",
-        [Key.G] = "copyGrade",
-    };
 
     private IEnumerable<RadioButton> ToolButtons() =>
         ToolPalette.Children.OfType<WrapPanel>().SelectMany(w => w.Children.OfType<RadioButton>());
 
-    private void SelectTool(string key)
-    {
-        var button = ToolButtons().FirstOrDefault(b => (string?)b.Tag == key);
-        if (button is not null) button.IsChecked = true;
-    }
+    private void SelectTool(string key) => ActivateTool(key);
 
     /// <summary>Atajos de una tecla para las herramientas (no actúan mientras se escribe en un campo).</summary>
     private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
@@ -391,33 +369,12 @@ public partial class MainWindow : Window
                 return;
         }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
-        if (e.Key == Key.T)
-        {
-            GradingToggle.IsChecked = GradingToggle.IsChecked != true;
-            e.Handled = true;
-            return;
-        }
-        if (!ToolShortcuts.TryGetValue(e.Key, out var key)) return;
-        SelectTool(key);
-        Surface.Focus();
+        if (!LetterKeys.TryGetValue(e.Key, out var id)) return;
+        Execute(id);
         e.Handled = true;
     }
 
-    private void Shortcuts_Click(object? sender, RoutedEventArgs e) =>
-        MessageBox.Show(this,
-            "Herramientas\n" +
-            "  V Seleccionar · M Mover\n" +
-            "  P Punto · O Punto en línea · I Intersección\n" +
-            "  L Línea · C Curva · R Rectángulo · A Paralela · E Perpendicular\n" +
-            "  K Crear pieza · S Margen · N Piquete · H Hilo\n" +
-            "  D Medir · G Copiar escalado · T Ver todas las tallas\n\n" +
-            "Mientras dibujas\n" +
-            "  Intro, doble clic o clic derecho: terminar · Esc: cancelar\n" +
-            "  Rueda: zoom · Botón central o Espacio + arrastrar: mover la vista\n\n" +
-            "Archivo y edición\n" +
-            "  Ctrl+N Nuevo · Ctrl+O Abrir · Ctrl+S Guardar · Ctrl+Mayús+S Guardar como\n" +
-            "  Ctrl+Z Deshacer · Ctrl+Y Rehacer · Supr Borrar",
-            "Atajos de teclado", MessageBoxButton.OK, MessageBoxImage.Information);
+    private void Shortcuts_Click(object? sender, RoutedEventArgs e) => Execute("shortcuts");
 
     /// <summary>Muestra en el panel derecho los campos numéricos de la herramienta activa.</summary>
     private void BuildToolInputs(ToolInputs? inputs)
@@ -710,6 +667,7 @@ public partial class MainWindow : Window
         Surface.ShowGrading = GradingToggle.IsChecked == true;
         ShowGradingMenu.IsChecked = Surface.ShowGrading;
         Surface.InvalidateVisual();
+        CommandStateChanged?.Invoke();
     }
 
     private void ShowGradingMenu_Click(object? sender, RoutedEventArgs e) => GradingToggle.IsChecked = ShowGradingMenu.IsChecked;
@@ -911,10 +869,10 @@ public partial class MainWindow : Window
         editor.SelectPiece(piece.CreatedId);
         Surface.FitToDocument();
 
-        foreach (var key in tools.Keys)
+        foreach (var key in GebeCAD.Core.Ui.CommandCatalog.All.Where(c => c.Kind == GebeCAD.Core.Ui.UiCommandKind.Tool).Select(c => c.Id))
         {
-            SelectTool(key);
-            if (currentTool != key) throw new InvalidOperationException($"No se pudo activar la herramienta «{key}».");
+            Execute(key);
+            if (currentTool != key || !IsChecked(key)) throw new InvalidOperationException($"No se pudo activar la herramienta «{key}».");
             Surface.Tool!.OnMouseMove(new Vec2(100, 100), Surface.View.ScreenToWorld(new Vec2(100, 100)));
             UpdateLayout();
             Surface.InvalidateVisual();
@@ -963,11 +921,16 @@ public partial class MainWindow : Window
     /// <summary>Abre la ventana de Ajustes, guarda su imagen y la cierra (solo para la prueba de humo).</summary>
     internal void SaveSettingsScreenshot(string path)
     {
-        var dialog = new SettingsWindow(settings) { Owner = this };
+        SaveDialogScreenshot(new SettingsWindow(settings) { Owner = this }, path);
+    }
+
+    /// <summary>Muestra una ventana secundaria, guarda su imagen y la cierra (solo para la prueba de humo).</summary>
+    internal static void SaveDialogScreenshot(Window dialog, string? path)
+    {
         dialog.Show();
         try
         {
-            SaveWindowImage(dialog, path);
+            if (path is not null) SaveWindowImage(dialog, path);
         }
         finally
         {

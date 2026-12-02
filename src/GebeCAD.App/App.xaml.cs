@@ -81,6 +81,7 @@ public partial class App : Application
                 window.RunMarkerSmokeTest();
                 if (!string.IsNullOrEmpty(shots)) window.SaveScreenshot(System.IO.Path.Combine(shots, "marcada.png"));
                 window.LeaveMarkerMode();
+                window.RunUiSmokeTest(string.IsNullOrEmpty(shots) ? null : shots);
                 Console.WriteLine("Prueba de humo correcta.");
                 window.CloseWithoutPrompt();
                 Shutdown(0);
