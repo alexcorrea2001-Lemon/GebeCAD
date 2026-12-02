@@ -215,6 +215,56 @@ aislarse o descartarse.
 GEBECAD crecerá progresivamente, con pruebas y documentación, sin
 sacrificar la integridad del trabajo del usuario.
 
+## 0.8. Pilar fundamental: que funcione, que se entienda y que vaya fluido
+
+Decisión del usuario (D-026, 2026-12-02). Es uno de los pilares
+fundamentales de la aplicación y se aplica a todo lo que se construya,
+y también a revisar lo ya construido.
+
+### 0.8.1. Lo que haces, funciona
+
+-   Cada herramienta hace exactamente lo que su nombre y su ayuda dicen.
+-   Toda operación se puede deshacer y rehacer.
+-   Si algo no se puede hacer, la aplicación lo dice en lenguaje claro y
+    explica por qué y qué hacer; nunca falla en silencio ni deja el
+    patrón a medias.
+-   Ninguna herramienta se da por terminada hasta probarla en la ventana
+    real (prueba de humo con captura revisada) además de sus pruebas
+    automáticas.
+
+### 0.8.2. Fácil y cómoda sin haber usado nunca un CAD
+
+-   Cada herramienta muestra en todo momento qué paso toca ahora y qué
+    hace cada botón del ratón («Elige la línea · Clic derecho:
+    confirmar · Esc: cancelar»).
+-   Nombres claros en español, sin siglas ni jerga innecesaria.
+-   Un buscador de comandos permite encontrar cualquier herramienta
+    escribiendo lo que se quiere hacer.
+-   Lo que se ve en pantalla es lo que va a pasar: vista previa antes de
+    confirmar.
+-   Los valores por defecto son los razonables para el trabajo habitual.
+
+### 0.8.3. Con soltura para quien tiene experiencia
+
+-   Atajos de teclado, barra rápida personalizable y entrada de valores
+    exactos junto al cursor.
+-   Sin asistentes obligatorios, confirmaciones de más ni avisos que
+    estorben: la ayuda está ahí, pero no ata («sin soga al cuello»).
+-   Las preferencias del usuario se recuerdan.
+
+### 0.8.4. Fluida y ligera
+
+-   Sin retrasos perceptibles al mover piezas, hacer zoom o arrastrar.
+-   Bajo consumo de memoria y procesador; nada trabajando en segundo
+    plano sin motivo; no repintar ni recalcular de más.
+-   El rendimiento se mide con proyectos grandes en las pruebas
+    automáticas, y el usuario confirma la sensación en su equipo.
+
+**Criterio de aceptación:** una herramienta o pantalla no se considera
+terminada si un usuario sin experiencia no sabe qué hacer a
+continuación, si un usuario experto necesita pasos innecesarios, o si
+produce retrasos visibles.
+
 ------------------------------------------------------------------------
 
 # 1. Visión general del producto
@@ -817,6 +867,13 @@ pendientes y de las dependencias técnicas.
                           derechos reservados)    
                           hasta tener la          
                           definitiva              
+
+  D-026                   Pilar fundamental:      Confirmada
+                          que funcione, fácil     (2026-12-02)
+                          para quien empieza,     
+                          sin atar a quien sabe,  
+                          fluida y ligera (ver    
+                          0.8)                    
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -962,8 +1019,8 @@ Pendiente:
     y haya superado sus pruebas.
 5.  Los cambios importantes deberán registrar fecha, motivo e impacto.
 6.  No se eliminarán requisitos confirmados sin una decisión explícita.
-7.  La seguridad, la fiabilidad, la precisión y el rendimiento seguirán
-    siendo los pilares prioritarios.
+7.  La seguridad, la fiabilidad, la precisión, el rendimiento y la
+    facilidad de uso (0.8) seguirán siendo los pilares prioritarios.
 8.  La documentación técnica deberá mantenerse sincronizada con el
     comportamiento real de la aplicación.
 
@@ -978,6 +1035,9 @@ Pendiente:
                sustituida; secciones      Reduce el alcance, fija la
                2.1, 4.1, 4.3 y 5.2        tecnología y añade el botón
                actualizadas               de actualización.
+  2026-12-02   D-026; nuevo pilar 0.8     Decisión del usuario. Se
+               (facilidad, soltura y      aplica a lo nuevo y obliga a
+               fluidez)                   revisar lo ya construido.
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------

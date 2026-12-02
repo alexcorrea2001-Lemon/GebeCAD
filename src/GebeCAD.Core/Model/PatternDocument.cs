@@ -11,6 +11,15 @@ public sealed class PatternDocument
     private readonly List<PointEntity> points = [];
     private readonly List<LineEntity> lines = [];
     private readonly List<PieceEntity> pieces = [];
+    private readonly Dictionary<int, PointEntity> pointIndex = [];
+    private readonly Dictionary<int, LineEntity> lineIndex = [];
+    private readonly Dictionary<int, PieceEntity> pieceIndex = [];
+
+    // Geometría derivada guardada para no recalcularla en cada repintado. Se vacía con cualquier cambio.
+    private readonly Dictionary<int, IReadOnlyList<Vec2>> linePolylines = [];
+    private readonly Dictionary<int, IReadOnlyList<Vec2>> sewLines = [];
+    private readonly Dictionary<int, IReadOnlyList<Vec2>> cutLines = [];
+    private readonly Dictionary<int, PatternDocument> sizeCopies = [];
 
     public IReadOnlyList<PointEntity> Points => points;
     public IReadOnlyList<LineEntity> Lines => lines;
@@ -27,7 +36,26 @@ public sealed class PatternDocument
     internal void SetMarker(GebeCAD.Core.Markers.Marker m) => marker = m;
 
     /// <summary>Tallas del proyecto.</summary>
-    public SizeTable Sizes { get; internal set; } = SizeTable.Default;
+    public SizeTable Sizes
+    {
+        get => sizes;
+        internal set
+        {
+            sizes = value;
+            InvalidateGeometry();
+        }
+    }
+
+    private SizeTable sizes = SizeTable.Default;
+
+    /// <summary>Olvida la geometría guardada; se recalcula al pedirla.</summary>
+    internal void InvalidateGeometry()
+    {
+        linePolylines.Clear();
+        sewLines.Clear();
+        cutLines.Clear();
+        sizeCopies.Clear();
+    }
 
     /// <summary>Posición de un punto en una talla: la base más los incrementos de su regla hasta esa talla.</summary>
     public Vec2 GradedPosition(PointEntity point, int sizeIndex)
@@ -43,19 +71,30 @@ public sealed class PatternDocument
     /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
     public PatternDocument WithPointAt(int pointId, Vec2 position)
     {
-        var copy = ForSize(Sizes.BaseIndex);
+        var copy = CopyForSize(Sizes.BaseIndex);
         copy.PointOf(pointId).Position = position;
         return copy;
     }
 
-    /// <summary>Copia del documento con los puntos en la talla indicada (para dibujar y medir esa talla).</summary>
+    /// <summary>
+    /// Documento con los puntos en la talla indicada (para dibujar y medir esa talla). Es de solo lectura:
+    /// se guarda y se reutiliza hasta que el documento cambie.
+    /// </summary>
     public PatternDocument ForSize(int sizeIndex)
+    {
+        if (sizeCopies.TryGetValue(sizeIndex, out var cached)) return cached;
+        var copy = CopyForSize(sizeIndex);
+        sizeCopies[sizeIndex] = copy;
+        return copy;
+    }
+
+    private PatternDocument CopyForSize(int sizeIndex)
     {
         var copy = new PatternDocument { Sizes = Sizes };
         foreach (var p in points)
-            copy.points.Add(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
-        copy.lines.AddRange(lines);
-        copy.pieces.AddRange(pieces);
+            copy.AddPointDirect(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
+        foreach (var l in lines) copy.AddLineDirect(l);
+        foreach (var piece in pieces) copy.AddPieceDirect(piece);
         copy.NextId = NextId;
         copy.marker = marker;
         return copy;
@@ -68,11 +107,11 @@ public sealed class PatternDocument
     /// <summary>Documento nuevo con una tabla de tallas concreta (la de los ajustes del usuario).</summary>
     public PatternDocument(SizeTable sizes) => Sizes = sizes;
 
-    public PointEntity? FindPoint(int id) => points.Find(p => p.Id == id);
+    public PointEntity? FindPoint(int id) => pointIndex.GetValueOrDefault(id);
 
-    public LineEntity? FindLine(int id) => lines.Find(l => l.Id == id);
+    public LineEntity? FindLine(int id) => lineIndex.GetValueOrDefault(id);
 
-    public PieceEntity? FindPiece(int id) => pieces.Find(p => p.Id == id);
+    public PieceEntity? FindPiece(int id) => pieceIndex.GetValueOrDefault(id);
 
     /// <summary>Polilínea de cada tramo del contorno, en el sentido en que la pieza los recorre.</summary>
     public IReadOnlyList<IReadOnlyList<Vec2>> PieceEdgePolylines(PieceEntity piece) =>
@@ -83,10 +122,48 @@ public sealed class PatternDocument
         }).ToArray();
 
     /// <summary>Línea de costura (contorno) como polígono cerrado.</summary>
-    public IReadOnlyList<Vec2> PieceSewLine(PieceEntity piece) => SeamOutline.SewLine(PieceEdgePolylines(piece));
+    public IReadOnlyList<Vec2> PieceSewLine(PieceEntity piece) =>
+        Cached(sewLines, piece, () => SeamOutline.SewLine(PieceEdgePolylines(piece)));
 
     /// <summary>Línea de corte (contorno más el margen de cada tramo) como polígono cerrado.</summary>
-    public IReadOnlyList<Vec2> PieceCutLine(PieceEntity piece) => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm);
+    public IReadOnlyList<Vec2> PieceCutLine(PieceEntity piece) =>
+        Cached(cutLines, piece, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm));
+
+    // La pieza es inmutable: solo se reutiliza si es la misma instancia que la del documento.
+    private IReadOnlyList<Vec2> Cached(Dictionary<int, IReadOnlyList<Vec2>> cache, PieceEntity piece, Func<IReadOnlyList<Vec2>> build)
+    {
+        var current = ReferenceEquals(FindPiece(piece.Id), piece);
+        if (current && cache.TryGetValue(piece.Id, out var hit)) return hit;
+        var result = build();
+        if (current) cache[piece.Id] = result;
+        return result;
+    }
+
+    /// <summary>Rectángulo que abarca todo el patrón, con los márgenes de costura; null si está vacío.</summary>
+    public (Vec2 Min, Vec2 Max)? Bounds()
+    {
+        double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+        void Add(Vec2 p)
+        {
+            minX = Math.Min(minX, p.X);
+            minY = Math.Min(minY, p.Y);
+            maxX = Math.Max(maxX, p.X);
+            maxY = Math.Max(maxY, p.Y);
+        }
+        foreach (var p in points) Add(p.Position);
+        foreach (var l in lines) foreach (var v in LinePolyline(l)) Add(v);
+        foreach (var piece in pieces)
+        {
+            try
+            {
+                foreach (var v in PieceCutLine(piece)) Add(v);
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+        return minX > maxX ? null : (new Vec2(minX, minY), new Vec2(maxX, maxY));
+    }
 
     /// <summary>Extremos del corte de un piquete: en la línea de corte y 5 mm hacia dentro.</summary>
     public (Vec2 Outer, Vec2 Inner) NotchGeometry(PieceEntity piece, Notch notch)
@@ -115,8 +192,15 @@ public sealed class PatternDocument
     public IReadOnlyList<Vec2> LineVertices(LineEntity line) => line.PointIds.Select(id => PointOf(id).Position).ToArray();
 
     /// <summary>Polilínea que representa la línea: la recta tal cual o la curva muestreada.</summary>
-    public IReadOnlyList<Vec2> LinePolyline(LineEntity line) =>
-        line.Kind == LineKind.Curve ? CatmullRom.Sample(LineVertices(line)) : LineVertices(line);
+    public IReadOnlyList<Vec2> LinePolyline(LineEntity line)
+    {
+        // La línea es inmutable: solo se reutiliza si es la misma instancia que la del documento.
+        var current = ReferenceEquals(FindLine(line.Id), line);
+        if (current && linePolylines.TryGetValue(line.Id, out var hit)) return hit;
+        var result = line.Kind == LineKind.Curve ? CatmullRom.Sample(LineVertices(line)) : LineVertices(line);
+        if (current) linePolylines[line.Id] = result;
+        return result;
+    }
 
     public double LineLength(LineEntity line) => Polyline.Length(LinePolyline(line));
 
@@ -135,40 +219,83 @@ public sealed class PatternDocument
     {
         if (FindPoint(p.Id) is not null || FindLine(p.Id) is not null || FindPiece(p.Id) is not null)
             throw new ArgumentException($"El identificador {p.Id} ya está en uso.");
-        points.Add(p);
+        AddPointDirect(p);
         if (p.Id >= NextId) NextId = p.Id + 1;
     }
 
-    internal void RemovePoint(int id) => points.RemoveAll(p => p.Id == id);
+    private void AddPointDirect(PointEntity p)
+    {
+        points.Add(p);
+        pointIndex[p.Id] = p;
+        p.Owner = this;
+        InvalidateGeometry();
+    }
+
+    internal void RemovePoint(int id)
+    {
+        if (pointIndex.Remove(id, out var p)) p.Owner = null;
+        points.RemoveAll(x => x.Id == id);
+        InvalidateGeometry();
+    }
 
     internal void InsertLine(LineEntity l)
     {
         if (FindPoint(l.Id) is not null || FindLine(l.Id) is not null || FindPiece(l.Id) is not null)
             throw new ArgumentException($"El identificador {l.Id} ya está en uso.");
-        lines.Add(l);
+        AddLineDirect(l);
         if (l.Id >= NextId) NextId = l.Id + 1;
     }
 
-    internal void RemoveLine(int id) => lines.RemoveAll(l => l.Id == id);
+    private void AddLineDirect(LineEntity l)
+    {
+        lines.Add(l);
+        lineIndex[l.Id] = l;
+        InvalidateGeometry();
+    }
+
+    internal void RemoveLine(int id)
+    {
+        lineIndex.Remove(id);
+        lines.RemoveAll(l => l.Id == id);
+        InvalidateGeometry();
+    }
 
     internal void InsertPiece(PieceEntity p)
     {
         if (FindPoint(p.Id) is not null || FindLine(p.Id) is not null || FindPiece(p.Id) is not null)
             throw new ArgumentException($"El identificador {p.Id} ya está en uso.");
-        pieces.Add(p);
+        AddPieceDirect(p);
         if (p.Id >= NextId) NextId = p.Id + 1;
     }
 
-    internal void RemovePiece(int id) => pieces.RemoveAll(p => p.Id == id);
+    private void AddPieceDirect(PieceEntity p)
+    {
+        pieces.Add(p);
+        pieceIndex[p.Id] = p;
+        InvalidateGeometry();
+    }
+
+    internal void RemovePiece(int id)
+    {
+        pieceIndex.Remove(id);
+        pieces.RemoveAll(p => p.Id == id);
+        InvalidateGeometry();
+    }
 
     internal void ReplacePiece(PieceEntity p)
     {
         var i = pieces.FindIndex(x => x.Id == p.Id);
         if (i < 0) throw new ArgumentException($"La pieza {p.Id} no existe.");
         pieces[i] = p;
+        pieceIndex[p.Id] = p;
+        InvalidateGeometry();
     }
 
     internal void SetPosition(int id, Vec2 position) => PointOf(id).Position = position;
 
-    internal void RaiseChanged() => Changed?.Invoke();
+    internal void RaiseChanged()
+    {
+        InvalidateGeometry();
+        Changed?.Invoke();
+    }
 }

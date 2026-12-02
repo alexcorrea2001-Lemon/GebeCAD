@@ -72,6 +72,11 @@ internal sealed class DrawingSurface : FrameworkElement
         Color.FromRgb(0xD9, 0xA4, 0x1E), Color.FromRgb(0xC8, 0x3E, 0x8C), Color.FromRgb(0x4B, 0xA8, 0x4F),
     ];
 
+    private static readonly Color BaseSizeColor = Color.FromRgb(0x2B, 0x33, 0x3D);
+    private static readonly Pen[] SizePens = SizeColors.Select(c => FrozenPen(c, 1.1)).ToArray();
+    private static readonly Brush[] SizeBrushes = SizeColors.Select(c => Frozen(new SolidColorBrush(c))).ToArray();
+    private static readonly Brush BaseSizeBrush = Frozen(new SolidColorBrush(BaseSizeColor));
+
     public event Action<Vec2>? CursorMoved;
     public event Action? ViewChanged;
     public event Action? ToolStateChanged;
@@ -91,15 +96,13 @@ internal sealed class DrawingSurface : FrameworkElement
 
     public void FitToDocument()
     {
-        var points = Editor?.Document.Points;
-        if (points is null || points.Count == 0)
+        // Incluye los márgenes de costura, para que la línea de corte no quede fuera de la vista.
+        if (Editor?.Document.Bounds() is not { } bounds)
         {
             ResetView();
             return;
         }
-        var min = new Vec2(points.Min(p => p.Position.X), points.Min(p => p.Position.Y));
-        var max = new Vec2(points.Max(p => p.Position.X), points.Max(p => p.Position.Y));
-        View.FitTo(min, max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
+        View.FitTo(bounds.Min, bounds.Max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
         AfterViewChange();
     }
 
@@ -133,18 +136,28 @@ internal sealed class DrawingSurface : FrameworkElement
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
-        // puntos en el mismo lugar (así los nombres no se pisan).
+        // puntos en el mismo lugar, y colocadas para que no se pisen (si no caben, se ocultan;
+        // el punto seleccionado o bajo el cursor siempre muestra su nombre).
         var groups = new List<(Vec2 Screen, List<GebeCAD.Core.Model.PointEntity> Points)>();
+        var groupAt = new Dictionary<(long, long), int>();
+        var visible = new Rect(-40, -40, w + 80, h + 80);
         foreach (var p in doc.Points)
         {
             var s = View.WorldToScreen(p.Position);
+            if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId;
             dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
             if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
-            var group = groups.FindIndex(g => g.Screen.DistanceTo(s) < 2);
-            if (group < 0) groups.Add((s, [p]));
-            else groups[group].Points.Add(p);
+            var key = ((long)Math.Floor(s.X / 2), (long)Math.Floor(s.Y / 2));
+            if (groupAt.TryGetValue(key, out var g)) groups[g].Points.Add(p);
+            else
+            {
+                groupAt[key] = groups.Count;
+                groups.Add((s, [p]));
+            }
         }
+        var texts = new List<FormattedText>();
+        var requests = new List<LabelLayout.Request>();
         foreach (var (s, pts) in groups)
         {
             var important = pts.Any(p => p.Id == Editor.SelectedPointId || p.Id == hoverPointId);
@@ -152,9 +165,13 @@ internal sealed class DrawingSurface : FrameworkElement
             var text = pts.Count <= 3 ? string.Join(" · ", pts.Select(p => p.Name)) : $"{pts[0].Name} · {pts[1].Name} +{pts.Count - 2}";
             var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11,
                 important ? LabelStrongBrush : LabelBrush, dpi);
-            var origin = new Point(s.X + 8, s.Y - label.Height - 5);
-            dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(origin.X - 3, origin.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
-            dc.DrawText(label, origin);
+            texts.Add(label);
+            requests.Add(new LabelLayout.Request(s, label.Width, label.Height, important));
+        }
+        foreach (var placed in LabelLayout.Place(requests))
+        {
+            dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(placed.X - 3, placed.Y - 1, placed.Width + 6, placed.Height + 2), 3, 3);
+            dc.DrawText(texts[placed.Index], new Point(placed.X, placed.Y));
         }
 
         Tool?.Render(dc, View);
@@ -205,11 +222,11 @@ internal sealed class DrawingSurface : FrameworkElement
         for (var k = 0; k < sizes.Count; k++)
         {
             var isBase = k == sizes.BaseIndex;
-            var color = isBase ? Color.FromRgb(0x2B, 0x33, 0x3D) : SizeColors[colorIndex++ % SizeColors.Length];
+            var slot = isBase ? -1 : colorIndex++ % SizeColors.Length;
+            var swatch = isBase ? BaseSizeBrush : SizeBrushes[slot];
             if (!isBase)
             {
-                var pen = new Pen(new SolidColorBrush(color), 1.1);
-                pen.Freeze();
+                var pen = SizePens[slot];
                 var sized = doc.ForSize(k);
                 foreach (var l in sized.Lines) Preview.Polyline(dc, View, sized.LinePolyline(l), pen);
                 foreach (var piece in sized.Pieces)
@@ -225,8 +242,6 @@ internal sealed class DrawingSurface : FrameworkElement
                 }
             }
 
-            var swatch = new SolidColorBrush(color);
-            swatch.Freeze();
             dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);
             var text = new FormattedText(isBase ? $"{sizes.Names[k]} (base)" : sizes.Names[k], CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, LabelFont, 12, swatch, dpi);

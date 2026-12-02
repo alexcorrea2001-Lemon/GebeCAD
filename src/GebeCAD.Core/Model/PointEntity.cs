@@ -13,10 +13,33 @@ public sealed class PointEntity
 
     public int Id { get; }
     public string Name { get; internal set; }
-    public Vec2 Position { get; internal set; }
+
+    /// <summary>Documento al que pertenece; se avisa cuando cambia la posición o la regla.</summary>
+    internal PatternDocument? Owner { get; set; }
+
+    private Vec2 position;
+    private IReadOnlyList<Vec2>? grade;
+
+    public Vec2 Position
+    {
+        get => position;
+        internal set
+        {
+            position = value;
+            Owner?.InvalidateGeometry();
+        }
+    }
 
     /// <summary>Regla de escalado: incremento ΔX/ΔY (mm) en cada salto de talla, o null si el punto no escala.</summary>
-    public IReadOnlyList<Vec2>? Grade { get; internal set; }
+    public IReadOnlyList<Vec2>? Grade
+    {
+        get => grade;
+        internal set
+        {
+            grade = value;
+            Owner?.InvalidateGeometry();
+        }
+    }
 
     public const double MaxGradeStepMm = 1_000_000;
 
