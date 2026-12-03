@@ -340,6 +340,28 @@ public partial class MainWindow
         editor.Undo.Undo();
         if (editor.Document.Lines.Count != lines) Fail("Deshacer no devolvió lo borrado.");
 
+        // Colocar piezas (0.14): mover arrastrando, invertir y realinear hilo.
+        lines = editor.Document.Lines.Count;
+        var pieceCmd = new GebeCAD.Core.Commands.CreatePieceCommand(editor.Document.Lines
+            .Where(l => editor.Document.LineVertices(l).All(p => p.X >= -150 - 1e-6 && p.X <= -100 + 1e-6 && p.Y >= -1e-6 && p.Y <= 60 + 1e-6))
+            .Select(l => l.Id).ToArray(), "Prueba");
+        Must(pieceCmd);
+        Execute("movePiece");
+        DragTo(S(-125, 30), S(-125, -70));
+        var placed = editor.Document.FindPiece(pieceCmd.CreatedId)!;
+        if (editor.Document.PieceSewLine(placed).Max(p => p.Y) > -40 + 1e-6) Fail("Mover pieza arrastrando no la dejó donde se soltó.");
+        if (editor.Document.Lines.Count != lines) Fail("Mover una pieza que no comparte nada no debe copiar líneas.");
+        Execute("flipPiece");
+        Click(S(-125, -70));
+        Execute("alignGrain");
+        Must(new GebeCAD.Core.Commands.SetGrainCommand(placed.Id, new Vec2(-140, -95), new Vec2(-110, -50)));
+        Click(S(-125, -70));
+        placed = editor.Document.FindPiece(pieceCmd.CreatedId)!;
+        if (Math.Abs(placed.GrainStart.X - placed.GrainEnd.X) > 1e-6) Fail($"Realinear hilo no lo dejó vertical: {MessageText.Text}");
+        Surface.FitToDocument();
+        UpdateLayout();
+        if (shot("colocar.png") is { } placeShot) SaveScreenshot(placeShot);
+
         editor.Reset(saved);
         Surface.FitToDocument();
         Execute("select");

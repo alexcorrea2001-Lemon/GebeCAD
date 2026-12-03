@@ -64,6 +64,12 @@ public static class CommandCatalog
         new("cutPiece", "Cortar pieza", "Avanzado", "Pieza", null, "IconCutPiece", "dividir separar canesu corte", "Corta una pieza en dos por una línea que la atraviesa", T),
         new("joinPieces", "Unir piezas", "Avanzado", "Pieza", null, "IconJoinPieces", "juntar fusionar combinar", "Une dos piezas que comparten un lado", T),
 
+        new("movePiece", "Mover pieza", "Avanzado", "Colocar", null, "IconMovePiece", "trasladar desplazar colocar pieza", "Mueve una pieza; si comparte el trazo, se separa de él", T),
+        new("rotatePiece", "Girar pieza", "Avanzado", "Colocar", null, "IconRotatePiece", "rotar angulo pieza", "Gira una pieza alrededor de su centro", T),
+        new("flipPiece", "Invertir pieza", "Avanzado", "Colocar", null, "IconFlipPiece", "voltear simetria espejo dar la vuelta", "Da la vuelta a una pieza: izquierda-derecha o arriba-abajo", T) { AltKey = "Mayús+F9" },
+        new("placePiece", "Colocar y girar", "Avanzado", "Colocar", null, "IconPlacePiece", "encajar casar hombro coincidir", "Lleva un punto y una línea de una pieza sobre los de otra", T) { AltKey = "Mayús+F12" },
+        new("alignGrain", "Realinear hilo", "Avanzado", "Colocar", null, "IconAlignGrain", "hilo recto vertical horizontal", "Gira la pieza para dejar el hilo vertical u horizontal", T),
+
         new("measure", "Medir distancia", "Verificar", "Medir", "D", "IconMeasure", "distancia largo recto regla", "Mide la distancia entre dos puntos", T),
 
         new("sizes", "Tabla de tallas…", "Escalado", "Tallas", null, "", "tallas base sistema", "Tallas del proyecto y talla base", A),
@@ -94,7 +100,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

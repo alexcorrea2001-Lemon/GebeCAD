@@ -79,6 +79,11 @@ public partial class MainWindow : Window
             ["mirrorPiece"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Mirror),
             ["cutPiece"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Cut),
             ["joinPieces"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Join),
+            ["movePiece"] = new MovePieceTool(editor, ShowMessage),
+            ["rotatePiece"] = new RotatePieceTool(editor, ShowMessage),
+            ["flipPiece"] = new FlipPieceTool(editor, ShowMessage),
+            ["placePiece"] = new PlacePieceTool(editor, () => Surface.View, ShowMessage),
+            ["alignGrain"] = new AlignGrainTool(editor, ShowMessage),
         };
 
         BuildRibbon();
