@@ -1,0 +1,102 @@
+using System.Windows.Media;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.View;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>Ayudas comunes de las herramientas de Modificar: ejecutar, leer valores y vista previa.</summary>
+internal static class EditRun
+{
+    /// <summary>Crea y ejecuta el comando. Muestra el error o el aviso del lote. True si fue bien.</summary>
+    public static bool Run(Editor editor, Func<ICommand> make, Action<string> report, Action<string> note)
+    {
+        ICommand command;
+        try
+        {
+            command = make();
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+            return false;
+        }
+        if (editor.TryExecute(command) is { } error)
+        {
+            report(error);
+            return false;
+        }
+        if (command is ApplyEditCommand { Batch.Note: { } text }) note(text);
+        return true;
+    }
+
+    /// <summary>Campo en cm como mm; si no es válido lanza ArgumentException con el mensaje para el usuario.</summary>
+    public static double Mm(ToolInputs inputs, int index)
+    {
+        string? error = null;
+        return inputs.TryGetMm(index, m => error = m, out var mm) ? mm : throw new ArgumentException(error);
+    }
+
+    /// <summary>Campo como número sin unidades (grados, porcentaje, mm…).</summary>
+    public static double Number(ToolInputs inputs, int index)
+    {
+        string? error = null;
+        return inputs.TryGetNumber(index, m => error = m, out var n) ? n : throw new ArgumentException(error);
+    }
+}
+
+/// <summary>
+/// Vista previa de una operación: la aplica a una copia del documento y guarda las líneas que cambian.
+/// Solo se recalcula si cambia el documento o la clave (línea, lado, valores…), no en cada repintado.
+/// </summary>
+internal sealed class PreviewCache
+{
+    private PatternDocument? source;
+    private int version;
+    private string? key;
+    private PatternDocument? copy;
+    private LineEntity[] lines = [];
+
+    public void Draw(DrawingContext dc, ViewTransform view, PatternDocument doc, string key, Func<PatternDocument, ICommand> make)
+    {
+        if (!ReferenceEquals(doc, source) || doc.Version != version || key != this.key)
+        {
+            source = doc;
+            version = doc.Version;
+            this.key = key;
+            (copy, lines) = Build(doc, make);
+        }
+        if (copy is null) return;
+        foreach (var l in lines) Preview.Polyline(dc, view, copy.LinePolyline(l), Preview.Pen);
+    }
+
+    public void Clear() => key = null;
+
+    private static (PatternDocument?, LineEntity[]) Build(PatternDocument doc, Func<PatternDocument, ICommand> make)
+    {
+        try
+        {
+            var copy = doc.CloneForPreview();
+            var command = make(copy);
+            command.Do(copy);
+            var ids = new HashSet<int>();
+            switch (command)
+            {
+                case ApplyEditCommand { Batch: { } b }:
+                    foreach (var l in b.ReplacedLines) ids.Add(l.Id);
+                    foreach (var l in b.AddedLines) ids.Add(l.Id);
+                    foreach (var l in copy.Lines)
+                        if (l.PointIds.Any(b.MovedPoints.ContainsKey)) ids.Add(l.Id);
+                    break;
+                case AddGeometryCommand add:
+                    foreach (var id in add.CreatedLineIds) ids.Add(id);
+                    break;
+            }
+            return (copy, copy.Lines.Where(l => ids.Contains(l.Id)).ToArray());
+        }
+        catch (ArgumentException)
+        {
+            return (null, []);
+        }
+    }
+}

@@ -27,8 +27,14 @@ public static class PointEdits
     {
         var a = doc.PointOf(firstId).Position;
         var b = doc.PointOf(secondId).Position;
+        return AlignThrough(doc, a, b, pointIds.Where(id => id != firstId && id != secondId).ToArray());
+    }
+
+    /// <summary>Lleva cada punto a su proyección sobre la recta que pasa por dos posiciones.</summary>
+    public static ApplyEditCommand AlignThrough(PatternDocument doc, Vec2 a, Vec2 b, IReadOnlyCollection<int> pointIds)
+    {
         if (a.DistanceTo(b) <= LineEdits.SameSpotMm) throw new ArgumentException("Los dos puntos de referencia están en el mismo sitio.");
-        var ids = pointIds.Where(id => id != firstId && id != secondId).Distinct().ToArray();
+        var ids = pointIds.Distinct().ToArray();
         if (ids.Length == 0) throw new ArgumentException("Elige los puntos que quieres alinear.");
         foreach (var id in ids) doc.PointOf(id);
         return new ApplyEditCommand("Alinear puntos", d =>

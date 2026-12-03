@@ -51,6 +51,7 @@ public sealed class PatternDocument
     /// <summary>Olvida la geometría guardada; se recalcula al pedirla.</summary>
     internal void InvalidateGeometry()
     {
+        Version++;
         linePolylines.Clear();
         sewLines.Clear();
         cutLines.Clear();
@@ -67,6 +68,12 @@ public sealed class PatternDocument
         for (var i = sizeIndex; i < Sizes.BaseIndex; i++) delta -= steps[i];
         return point.Position + delta;
     }
+
+    /// <summary>Cambia con cada modificación del documento (para saber si una vista previa sigue valiendo).</summary>
+    public int Version { get; private set; }
+
+    /// <summary>Copia independiente del documento, para probar una operación sin tocar el original.</summary>
+    public PatternDocument CloneForPreview() => CopyForSize(Sizes.BaseIndex);
 
     /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
     public PatternDocument WithPointAt(int pointId, Vec2 position)

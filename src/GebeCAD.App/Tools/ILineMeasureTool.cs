@@ -20,4 +20,10 @@ internal interface ILineMeasureTool : ITool
 
     /// <summary>¿El extremo más cercano a esta posición es el inicio de la línea?</summary>
     bool NearestIsStart(LineEntity line, Vec2 worldMm);
+
+    /// <summary>¿La casilla de la herramienta significa «es un porcentaje»? (el pop-up muestra cm / % y el botón Mitad).</summary>
+    bool OptionIsPercent => true;
+
+    /// <summary>Rótulo de la elección Ini/Fin en el pop-up.</summary>
+    string EndCaption => "Medir desde";
 }

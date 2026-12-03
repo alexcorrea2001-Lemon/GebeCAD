@@ -100,6 +100,15 @@ internal sealed class ValuePopup
 
     public void SetValue(int index, string text) => boxes[index].Text = text;
 
+    /// <summary>Botón «Mitad»: 50 % de la línea y aceptar.</summary>
+    public bool Half()
+    {
+        if (inputs is not { } fields || boxes.Count == 0 || fields.Options.Length == 0) return false;
+        SetPercent(fields, true);
+        boxes[0].Text = "50";
+        return Accept();
+    }
+
     /// <summary>Aceptar: valida, aplica y cierra. False si algún campo no es válido (el pop-up sigue abierto).</summary>
     public bool Accept()
     {
@@ -172,7 +181,7 @@ internal sealed class ValuePopup
 
         if (lineTool is not null)
         {
-            stack.Children.Add(Caption("Medir desde"));
+            stack.Children.Add(Caption(lineTool.EndCaption));
             ini = Toggle("Ini", "Desde el inicio de la línea", () => SetFromStart(true));
             fin = Toggle("Fin", "Desde el final de la línea", () => SetFromStart(false));
             ini.IsChecked = lineTool.FromStartOverride == true;
@@ -188,7 +197,7 @@ internal sealed class ValuePopup
             box.TextChanged += (_, _) =>
             {
                 fields.Values[index] = box.Text;
-                if (lineTool is not null && index == 0 && fields.Options.Length > 0)
+                if (lineTool is { OptionIsPercent: true } && index == 0 && fields.Options.Length > 0)
                 {
                     var isPct = box.Text.Trim().EndsWith('%');
                     if (isPct && !fields.Options[0]) SetPercent(fields, true);
@@ -212,13 +221,16 @@ internal sealed class ValuePopup
             stack.Children.Add(box);
         }
 
-        if (lineTool is not null && fields.Options.Length > 0)
+        if (lineTool is { OptionIsPercent: true } && fields.Options.Length > 0)
         {
             cm = Toggle(Units.Symbol, "El valor es una distancia", () => SetPercent(fields, false));
             pct = Toggle("%", "El valor es un porcentaje del largo de la línea", () => SetPercent(fields, true));
             cm.IsChecked = !fields.Options[0];
             pct.IsChecked = fields.Options[0];
-            stack.Children.Add(Segmented(cm, pct));
+            var half = new Button { Content = "Mitad", ToolTip = "A la mitad de la línea", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 8), VerticalAlignment = VerticalAlignment.Top };
+            half.Click += (_, _) => Half();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Segmented(cm, pct), half } };
+            stack.Children.Add(row);
         }
         else
         {
