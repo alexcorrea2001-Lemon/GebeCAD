@@ -115,7 +115,7 @@ public static class Construct
     public static (double Distance, double Dx, double Dy) Measure(Vec2 a, Vec2 b) =>
         (a.DistanceTo(b), b.X - a.X, b.Y - a.Y);
 
-    private static double SideSign(IReadOnlyList<Vec2> poly, Vec2 hint)
+    internal static double SideSign(IReadOnlyList<Vec2> poly, Vec2 hint)
     {
         var (along, point, _) = Polyline.Closest(poly, hint);
         var (_, tangent) = Polyline.AtDistance(poly, along);
