@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.13.0]
+
+**Construir piezas**, como en AccuMark pero más sencillo.
+
+- **Crear trazo** (Crear › Pieza): elige las líneas del contorno en cualquier orden y clic derecho; después, si quieres, las líneas internas (cadera, centro…) y clic derecho otra vez.
+- **En lomo**: marca la casilla y elige primero la recta del lomo; la pieza sale **entera**, reflejada, y el lomo queda dibujado con punto y raya.
+- **Desdoblar** (Avanzado › Pieza): clic en un tramo recto del contorno y la pieza se completa; costuras y piquetes se copian.
+- **Pieza espejo**: copia reflejada de una pieza sobre una recta (izquierda / derecha).
+- **Cortar pieza**: clic en la pieza y en una línea que la atraviese; salen dos piezas («Nombre-1» y «Nombre-2») con su costura en el corte.
+- **Unir piezas**: clic en dos piezas que comparten un lado; la unión queda como línea interna.
+- Las piezas guardan sus **líneas internas** (.gbc pasa a la versión 7; los proyectos de antes se abren igual).
+
 ## [0.12.1]
 
 **Avisos con el diseño de GEBECAD** en lugar de los cuadros de Windows.

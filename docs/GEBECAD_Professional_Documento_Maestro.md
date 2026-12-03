@@ -403,7 +403,8 @@ unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
 | Dibujo | Punto, punto en línea, intersección, línea, curva, paralela, perpendicular, rectángulo, piquete | Hecho hasta 0.11 |
 | Dibujo | Modificar líneas: alargar, acortar, dividir, unir, copiar, reflejar | Hecho en 0.12 (salvo Sujetar, Intercambiar, Reemplazar y Aplanar: D-029) |
 | Puntos | Atributos de punto (marca, fuente, atributo) que condicionan costura, escalado y piquetes | 0.13 (inicio) |
-| Piezas | Crear pieza desde líneas internas, lomo, desdoblar, espejo, unir, cortar pieza, girar, voltear | 0.13 |
+| Piezas | Crear trazo con líneas internas, lomo, desdoblar, espejo, unir, cortar pieza | Hecho en 0.13 |
+| Piezas | Girar, voltear (invertir), colocar y girar, realinear hilo | 0.14 |
 | Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | 0.13 |
 | Piezas | Taladros, anotaciones, realinear hilo | 0.13 |
 | Medidas | Medir longitudes, ángulos, curvas, contornos; círculos y arcos | 0.14 |
@@ -925,6 +926,14 @@ pendientes y de las dependencias técnicas.
                           v1 a v5 se siguen       
                           abriendo)               
 
+  D-030                   Reparto de piezas:      Confirmada
+                          0.13 construir, 0.14    (2026-12-03)
+                          colocar, 0.15 acabado   
+
+  D-031                   Pieza en lomo: sale     Confirmada
+                          entera e independiente  (2026-12-03)
+                          (no enlazada)           
+
   D-029                   Sujetar, Intercambiar,  Pendiente de
                           Reemplazar y Aplanar    explicación del
                           quedan fuera hasta      usuario
@@ -1107,6 +1116,10 @@ Pendiente:
   2026-12-03   Versión 0.12.1: avisos     Petición del usuario: los
                con el diseño de la app    avisos de Windows enseñaban
                                           «**» y botones «Sí / No».
+  2026-12-03   Versión 0.13: construir    D-030 y D-031.
+               piezas (trazo, lomo,
+               desdoblar, espejo, cortar,
+               unir); D-030, D-031
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------

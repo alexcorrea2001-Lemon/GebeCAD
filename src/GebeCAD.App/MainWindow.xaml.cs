@@ -300,7 +300,8 @@ public partial class MainWindow : Window
                     $"Perímetro de corte: {Units.Format(Polygon.Perimeter(cut))} {Units.Symbol}\n" +
                     $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
                     $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
-                    $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}";
+                    $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}"
+                    + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "");
             }
             catch (ArgumentException e)
             {
