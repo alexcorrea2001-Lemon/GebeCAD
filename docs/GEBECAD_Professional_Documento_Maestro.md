@@ -385,6 +385,44 @@ opcionales distribuidos con el programa y futuras extensiones. Dado el
 requisito offline, no se dependerá de una tienda o servidor para activar
 funciones esenciales.
 
+## 2.3. Objetivo de paridad funcional con Gerber AccuMark
+
+Decisión del usuario (2 de diciembre de 2026): GEBECAD debe hacer todo lo
+que hace AccuMark en el trabajo de patronaje, con un manejo más sencillo y
+un acabado mejor. Esto se entiende como paridad de funciones, no de
+interfaz: no se copian pantallas, iconos, nombres ni código de AccuMark.
+
+Las exclusiones de D-021 siguen vigentes: marcada automática, 3D y
+lectura de archivos nativos de AccuMark.
+
+Inventario de lo que se ve en los vídeos de referencia (27 vídeos,
+unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
+
+| Área | Qué hace AccuMark | Versión prevista |
+|------|-------------------|------------------|
+| Dibujo | Punto, punto en línea, intersección, línea, curva, paralela, perpendicular, rectángulo, piquete | Hecho hasta 0.11 |
+| Dibujo | Modificar líneas: alargar, acortar, dividir, unir, copiar, reflejar | 0.12 |
+| Puntos | Atributos de punto (marca, fuente, atributo) que condicionan costura, escalado y piquetes | 0.13 (inicio) |
+| Piezas | Crear pieza desde líneas internas, lomo, desdoblar, espejo, unir, cortar pieza, girar, voltear | 0.13 |
+| Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | 0.13 |
+| Piezas | Taladros, anotaciones, realinear hilo | 0.13 |
+| Medidas | Medir longitudes, ángulos, curvas, contornos; círculos y arcos | 0.14 |
+| Confección | Pinzas, pliegues, fruncidos, holgura repartida | 0.15 |
+| Verificación | Recorrer pieza midiendo tramos; comparar contornos que se cosen | 0.16 |
+| Escalado | Tabla de reglas en forma de hoja: incrementos X e Y por talla y punto, método de escalado, saltos de tabla | 0.17 |
+| Escalado | Tablas de medidas por talla, vista previa de cada talla | 0.17 |
+| Modelo | Modelo con piezas, tejidos, cantidades y tallas | 0.18 |
+| Orden | Orden de producción: número, ancho y largo de tejido, límites, casados de cuadro o raya, tabla de tallas con cantidad y dirección | 0.18 |
+| Área de trabajo | Teclas F2 y F10, enviar pieza al menú | 0.19 |
+| Marcada | Separación, bloque sin fin (tubular), ocultar piezas, bordes, código, límites de tendido por categoría, rotaciones y hilo respetado | 0.20 |
+| Digitalización | Digitalizar con tableta y con líneas internas | Nueva versión, sin asignar |
+| Archivos | Carpetas, categoría y descripción por pieza, búsqueda por descripción | Nueva versión, sin asignar |
+| Salida | DXF AAMA/ASTM, impresión y plotter a escala real | 0.21 |
+| Costo | Consumo de tejido (módulo 10 de la sección 2.1) | Nueva versión, sin asignar |
+
+Pendiente de decidir con el usuario: cuál de las filas sin versión
+entra antes, según lo que usa en su trabajo diario.
+
 ------------------------------------------------------------------------
 
 # 3. Diseño visual e interfaz
