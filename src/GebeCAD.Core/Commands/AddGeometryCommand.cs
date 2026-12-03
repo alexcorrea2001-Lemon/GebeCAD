@@ -79,6 +79,15 @@ public sealed class AddGeometryCommand(
                 if (Position(doc, vertices[i - 1]).NearlyEquals(Position(doc, vertices[i])))
                     throw new ArgumentException("Una línea no puede pasar dos veces seguidas por el mismo sitio.");
             }
+            // Nada duplicado: una línea que pasa exactamente por los mismos sitios que otra ya existente.
+            var shape = vertices.Select(v => Position(doc, v)).ToArray();
+            foreach (var other in doc.Lines)
+            {
+                if (other.PointIds.Count != shape.Length || other.Kind != kind || !other.Corners.SetEquals(corners)) continue;
+                var pts = doc.LineVertices(other);
+                bool Same(bool reversed) => shape.Select((p, i) => p.NearlyEquals(pts[reversed ? pts.Count - 1 - i : i], 0.01)).All(x => x);
+                if (Same(false) || Same(true)) throw new ArgumentException("Ya hay una línea igual en ese sitio.");
+            }
             if (kind == LineKind.Straight)
             {
                 var (a, b) = (vertices[0], vertices[1]);

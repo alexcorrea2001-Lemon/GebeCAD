@@ -118,4 +118,31 @@ public class MouseChordTests
         m.LeftDown(B, 1);
         Assert.Equal([MouseAction.Click], Actions(m.LeftUp(B)));
     }
+
+    [Fact]
+    public void Arrastrar_es_dos_clics_si_la_herramienta_lo_pide()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        Assert.Empty(m.LeftDown(A, 1));
+        var up = m.LeftUp(new Vec2(80, 40));
+        Assert.Equal([MouseAction.Click, MouseAction.Click], Actions(up));
+        Assert.Equal(A, up[0].Position);
+        Assert.Equal(new Vec2(80, 40), up[1].Position);
+    }
+
+    [Fact]
+    public void Un_temblor_al_hacer_clic_no_es_arrastrar()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(B)));
+    }
+
+    [Fact]
+    public void Sin_pedirlo_arrastrar_sigue_siendo_un_clic()
+    {
+        var m = new MouseChord();
+        m.LeftDown(A, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(new Vec2(80, 40))));
+    }
 }

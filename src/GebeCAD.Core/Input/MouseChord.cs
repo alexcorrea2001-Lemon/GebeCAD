@@ -44,6 +44,14 @@ public sealed class MouseChord
 
     public bool IsIdle => !left && !right;
 
+    /// <summary>
+    /// Herramientas de dos pasos: pulsar en A y soltar en B (lejos) cuenta como clic en A y clic en B.
+    /// </summary>
+    public bool DragAsTwoClicks { get; set; }
+
+    /// <summary>Movimiento (en píxeles) a partir del cual pulsar y soltar es arrastrar, no un clic.</summary>
+    public const double DragThresholdPx = 6;
+
     public IReadOnlyList<MouseEvent> LeftDown(Vec2 p, int clickCount)
     {
         if (left) return [];
@@ -100,6 +108,8 @@ public sealed class MouseChord
             pressSent = false;
             return [];
         }
+        if (DragAsTwoClicks && first.DistanceTo(p) >= DragThresholdPx)
+            return [new(MouseAction.Click, first), new(MouseAction.Click, p)];
         return [new(MouseAction.Click, first)];
     }
 

@@ -32,6 +32,21 @@ public static partial class LineEdits
         return new ApplyEditCommand("Cambiar largo", d => LengthBatch(d, d.LineOf(lineId), atStart, target));
     }
 
+    /// <summary>
+    /// Largo que tendría la línea si el extremo elegido se lleva hasta donde apunta el ratón: la
+    /// proyección del cursor sobre la línea prolongada por ese extremo.
+    /// </summary>
+    public static double LengthToward(PatternDocument doc, int lineId, bool atStart, Vec2 cursor)
+    {
+        var line = doc.LineOf(lineId);
+        var poly = doc.LinePolyline(line).ToList();
+        if (atStart) poly.Reverse();
+        var length = Polyline.Length(poly);
+        var (_, tangent) = Polyline.AtDistance(poly, length);
+        poly.Add(poly[^1] + tangent * 100000);
+        return Math.Max(Polyline.Closest(poly, cursor).Along, 0);
+    }
+
     private static EditBatch LengthBatch(PatternDocument doc, LineEntity line, bool atStart, double target)
     {
         var batch = new EditBatch();
