@@ -1,0 +1,112 @@
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Construction;
+
+/// <summary>Cómo se interpreta el valor de Cambiar largo.</summary>
+public enum LengthMode
+{
+    /// <summary>Se suma al largo actual (negativo acorta).</summary>
+    Add,
+
+    /// <summary>Es el largo final.</summary>
+    Total,
+}
+
+public static partial class LineEdits
+{
+    /// <summary>
+    /// Cambia el largo de la línea moviendo uno de sus extremos (las líneas que lo usan lo siguen).
+    /// Al acortar se recorta por la propia línea; al alargar, un tramo recto sigue su dirección y uno
+    /// curvo se prolonga por la tangente final hasta el largo pedido.
+    /// </summary>
+    public static ApplyEditCommand ChangeLength(PatternDocument doc, int lineId, bool atStart, LengthMode mode, double valueMm)
+    {
+        var line = doc.LineOf(lineId);
+        var length = doc.LineLength(line);
+        if (!double.IsFinite(valueMm)) throw new ArgumentException("El valor no es válido.");
+        var target = mode == LengthMode.Add ? length + valueMm : valueMm;
+        if (target <= 0.1) throw new ArgumentException("La línea quedaría sin largo.");
+        if (Math.Abs(target - length) <= SameSpotMm) throw new ArgumentException("La línea ya tiene ese largo.");
+        return new ApplyEditCommand("Cambiar largo", d => LengthBatch(d, d.LineOf(lineId), atStart, target));
+    }
+
+    private static EditBatch LengthBatch(PatternDocument doc, LineEntity line, bool atStart, double target)
+    {
+        var batch = new EditBatch();
+        var n = line.PointIds.Count;
+        // Se trabaja siempre «por el fin»: si se cambia el inicio, se recorre la línea al revés.
+        var ids = atStart ? line.PointIds.Reverse().ToArray() : line.PointIds.ToArray();
+        var corners = (atStart ? line.Corners.Select(c => n - 1 - c) : line.Corners).ToHashSet();
+        var vertices = ids.Select(id => doc.PointOf(id).Position).ToArray();
+        var poly = LineGeometry.Sample(vertices, corners);
+        var length = Polyline.Length(poly);
+        var endId = ids[^1];
+        int[] newIds;
+        HashSet<int> newCorners;
+
+        if (target < length)
+        {
+            var alongs = LineGeometry.VertexAlongs(vertices, corners);
+            var keep = Enumerable.Range(0, n - 1).Where(i => alongs[i] < target - SameSpotMm).ToArray();
+            var (part, _) = Polyline.Split(poly, target);
+            batch.MovedPoints[endId] = part[^1];
+            var kept = keep.Select(i => ids[i]).Append(endId).ToArray();
+            var keptCorners = corners.Where(c => c < keep.Length).ToHashSet();
+            // El último punto conservado: si era esquina, lo sigue siendo (salvo que pase a ser extremo).
+            (newIds, newCorners) = LineParts.KeepShape(doc, batch, kept, keptCorners.Where(c => c < kept.Length - 1).ToArray(), part);
+            foreach (var removed in ids.Except(newIds))
+                if (!doc.Lines.Any(o => o.Id != line.Id && o.Uses(removed))) batch.RemovedPoints.Add(removed);
+        }
+        else
+        {
+            var straightEnd = n == 2 || corners.Contains(n - 2);
+            var end = vertices[^1];
+            if (straightEnd)
+            {
+                var u = (vertices[^1] - vertices[^2]) * (1 / vertices[^1].DistanceTo(vertices[^2]));
+                batch.MovedPoints[endId] = end + u * (target - length);
+            }
+            else
+            {
+                var (_, tangent) = Polyline.AtDistance(poly, length);
+                double LengthWith(double dist)
+                {
+                    var moved = vertices.ToArray();
+                    moved[^1] = end + tangent * dist;
+                    return Polyline.Length(LineGeometry.Sample(moved, corners));
+                }
+                double lo = 0, hi = Math.Max(target - length, 1);
+                for (var i = 0; i < 30 && LengthWith(hi) < target; i++) hi *= 2;
+                for (var i = 0; i < 60 && hi - lo > 1e-6; i++)
+                {
+                    var mid = (lo + hi) / 2;
+                    if (LengthWith(mid) < target) lo = mid;
+                    else hi = mid;
+                }
+                batch.MovedPoints[endId] = end + tangent * ((lo + hi) / 2);
+            }
+            newIds = ids;
+            newCorners = corners;
+        }
+
+        var count = newIds.Length;
+        var finalIds = atStart ? newIds.Reverse().ToArray() : newIds;
+        var finalCorners = atStart ? newCorners.Select(c => count - 1 - c).ToArray() : newCorners.ToArray();
+        var updated = line.WithPoints(finalIds, finalCorners);
+        batch.ReplacedLines.Add(updated);
+
+        // Piquetes: se miden desde el inicio; si el que cambia es el inicio, se desplazan.
+        var shift = atStart ? target - length : 0;
+        foreach (var piece in doc.Pieces.Where(p => p.UsesLine(line.Id)))
+        {
+            var notches = piece.Notches
+                .Select(nt => nt.LineId == line.Id ? nt with { AlongMm = nt.AlongMm + shift } : nt)
+                .Where(nt => nt.LineId != line.Id || (nt.AlongMm >= 0 && nt.AlongMm <= target))
+                .ToArray();
+            if (!notches.SequenceEqual(piece.Notches)) batch.ReplacedPieces.Add(piece.WithNotches(notches));
+        }
+        return batch;
+    }
+}
