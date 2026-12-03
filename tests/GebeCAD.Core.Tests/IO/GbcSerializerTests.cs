@@ -78,7 +78,7 @@ public sealed class GbcSerializerTests : IDisposable
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(doc.Lines, back.Lines);
         Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
-        Assert.Contains("\"formatVersion\": 5", GbcSerializer.Serialize(doc));
+        Assert.Contains("\"formatVersion\": 6", GbcSerializer.Serialize(doc));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class GbcSerializerTests : IDisposable
     [Fact]
     public void FutureVersion_MessageMentionsNewerVersion()
     {
-        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 6, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
+        var ex = Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize("""{ "formatVersion": 99, "units": "mm", "nextId": 1, "points": [], "lines": [] }"""));
         Assert.Contains("más reciente", ex.Message);
     }
 
@@ -225,4 +225,55 @@ public sealed class GbcSerializerTests : IDisposable
         Assert.ThrowsAny<Exception>(() => GbcSerializer.Save(Sample(), path));
         Assert.Equal(Valid, File.ReadAllText(path));
     }
+
+    [Fact]
+    public void Guarda_y_lee_esquinas()
+    {
+        var doc = new PatternDocument();
+        new UndoStack(doc).Execute(AddGeometryCommand.WithCorners([new(0, 0), new(50, 30), new(100, 0), new(150, 40)],
+            [(LineKind.Curve, [VertexRef.New(0), VertexRef.New(1), VertexRef.New(2), VertexRef.New(3)], [2])], "x"));
+        var json = GbcSerializer.Serialize(doc);
+        Assert.Contains("\"corners\"", json);
+        var back = GbcSerializer.Deserialize(json);
+        Assert.Equal(doc.Lines, back.Lines);
+        Assert.True(back.Lines[0].IsCorner(2));
+    }
+
+    [Fact]
+    public void Sin_esquinas_no_se_escribe_corners() =>
+        Assert.DoesNotContain("corners", GbcSerializer.Serialize(Sample()));
+
+    private static string Curve4Json(int version, string? corners)
+    {
+        var doc = new PatternDocument();
+        new UndoStack(doc).Execute(new AddGeometryCommand([new(0, 0), new(50, 30), new(100, 0), new(150, 40)],
+            [(LineKind.Curve, [VertexRef.New(0), VertexRef.New(1), VertexRef.New(2), VertexRef.New(3)])], "x"));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(GbcSerializer.Serialize(doc))!;
+        node["formatVersion"] = version;
+        if (corners is not null) node["lines"]![0]!["corners"] = System.Text.Json.Nodes.JsonNode.Parse(corners);
+        return node.ToJsonString();
+    }
+
+    [Fact]
+    public void Un_v5_se_abre_con_la_misma_geometria()
+    {
+        var back = GbcSerializer.Deserialize(Curve4Json(5, null));
+        var expected = CatmullRom.Sample([new(0, 0), new(50, 30), new(100, 0), new(150, 40)]);
+        var poly = back.LinePolyline(back.Lines[0]);
+        Assert.Equal(expected.Count, poly.Count);
+        for (var i = 0; i < poly.Count; i++) Assert.True(poly[i].NearlyEquals(expected[i], 1e-6));
+        Assert.Empty(back.Lines[0].Corners);
+    }
+
+    [Fact]
+    public void Un_v6_con_esquina_valida_se_abre() =>
+        Assert.True(GbcSerializer.Deserialize(Curve4Json(6, "[1]")).Lines[0].IsCorner(1));
+
+    [Theory]
+    [InlineData("[0]")]
+    [InlineData("[3]")]
+    [InlineData("[\"a\"]")]
+    [InlineData("5")]
+    public void Esquina_fuera_de_rango_se_rechaza(string corners) =>
+        Assert.Throws<GbcFormatException>(() => GbcSerializer.Deserialize(Curve4Json(6, corners)));
 }

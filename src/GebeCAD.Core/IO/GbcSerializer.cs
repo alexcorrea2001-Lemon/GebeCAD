@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -61,6 +61,12 @@ public static class GbcSerializer
                 w.WriteStartArray("points");
                 foreach (var id in l.PointIds) w.WriteNumberValue(id);
                 w.WriteEndArray();
+                if (l.Corners.Count > 0)
+                {
+                    w.WriteStartArray("corners");
+                    foreach (var c in l.Corners) w.WriteNumberValue(c);
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -163,7 +169,7 @@ public static class GbcSerializer
         {
             var line = version == 1
                 ? new LineEntity(Id(e), Int(e, "start"), Int(e, "end"))
-                : new LineEntity(Id(e), LinePoints(e), Kind(e));
+                : ReadLine(e, version);
             if (LineEntity.ValidatePointCount(line.Kind, line.PointIds.Count) is { } error) throw Bad(error.TrimEnd('.').ToLowerInvariant());
             if (line.PointIds.Any(id => doc.FindPoint(id) is null)) throw Bad("una línea usa un punto que no existe");
             for (var i = 1; i < line.PointIds.Count; i++)
@@ -297,6 +303,19 @@ public static class GbcSerializer
         "curve" => LineKind.Curve,
         _ => throw Bad("tipo de línea desconocido"),
     };
+
+    private static LineEntity ReadLine(JsonElement e, int version)
+    {
+        var points = LinePoints(e);
+        var kind = Kind(e);
+        if (version < 6 || !e.TryGetProperty("corners", out var c)) return new LineEntity(Id(e), points, kind);
+        if (c.ValueKind != JsonValueKind.Array) throw Bad("esquina de línea no válida");
+        var corners = c.EnumerateArray()
+            .Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i >= 1 && i <= points.Length - 2
+                ? i : throw Bad("esquina de línea no válida"))
+            .ToArray();
+        return new LineEntity(Id(e), points, kind, corners);
+    }
 
     private static int[] LinePoints(JsonElement e)
     {
