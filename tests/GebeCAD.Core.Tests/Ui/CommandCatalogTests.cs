@@ -10,7 +10,12 @@ public class CommandCatalogTests
         "parallel", "perpendicular", "piece", "seam", "notch", "grain", "measure", "copyGrade",
         "moveParallel", "moveLine", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines",
         "addPoint", "removePoint", "toggleCorner", "reducePoints", "movePoints", "alignPoints", "copyLine", "mirrorLine",
+        "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
     ];
+
+    [Fact]
+    public void Avanzado_tiene_costuras_hilo_y_pieza() =>
+        Assert.Equal(["Costuras", "Hilo", "Pieza"], CommandCatalog.GroupsOf("Avanzado"));
 
     [Theory]
     [InlineData("moveParallel", "Modificar", "Líneas")]

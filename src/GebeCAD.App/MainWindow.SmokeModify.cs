@@ -129,6 +129,49 @@ public partial class MainWindow
         editor.Reset(saved);
         Execute("select");
 
+        // Piezas (0.13): crear trazo en lomo, cortar y unir.
+        var half = new GebeCAD.Core.Commands.AddGeometryCommand(
+            [new(2000, 0), new(2150, 0), new(2140, 300), new(2000, 300)],
+            [
+                (LineKind.Straight, [GebeCAD.Core.Commands.VertexRef.New(3), GebeCAD.Core.Commands.VertexRef.New(0)]),
+                (LineKind.Straight, [GebeCAD.Core.Commands.VertexRef.New(0), GebeCAD.Core.Commands.VertexRef.New(1)]),
+                (LineKind.Straight, [GebeCAD.Core.Commands.VertexRef.New(1), GebeCAD.Core.Commands.VertexRef.New(2)]),
+                (LineKind.Straight, [GebeCAD.Core.Commands.VertexRef.New(2), GebeCAD.Core.Commands.VertexRef.New(3)]),
+            ], "falda");
+        Must(half);
+        Surface.FitToDocument();
+        Render();
+        var pieces = editor.Document.Pieces.Count;
+        Execute("trace");
+        tools["trace"].Inputs!.Options[0] = true;
+        Click(MouseButton.Left, Screen(2000, 200));
+        Click(MouseButton.Left, Screen(2075, 0));
+        Click(MouseButton.Left, Screen(2145, 150));
+        Click(MouseButton.Left, Screen(2070, 300));
+        Click(MouseButton.Right, Screen(2070, 300));
+        Click(MouseButton.Right, Screen(2070, 300));
+        tools["trace"].Inputs!.Options[0] = false;
+        if (editor.Document.Pieces.Count != pieces + 1) Fail($"Crear trazo en lomo no creó la pieza: {MessageText.Text}");
+        var skirt = editor.Document.Pieces[^1];
+        if (skirt.Edges.Count != 6 || !skirt.Internals.Any(i => i.Fold)) Fail($"La pieza en lomo tiene {skirt.Edges.Count} tramos y {skirt.Internals.Count} internas.");
+        Surface.FitToDocument();
+        Render();
+        if (Shot("pieza-lomo.png") is { } foldShot) SaveScreenshot(foldShot);
+
+        Must(GebeCAD.Core.Construction.Construct.Line((null, new Vec2(1800, 150)), (null, new Vec2(2200, 150))));
+        Render();
+        Execute("cutPiece");
+        Click(MouseButton.Left, Screen(2050, 230));
+        Click(MouseButton.Left, Screen(2190, 150));
+        if (editor.Document.Pieces.Count != pieces + 2) Fail($"Cortar pieza no dejó dos piezas: {MessageText.Text}");
+        Render();
+        if (Shot("pieza-cortada.png") is { } cutPieceShot) SaveScreenshot(cutPieceShot);
+        Execute("joinPieces");
+        Click(MouseButton.Left, Screen(2050, 230));
+        Click(MouseButton.Left, Screen(2050, 70));
+        if (editor.Document.Pieces.Count != pieces + 1) Fail($"Unir piezas no las unió: {MessageText.Text}");
+        Execute("select");
+
         // Avisos con el diseño de la app (0.12.1).
         const string notes = """
             **Modificar líneas y puntos**: la pestaña Modificar trae las herramientas para corregir un trazo ya dibujado.

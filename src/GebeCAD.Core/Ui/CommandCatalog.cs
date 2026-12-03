@@ -33,6 +33,7 @@ public static class CommandCatalog
         new("perpendicular", "Perpendicular", "Crear", "Línea", "E", "IconPerpendicular", "escuadra angulo recto 90", "Línea a 90° desde un punto de otra línea", T),
         new("rectangle", "Rectángulo", "Crear", "Pieza", "M", "IconRectangle", "cuadrado base cinturilla", "Rectángulo de ancho por alto", T) { AltKey = "Mayús+F6" },
         new("piece", "Crear pieza", "Crear", "Pieza", "K", "IconPiece", "molde contorno cerrado", "Convierte un contorno cerrado en una pieza", T),
+        new("trace", "Crear trazo", "Crear", "Pieza", null, "IconTrace", "trazo lomo doblez pieza lineas internas", "Crea una pieza eligiendo sus líneas, normal o en lomo, con líneas internas", T),
         new("notch", "Piquete", "Crear", "Piquete", "N", "IconNotch", "aplomo marca", "Añade un piquete en el contorno de una pieza", T),
 
         new("select", "Seleccionar", "Editar", "Selección", "V", "IconSelect", "elegir arrastrar", "Selecciona puntos, líneas y piezas; arrastra puntos para moverlos", T),
@@ -57,6 +58,11 @@ public static class CommandCatalog
 
         new("seam", "Margen de costura", "Avanzado", "Costuras", "S", "IconSeam", "costura margen corte", "Añade o cambia el margen de costura de una pieza", T),
         new("grain", "Línea de hilo", "Avanzado", "Hilo", "H", "IconGrain", "hilo grano orillo direccion", "Dibuja la línea de hilo de una pieza", T),
+
+        new("unfold", "Desdoblar", "Avanzado", "Pieza", null, "IconUnfold", "lomo doblez completar abrir", "Completa una pieza reflejándola sobre un tramo recto del contorno", T),
+        new("mirrorPiece", "Pieza espejo", "Avanzado", "Pieza", null, "IconMirrorPiece", "reflejar izquierda derecha simetrica copia", "Copia una pieza reflejada respecto a una recta", T),
+        new("cutPiece", "Cortar pieza", "Avanzado", "Pieza", null, "IconCutPiece", "dividir separar canesu corte", "Corta una pieza en dos por una línea que la atraviesa", T),
+        new("joinPieces", "Unir piezas", "Avanzado", "Pieza", null, "IconJoinPieces", "juntar fusionar combinar", "Une dos piezas que comparten un lado", T),
 
         new("measure", "Medir distancia", "Verificar", "Medir", "D", "IconMeasure", "distancia largo recto regla", "Mide la distancia entre dos puntos", T),
 

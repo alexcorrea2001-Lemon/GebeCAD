@@ -25,6 +25,16 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen MetrePen = FrozenPen(Color.FromRgb(0xBF, 0xC6, 0xCD), 1);
     private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0x9A, 0xA6, 0xB2), 1);
     private static readonly Pen LinePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
+
+    /// <summary>Línea de lomo: punto y raya, como en los patrones en papel.</summary>
+    private static readonly Pen FoldPen = DashDotPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
+
+    private static Pen DashDotPen(Color color, double thickness)
+    {
+        var pen = new Pen(new SolidColorBrush(color), thickness) { DashStyle = new DashStyle([8, 3, 1.5, 3], 0) };
+        pen.Freeze();
+        return pen;
+    }
     private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.3);
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
     private static readonly Brush PointFill = Frozen(new SolidColorBrush(Colors.White));
@@ -134,8 +144,9 @@ internal sealed class DrawingSurface : FrameworkElement
 
         if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } hoverLine)
             Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
+        var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
         foreach (var l in doc.Lines)
-            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : LinePen);
+            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios

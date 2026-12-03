@@ -74,6 +74,11 @@ public partial class MainWindow : Window
             ["reducePoints"] = new ReducePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["movePoints"] = new MovePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignPoints"] = new AlignPointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["trace"] = new TraceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
+            ["unfold"] = new UnfoldTool(editor, () => Surface.View, ShowMessage),
+            ["mirrorPiece"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Mirror),
+            ["cutPiece"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Cut),
+            ["joinPieces"] = new PieceThenTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm, PieceThenTool.Mode.Join),
         };
 
         BuildRibbon();
