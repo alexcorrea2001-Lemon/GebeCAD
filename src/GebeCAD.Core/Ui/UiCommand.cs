@@ -18,4 +18,8 @@ public enum UiCommandKind
 /// </summary>
 public sealed record UiCommand(
     string Id, string Name, string Tab, string Group, string? Key, string Icon,
-    string Keywords, string Description, UiCommandKind Kind);
+    string Keywords, string Description, UiCommandKind Kind)
+{
+    /// <summary>Segunda tecla (las combinaciones de AccuMark: «Ctrl+F9», «Alt+7»…), o null.</summary>
+    public string? AltKey { get; init; }
+}

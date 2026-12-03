@@ -25,11 +25,13 @@ public static class CommandCatalog
         new("point", "Punto", "Crear", "Punto", "P", "IconPoint", "marcar coordenada", "Crea un punto donde hagas clic o en unas coordenadas", T),
         new("pointOnLine", "Punto en línea", "Crear", "Punto", "O", "IconPointOnLine", "distancia porcentaje medida sobre", "Crea un punto sobre una línea, a una distancia o porcentaje de un extremo", T),
         new("intersection", "Intersección", "Crear", "Punto", "I", "IconIntersection", "cruce corte", "Crea un punto donde se cruzan dos líneas", T),
-        new("line", "Línea 2 puntos", "Crear", "Línea", "L", "IconLine", "recta segmento trazo", "Línea recta entre dos puntos", T),
-        new("curve", "Curva", "Crear", "Línea", "C", "IconCurve", "curva sisa escote tiro", "Curva suave que pasa por los puntos que marques", T),
-        new("parallel", "Paralela", "Crear", "Línea", "A", "IconParallel", "copiar en paralelo desplazar", "Copia una línea o curva a una distancia", T),
+        new("line", "Línea 2 puntos", "Crear", "Línea", "L", "IconLine", "recta segmento trazo", "Línea recta entre dos puntos", T) { AltKey = "Alt+7" },
+        new("curve", "Curva", "Crear", "Línea", "C", "IconCurve", "curva sisa escote tiro", "Curva suave que pasa por los puntos que marques", T) { AltKey = "Alt+8" },
+        new("parallel", "Paralela", "Crear", "Línea", "A", "IconParallel", "copiar en paralelo desplazar", "Copia una línea o curva a una distancia", T) { AltKey = "Ctrl+F4" },
+        new("copyLine", "Copiar línea", "Crear", "Línea", null, "IconCopyLine", "duplicar trasladar copia", "Copia una línea desplazada a otro sitio", T),
+        new("mirrorLine", "Línea espejo", "Crear", "Línea", null, "IconMirrorLine", "reflejar simetria simetrica", "Copia una línea reflejada respecto a una recta", T),
         new("perpendicular", "Perpendicular", "Crear", "Línea", "E", "IconPerpendicular", "escuadra angulo recto 90", "Línea a 90° desde un punto de otra línea", T),
-        new("rectangle", "Rectángulo", "Crear", "Pieza", "M", "IconRectangle", "cuadrado base cinturilla", "Rectángulo de ancho por alto", T),
+        new("rectangle", "Rectángulo", "Crear", "Pieza", "M", "IconRectangle", "cuadrado base cinturilla", "Rectángulo de ancho por alto", T) { AltKey = "Mayús+F6" },
         new("piece", "Crear pieza", "Crear", "Pieza", "K", "IconPiece", "molde contorno cerrado", "Convierte un contorno cerrado en una pieza", T),
         new("notch", "Piquete", "Crear", "Piquete", "N", "IconNotch", "aplomo marca", "Añade un piquete en el contorno de una pieza", T),
 
@@ -38,7 +40,20 @@ public static class CommandCatalog
         new("undo", "Deshacer", "Editar", "Historial", "Ctrl+Z", "", "atras", "Deshace el último cambio", A),
         new("redo", "Rehacer", "Editar", "Historial", "Ctrl+Y", "", "repetir", "Vuelve a hacer lo deshecho", A),
 
+        new("moveParallel", "Mover paralelo", "Modificar", "Líneas", null, "IconMoveParallel", "subir bajar bajo desplazar paralela recortar", "Desplaza una línea en paralelo; las rectas vecinas se alargan o acortan", T),
+        new("moveLine", "Mover línea", "Modificar", "Líneas", null, "IconMoveLine", "trasladar desplazar", "Traslada una línea entera", T),
+        new("rotateLine", "Girar línea", "Modificar", "Líneas", null, "IconRotateLine", "rotar angulo", "Gira una línea sobre uno de sus extremos", T),
+        new("makeParallel", "Hacer paralela", "Modificar", "Líneas", null, "IconMakeParallel", "alinear orientar", "Gira una recta hasta dejarla paralela a otra", T),
+        new("changeLength", "Cambiar largo", "Modificar", "Líneas", null, "IconChangeLength", "alargar acortar proyectar ajustar medida", "Alarga o acorta una línea por un extremo, o la deja de un largo exacto", T),
+        new("splitLine", "Cortar línea", "Modificar", "Líneas", null, "IconSplitLine", "partir dividir mitad", "Parte una línea en dos a una distancia, un porcentaje o la mitad", T),
+        new("joinLines", "Unir líneas", "Modificar", "Líneas", "U", "IconJoinLines", "juntar fusionar combinar", "Une líneas seguidas en una sola sin cambiar su forma", T) { AltKey = "Ctrl+F9" },
+        new("addPoint", "Añadir punto", "Modificar", "Curva", null, "IconAddPoint", "insertar punto curva", "Añade un punto a una línea sin cambiar su forma", T),
+        new("removePoint", "Quitar punto", "Modificar", "Curva", null, "IconRemovePoint", "eliminar punto curva", "Quita un punto intermedio de una línea", T),
+        new("toggleCorner", "Esquina / curva", "Modificar", "Curva", null, "IconToggleCorner", "vertice suavizar redondear pico", "Cambia un punto de una línea de esquina a curva o al revés", T),
+        new("reducePoints", "Reducir puntos", "Modificar", "Curva", null, "IconReducePoints", "simplificar limpiar sobrantes", "Quita los puntos que sobran de una línea sin cambiar su forma", T),
         new("move", "Mover punto", "Modificar", "Puntos", "X", "IconMove", "desplazar trasladar exacto", "Mueve el punto seleccionado una distancia exacta", T),
+        new("movePoints", "Mover puntos", "Modificar", "Puntos", null, "IconMovePoints", "varios desplazar seleccion", "Mueve juntos varios puntos", T),
+        new("alignPoints", "Alinear puntos", "Modificar", "Puntos", null, "IconAlignPoints", "recta nivelar horizontal vertical", "Pone varios puntos en la recta que marcan otros dos", T),
 
         new("seam", "Margen de costura", "Avanzado", "Costuras", "S", "IconSeam", "costura margen corte", "Añade o cambia el margen de costura de una pieza", T),
         new("grain", "Línea de hilo", "Avanzado", "Hilo", "H", "IconGrain", "hilo grano orillo direccion", "Dibuja la línea de hilo de una pieza", T),
@@ -73,7 +88,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

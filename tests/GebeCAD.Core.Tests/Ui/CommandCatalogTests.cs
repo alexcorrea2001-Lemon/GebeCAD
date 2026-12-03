@@ -8,7 +8,53 @@ public class CommandCatalogTests
     [
         "select", "move", "point", "pointOnLine", "intersection", "line", "curve", "rectangle",
         "parallel", "perpendicular", "piece", "seam", "notch", "grain", "measure", "copyGrade",
+        "moveParallel", "moveLine", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines",
+        "addPoint", "removePoint", "toggleCorner", "reducePoints", "movePoints", "alignPoints", "copyLine", "mirrorLine",
     ];
+
+    [Theory]
+    [InlineData("moveParallel", "Modificar", "Líneas")]
+    [InlineData("moveLine", "Modificar", "Líneas")]
+    [InlineData("rotateLine", "Modificar", "Líneas")]
+    [InlineData("makeParallel", "Modificar", "Líneas")]
+    [InlineData("changeLength", "Modificar", "Líneas")]
+    [InlineData("splitLine", "Modificar", "Líneas")]
+    [InlineData("joinLines", "Modificar", "Líneas")]
+    [InlineData("addPoint", "Modificar", "Curva")]
+    [InlineData("removePoint", "Modificar", "Curva")]
+    [InlineData("toggleCorner", "Modificar", "Curva")]
+    [InlineData("reducePoints", "Modificar", "Curva")]
+    [InlineData("move", "Modificar", "Puntos")]
+    [InlineData("movePoints", "Modificar", "Puntos")]
+    [InlineData("alignPoints", "Modificar", "Puntos")]
+    [InlineData("copyLine", "Crear", "Línea")]
+    [InlineData("mirrorLine", "Crear", "Línea")]
+    public void Comandos_de_modificar_en_su_sitio(string id, string tab, string group)
+    {
+        var c = CommandCatalog.Find(id)!;
+        Assert.Equal(tab, c.Tab);
+        Assert.Equal(group, c.Group);
+        Assert.Equal(UiCommandKind.Tool, c.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(c.Description));
+    }
+
+    [Fact]
+    public void Modificar_tiene_lineas_curva_y_puntos() =>
+        Assert.Equal(["Líneas", "Curva", "Puntos"], CommandCatalog.GroupsOf("Modificar"));
+
+    [Theory]
+    [InlineData("rectangle", "Mayús+F6")]
+    [InlineData("line", "Alt+7")]
+    [InlineData("curve", "Alt+8")]
+    [InlineData("parallel", "Ctrl+F4")]
+    [InlineData("joinLines", "Ctrl+F9")]
+    public void Teclas_de_AccuMark(string id, string key) => Assert.Equal(key, CommandCatalog.Find(id)!.AltKey);
+
+    [Fact]
+    public void Buscar_pa_no_saca_curva() => Assert.DoesNotContain(CommandSearch.Find("pa"), c => c.Id == "curve");
+
+    [Fact]
+    public void Buscar_unir_saca_primero_unir_lineas() => Assert.Equal("joinLines", CommandSearch.Find("unir")[0].Id);
 
     [Fact]
     public void Ids_AreUnique() =>
@@ -17,7 +63,8 @@ public class CommandCatalogTests
     [Fact]
     public void Keys_AreUnique()
     {
-        var keys = CommandCatalog.All.Where(c => c.Key is not null).Select(c => c.Key!.ToUpperInvariant()).ToList();
+        var keys = CommandCatalog.All.Where(c => c.Key is not null).Select(c => c.Key!.ToUpperInvariant())
+            .Concat(CommandCatalog.All.Where(c => c.AltKey is not null).Select(c => c.AltKey!.ToUpperInvariant())).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
     }
 
@@ -76,7 +123,7 @@ public class CommandCatalogTests
     [Fact]
     public void DefaultQuickBar_OnlyKnownTools()
     {
-        Assert.Equal(ToolIds, CommandCatalog.DefaultQuickBar);
+        Assert.Equal(ToolIds.Take(16), CommandCatalog.DefaultQuickBar);
         Assert.All(CommandCatalog.DefaultQuickBar, id => Assert.Equal(UiCommandKind.Tool, CommandCatalog.Find(id)!.Kind));
     }
 

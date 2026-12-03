@@ -10,9 +10,13 @@ public static class CommandSearch
     {
         var q = Normalize(query ?? "").Trim();
         if (q.Length == 0) return CommandCatalog.All.Take(max).ToArray();
-        return CommandCatalog.All
+        var scored = CommandCatalog.All
             .Select((c, i) => (c, i, score: Score(c, q)))
             .Where(x => x.score >= 0)
+            .ToList();
+        // Si hay coincidencias por nombre o palabra clave, no se mezclan con las que solo coinciden por dentro del texto.
+        if (scored.Any(x => x.score <= 2)) scored.RemoveAll(x => x.score == 3);
+        return scored
             .OrderBy(x => x.score).ThenBy(x => x.i)
             .Take(max)
             .Select(x => x.c)
