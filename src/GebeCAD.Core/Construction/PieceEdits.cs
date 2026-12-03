@@ -81,6 +81,28 @@ public static partial class PieceEdits
         });
     }
 
+    /// <summary>Copia la pieza reflejada respecto a una recta (izquierda / derecha), con costuras, piquetes, internas e hilo.</summary>
+    public static ApplyEditCommand Mirror(PatternDocument doc, int pieceId, int axisLineId)
+    {
+        doc.PieceOf(pieceId);
+        if (doc.LineOf(axisLineId).PointIds.Count != 2) throw new ArgumentException("El eje del espejo tiene que ser una recta.");
+        return new ApplyEditCommand("Pieza espejo", d =>
+        {
+            var p = d.PieceOf(pieceId);
+            var axis = d.LineVertices(d.LineOf(axisLineId));
+            var batch = new EditBatch();
+            var mirror = new Mirrorer(d, batch, axis[0], axis[1]);
+            var edges = p.Edges.Select(e => e with { LineId = mirror.Line(e.LineId) }).ToArray();
+            var notches = p.Notches.Select(nt => nt with { LineId = mirror.Line(nt.LineId) }).ToArray();
+            var internals = p.Internals.Select(i => i with { LineId = mirror.Line(i.LineId) }).ToArray();
+            var name = p.Name + " espejo";
+            if (name.Length > PieceEntity.MaxNameLength) name = p.Name;
+            batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), name, edges, p.SeamMm, notches,
+                mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals));
+            return batch;
+        });
+    }
+
     /// <summary>Refleja líneas respecto a una recta, creando cada punto reflejado una sola vez.</summary>
     private sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b)
     {

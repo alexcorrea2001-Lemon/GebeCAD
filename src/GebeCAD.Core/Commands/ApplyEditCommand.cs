@@ -43,6 +43,7 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
         foreach (var l in b.AddedLines) doc.InsertLine(l);
         foreach (var id in b.RemovedLines) doc.RemoveLine(id);
         foreach (var p in b.ReplacedPieces) doc.ReplacePiece(p);
+        foreach (var p in b.AddedPieces) doc.InsertPiece(p);
         foreach (var id in b.RemovedPieces) doc.RemovePiece(id);
         foreach (var id in b.RemovedPoints) doc.RemovePoint(id);
     }
@@ -90,6 +91,8 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
             pieces[p.Id] = p;
         }
         foreach (var id in b.RemovedPieces) if (!pieces.Remove(id)) throw new ArgumentException(invalid);
+        foreach (var p in b.AddedPieces)
+            if (!pieces.TryAdd(p.Id, p) || lines.ContainsKey(p.Id) || points.Contains(p.Id)) throw new ArgumentException(invalid);
         foreach (var p in pieces.Values)
         {
             if (p.Edges.Any(e => !lines.ContainsKey(e.LineId)) || p.Internals.Any(i => !lines.ContainsKey(i.LineId)))

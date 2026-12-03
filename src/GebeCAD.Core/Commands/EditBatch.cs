@@ -15,6 +15,7 @@ public sealed class EditBatch
     public List<LineEntity> AddedLines { get; } = [];
     public List<LineEntity> ReplacedLines { get; } = [];
     public HashSet<int> RemovedLines { get; } = [];
+    public List<PieceEntity> AddedPieces { get; } = [];
     public List<PieceEntity> ReplacedPieces { get; } = [];
     public HashSet<int> RemovedPieces { get; } = [];
 
@@ -23,7 +24,7 @@ public sealed class EditBatch
 
     public bool IsEmpty =>
         AddedPoints.Count == 0 && MovedPoints.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
-        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0;
+        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0;
 
     /// <summary>Reserva un identificador nuevo del documento.</summary>
     public int NewId(PatternDocument doc) => doc.AllocateId();
