@@ -46,7 +46,7 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
         if (hover is not null) hoverFromStart = FromStart(hover, worldMm);
     }
 
-    public void Render(DrawingContext dc, ViewTransform v)
+    public virtual void Render(DrawingContext dc, ViewTransform v)
     {
         var doc = Editor.Document;
         if (PopupLine is { } popupLine && doc.FindLine(popupLine.Id) is not null)
@@ -288,44 +288,94 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
     }
 }
 
-/// <summary>Girar línea: clic cerca del extremo que hace de eje; gira el ángulo escrito (positivo, sentido antihorario).</summary>
+/// <summary>
+/// Girar línea: clic cerca del extremo que queda fijo; luego clic donde debe apuntar la línea (con el
+/// cursor) o Intro / pop-up para girar el ángulo escrito (positivo, sentido antihorario).
+/// </summary>
 internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : ITool
 {
     private readonly PreviewCache previews = new();
+    private int? lineId;
+    private bool pivotAtStart;
     private LineEntity? hover;
     private bool hoverAtStart;
+    private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°)", "90"));
+    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°)", "90")) { ButtonText = "Girar" };
 
-    public string Hint => "Girar línea: haz clic en la línea cerca del extremo que queda fijo (ángulo positivo = sentido antihorario)";
+    private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
+
+    public string Hint => Line is null
+        ? "Girar línea: haz clic en la línea cerca del extremo que queda fijo"
+        : "Girar línea: haz clic hacia donde debe apuntar, o escribe el ángulo y pulsa Intro (positivo = antihorario)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        if (editor.HitLine(screenPx, view()) is not { } line)
+        if (Line is not { } line)
         {
-            report("Haz clic sobre una línea.");
+            if (editor.HitLine(screenPx, view()) is not { } hit)
+            {
+                report("Haz clic sobre una línea.");
+                return;
+            }
+            lineId = hit.Id;
+            pivotAtStart = NearStart(hit, worldMm);
+            editor.SelectLine(hit.Id);
             return;
         }
-        var atStart = NearStart(line, worldMm);
-        if (EditRun.Run(editor, () => LineEdits.Rotate(editor.Document, line.Id, atStart, EditRun.Number(Inputs, 0)), report, note))
-            editor.SelectLine(line.Id);
+        var target = editor.Snap(screenPx, worldMm, view()).Position;
+        if (EditRun.Run(editor, () => LineEdits.RotateToward(editor.Document, line.Id, pivotAtStart, target), report, note)) lineId = null;
+    }
+
+    /// <summary>Valores exactos: sobre una línea, la elige (extremo más cercano como eje) y gira el ángulo escrito.</summary>
+    public void ApplyAt(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (Line is null && editor.HitLine(screenPx, view()) is { } hit)
+        {
+            lineId = hit.Id;
+            pivotAtStart = NearStart(hit, worldMm);
+        }
+        Submit();
+    }
+
+    public void Submit()
+    {
+        if (Line is not { } line)
+        {
+            report("Primero haz clic en la línea, cerca del extremo que queda fijo.");
+            return;
+        }
+        if (EditRun.Run(editor, () => LineEdits.Rotate(editor.Document, line.Id, pivotAtStart, EditRun.Number(Inputs, 0)), report, note)) lineId = null;
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
+        cursor = editor.Snap(screenPx, worldMm, view()).Position;
         hover = editor.HitLine(screenPx, view());
         if (hover is not null) hoverAtStart = NearStart(hover, worldMm);
     }
 
-    public void Cancel() => previews.Clear();
+    public void Cancel()
+    {
+        lineId = null;
+        previews.Clear();
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (hover is null || editor.Document.FindLine(hover.Id) is not { } line) return;
-        Preview.Marker(dc, v, editor.Document.FindPoint(hoverAtStart ? line.StartPointId : line.EndPointId)!.Position);
-        var atStart = hoverAtStart;
-        previews.Draw(dc, v, editor.Document, $"{line.Id}|{atStart}|{Inputs.Values[0]}",
-            d => LineEdits.Rotate(d, line.Id, atStart, EditRun.Number(Inputs, 0)));
+        var doc = editor.Document;
+        if (Line is { } line)
+        {
+            Preview.Polyline(dc, v, doc.LinePolyline(line), Preview.Highlight);
+            Preview.Marker(dc, v, doc.FindPoint(pivotAtStart ? line.StartPointId : line.EndPointId)!.Position);
+            var (id, atStart, target) = (line.Id, pivotAtStart, cursor);
+            var angle = LineEdits.AngleToward(doc, id, atStart, target);
+            previews.Draw(dc, v, doc, $"{id}|{atStart}|{angle:0.###}", d => LineEdits.RotateToward(d, id, atStart, target));
+            Preview.LabelAt(dc, v, target, $"{angle:0.#}°");
+            return;
+        }
+        if (hover is null || doc.FindLine(hover.Id) is not { } h) return;
+        Preview.Marker(dc, v, doc.FindPoint(hoverAtStart ? h.StartPointId : h.EndPointId)!.Position);
     }
 
     private bool NearStart(LineEntity line, Vec2 worldMm)

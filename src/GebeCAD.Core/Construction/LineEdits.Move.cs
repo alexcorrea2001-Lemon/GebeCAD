@@ -85,6 +85,22 @@ public static partial class LineEdits
         });
     }
 
+    /// <summary>Ángulo (grados) que hay que girar la línea sobre su eje para que su otro extremo apunte hacia <paramref name="target"/>.</summary>
+    public static double AngleToward(PatternDocument doc, int lineId, bool pivotAtStart, Vec2 target)
+    {
+        var line = doc.LineOf(lineId);
+        var pivot = doc.PointOf(pivotAtStart ? line.StartPointId : line.EndPointId).Position;
+        var other = doc.PointOf(pivotAtStart ? line.EndPointId : line.StartPointId).Position;
+        var from = other - pivot;
+        var to = target - pivot;
+        if (to.Length <= SameSpotMm || from.Length <= SameSpotMm) return 0;
+        return Math.IEEERemainder(Math.Atan2(to.Y, to.X) - Math.Atan2(from.Y, from.X), 2 * Math.PI) * 180 / Math.PI;
+    }
+
+    /// <summary>Gira la línea sobre un extremo hasta que el otro apunte hacia una posición (girar con el cursor).</summary>
+    public static ApplyEditCommand RotateToward(PatternDocument doc, int lineId, bool pivotAtStart, Vec2 target) =>
+        Rotate(doc, lineId, pivotAtStart, AngleToward(doc, lineId, pivotAtStart, target));
+
     private static EditBatch RotateBatch(PatternDocument doc, LineEntity line, int pivotId, double radians)
     {
         var pivot = doc.PointOf(pivotId).Position;

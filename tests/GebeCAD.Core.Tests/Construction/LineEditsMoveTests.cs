@@ -124,4 +124,13 @@ public class LineEditsMoveTests
         stack.Execute(LineEdits.Translate(doc, line.Id, new Vec2(5, 5)));
         Assert.Equal(steps, doc.FindPoint(line.EndPointId)!.Grade!.ToArray());
     }
+
+    [Fact]
+    public void RotateToward_apunta_al_cursor()
+    {
+        var line = Line(new(0, 0), new(100, 0));
+        stack.Execute(LineEdits.RotateToward(doc, line.Id, true, new Vec2(30, 30)));
+        var end = doc.FindPoint(line.EndPointId)!.Position;
+        Assert.True(end.NearlyEquals(new Vec2(100 / Math.Sqrt(2), 100 / Math.Sqrt(2)), 1e-9));
+    }
 }

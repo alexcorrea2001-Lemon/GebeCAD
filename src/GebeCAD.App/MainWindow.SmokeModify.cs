@@ -89,6 +89,25 @@ public partial class MainWindow
         if (reduced.PointIds.Count >= 30) Fail("Reducir puntos no quitó ningún punto.");
         if (!MessageText.Text.Contains("quitado", StringComparison.Ordinal)) Fail($"Reducir puntos no avisó: «{MessageText.Text}».");
 
+        // Añadir punto con un clic en el costado izquierdo.
+        var left = editor.Document.Lines.First(l => editor.Document.LineVertices(l).All(p => Math.Abs(p.X - 1000) < 1e-6));
+        Execute("addPoint");
+        Click(MouseButton.Left, Screen(1000, 150));
+        if (editor.Document.FindLine(left.Id)!.PointIds.Count != 3) Fail("Añadir punto no añadió el punto a la línea.");
+
+        // Girar con el cursor: eje en el inicio y clic hacia arriba.
+        var arm = GebeCAD.Core.Construction.Construct.Line((null, new Vec2(1500, 400)), (null, new Vec2(1600, 400)));
+        Must(arm);
+        Surface.FitToDocument();
+        Render();
+        Execute("rotateLine");
+        Click(MouseButton.Left, Screen(1510, 400));
+        Surface.Tool!.OnMouseMove(Screen(1500, 480), Surface.View.ScreenToWorld(Screen(1500, 480)));
+        Render();
+        Click(MouseButton.Left, Screen(1500, 480));
+        var armEnd = editor.Document.FindPoint(editor.Document.FindLine(arm.CreatedLineIds[0])!.EndPointId)!.Position;
+        if (!armEnd.NearlyEquals(new Vec2(1500, 500), 0.5)) Fail($"Girar con el cursor dejó el extremo en {armEnd}.");
+
         // Combinaciones de teclas de AccuMark.
         if (ComboText(Key.F9, ModifierKeys.Control) is not { } join || !ComboKeys.TryGetValue(join, out var joinId) || joinId != "joinLines")
             Fail("Ctrl+F9 no lleva a Unir líneas.");

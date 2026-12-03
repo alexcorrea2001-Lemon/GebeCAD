@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using GebeCAD.Core.Commands;
+using ICommand = GebeCAD.Core.Commands.ICommand;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
@@ -9,30 +9,40 @@ using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
 
-/// <summary>Añadir punto: clic en la línea donde va el punto (la forma no cambia).</summary>
-internal sealed class AddPointTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : ITool
+/// <summary>Añadir punto: clic en la línea donde va el punto (la forma no cambia), o distancia exacta con el pop-up.</summary>
+internal sealed class AddPointTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note)
+    : LineEndTool(editor, view, report, note)
 {
-    private Vec2? hover;
+    public override ToolInputs Inputs { get; } = new("Añadir punto", ("Distancia (cm o %)", "10")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
 
-    public string Hint => "Añadir punto: haz clic en la línea donde quieres el punto nuevo";
+    public override string Hint => "Añadir punto: haz clic en la línea donde quieres el punto nuevo (con valores exactos, a una distancia de un extremo)";
 
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx)
     {
-        if (editor.HitLine(screenPx, view()) is not { } line)
+        var poly = doc.LinePolyline(line);
+        var length = Polyline.Length(poly);
+        double along;
+        if (PopupLine is null) along = Polyline.Closest(poly, View().ScreenToWorld(screenPx)).Along;
+        else
         {
-            report("Haz clic sobre una línea.");
-            return;
+            var value = Inputs.Option ? length * EditRun.Number(Inputs, 0) / 100 : EditRun.Mm(Inputs, 0);
+            along = fromStart ? value : length - value;
         }
-        var along = Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Along;
-        if (EditRun.Run(editor, () => LineEdits.InsertPoint(editor.Document, line.Id, along), report, note)) editor.SelectLine(line.Id);
+        return LineEdits.InsertPoint(doc, line.Id, along);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) =>
-        hover = editor.HitLine(screenPx, view()) is { } line ? Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point : null;
+    protected override string Key(LineEntity line, bool fromStart) =>
+        PopupLine is null ? $"{line.Id}|{HoverScreen}" : base.Key(line, fromStart);
 
-    public void Render(DrawingContext dc, ViewTransform v)
+    public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (hover is { } p) Preview.Marker(dc, v, p);
+        if (PopupLine is not null)
+        {
+            base.Render(dc, v);
+            return;
+        }
+        if (Editor.HitLine(HoverScreen, View()) is { } line)
+            Preview.Marker(dc, v, Polyline.Closest(Editor.Document.LinePolyline(line), View().ScreenToWorld(HoverScreen)).Point);
     }
 }
 
