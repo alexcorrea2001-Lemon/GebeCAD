@@ -87,7 +87,7 @@ internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Act
         if (hover is null && hoverLine is not null && editor.Document.FindLine(hoverLine.Id) is { } under)
         {
             var inner = under.PointIds.Skip(1).Take(under.PointIds.Count - 2).ToArray();
-            foreach (var id in inner) Preview.Marker(dc, v, editor.Document.PointOf(id).Position);
+            foreach (var id in inner) if (editor.Document.FindPoint(id) is { } ip) Preview.Marker(dc, v, ip.Position);
             if (inner.Length == 0) Preview.LabelAt(dc, v, hoverWorld, "Esta línea no tiene puntos en medio");
         }
         if (hover is not { } h || editor.Document.FindLine(h.Line.Id) is not { } line || editor.Document.FindPoint(h.Point.Id) is not { } point) return;
