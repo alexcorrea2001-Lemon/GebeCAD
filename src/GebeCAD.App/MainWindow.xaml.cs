@@ -844,15 +844,18 @@ public partial class MainWindow : Window
     /// <summary>Acerca de: logo, nombre y versión.</summary>
     internal AppDialog AboutDialog()
     {
+        // El icono trae varios tamaños: se usa el más grande para que el logo se vea nítido.
+        var frames = BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/gebecad.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
         var logo = new System.Windows.Controls.Image
         {
-            Source = new BitmapImage(new Uri("pack://application:,,,/Assets/gebecad.ico")),
-            Width = 56, Height = 56, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10),
+            Source = frames.OrderByDescending(f => f.PixelWidth).First(),
+            Width = 56, Height = 56,
         };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
         return new AppDialog(this, DialogKind.Info, $"GEBECAD Professional {App.CurrentVersion}",
             "CAD de patronaje textil para Windows, gratuito y sin conexión.\n" +
             "No recopila datos. Solo se conecta a Internet cuando pulsas «Buscar actualizaciones».",
-            ["Cerrar"], 0, 0, footnote: "Licencia pendiente de definir. Todos los derechos reservados.", header: logo);
+            ["Cerrar"], 0, 0, footnote: "Licencia pendiente de definir. Todos los derechos reservados.", icon: logo);
     }
 
     private bool updating;

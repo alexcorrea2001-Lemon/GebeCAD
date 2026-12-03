@@ -25,6 +25,8 @@ internal sealed class AppDialog : Window
     private static readonly SolidColorBrush Navy = Frozen(Color.FromRgb(0x17, 0x2C, 0x45));
     private static readonly SolidColorBrush Muted = Frozen(Color.FromRgb(0x5F, 0x6B, 0x78));
     private static readonly SolidColorBrush Teal = Frozen(Color.FromRgb(0x1F, 0xA3, 0x9A));
+    private static readonly SolidColorBrush TealHover = Frozen(Color.FromRgb(0x18, 0x8A, 0x82));
+    private static readonly SolidColorBrush TealPressed = Frozen(Color.FromRgb(0x14, 0x75, 0x6F));
     private static readonly SolidColorBrush Soft = Frozen(Color.FromRgb(0xF4, 0xF6, 0xF8));
     private static readonly SolidColorBrush Line = Frozen(Color.FromRgb(0xE3, 0xE7, 0xEB));
 
@@ -34,7 +36,7 @@ internal sealed class AppDialog : Window
     /// <param name="primary">Índice del botón principal (Intro).</param>
     /// <param name="cancel">Índice que se devuelve con Esc o al cerrar la ventana.</param>
     public AppDialog(Window? owner, DialogKind kind, string title, string message, string[] buttons, int primary, int cancel,
-        string? rich = null, string? footnote = null, UIElement? header = null)
+        string? rich = null, string? footnote = null, FrameworkElement? icon = null)
     {
         this.cancel = cancel;
         Choice = cancel;
@@ -53,7 +55,6 @@ internal sealed class AppDialog : Window
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         var body = new StackPanel();
-        if (header is not null) body.Children.Add(header);
         body.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Navy, TextWrapping = TextWrapping.Wrap });
         if (message.Length > 0)
             body.Children.Add(new TextBlock { Text = message, FontSize = 13.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
@@ -64,7 +65,9 @@ internal sealed class AppDialog : Window
         var top = new Grid { Margin = new Thickness(24, 22, 24, 18) };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition());
-        var badge = Badge(kind);
+        var badge = icon ?? Badge(kind);
+        badge.Margin = new Thickness(0, 0, 16, 0);
+        badge.VerticalAlignment = VerticalAlignment.Top;
         top.Children.Add(badge);
         Grid.SetColumn(body, 1);
         top.Children.Add(body);
@@ -84,12 +87,15 @@ internal sealed class AppDialog : Window
             };
             if (i == primary)
             {
+                // Verde azulado de GEBECAD (no el color de acento de Windows), también al pasar el ratón.
                 if (TryFindResource("AccentButtonStyle") is Style accent) button.Style = accent;
-                else
-                {
-                    button.Background = Teal;
-                    button.Foreground = Brushes.White;
-                }
+                button.Resources["AccentFillColorDefaultBrush"] = Teal;
+                button.Resources["AccentFillColorSecondaryBrush"] = TealHover;
+                button.Resources["AccentFillColorTertiaryBrush"] = TealPressed;
+                button.Resources["AccentControlElevationBorderBrush"] = Teal;
+                button.Background = Teal;
+                button.BorderBrush = Teal;
+                button.Foreground = Brushes.White;
             }
             button.Click += (_, _) =>
             {
@@ -126,9 +132,9 @@ internal sealed class AppDialog : Window
 
     /// <summary>Muestra el aviso y espera la respuesta.</summary>
     public static int Ask(Window? owner, DialogKind kind, string title, string message, string[] buttons, int primary, int cancel,
-        string? rich = null, string? footnote = null, UIElement? header = null)
+        string? rich = null, string? footnote = null, FrameworkElement? icon = null)
     {
-        var dialog = new AppDialog(owner, kind, title, message, buttons, primary, cancel, rich, footnote, header);
+        var dialog = new AppDialog(owner, kind, title, message, buttons, primary, cancel, rich, footnote, icon);
         dialog.ShowDialog();
         return dialog.Choice;
     }
@@ -150,8 +156,6 @@ internal sealed class AppDialog : Window
         {
             Width = 40, Height = 40, CornerRadius = new CornerRadius(20),
             Background = Frozen(color),
-            Margin = new Thickness(0, 0, 16, 0),
-            VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock
             {
                 Text = glyph, Foreground = Brushes.White, FontSize = 22, FontWeight = FontWeights.Bold,
