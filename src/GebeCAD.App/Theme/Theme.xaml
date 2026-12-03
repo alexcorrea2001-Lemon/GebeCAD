@@ -45,10 +45,10 @@
     <Geometry x:Key="IconChangeLength">M3,12 L15,12 M15,12 L21,12 M18,9 L21,12 L18,15 M3,8 L3,16</Geometry>
     <Geometry x:Key="IconSplitLine">M3,12 L10,12 M14,12 L21,12 M12,5 L12,19</Geometry>
     <Geometry x:Key="IconJoinLines">M3,17 L12,7 L21,17 M10,7 A2,2 0 1 0 14,7 A2,2 0 1 0 10,7</Geometry>
-    <Geometry x:Key="IconAddPoint">M3,18 C8,6 16,6 21,18 M12,6 L12,12 M9,9 L15,9</Geometry>
-    <Geometry x:Key="IconRemovePoint">M3,18 C8,6 16,6 21,18 M9,9 L15,9</Geometry>
+    <Geometry x:Key="IconAddPoint">M3,20 C8,9 16,9 21,20 M12,3 L12,9 M9,6 L15,6</Geometry>
+    <Geometry x:Key="IconRemovePoint">M3,20 C8,9 16,9 21,20 M9,6 L15,6</Geometry>
     <Geometry x:Key="IconToggleCorner">M3,19 L12,5 L21,19 M7,13 Q12,3 17,13</Geometry>
-    <Geometry x:Key="IconReducePoints">M3,17 C8,5 16,5 21,17 M6,12 L6,12.5 M9,8.5 L9,9 M15,8.5 L15,9 M18,12 L18,12.5</Geometry>
+    <Geometry x:Key="IconReducePoints">M3,19 C8,8 16,8 21,19 M5,9 A1.2,1.2 0 1 0 7.4,9 A1.2,1.2 0 1 0 5,9 M10.8,5 A1.2,1.2 0 1 0 13.2,5 A1.2,1.2 0 1 0 10.8,5 M16.6,9 A1.2,1.2 0 1 0 19,9 A1.2,1.2 0 1 0 16.6,9</Geometry>
     <Geometry x:Key="IconMovePoints">M5,5 L8,8 M8,5 L5,8 M12,10 L15,13 M15,10 L12,13 M14,17 L21,17 M18,14 L21,17 L18,20</Geometry>
     <Geometry x:Key="IconAlignPoints">M3,12 L21,12 M6,6 L6,10 M12,16 L12,14 M18,6 L18,10</Geometry>
     <Geometry x:Key="IconCopyLine">M3,13 L13,3 M8,21 L18,11 M18,11 L18,15 M18,11 L14,11</Geometry>
