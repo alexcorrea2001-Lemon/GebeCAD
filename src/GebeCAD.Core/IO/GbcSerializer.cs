@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -98,6 +98,18 @@ public static class GbcSerializer
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
+                if (pc.Internals.Count > 0)
+                {
+                    w.WriteStartArray("internals");
+                    foreach (var i in pc.Internals)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("line", i.LineId);
+                        w.WriteBoolean("fold", i.Fold);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteStartObject("grain");
                 w.WriteNumber("x1", pc.GrainStart.X);
                 w.WriteNumber("y1", pc.GrainStart.Y);
@@ -278,7 +290,13 @@ public static class GbcSerializer
         var notches = Items(e, "notches").Select(x => new Notch(Int(x, "line"), Num(x, "along"))).ToArray();
         if (notches.Any(n => !edges.Any(x => x.LineId == n.LineId) || n.AlongMm < 0)) throw Bad("piquete fuera del contorno");
         var g = Prop(e, "grain");
-        var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")));
+        var internals = e.TryGetProperty("internals", out _)
+            ? Items(e, "internals").Select(x => new InternalLine(Int(x, "line"), Bool(x, "fold"))).ToArray()
+            : [];
+        if (internals.Any(i => doc.FindLine(i.LineId) is null || edges.Any(x => x.LineId == i.LineId))
+            || internals.Select(i => i.LineId).Distinct().Count() != internals.Length)
+            throw Bad("línea interna de pieza no válida");
+        var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), internals);
         return piece;
     }
 

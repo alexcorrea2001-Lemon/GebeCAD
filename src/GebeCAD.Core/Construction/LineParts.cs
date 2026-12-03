@@ -96,7 +96,7 @@ public static class LineParts
         }
         var notches = piece.Notches.Select(n => n.LineId != lineId ? n
             : n.AlongMm <= firstLengthMm ? new Notch(firstId, n.AlongMm) : new Notch(secondId, n.AlongMm - firstLengthMm)).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd);
+        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals);
     }
 
     /// <summary>
@@ -143,6 +143,19 @@ public static class LineParts
             var along = reversedInNew[k] ? lengthsMm[k] - nt.AlongMm : nt.AlongMm;
             return new Notch(newLineId, offsets[k] + along);
         }).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd);
+        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals);
+    }
+
+    /// <summary>La interna partida en dos pasa a ser dos internas (del mismo tipo).</summary>
+    public static PieceEntity SplitInternal(PieceEntity piece, int lineId, int secondId) =>
+        piece.WithInternals(piece.Internals.SelectMany(i => i.LineId == lineId ? new[] { i, i with { LineId = secondId } } : [i]).ToArray());
+
+    /// <summary>Las internas unidas pasan a ser una sola (la de la primera línea).</summary>
+    public static PieceEntity MergeInternals(PieceEntity piece, IReadOnlyList<int> lineIds, int newLineId)
+    {
+        var first = piece.Internals.First(i => lineIds.Contains(i.LineId));
+        var rest = piece.Internals.Where(i => !lineIds.Contains(i.LineId)).ToList();
+        rest.Insert(Math.Min(piece.Internals.ToList().IndexOf(first), rest.Count), first with { LineId = newLineId });
+        return piece.WithInternals(rest);
     }
 }

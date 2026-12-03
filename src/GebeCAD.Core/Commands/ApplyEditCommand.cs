@@ -91,7 +91,11 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
         }
         foreach (var id in b.RemovedPieces) if (!pieces.Remove(id)) throw new ArgumentException(invalid);
         foreach (var p in pieces.Values)
-            if (p.Edges.Any(e => !lines.ContainsKey(e.LineId)))
+        {
+            if (p.Edges.Any(e => !lines.ContainsKey(e.LineId)) || p.Internals.Any(i => !lines.ContainsKey(i.LineId)))
                 throw new ArgumentException($"La pieza «{p.Name}» se quedaría sin una de sus líneas.");
+            if (p.Internals.Select(i => i.LineId).Distinct().Count() != p.Internals.Count || p.Internals.Any(i => p.UsesLine(i.LineId)))
+                throw new ArgumentException($"En la pieza «{p.Name}» una línea interna está repetida o también es del contorno.");
+        }
     }
 }

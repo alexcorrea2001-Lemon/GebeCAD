@@ -78,7 +78,7 @@ public sealed class GbcSerializerTests : IDisposable
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(doc.Lines, back.Lines);
         Assert.Equal(doc.LineLength(doc.Lines[0]), back.LineLength(back.Lines[0]), 12);
-        Assert.Contains("\"formatVersion\": 6", GbcSerializer.Serialize(doc));
+        Assert.Contains("\"formatVersion\": 7", GbcSerializer.Serialize(doc));
     }
 
     [Fact]

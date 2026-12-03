@@ -36,7 +36,17 @@ public static partial class LineEdits
             var differed = false;
             foreach (var piece in d.Pieces)
             {
+                var inside = lineIds.Count(piece.UsesInternal);
                 var used = lineIds.Count(piece.UsesLine);
+                if (inside > 0 && used > 0)
+                    throw new ArgumentException($"En la pieza «{piece.Name}» unas líneas son del contorno y otras internas; no se pueden unir.");
+                if (inside > 0)
+                {
+                    if (inside < lineIds.Count)
+                        throw new ArgumentException($"La pieza «{piece.Name}» tiene como interna solo parte de esas líneas; no se pueden unir.");
+                    batch.ReplacedPieces.Add(LineParts.MergeInternals(piece, lineIds, first.Id));
+                    continue;
+                }
                 if (used == 0) continue;
                 if (used < lineIds.Count)
                     throw new ArgumentException($"La pieza «{piece.Name}» usa solo parte de esas líneas; no se pueden unir.");
