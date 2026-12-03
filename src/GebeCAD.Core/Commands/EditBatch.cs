@@ -1,0 +1,46 @@
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+/// <summary>
+/// Conjunto de cambios que se aplican juntos al documento (los construyen las operaciones de
+/// Modificar). Lo aplica y lo deshace <see cref="ApplyEditCommand"/>.
+/// </summary>
+public sealed class EditBatch
+{
+    public List<(int Id, Vec2 Position, IReadOnlyList<Vec2>? Grade)> AddedPoints { get; } = [];
+    public Dictionary<int, Vec2> MovedPoints { get; } = [];
+    public HashSet<int> RemovedPoints { get; } = [];
+    public List<LineEntity> AddedLines { get; } = [];
+    public List<LineEntity> ReplacedLines { get; } = [];
+    public HashSet<int> RemovedLines { get; } = [];
+    public List<PieceEntity> ReplacedPieces { get; } = [];
+    public HashSet<int> RemovedPieces { get; } = [];
+
+    /// <summary>Aviso para la barra de estado (por ejemplo, cuántos puntos se han quitado), o null.</summary>
+    public string? Note { get; set; }
+
+    public bool IsEmpty =>
+        AddedPoints.Count == 0 && MovedPoints.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
+        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0;
+
+    /// <summary>Reserva un identificador nuevo del documento.</summary>
+    public int NewId(PatternDocument doc) => doc.AllocateId();
+
+    /// <summary>Posición de un punto tal como quedará: añadido, movido o la actual.</summary>
+    public Vec2 PositionOf(PatternDocument doc, int pointId)
+    {
+        if (MovedPoints.TryGetValue(pointId, out var moved)) return moved;
+        foreach (var p in AddedPoints) if (p.Id == pointId) return p.Position;
+        return doc.PointOf(pointId).Position;
+    }
+
+    /// <summary>Línea tal como quedará (reemplazada o añadida), o la actual; null si se borra o no existe.</summary>
+    public LineEntity? LineOf(PatternDocument doc, int lineId)
+    {
+        if (RemovedLines.Contains(lineId)) return null;
+        var replaced = ReplacedLines.FindLast(l => l.Id == lineId) ?? AddedLines.FindLast(l => l.Id == lineId);
+        return replaced ?? doc.FindLine(lineId);
+    }
+}

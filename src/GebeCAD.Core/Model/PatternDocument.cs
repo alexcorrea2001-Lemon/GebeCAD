@@ -293,6 +293,54 @@ public sealed class PatternDocument
 
     internal void SetPosition(int id, Vec2 position) => PointOf(id).Position = position;
 
+    internal void ReplaceLine(LineEntity l)
+    {
+        var i = lines.FindIndex(x => x.Id == l.Id);
+        if (i < 0) throw new ArgumentException($"La línea {l.Id} no existe.");
+        lines[i] = l;
+        lineIndex[l.Id] = l;
+        InvalidateGeometry();
+    }
+
+    /// <summary>Foto del contenido (para deshacer una edición por lotes exactamente).</summary>
+    internal sealed record State(
+        (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
+        LineEntity[] Lines, PieceEntity[] Pieces);
+
+    internal State CaptureState() =>
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray());
+
+    internal void RestoreState(State s)
+    {
+        foreach (var p in points) p.Owner = null;
+        points.Clear();
+        pointIndex.Clear();
+        foreach (var (p, position, grade, name) in s.Points)
+        {
+            p.Position = position;
+            p.Grade = grade;
+            p.Name = name;
+            points.Add(p);
+            pointIndex[p.Id] = p;
+            p.Owner = this;
+        }
+        lines.Clear();
+        lineIndex.Clear();
+        foreach (var l in s.Lines)
+        {
+            lines.Add(l);
+            lineIndex[l.Id] = l;
+        }
+        pieces.Clear();
+        pieceIndex.Clear();
+        foreach (var p in s.Pieces)
+        {
+            pieces.Add(p);
+            pieceIndex[p.Id] = p;
+        }
+        InvalidateGeometry();
+    }
+
     internal void RaiseChanged()
     {
         InvalidateGeometry();
