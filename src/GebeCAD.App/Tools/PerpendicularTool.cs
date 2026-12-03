@@ -17,13 +17,27 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
     private int? basePointId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm)", "10"));
+    public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm, vacío = con el ratón)", ""));
+
+    public bool DragAsTwoClicks => true;
+
+    /// <summary>Largo: el escrito o, si no hay, hasta donde llega el ratón en perpendicular.</summary>
+    private double? Length(LineEntity line, Vec2 at, Action<string> onError)
+    {
+        if (!Inputs.IsEmpty(0)) return Inputs.TryGetMm(0, onError, out var len) ? len : null;
+        var poly = editor.Document.LinePolyline(line);
+        var (_, tangent) = Polyline.AtDistance(poly, Polyline.Closest(poly, basePos).Along);
+        var rel = at - basePos;
+        return Math.Abs(rel.X * -tangent.Y + rel.Y * tangent.X);
+    }
 
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
 
     public string Hint => Line is null
         ? "Perpendicular: haz clic en la línea, en el sitio donde nace"
-        : "Perpendicular: haz clic en el lado hacia el que sale (Esc cancela)";
+        : Inputs.IsEmpty(0)
+            ? "Perpendicular: haz clic hasta donde llega (o escribe el largo a la derecha) · Esc cancela"
+            : "Perpendicular: haz clic en el lado hacia el que sale (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -46,7 +60,7 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
             editor.SelectLine(lineId);
             return;
         }
-        if (!Inputs.TryGetMm(0, report, out var length)) return;
+        if (Length(line, worldMm, report) is not double length) return;
         try
         {
             var command = Construct.Perpendicular(editor.Document, line, basePos, basePointId, length, worldMm);
@@ -71,11 +85,12 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
     {
         if (Line is not { } line) return;
         Preview.Marker(dc, v, basePos);
-        if (!Inputs.TryGetMm(0, _ => { }, out var length) || length <= 0) return;
+        if (Length(line, cursor, _ => { }) is not double length || length <= 0) return;
         try
         {
             var preview = Construct.Perpendicular(editor.Document, line, basePos, basePointId, length, cursor);
             Preview.Polyline(dc, v, [basePos, preview.NewPoints[^1]], Preview.Pen);
+            Preview.LabelAt(dc, v, preview.NewPoints[^1], $"{Units.Format(length)} {Units.Symbol}");
         }
         catch (ArgumentException)
         {

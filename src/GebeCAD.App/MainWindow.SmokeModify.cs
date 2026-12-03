@@ -172,6 +172,8 @@ public partial class MainWindow
         if (editor.Document.Pieces.Count != pieces + 1) Fail($"Unir piezas no las unió: {MessageText.Text}");
         Execute("select");
 
+        RunToolsSmokeTest(name => Shot(name));
+
         // Avisos con el diseño de la app (0.12.1).
         const string notes = """
             **Modificar líneas y puntos**: la pestaña Modificar trae las herramientas para corregir un trazo ya dibujado.
@@ -192,5 +194,119 @@ public partial class MainWindow
         if (save.Choice != 2) Fail("Cerrar el aviso de guardar no equivale a «Cancelar».");
         SaveDialogScreenshot(save, Shot("aviso-guardar.png"));
         SaveDialogScreenshot(AboutDialog(), Shot("acerca.png"));
+    }
+
+    /// <summary>
+    /// 0.13.1: cada herramienta revisada se usa como lo haría alguien sin experiencia (clics y arrastres
+    /// simulados) y se comprueba el resultado. Trabaja en un documento nuevo.
+    /// </summary>
+    private void RunToolsSmokeTest(Func<string, string?> shot)
+    {
+        void Fail(string what) => throw new InvalidOperationException(what);
+        void Must(GebeCAD.Core.Commands.ICommand c)
+        {
+            if (editor.TryExecute(c) is { } error) Fail(error);
+        }
+        Vec2 S(double x, double y) => Surface.View.WorldToScreen(new Vec2(x, y));
+        void Click(Vec2 at, MouseButton b = MouseButton.Left)
+        {
+            Surface.Simulate(b, true, at);
+            Surface.Simulate(b, false, at);
+        }
+        void DragTo(Vec2 from, Vec2 to)
+        {
+            Surface.Simulate(MouseButton.Left, true, from);
+            Surface.Tool!.OnMouseMove(to, Surface.View.ScreenToWorld(to));
+            Surface.Simulate(MouseButton.Left, false, to);
+        }
+        LineEntity? LineAt(params Vec2[] ends) => editor.Document.Lines.FirstOrDefault(l =>
+        {
+            var v = editor.Document.LineVertices(l);
+            return v.Count == ends.Length && ((v[0].NearlyEquals(ends[0], 0.5) && v[^1].NearlyEquals(ends[^1], 0.5))
+                || (v[0].NearlyEquals(ends[^1], 0.5) && v[^1].NearlyEquals(ends[0], 0.5)));
+        });
+
+        var saved = editor.Document;
+        editor.Reset(new PatternDocument());
+        Must(GebeCAD.Core.Construction.Construct.Rectangle(new Vec2(0, 0), 100, 80));
+        Must(GebeCAD.Core.Construction.Construct.Line((null, new Vec2(-200, -150)), (null, new Vec2(250, 200))));
+        Surface.FitToDocument();
+        UpdateLayout();
+
+        // Línea arrastrando: una sola línea, sin encadenar.
+        Execute("line");
+        var lines = editor.Document.Lines.Count;
+        DragTo(S(150, 0), S(200, 50));
+        Click(S(220, -50));
+        if (editor.Document.Lines.Count != lines + 1) Fail($"Línea arrastrando: {editor.Document.Lines.Count - lines} líneas nuevas (se esperaba 1).");
+        if (LineAt(new Vec2(150, 0), new Vec2(200, 50)) is null) Fail("La línea arrastrada no va de donde se pulsó a donde se soltó.");
+        tools["line"].Cancel();
+
+        // Rectángulo con dos esquinas.
+        Execute("rectangle");
+        lines = editor.Document.Lines.Count;
+        Click(S(-150, 0));
+        Click(S(-100, 60));
+        if (editor.Document.Lines.Count != lines + 4 || LineAt(new Vec2(-150, 0), new Vec2(-100, 0)) is null) Fail("El rectángulo con dos esquinas no se creó bien.");
+
+        // Paralela: dos clics crean una; el tercero no apila otra encima.
+        Execute("parallel");
+        lines = editor.Document.Lines.Count;
+        Click(S(50, 0));
+        Click(S(50, -20));
+        Click(S(50, -20));
+        if (editor.Document.Lines.Count != lines + 1) Fail($"Paralela creó {editor.Document.Lines.Count - lines} líneas (se esperaba 1).");
+        if (LineAt(new Vec2(0, -20), new Vec2(100, -20)) is null) Fail("La paralela con el ratón no quedó a 2 cm.");
+
+        // Punto en línea sin valor: donde se hace clic.
+        Execute("pointOnLine");
+        Click(S(30, 80));
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(30, 80), 1.5))) Fail("Punto en línea no puso el punto donde se hizo clic.");
+
+        // Mover punto: clic en el punto y clic en el destino.
+        Execute("move");
+        Click(S(100, 80));
+        Surface.Tool!.OnMouseMove(S(110, 95), Surface.View.ScreenToWorld(S(110, 95)));
+        Click(S(110, 95));
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(110, 95), 1.5))) Fail("Mover punto no llevó el punto al destino.");
+
+        // Copiar línea arrastrándola.
+        Execute("copyLine");
+        lines = editor.Document.Lines.Count;
+        DragTo(S(0, 40), S(-30, 40));
+        if (editor.Document.Lines.Count != lines + 1 || LineAt(new Vec2(-30, 0), new Vec2(-30, 80)) is null) Fail("Copiar línea arrastrando no dejó la copia donde se soltó.");
+
+        // Cambiar largo con el ratón: el bajo pasa a medir 150 mm.
+        Execute("changeLength");
+        Click(S(95, 0));
+        Click(S(150, 0));
+        if (LineAt(new Vec2(0, 0), new Vec2(150, 0)) is null) Fail("Cambiar largo con el ratón no llevó el extremo al clic.");
+
+        // Avisos visibles: Quitar punto sobre un extremo explica qué pasa.
+        Execute("removePoint");
+        Click(S(0, 0));
+        if (string.IsNullOrEmpty(guide.AlertText)) Fail("El aviso de Quitar punto no se ve en la guía.");
+        Surface.InvalidateVisual();
+        UpdateLayout();
+        if (shot("aviso-guia.png") is { } alertShot) SaveScreenshot(alertShot);
+
+        // Medir: clic en una línea dice su largo.
+        Execute("measure");
+        Click(S(-30, 40));
+        if (!MessageText.Text.Contains("Largo de la línea", StringComparison.Ordinal)) Fail($"Medir una línea no dio su largo: «{MessageText.Text}».");
+
+        // Seleccionar un área y borrarla de una vez.
+        Execute("select");
+        lines = editor.Document.Lines.Count;
+        DragTo(S(-40, -10), S(-20, 90));
+        if (!editor.HasMultiSelection) Fail("El rectángulo de selección no eligió nada.");
+        Delete_Executed(this, null!);
+        if (editor.Document.Lines.Count != lines - 1 || LineAt(new Vec2(-30, 0), new Vec2(-30, 80)) is not null) Fail("Supr no borró lo elegido con el rectángulo.");
+        editor.Undo.Undo();
+        if (editor.Document.Lines.Count != lines) Fail("Deshacer no devolvió lo borrado.");
+
+        editor.Reset(saved);
+        Surface.FitToDocument();
+        Execute("select");
     }
 }

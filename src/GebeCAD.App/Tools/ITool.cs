@@ -36,6 +36,9 @@ internal interface ITool
     /// </summary>
     bool ActsOnPress => false;
 
+    /// <summary>Herramienta de dos pasos: pulsar en A y soltar en B cuenta como clic en A y clic en B.</summary>
+    bool DragAsTwoClicks => false;
+
     /// <summary>Se termina con clic derecho, Intro o doble clic (líneas encadenadas, curvas, piezas).</summary>
     bool UsesFinish => false;
 

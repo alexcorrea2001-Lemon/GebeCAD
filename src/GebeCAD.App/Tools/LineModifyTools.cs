@@ -27,7 +27,7 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
     /// <summary>La operación sobre la línea, midiendo desde el inicio o el fin. Lanza ArgumentException si no vale.</summary>
     protected abstract ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx);
 
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    public virtual void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         var line = Editor.HitLine(screenPx, view());
         if (line is null)
@@ -39,7 +39,7 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
         if (EditRun.Run(Editor, () => Make(Editor.Document, line, fromStart, screenPx), Report, Note)) Editor.SelectLine(line.Id);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    public virtual void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         hover = Editor.HitLine(screenPx, view());
         HoverScreen = screenPx;
@@ -75,9 +75,11 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
     }
 
     public virtual bool OptionIsPercent => true;
+
+    public virtual bool DragAsTwoClicks => false;
     public virtual string EndCaption => "Medir desde";
 
-    public void Cancel()
+    public virtual void Cancel()
     {
         FromStartOverride = null;
         PopupLine = null;
@@ -86,20 +88,24 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
 
     protected Func<ViewTransform> View => view;
 
-    private bool FromStart(LineEntity line, Vec2 worldMm) => FromStartOverride ?? NearestIsStart(line, worldMm);
+    protected bool FromStart(LineEntity line, Vec2 worldMm) => FromStartOverride ?? NearestIsStart(line, worldMm);
 }
 
 /// <summary>Cortar línea: a una distancia o porcentaje desde el extremo más cercano al clic, o por un punto que ya está en ella.</summary>
 internal sealed class SplitLineTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note)
     : LineEndTool(editor, view, report, note)
 {
-    public override ToolInputs Inputs { get; } = new("Cortar línea", ("Distancia (cm o %)", "10")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
+    public override ToolInputs Inputs { get; } = new("Cortar línea", ("Distancia (cm o %, vacío = donde hagas clic)", "")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
 
-    public override string Hint => "Cortar línea: haz clic en la línea cerca del extremo desde el que mides, o en un punto que esté sobre ella";
+    public override string Hint => Inputs.IsEmpty(0)
+        ? "Cortar línea: haz clic en la línea justo donde quieres cortarla (o escribe una distancia a la derecha)"
+        : "Cortar línea: haz clic en la línea cerca del extremo desde el que mides, o en un punto que esté sobre ella";
 
     protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx)
     {
         if (PopupLine is null && PointOn(doc, line, screenPx) is int pointId) return LineEdits.SplitAtPoint(doc, line.Id, pointId);
+        if (PopupLine is null && Inputs.IsEmpty(0))
+            return LineEdits.Split(doc, line.Id, true, Polyline.Closest(doc.LinePolyline(line), View().ScreenToWorld(screenPx)).Along);
         return Inputs.Option
             ? LineEdits.SplitPercent(doc, line.Id, fromStart, EditRun.Number(Inputs, 0))
             : LineEdits.Split(doc, line.Id, fromStart, EditRun.Mm(Inputs, 0));
@@ -122,17 +128,84 @@ internal sealed class SplitLineTool(Editor editor, Func<ViewTransform> view, Act
 internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note)
     : LineEndTool(editor, view, report, note)
 {
-    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm)", "1")) { OptionTexts = ["Es el largo total de la línea"] };
+    /// <summary>Con el ratón: línea y extremo elegidos, a la espera del clic que fija el largo.</summary>
+    private (int LineId, bool AtStart)? pending;
+    private Vec2 cursorWorld;
 
-    public override string Hint => Inputs.Option
-        ? "Cambiar largo: haz clic en la línea cerca del extremo que se mueve; quedará del largo indicado"
-        : "Cambiar largo: haz clic en la línea cerca del extremo que se mueve (positivo alarga, negativo acorta)";
+    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", "")) { OptionTexts = ["Es el largo total de la línea"] };
+
+    public override bool DragAsTwoClicks => true;
+
+    public override string Hint => pending is not null
+        ? "Cambiar largo: lleva el extremo hasta donde quieras y haz clic (Esc cancela)"
+        : Inputs.IsEmpty(0)
+            ? "Cambiar largo: haz clic en la línea cerca del extremo que quieres alargar o acortar"
+            : Inputs.Option
+                ? "Cambiar largo: haz clic en la línea cerca del extremo que se mueve; quedará del largo indicado"
+                : "Cambiar largo: haz clic en la línea cerca del extremo que se mueve (positivo alarga, negativo acorta)";
 
     public override bool OptionIsPercent => false;
     public override string EndCaption => "Extremo que cambia";
 
     protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx) =>
         LineEdits.ChangeLength(doc, line.Id, fromStart, Inputs.Option ? LengthMode.Total : LengthMode.Add, EditRun.Mm(Inputs, 0));
+
+    public override void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (!Inputs.IsEmpty(0) || PopupLine is not null)
+        {
+            base.OnMouseDown(screenPx, worldMm);
+            return;
+        }
+        if (pending is { } p && Editor.Document.FindLine(p.LineId) is not null)
+        {
+            var length = LineEdits.LengthToward(Editor.Document, p.LineId, p.AtStart, worldMm);
+            if (EditRun.Run(Editor, () => LineEdits.ChangeLength(Editor.Document, p.LineId, p.AtStart, LengthMode.Total, length), Report, Note))
+                pending = null;
+            return;
+        }
+        if (Editor.HitLine(screenPx, View()) is not { } line)
+        {
+            Report("Haz clic sobre una línea.");
+            return;
+        }
+        pending = (line.Id, FromStart(line, worldMm));
+        Editor.SelectLine(line.Id);
+    }
+
+    public override void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    {
+        base.OnMouseMove(screenPx, worldMm);
+        cursorWorld = worldMm;
+    }
+
+    public override void Cancel()
+    {
+        base.Cancel();
+        pending = null;
+    }
+
+    public override void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (pending is not { } p || Editor.Document.FindLine(p.LineId) is not { } line)
+        {
+            if (Inputs.IsEmpty(0) && PopupLine is null)
+            {
+                // Con el ratón: solo se marca el extremo que se va a elegir.
+                if (Editor.HitLine(HoverScreen, View()) is { } h)
+                    Preview.Marker(dc, v, Editor.Document.FindPoint(FromStart(h, View().ScreenToWorld(HoverScreen)) ? h.StartPointId : h.EndPointId)!.Position);
+                return;
+            }
+            base.Render(dc, v);
+            return;
+        }
+        Preview.Polyline(dc, v, Editor.Document.LinePolyline(line), Preview.Highlight);
+        var length = LineEdits.LengthToward(Editor.Document, p.LineId, p.AtStart, cursorWorld);
+        if (length <= 0.1) return;
+        Previews.Draw(dc, v, Editor.Document, $"{p.LineId}|{p.AtStart}|{length:0.##}",
+            d => LineEdits.ChangeLength(d, p.LineId, p.AtStart, LengthMode.Total, length));
+        Preview.LabelAt(dc, v, cursorWorld, $"{Units.Format(length)} {Units.Symbol}");
+    }
 }
 
 /// <summary>Mover paralelo: clic en la línea y luego en el lado hacia el que se mueve.</summary>
@@ -142,13 +215,20 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
     private int? lineId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover paralelo", ("Distancia (cm)", "1"));
+    public ToolInputs Inputs { get; } = new("Mover paralelo", ("Distancia (cm, vacío = con el ratón)", ""));
+
+    public bool DragAsTwoClicks => true;
+
+    private double DistanceTo(LineEntity line, Vec2 at) =>
+        Inputs.IsEmpty(0) ? Polyline.Closest(editor.Document.LinePolyline(line), at).Distance : EditRun.Mm(Inputs, 0);
 
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
 
     public string Hint => Line is null
         ? "Mover paralelo: haz clic en la línea que quieres desplazar"
-        : "Mover paralelo: haz clic en el lado hacia el que se mueve (Esc cancela)";
+        : Inputs.IsEmpty(0)
+            ? "Mover paralelo: haz clic donde debe quedar la línea (o escribe la distancia a la derecha) · Esc cancela"
+            : "Mover paralelo: haz clic en el lado hacia el que se mueve (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -159,7 +239,7 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
             else editor.SelectLine(lineId);
             return;
         }
-        if (EditRun.Run(editor, () => LineEdits.MoveParallel(editor.Document, line.Id, EditRun.Mm(Inputs, 0), worldMm), report, note))
+        if (EditRun.Run(editor, () => LineEdits.MoveParallel(editor.Document, line.Id, DistanceTo(line, worldMm), worldMm), report, note))
             lineId = null;
     }
 
@@ -176,8 +256,19 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
         if (Line is not { } line) return;
         Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
         var side = Side(line);
-        previews.Draw(dc, v, editor.Document, $"{line.Id}|{side}|{Inputs.Values[0]}",
-            d => LineEdits.MoveParallel(d, line.Id, EditRun.Mm(Inputs, 0), cursor));
+        double distance;
+        try
+        {
+            distance = DistanceTo(line, cursor);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+        var at = cursor;
+        previews.Draw(dc, v, editor.Document, $"{line.Id}|{side}|{distance:0.##}",
+            d => LineEdits.MoveParallel(d, line.Id, distance, at));
+        Preview.LabelAt(dc, v, cursor, $"{Units.Format(distance)} {Units.Symbol}");
     }
 
     private bool Side(LineEntity line)
@@ -190,7 +281,10 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
     }
 }
 
-/// <summary>Mover o copiar una línea: clic en la línea; luego el desplazamiento escrito, o clic en un punto base y en el destino.</summary>
+/// <summary>
+/// Mover o copiar una línea: clic en la línea (se agarra por ese sitio) y clic donde va, o arrastrarla.
+/// Con Δx / Δy escritos, Intro la mueve o copia esa distancia exacta.
+/// </summary>
 internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, bool copy) : ITool
 {
     private readonly PreviewCache previews = new();
@@ -200,32 +294,37 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
 
     private ToolInputs? inputs;
 
-    public ToolInputs Inputs => inputs ??= new(Name, ("Δx (cm)", "0"), ("Δy (cm)", "0")) { ButtonText = copy ? "Copiar" : "Mover" };
+    public ToolInputs Inputs => inputs ??= new(Name, ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = copy ? "Copiar" : "Mover" };
+
+    public bool DragAsTwoClicks => true;
 
     private string Name => copy ? "Copiar línea" : "Mover línea";
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
 
     public string Hint => Line is null
-        ? $"{Name}: haz clic en la línea"
-        : basePoint is null
-            ? $"{Name}: escribe el desplazamiento y pulsa Intro, o haz clic en un punto de referencia"
-            : $"{Name}: haz clic en el destino del punto de referencia (Mayús: horizontal o vertical)";
+        ? $"{Name}: haz clic en la línea (o arrástrala)"
+        : $"{Name}: haz clic donde va (Mayús: horizontal o vertical), o escribe Δx y Δy y pulsa Intro · Esc cancela";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         if (Line is null)
         {
-            lineId = editor.HitLine(screenPx, view())?.Id;
-            if (lineId is null) report("Haz clic sobre una línea.");
-            else editor.SelectLine(lineId);
+            var line = editor.HitLine(screenPx, view());
+            if (line is null)
+            {
+                report("Haz clic sobre una línea.");
+                return;
+            }
+            lineId = line.Id;
+            // La línea se agarra por el sitio donde se ha hecho clic (o por su punto, si había uno cerca).
+            basePoint = editor.HitPoint(screenPx, view()) is { } p && line.Uses(p.Id)
+                ? p.Position
+                : Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point;
+            editor.SelectLine(lineId);
             return;
         }
+        var from = basePoint ?? worldMm;
         var at = editor.Snap(screenPx, worldMm, view()).Position;
-        if (basePoint is not { } from)
-        {
-            basePoint = at;
-            return;
-        }
         var to = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Editor.ConstrainAngle(from, at) : at;
         Apply(to - from);
     }
@@ -246,9 +345,14 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
             report("Primero haz clic en la línea.");
             return;
         }
+        if (Inputs.IsEmpty(0) && Inputs.IsEmpty(1))
+        {
+            report("Escribe Δx y Δy, o haz clic en el lienzo donde va la línea.");
+            return;
+        }
         try
         {
-            Apply(new Vec2(EditRun.Mm(Inputs, 0), EditRun.Mm(Inputs, 1)));
+            Apply(new Vec2(Inputs.IsEmpty(0) ? 0 : EditRun.Mm(Inputs, 0), Inputs.IsEmpty(1) ? 0 : EditRun.Mm(Inputs, 1)));
         }
         catch (ArgumentException e)
         {
@@ -301,7 +405,9 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
     private bool hoverAtStart;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°)", "90")) { ButtonText = "Girar" };
+    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Girar" };
+
+    public bool DragAsTwoClicks => true;
 
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
 
@@ -343,6 +449,11 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
         if (Line is not { } line)
         {
             report("Primero haz clic en la línea, cerca del extremo que queda fijo.");
+            return;
+        }
+        if (Inputs.IsEmpty(0))
+        {
+            report("Escribe el ángulo, o haz clic en el lienzo hacia donde debe apuntar la línea.");
             return;
         }
         if (EditRun.Run(editor, () => LineEdits.Rotate(editor.Document, line.Id, pivotAtStart, EditRun.Number(Inputs, 0)), report, note)) lineId = null;

@@ -13,15 +13,24 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
     private Vec2? start;
     private Vec2 cursor;
 
+    public bool DragAsTwoClicks => true;
+
     public string Hint => start is null
-        ? "Medir: haz clic en el primer punto"
-        : "Medir: haz clic en el segundo punto (Esc cancela)";
+        ? "Medir: haz clic en una línea para ver su largo, o en dos sitios para medir la distancia"
+        : "Medir: haz clic en el segundo sitio (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         var p = Snap(screenPx, worldMm);
         if (start is not { } a)
         {
+            // Clic sobre una línea (lejos de sus puntos): su largo.
+            if (editor.HitPoint(screenPx, view()) is null && editor.HitLine(screenPx, view()) is { } line)
+            {
+                showResult($"Largo de la línea: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}");
+                editor.SelectLine(line.Id);
+                return;
+            }
             start = p;
             return;
         }

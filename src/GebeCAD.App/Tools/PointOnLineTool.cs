@@ -12,9 +12,13 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
     private LineEntity? hover;
     private bool hoverFromStart;
 
-    public ToolInputs Inputs { get; } = new("Punto en línea", ("Distancia (cm o %)", "5")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
+    public ToolInputs Inputs { get; } = new("Punto en línea", ("Distancia (cm o %, vacío = donde hagas clic)", "")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
 
-    public string Hint => "Punto en línea: haz clic en la línea, cerca del extremo desde el que quieres medir";
+    public string Hint => Inputs.IsEmpty(0)
+        ? "Punto en línea: haz clic en la línea donde quieres el punto (o escribe una distancia a la derecha)"
+        : "Punto en línea: haz clic en la línea, cerca del extremo desde el que se mide la distancia";
+
+    private Vec2 hoverWorld;
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -24,7 +28,7 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
             report("Haz clic sobre una línea.");
             return;
         }
-        if (Build(line, FromStart(line, worldMm), report) is not { } command) return;
+        if (Build(line, FromStart(line, worldMm), report, worldMm) is not { } command) return;
         if (editor.TryExecute(command) is { } error) report(error);
         else editor.SelectPoint(command.CreatedPointIds[0]);
     }
@@ -32,6 +36,7 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         hover = editor.HitLine(screenPx, view());
+        hoverWorld = worldMm;
         if (hover is not null) hoverFromStart = FromStart(hover, worldMm);
     }
 
@@ -46,13 +51,28 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
         }
         if (hover is null || editor.Document.FindLine(hover.Id) is null) return;
         Preview.Marker(dc, v, editor.Document.FindPoint(hoverFromStart ? hover.StartPointId : hover.EndPointId)!.Position);
-        if (Build(hover, hoverFromStart, _ => { }) is { } preview) Preview.Marker(dc, v, preview.NewPoints[0]);
+        if (Build(hover, hoverFromStart, _ => { }, hoverWorld) is { } preview)
+        {
+            var at = preview.NewPoints[0];
+            Preview.Marker(dc, v, at);
+            var poly = editor.Document.LinePolyline(hover);
+            var along = Polyline.Closest(poly, at).Along;
+            var from = hoverFromStart ? along : Polyline.Length(poly) - along;
+            Preview.LabelAt(dc, v, at, $"{Units.Format(from)} {Units.Symbol} desde {(hoverFromStart ? "Ini" : "Fin")}");
+        }
     }
 
-    private GebeCAD.Core.Commands.AddGeometryCommand? Build(LineEntity line, bool fromStart, Action<string> onError)
+    private GebeCAD.Core.Commands.AddGeometryCommand? Build(LineEntity line, bool fromStart, Action<string> onError, Vec2? clicked = null)
     {
         try
         {
+            // Sin valor: el punto va donde se hace clic (medido desde el extremo más cercano).
+            if (Inputs.IsEmpty(0) && PopupLine is null && clicked is { } c)
+            {
+                var poly = editor.Document.LinePolyline(line);
+                var along = Polyline.Closest(poly, c).Along;
+                return Construct.PointOnLine(editor.Document, line, fromStart, fromStart ? along : Polyline.Length(poly) - along);
+            }
             if (Inputs.Option)
                 return Inputs.TryGetNumber(0, onError, out var pct) ? Construct.PointOnLinePercent(editor.Document, line, fromStart, pct) : null;
             return Inputs.TryGetMm(0, onError, out var mm) ? Construct.PointOnLine(editor.Document, line, fromStart, mm) : null;

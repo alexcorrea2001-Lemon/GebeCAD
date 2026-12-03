@@ -96,6 +96,7 @@ public partial class MainWindow : Window
         Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
+        Surface.ActionStarting += () => guide.SetAlert(null, false);
         Surface.PopupRequested += OnPopupRequested;
         editor.Changed += OnEditorChanged;
         editor.Reset(new PatternDocument(settings.DefaultSizeTable));
@@ -336,12 +337,14 @@ public partial class MainWindow : Window
         messagesShown++;
         MessageText.Foreground = ErrorBrush;
         MessageText.Text = Units.Text(message);
+        guide.SetAlert(Units.Text(message), error: true);
     }
 
     private void ShowResult(string message)
     {
         MessageText.Foreground = ResultBrush;
         MessageText.Text = message;
+        guide.SetAlert(message, error: false);
     }
 
     private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x00, 0x20));
@@ -496,7 +499,11 @@ public partial class MainWindow : Window
     private void Run(GebeCAD.Core.Commands.ICommand command)
     {
         if (editor.TryExecute(command) is { } error) ShowMessage(error);
-        else MessageText.Text = "";
+        else
+        {
+            MessageText.Text = "";
+            guide.SetAlert(null, false);
+        }
     }
 
     private void NumberBox_KeyDown(object? sender, KeyEventArgs e)
@@ -832,7 +839,13 @@ public partial class MainWindow : Window
             return;
         }
         tools[currentTool].Cancel();
-        if (editor.SelectedPointId is int p) Run(new DeletePointCommand(p));
+        if (editor.HasMultiSelection)
+        {
+            var (lines, points) = (editor.SelectedLines.ToArray(), editor.SelectedPoints.ToArray());
+            Run(Deletion.Of(editor.Document, lines, points));
+            editor.ClearSelection();
+        }
+        else if (editor.SelectedPointId is int p) Run(new DeletePointCommand(p));
         else if (editor.SelectedLineId is int l) Run(new DeleteLineCommand(l));
         else if (editor.SelectedPieceId is int pc) Run(new DeletePieceCommand(pc));
     }

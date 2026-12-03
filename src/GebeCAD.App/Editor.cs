@@ -36,11 +36,38 @@ internal sealed class Editor
         SelectedPointId = null;
         SelectedLineId = null;
         SelectedPieceId = null;
+        selectedPoints.Clear();
+        selectedLines.Clear();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Elegidos con el rectángulo de selección (además del elegido «principal»).</summary>
+    public IReadOnlySet<int> SelectedPoints => selectedPoints;
+    public IReadOnlySet<int> SelectedLines => selectedLines;
+    private readonly HashSet<int> selectedPoints = [];
+    private readonly HashSet<int> selectedLines = [];
+
+    /// <summary>¿Hay varios elementos elegidos con el rectángulo?</summary>
+    public bool HasMultiSelection => selectedPoints.Count + selectedLines.Count > 0;
+
+    /// <summary>Elige varios puntos y líneas a la vez (rectángulo). Con <paramref name="add"/> se suman a lo ya elegido.</summary>
+    public void SelectMany(IEnumerable<int> points, IEnumerable<int> lines, bool add)
+    {
+        if (!add)
+        {
+            selectedPoints.Clear();
+            selectedLines.Clear();
+        }
+        selectedPoints.UnionWith(points);
+        selectedLines.UnionWith(lines);
+        SelectedPointId = SelectedLineId = SelectedPieceId = null;
         Changed?.Invoke();
     }
 
     public void SelectPoint(int? id)
     {
+        selectedPoints.Clear();
+        selectedLines.Clear();
         SelectedPointId = id;
         SelectedLineId = null;
         SelectedPieceId = null;
@@ -49,6 +76,8 @@ internal sealed class Editor
 
     public void SelectLine(int? id)
     {
+        selectedPoints.Clear();
+        selectedLines.Clear();
         SelectedLineId = id;
         SelectedPointId = null;
         SelectedPieceId = null;
@@ -57,6 +86,8 @@ internal sealed class Editor
 
     public void SelectPiece(int? id)
     {
+        selectedPoints.Clear();
+        selectedLines.Clear();
         SelectedPieceId = id;
         SelectedPointId = null;
         SelectedLineId = null;

@@ -15,31 +15,31 @@ internal sealed class GrainTool(Editor editor, Func<ViewTransform> view, Action<
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
 
-    public string Hint => Piece is null ? "Línea de hilo: haz clic dentro de la pieza"
-        : start is null ? "Línea de hilo: haz clic en el inicio del hilo"
-        : "Línea de hilo: haz clic en el final del hilo (Esc cancela)";
+    public bool DragAsTwoClicks => true;
+
+    public string Hint => start is null
+        ? "Línea de hilo: haz clic dentro de la pieza, en el inicio del hilo (o arrástralo)"
+        : "Línea de hilo: haz clic en el final del hilo (Mayús: horizontal o vertical · Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         var p = editor.HitPoint(screenPx, view())?.Position ?? worldMm;
-        if (Piece is null)
+        if (Piece is null || start is null)
         {
+            // El primer clic, dentro de la pieza, elige la pieza y es el inicio del hilo.
             var piece = editor.Document.PieceAt(worldMm);
             if (piece is null)
             {
-                report("Haz clic dentro de una pieza.");
+                report("Haz clic dentro de una pieza, donde empieza el hilo.");
                 return;
             }
             pieceId = piece.Id;
+            start = p;
             editor.SelectPiece(piece.Id);
             return;
         }
-        if (start is not { } a)
-        {
-            start = p;
-            return;
-        }
-        if (editor.TryExecute(new SetGrainCommand(Piece.Id, a, p)) is { } error) report(error);
+        var end = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? Editor.ConstrainAngle(start.Value, p) : p;
+        if (editor.TryExecute(new SetGrainCommand(Piece.Id, start.Value, end)) is { } error) report(error);
         Cancel();
     }
 

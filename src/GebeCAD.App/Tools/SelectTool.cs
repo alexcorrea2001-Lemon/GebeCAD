@@ -1,6 +1,8 @@
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
@@ -9,82 +11,152 @@ using GebeCAD.Core.View;
 namespace GebeCAD.App.Tools;
 
 /// <summary>
-/// Seleccionar con un clic; arrastrar un punto para moverlo (vista previa en vivo de líneas y
-/// piezas; con Mayús solo en horizontal o vertical). El movimiento se deshace en un solo paso.
+/// Seleccionar: clic en un punto, una línea o una pieza. Arrastrar un punto o una línea la mueve
+/// (con vista previa); arrastrar en vacío dibuja un rectángulo que elige todo lo que queda dentro
+/// (Mayús suma a lo ya elegido). Supr borra lo elegido.
 /// </summary>
 internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : ITool
 {
     private const double DragThresholdPx = 3;
 
-    private int? dragId;
-    private Vec2 dragStartScreen;
-    private Vec2 dragOrigin;
-    private Vec2 dragTarget;
-    private bool dragging;
+    private enum Drag
+    {
+        None,
+        Point,
+        Line,
+        Box,
+    }
+
+    private Drag mode;
+    private int dragId;
+    private Vec2 pressScreen;
+    private Vec2 pressWorld;
+    private Vec2 currentScreen;
+    private Vec2 currentWorld;
+    private bool moved;
 
     public bool ActsOnPress => true;
 
-    public string Hint => dragging
-        ? "Suelta para dejar el punto. Mayús: solo horizontal o vertical · Esc: cancelar"
-        : "Seleccionar: clic en un punto, una línea o dentro de una pieza. Arrastra un punto para moverlo";
+    public string Hint => (mode, moved) switch
+    {
+        (Drag.Point, true) => "Suelta para dejar el punto. Mayús: solo horizontal o vertical · Esc: cancelar",
+        (Drag.Line, true) => "Suelta para dejar la línea. Mayús: solo horizontal o vertical · Esc: cancelar",
+        (Drag.Box, true) => "Suelta para elegir lo que queda dentro del rectángulo (Mayús: sumar a lo elegido)",
+        _ => editor.HasMultiSelection
+            ? $"{editor.SelectedPoints.Count} puntos y {editor.SelectedLines.Count} líneas elegidos · Supr para borrarlos"
+            : "Seleccionar: clic en un punto, una línea o una pieza. Arrastra para mover, o en vacío para elegir un área",
+    };
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
+        pressScreen = currentScreen = screenPx;
+        pressWorld = currentWorld = worldMm;
+        moved = false;
         if (editor.HitPoint(screenPx, view()) is { } p)
         {
             editor.SelectPoint(p.Id);
-            dragId = p.Id;
-            dragStartScreen = screenPx;
-            dragOrigin = dragTarget = p.Position;
-            dragging = false;
+            (mode, dragId) = (Drag.Point, p.Id);
             return;
         }
-        dragId = null;
-        if (editor.HitLine(screenPx, view()) is { } l) editor.SelectLine(l.Id);
-        else if (editor.Document.PieceAt(worldMm) is { } piece) editor.SelectPiece(piece.Id);
-        else editor.ClearSelection();
+        if (editor.HitLine(screenPx, view()) is { } l)
+        {
+            editor.SelectLine(l.Id);
+            (mode, dragId) = (Drag.Line, l.Id);
+            return;
+        }
+        mode = Drag.Box;
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
-        if (dragId is null || Mouse.LeftButton != MouseButtonState.Pressed) return;
-        if (!dragging && screenPx.DistanceTo(dragStartScreen) < DragThresholdPx) return;
-        dragging = true;
-        var delta = worldMm - view().ScreenToWorld(dragStartScreen);
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-            delta = Math.Abs(delta.X) >= Math.Abs(delta.Y) ? new Vec2(delta.X, 0) : new Vec2(0, delta.Y);
-        dragTarget = dragOrigin + delta;
+        if (mode == Drag.None) return;
+        if (!moved && screenPx.DistanceTo(pressScreen) < DragThresholdPx) return;
+        moved = true;
+        currentScreen = screenPx;
+        currentWorld = worldMm;
     }
 
     public void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
     {
-        if (dragId is int id && dragging && !dragTarget.NearlyEquals(dragOrigin))
-            editor.TryExecute(new MovePointCommand(id, dragTarget - dragOrigin));
-        dragId = null;
-        dragging = false;
+        var (m, id, wasMoved) = (mode, dragId, moved);
+        mode = Drag.None;
+        moved = false;
+        switch (m)
+        {
+            case Drag.Point when wasMoved && Delta() is { } d && d.Length > 0:
+                editor.TryExecute(new MovePointCommand(id, d));
+                break;
+            case Drag.Line when wasMoved && Delta() is { } d && d.Length > LineEdits.SameSpotMm:
+                editor.TryExecute(LineEdits.Translate(editor.Document, id, d));
+                break;
+            case Drag.Box when wasMoved:
+                SelectBox(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                break;
+            case Drag.Box:
+                if (editor.Document.PieceAt(worldMm) is { } piece) editor.SelectPiece(piece.Id);
+                else editor.ClearSelection();
+                break;
+        }
     }
+
+    private Vec2? Delta()
+    {
+        var d = currentWorld - pressWorld;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            d = Math.Abs(d.X) >= Math.Abs(d.Y) ? new Vec2(d.X, 0) : new Vec2(0, d.Y);
+        return d;
+    }
+
+    private void SelectBox(bool add)
+    {
+        var (min, max) = Box();
+        bool Inside(Vec2 p) => p.X >= min.X && p.X <= max.X && p.Y >= min.Y && p.Y <= max.Y;
+        var doc = editor.Document;
+        var points = doc.Points.Where(p => Inside(p.Position)).Select(p => p.Id).ToArray();
+        var lines = doc.Lines.Where(l => doc.LinePolyline(l).All(Inside)).Select(l => l.Id).ToArray();
+        editor.SelectMany(points, lines, add);
+    }
+
+    private (Vec2 Min, Vec2 Max) Box() =>
+        (new Vec2(Math.Min(pressWorld.X, currentWorld.X), Math.Min(pressWorld.Y, currentWorld.Y)),
+         new Vec2(Math.Max(pressWorld.X, currentWorld.X), Math.Max(pressWorld.Y, currentWorld.Y)));
 
     public void Cancel()
     {
-        dragId = null;
-        dragging = false;
+        mode = Drag.None;
+        moved = false;
     }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (!dragging || dragId is not int id || editor.Document.FindPoint(id) is null) return;
+        if (!moved) return;
+        if (mode == Drag.Box)
+        {
+            dc.DrawRectangle(BoxFill, Preview.Pen, new Rect(Preview.P(pressScreen), Preview.P(currentScreen)));
+            return;
+        }
+        if (Delta() is not { } d) return;
+        var doc = editor.Document;
+        if (mode == Drag.Line && doc.FindLine(dragId) is { } line)
+        {
+            Preview.Polyline(dc, v, doc.LinePolyline(line).Select(p => p + d).ToArray(), Preview.Pen);
+            Preview.LabelAt(dc, v, currentWorld, $"Δx {Units.Format(d.X)}  Δy {Units.Format(d.Y)} {Units.Symbol}");
+            return;
+        }
+        if (mode != Drag.Point || doc.FindPoint(dragId) is not { } point) return;
+        var target = point.Position + d;
         PatternDocument preview;
         try
         {
-            preview = editor.Document.WithPointAt(id, dragTarget);
+            preview = doc.WithPointAt(dragId, target);
         }
         catch (ArgumentException)
         {
             return;
         }
-        foreach (var line in preview.Lines.Where(l => l.Uses(id)))
-            Preview.Polyline(dc, v, preview.LinePolyline(line), Preview.Pen);
-        foreach (var piece in preview.Pieces.Where(pc => preview.Lines.Any(l => l.Uses(id) && pc.UsesLine(l.Id))))
+        foreach (var l in preview.Lines.Where(l => l.Uses(dragId)))
+            Preview.Polyline(dc, v, preview.LinePolyline(l), Preview.Pen);
+        foreach (var piece in preview.Pieces.Where(pc => preview.Lines.Any(l => l.Uses(dragId) && pc.UsesLine(l.Id))))
         {
             try
             {
@@ -95,8 +167,16 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
             {
             }
         }
-        Preview.Marker(dc, v, dragTarget);
-        var d = dragTarget - dragOrigin;
-        Preview.LabelAt(dc, v, dragTarget, $"Δx {Units.Format(d.X)}  Δy {Units.Format(d.Y)} {Units.Symbol}");
+        Preview.Marker(dc, v, target);
+        Preview.LabelAt(dc, v, target, $"Δx {Units.Format(d.X)}  Δy {Units.Format(d.Y)} {Units.Symbol}");
+    }
+
+    private static readonly Brush BoxFill = Frozen(Color.FromArgb(0x18, 0x1F, 0xA3, 0x9A));
+
+    private static Brush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
     }
 }

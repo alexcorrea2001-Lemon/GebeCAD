@@ -8,8 +8,8 @@ using GebeCAD.Core.View;
 namespace GebeCAD.App.Tools;
 
 /// <summary>
-/// Línea: clic en el inicio y clic en el final, en cualquier sitio (con imán a los puntos). Sigue
-/// encadenando desde el último punto hasta pulsar Esc, Intro o clic derecho. Mayús: ángulos de 45°.
+/// Línea: clic en el inicio y clic en el final (o arrastrar), en cualquier sitio, con imán a los
+/// puntos. Cada línea es independiente, como en AccuMark. Mayús: ángulos de 45°.
 /// Con «Longitud», el segundo clic solo da la dirección.
 /// </summary>
 internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
@@ -19,11 +19,11 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public ToolInputs Inputs { get; } = new("Línea", ("Longitud fija (cm, opcional)", ""));
 
-    public bool UsesFinish => true;
+    public bool DragAsTwoClicks => true;
 
     public string Hint => start is null
         ? "Línea: haz clic en el inicio (sobre un punto o en cualquier sitio)"
-        : "Línea: haz clic en el final. Sigue encadenando; Esc, Intro o clic derecho para terminar. Mayús: ángulos de 45°";
+        : "Línea: haz clic en el final (Mayús: ángulos de 45° · Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -45,7 +45,7 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
             }
             var line = editor.Document.FindLine(command.CreatedLineIds[0])!;
             editor.SelectLine(line.Id);
-            start = (line.EndPointId, editor.Document.FindPoint(line.EndPointId)!.Position);
+            start = null;
         }
         catch (ArgumentException e)
         {

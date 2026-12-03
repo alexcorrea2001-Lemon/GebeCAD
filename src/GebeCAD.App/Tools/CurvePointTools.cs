@@ -50,6 +50,8 @@ internal sealed class AddPointTool(Editor editor, Func<ViewTransform> view, Acti
 internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, bool toggle) : ITool
 {
     private (LineEntity Line, PointEntity Point)? hover;
+    private LineEntity? hoverLine;
+    private Vec2 hoverWorld;
 
     public string Hint => toggle
         ? "Esquina / curva: haz clic en un punto intermedio de una línea para cambiarlo de esquina a curva o al revés"
@@ -60,8 +62,10 @@ internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Act
         if (Find(screenPx) is not { } found)
         {
             report(editor.HitPoint(screenPx, view()) is null
-                ? "Haz clic sobre un punto de una línea."
-                : "Ese punto no está en medio de ninguna línea (los extremos no se pueden quitar ni cambiar).");
+                ? "Haz clic sobre uno de los puntos marcados de una línea (los que tiene en medio)."
+                : toggle
+                    ? "Ese punto es un extremo: solo los puntos de en medio de una línea pueden ser esquina o curva."
+                    : "Ese punto es un extremo de la línea: «Quitar punto» solo quita puntos de en medio. Para borrar el punto, elígelo con Seleccionar y pulsa Supr.");
             return;
         }
         var (line, point) = found;
@@ -70,10 +74,22 @@ internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Act
             : LineEdits.RemovePoint(editor.Document, line.Id, point.Id), report, note);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hover = Find(screenPx);
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    {
+        hover = Find(screenPx);
+        hoverLine = editor.HitLine(screenPx, view());
+        hoverWorld = worldMm;
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
+        // Pista: los puntos de en medio de la línea bajo el cursor (los únicos que valen aquí).
+        if (hover is null && hoverLine is not null && editor.Document.FindLine(hoverLine.Id) is { } under)
+        {
+            var inner = under.PointIds.Skip(1).Take(under.PointIds.Count - 2).ToArray();
+            foreach (var id in inner) Preview.Marker(dc, v, editor.Document.PointOf(id).Position);
+            if (inner.Length == 0) Preview.LabelAt(dc, v, hoverWorld, "Esta línea no tiene puntos en medio");
+        }
         if (hover is not { } h || editor.Document.FindLine(h.Line.Id) is not { } line || editor.Document.FindPoint(h.Point.Id) is not { } point) return;
         Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
         Preview.Marker(dc, v, point.Position);
@@ -108,18 +124,18 @@ internal abstract class BoxSelectTool(Editor editor, Func<ViewTransform> view) :
     public abstract string Hint { get; }
     public bool ActsOnPress => true;
 
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    public virtual void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         pressAt = screenPx;
         current = screenPx;
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    public virtual void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         if (pressAt is not null) current = screenPx;
     }
 
-    public void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
+    public virtual void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
     {
         if (pressAt is not { } start) return;
         pressAt = null;
@@ -184,11 +200,46 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
 {
     private readonly List<int> selected = [];
 
-    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", "0"), ("Δy (cm)", "0")) { ButtonText = "Mover" };
+    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Mover" };
+
+    private Vec2? grabWorld;
+    private Vec2 dragWorld;
 
     public override string Hint => selected.Count == 0
         ? "Mover puntos: encierra los puntos en un rectángulo o haz clic en ellos (Mayús añade o quita)"
-        : $"Mover puntos: {selected.Count} elegidos; escribe el desplazamiento y pulsa Intro";
+        : $"Mover puntos: {selected.Count} elegidos; arrastra uno de ellos para moverlos, o escribe Δx y Δy y pulsa Intro";
+
+    public override void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        // Pulsar sobre un punto ya elegido: se arrastran todos los elegidos.
+        if (Ed.HitPoint(screenPx, View()) is { } p && selected.Contains(p.Id))
+        {
+            grabWorld = dragWorld = p.Position;
+            return;
+        }
+        grabWorld = null;
+        base.OnMouseDown(screenPx, worldMm);
+    }
+
+    public override void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (grabWorld is not null) dragWorld = Ed.Snap(screenPx, worldMm, View()).Position;
+        else base.OnMouseMove(screenPx, worldMm);
+    }
+
+    public override void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (grabWorld is not { } from)
+        {
+            base.OnMouseUp(screenPx, worldMm);
+            return;
+        }
+        grabWorld = null;
+        var to = Ed.Snap(screenPx, worldMm, View()).Position;
+        if (to.DistanceTo(from) <= LineEdits.SameSpotMm) return;
+        var ids = selected.ToArray();
+        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids, to - from), report, note);
+    }
 
     protected override void Clicked(Vec2 screenPx, Vec2 worldMm, bool add)
     {
@@ -211,8 +262,14 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
             report("Primero elige los puntos que quieres mover.");
             return;
         }
+        if (Inputs.IsEmpty(0) && Inputs.IsEmpty(1))
+        {
+            report("Escribe Δx y Δy, o arrastra uno de los puntos elegidos.");
+            return;
+        }
         var ids = selected.ToArray();
-        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids, new Vec2(EditRun.Mm(Inputs, 0), EditRun.Mm(Inputs, 1))), report, note);
+        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids,
+            new Vec2(Inputs.IsEmpty(0) ? 0 : EditRun.Mm(Inputs, 0), Inputs.IsEmpty(1) ? 0 : EditRun.Mm(Inputs, 1))), report, note);
     }
 
     /// <summary>Valores exactos: mueve los puntos elegidos (si no hay, el de debajo del cursor).</summary>
@@ -226,13 +283,16 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
     {
         base.Cancel();
         selected.Clear();
+        grabWorld = null;
     }
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
         base.Render(dc, v);
+        var delta = grabWorld is { } from ? dragWorld - from : Vec2.Zero;
         foreach (var id in selected)
-            if (Ed.Document.FindPoint(id) is { } p) Preview.Marker(dc, v, p.Position);
+            if (Ed.Document.FindPoint(id) is { } p) Preview.Marker(dc, v, p.Position + delta);
+        if (grabWorld is not null) Preview.LabelAt(dc, v, dragWorld, $"Δx {Units.Format(delta.X)}  Δy {Units.Format(delta.Y)} {Units.Symbol}");
     }
 }
 

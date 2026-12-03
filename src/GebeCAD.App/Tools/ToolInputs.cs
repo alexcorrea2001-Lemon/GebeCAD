@@ -45,6 +45,9 @@ internal sealed class ToolInputs
     }
 
     /// <summary>Campo opcional en cm: vacío = null (sin valor). Si tiene texto no válido, informa y devuelve false.</summary>
+    /// <summary>¿El campo está vacío? (vacío = lo decide el ratón).</summary>
+    public bool IsEmpty(int index) => string.IsNullOrWhiteSpace(Values[index]);
+
     public bool TryGetOptionalMm(int index, Action<string> report, out double? mm)
     {
         mm = null;

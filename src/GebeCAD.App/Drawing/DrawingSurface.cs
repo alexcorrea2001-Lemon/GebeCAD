@@ -146,7 +146,7 @@ internal sealed class DrawingSurface : FrameworkElement
             Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
         foreach (var l in doc.Lines)
-            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
+            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
@@ -159,7 +159,7 @@ internal sealed class DrawingSurface : FrameworkElement
         {
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
-            var selected = p.Id == Editor.SelectedPointId;
+            var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
             dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
             if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
             var key = ((long)Math.Floor(s.X / 2), (long)Math.Floor(s.Y / 2));
@@ -336,6 +336,7 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         if (Tool is null) return;
         chord.ActsOnPress = Tool.ActsOnPress;
+        chord.DragAsTwoClicks = Tool.DragAsTwoClicks;
         if (e.ChangedButton == MouseButton.Left) Dispatch(chord.LeftDown(V(pos), e.ClickCount));
         else if (e.ChangedButton == MouseButton.Right) Dispatch(chord.RightDown(V(pos)));
         else return;
@@ -409,11 +410,16 @@ internal sealed class DrawingSurface : FrameworkElement
         InvalidateVisual();
     }
 
+    /// <summary>Justo antes de pasar un clic a la herramienta (para quitar el aviso anterior).</summary>
+    public event Action? ActionStarting;
+
     /// <summary>Lleva a la herramienta lo que el autómata del ratón ha decidido.</summary>
     private void Dispatch(IReadOnlyList<MouseEvent> events)
     {
         if (Tool is null) return;
         chord.ActsOnPress = Tool.ActsOnPress;
+        chord.DragAsTwoClicks = Tool.DragAsTwoClicks;
+        if (events.Any(e => e.Action is MouseAction.Click or MouseAction.Press)) ActionStarting?.Invoke();
         foreach (var ev in events)
         {
             var world = View.ScreenToWorld(ev.Position);
@@ -448,6 +454,7 @@ internal sealed class DrawingSurface : FrameworkElement
     internal void Simulate(MouseButton button, bool down, Vec2 screenPx, int clickCount = 1)
     {
         chord.ActsOnPress = Tool?.ActsOnPress ?? false;
+        chord.DragAsTwoClicks = Tool?.DragAsTwoClicks ?? false;
         var events = (button, down) switch
         {
             (MouseButton.Left, true) => chord.LeftDown(screenPx, clickCount),
