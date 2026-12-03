@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 7;
+    public const int FormatVersion = 8;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -95,6 +95,7 @@ public static class GbcSerializer
                     w.WriteStartObject();
                     w.WriteNumber("line", n.LineId);
                     w.WriteNumber("along", n.AlongMm);
+                    if (n.Bisector) w.WriteBoolean("bisector", true);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -106,6 +107,34 @@ public static class GbcSerializer
                         w.WriteStartObject();
                         w.WriteNumber("line", i.LineId);
                         w.WriteBoolean("fold", i.Fold);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
+                if (pc.Drills.Count > 0)
+                {
+                    w.WriteStartArray("drills");
+                    foreach (var d in pc.Drills)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("x", d.Position.X);
+                        w.WriteNumber("y", d.Position.Y);
+                        w.WriteNumber("diameter", d.DiameterMm);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
+                if (pc.Annotations.Count > 0)
+                {
+                    w.WriteStartArray("annotations");
+                    foreach (var a in pc.Annotations)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("x", a.Position.X);
+                        w.WriteNumber("y", a.Position.Y);
+                        w.WriteString("text", a.Text);
+                        w.WriteNumber("height", a.HeightMm);
+                        w.WriteNumber("angle", a.AngleDeg);
                         w.WriteEndObject();
                     }
                     w.WriteEndArray();
@@ -287,7 +316,8 @@ public static class GbcSerializer
             var bStart = edges[(i + 1) % edges.Length].Reversed ? b.EndPointId : b.StartPointId;
             if (aEnd != bStart) throw Bad("el contorno de una pieza no está cerrado");
         }
-        var notches = Items(e, "notches").Select(x => new Notch(Int(x, "line"), Num(x, "along"))).ToArray();
+        var notches = Items(e, "notches").Select(x => new Notch(Int(x, "line"), Num(x, "along"),
+            x.TryGetProperty("bisector", out _) && Bool(x, "bisector"))).ToArray();
         if (notches.Any(n => !edges.Any(x => x.LineId == n.LineId) || n.AlongMm < 0)) throw Bad("piquete fuera del contorno");
         var g = Prop(e, "grain");
         var internals = e.TryGetProperty("internals", out _)
@@ -296,7 +326,17 @@ public static class GbcSerializer
         if (internals.Any(i => doc.FindLine(i.LineId) is null || edges.Any(x => x.LineId == i.LineId))
             || internals.Select(i => i.LineId).Distinct().Count() != internals.Length)
             throw Bad("línea interna de pieza no válida");
-        var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), internals);
+        var drills = e.TryGetProperty("drills", out _)
+            ? Items(e, "drills").Select(x => new Drill(new Vec2(Num(x, "x"), Num(x, "y")), Num(x, "diameter"))).ToArray()
+            : [];
+        if (drills.Any(d => !d.Position.IsWithinLimits || PieceEntity.ValidateDrill(d.DiameterMm) is not null)) throw Bad("taladro no válido");
+        var annotations = e.TryGetProperty("annotations", out _)
+            ? Items(e, "annotations").Select(x => new Annotation(new Vec2(Num(x, "x"), Num(x, "y")), Str(x, "text"), Num(x, "height"), Num(x, "angle"))).ToArray()
+            : [];
+        if (annotations.Any(a => !a.Position.IsWithinLimits || PieceEntity.ValidateAnnotation(a.Text, a.HeightMm) is not null))
+            throw Bad("anotación no válida");
+        var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), internals,
+            drills, annotations);
         return piece;
     }
 

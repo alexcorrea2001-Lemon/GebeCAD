@@ -57,7 +57,11 @@ public static class CommandCatalog
         new("alignPoints", "Alinear puntos", "Modificar", "Puntos", null, "IconAlignPoints", "recta nivelar horizontal vertical", "Pone varios puntos en la recta que marcan otros dos", T),
 
         new("seam", "Margen de costura", "Avanzado", "Costuras", "S", "IconSeam", "costura margen corte", "Añade o cambia el margen de costura de una pieza", T),
+        new("seamSpan", "Margen en un tramo", "Avanzado", "Costuras", null, "IconSeamSpan", "costura margen distinto zona parte cremallera", "Cambia el margen solo entre dos sitios de una línea del contorno", T),
         new("grain", "Línea de hilo", "Avanzado", "Hilo", "H", "IconGrain", "hilo grano orillo direccion", "Dibuja la línea de hilo de una pieza", T),
+        new("biasGrain", "Hilo al bies", "Avanzado", "Hilo", null, "IconBiasGrain", "bies sesgo 45 diagonal hilo", "Pone el hilo de una pieza a 45°", T),
+        new("drill", "Taladro", "Avanzado", "Marcas", null, "IconDrill", "taladro agujero bolsillo pinza marca punto", "Pone una marca de taladro dentro de una pieza", T),
+        new("annotation", "Anotación", "Avanzado", "Marcas", null, "IconAnnotation", "texto rotulo etiqueta nombre talla cortar", "Escribe un texto dentro de una pieza", T),
 
         new("unfold", "Desdoblar", "Avanzado", "Pieza", null, "IconUnfold", "lomo doblez completar abrir", "Completa una pieza reflejándola sobre un tramo recto del contorno", T),
         new("mirrorPiece", "Pieza espejo", "Avanzado", "Pieza", null, "IconMirrorPiece", "reflejar izquierda derecha simetrica copia", "Copia una pieza reflejada respecto a una recta", T),
@@ -98,7 +102,7 @@ public static class CommandCatalog
     private static readonly Dictionary<string, string> Short = new()
     {
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
-        ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo",
+        ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
         ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar",
     };

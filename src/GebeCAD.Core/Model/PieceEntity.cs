@@ -5,8 +5,20 @@ namespace GebeCAD.Core.Model;
 /// <summary>Tramo del contorno de una pieza: una línea, recorrida al derecho o al revés.</summary>
 public readonly record struct PieceEdge(int LineId, bool Reversed);
 
-/// <summary>Piquete: sobre una línea del contorno, a una distancia a lo largo de ella desde su inicio.</summary>
-public readonly record struct Notch(int LineId, double AlongMm);
+/// <summary>
+/// Piquete: sobre una línea del contorno, a una distancia a lo largo de ella desde su inicio.
+/// <c>Bisector</c>: en una esquina (extremo de la línea), el corte va por la mitad del ángulo.
+/// </summary>
+public readonly record struct Notch(int LineId, double AlongMm, bool Bisector = false);
+
+/// <summary>Taladro: marca dentro de la pieza (centro y diámetro en mm).</summary>
+public readonly record struct Drill(Vec2 Position, double DiameterMm);
+
+/// <summary>
+/// Texto dentro de la pieza. Admite los comodines «{pieza}» (nombre) y «{talla}» (talla base).
+/// <c>AngleDeg</c>: dirección del texto desde la horizontal (gira con la pieza).
+/// </summary>
+public readonly record struct Annotation(Vec2 Position, string Text, double HeightMm, double AngleDeg);
 
 /// <summary>Línea dibujada dentro de una pieza (cadera, centro…). <c>Fold</c>: es la línea de lomo.</summary>
 public readonly record struct InternalLine(int LineId, bool Fold);
@@ -20,7 +32,8 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public const double MaxSeamMm = 1000;
 
     public PieceEntity(int id, string name, IReadOnlyList<PieceEdge> edges, IReadOnlyList<double> seamMm,
-        IReadOnlyList<Notch> notches, Vec2 grainStart, Vec2 grainEnd, IReadOnlyList<InternalLine>? internals = null)
+        IReadOnlyList<Notch> notches, Vec2 grainStart, Vec2 grainEnd, IReadOnlyList<InternalLine>? internals = null,
+        IReadOnlyList<Drill>? drills = null, IReadOnlyList<Annotation>? annotations = null)
     {
         if (edges.Count == 0 || seamMm.Count != edges.Count)
             throw new ArgumentException("Cada tramo de la pieza necesita su margen.");
@@ -32,7 +45,21 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
         GrainStart = grainStart;
         GrainEnd = grainEnd;
         Internals = internals?.ToArray() ?? [];
+        Drills = drills?.ToArray() ?? [];
+        Annotations = annotations?.ToArray() ?? [];
     }
+
+    public const double MinDrillMm = 0.5;
+    public const double MaxDrillMm = 50;
+    public const double MinTextMm = 2;
+    public const double MaxTextMm = 200;
+    public const int MaxTextLength = 200;
+
+    /// <summary>Taladros de la pieza.</summary>
+    public IReadOnlyList<Drill> Drills { get; }
+
+    /// <summary>Textos de la pieza.</summary>
+    public IReadOnlyList<Annotation> Annotations { get; }
 
     public int Id { get; }
     public string Name { get; }
@@ -53,11 +80,47 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
 
     public int EdgeIndexOf(int lineId) => Edges.ToList().FindIndex(e => e.LineId == lineId);
 
-    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals);
-    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals);
-    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals);
-    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals);
-    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals);
+    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
+    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
+    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
+    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations);
+    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations);
+
+    public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations);
+    public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations);
+
+    /// <summary>Taladros y textos llevados con una transformación (mover, girar, reflejar). <paramref name="linear"/>: solo la parte lineal (para direcciones).</summary>
+    public (Drill[] Drills, Annotation[] Annotations) MarksMoved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
+        (Drills.Select(d => d with { Position = apply(d.Position) }).ToArray(),
+         Annotations.Select(a =>
+         {
+             var r = a.AngleDeg * Math.PI / 180;
+             var dir = linear(new Vec2(Math.Cos(r), Math.Sin(r)));
+             // Reflejada, el texto se sigue leyendo (no queda al revés): se elige el sentido legible de la línea.
+             var mirrored = linear(new Vec2(1, 0)).X * linear(new Vec2(0, 1)).Y - linear(new Vec2(1, 0)).Y * linear(new Vec2(0, 1)).X < 0;
+             var angle = NormalizeAngle(Math.Atan2(dir.Y, dir.X) * 180 / Math.PI);
+             if (mirrored && (angle > 90 + 1e-9 || angle <= -90 + 1e-9)) angle += 180;
+             return a with { Position = apply(a.Position), AngleDeg = NormalizeAngle(angle) };
+         }).ToArray());
+
+    /// <summary>Ángulo en (-180, 180].</summary>
+    public static double NormalizeAngle(double deg)
+    {
+        var a = deg % 360;
+        if (a <= -180) a += 360;
+        if (a > 180) a -= 360;
+        return Math.Abs(a) < 1e-9 ? 0 : a;
+    }
+
+    public static string? ValidateDrill(double diameterMm) =>
+        double.IsFinite(diameterMm) && diameterMm >= MinDrillMm && diameterMm <= MaxDrillMm ? null
+        : "El diámetro del taladro debe estar entre 0,05 y 5 cm.";
+
+    public static string? ValidateAnnotation(string? text, double heightMm) =>
+        string.IsNullOrWhiteSpace(text) ? "Escribe el texto de la anotación."
+        : text.Length > MaxTextLength ? "El texto es demasiado largo (máximo 200 letras)."
+        : !double.IsFinite(heightMm) || heightMm < MinTextMm || heightMm > MaxTextMm ? "El alto del texto debe estar entre 0,2 y 20 cm."
+        : null;
 
     public static string? ValidateSeam(double mm) =>
         double.IsFinite(mm) && mm >= 0 && mm <= MaxSeamMm ? null : "El margen debe estar entre 0 y 100 cm.";
@@ -70,7 +133,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public bool Equals(PieceEntity? o) =>
         o is not null && Id == o.Id && Name == o.Name && Edges.SequenceEqual(o.Edges) && SeamMm.SequenceEqual(o.SeamMm)
         && Notches.SequenceEqual(o.Notches) && GrainStart == o.GrainStart && GrainEnd == o.GrainEnd
-        && Internals.SequenceEqual(o.Internals);
+        && Internals.SequenceEqual(o.Internals) && Drills.SequenceEqual(o.Drills) && Annotations.SequenceEqual(o.Annotations);
 
     public override bool Equals(object? obj) => Equals(obj as PieceEntity);
     public override int GetHashCode() => HashCode.Combine(Id, Name, Edges.Count);

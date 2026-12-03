@@ -179,6 +179,7 @@ public sealed class PatternDocument
         if (edgeIndex < 0) throw new ArgumentException("El piquete no está en el contorno de la pieza.");
         var poly = LinePolyline(LineOf(notch.LineId));
         var along = Math.Clamp(notch.AlongMm, 0, Polyline.Length(poly));
+        if (notch.Bisector) return BisectorNotch(piece, edgeIndex, along < Polyline.Length(poly) / 2);
         var (point, tangent) = Polyline.AtDistance(poly, along);
         if (piece.Edges[edgeIndex].Reversed) tangent = tangent * -1;
         var ccw = Polygon.SignedArea(PieceSewLine(piece)) >= 0;
@@ -186,6 +187,45 @@ public sealed class PatternDocument
         var outer = point + outward * piece.SeamMm[edgeIndex];
         return (outer, outer - outward * PieceEntity.NotchDepthMm);
     }
+
+    /// <summary>
+    /// Piquete por la mitad del ángulo en una esquina: sale de la esquina de la línea de corte (donde se cruzan
+    /// los márgenes de los dos tramos) y entra hacia la esquina del contorno.
+    /// </summary>
+    private (Vec2 Outer, Vec2 Inner) BisectorNotch(PieceEntity piece, int edgeIndex, bool atLineStart)
+    {
+        var polys = PieceEdgePolylines(piece).Select(p => Polyline.Dedupe(p)).ToArray();
+        var n = polys.Length;
+        var atTraversalStart = atLineStart != piece.Edges[edgeIndex].Reversed;
+        var (inEdge, outEdge) = atTraversalStart ? ((edgeIndex - 1 + n) % n, edgeIndex) : (edgeIndex, (edgeIndex + 1) % n);
+        var a = polys[inEdge];
+        var b = polys[outEdge];
+        var corner = a[^1];
+        var tIn = (a[^1] - a[^2]).Normalized();
+        var tOut = (b[1] - b[0]).Normalized();
+        var ccw = Polygon.SignedArea(PieceSewLine(piece)) >= 0;
+        Vec2 Out(Vec2 t) => ccw ? new Vec2(t.Y, -t.X) : new Vec2(-t.Y, t.X);
+        var p1 = corner + Out(tIn) * piece.SeamMm[inEdge];
+        var p2 = corner + Out(tOut) * piece.SeamMm[outEdge];
+        var cross = tIn.X * tOut.Y - tIn.Y * tOut.X;
+        Vec2 outer;
+        if (Math.Abs(cross) < 1e-9) outer = p1;
+        else
+        {
+            var d = p2 - p1;
+            var t = (d.X * tOut.Y - d.Y * tOut.X) / cross;
+            outer = p1 + tIn * t;
+        }
+        var inward = corner - outer;
+        if (inward.Length < 1e-9) inward = (Out(tIn) + Out(tOut)) * -1;
+        if (inward.Length < 1e-9) inward = Out(tIn) * -1;
+        return (outer, outer + inward.Normalized() * PieceEntity.NotchDepthMm);
+    }
+
+    /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base.</summary>
+    public string AnnotationText(PieceEntity piece, Annotation annotation) =>
+        annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
+            .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>La pieza (la más reciente) cuya línea de corte contiene el punto, o null.</summary>
     public PieceEntity? PieceAt(Vec2 p)

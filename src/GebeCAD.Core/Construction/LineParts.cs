@@ -95,8 +95,8 @@ public static class LineParts
             seams.AddRange([piece.SeamMm[i], piece.SeamMm[i]]);
         }
         var notches = piece.Notches.Select(n => n.LineId != lineId ? n
-            : n.AlongMm <= firstLengthMm ? new Notch(firstId, n.AlongMm) : new Notch(secondId, n.AlongMm - firstLengthMm)).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals);
+            : n.AlongMm <= firstLengthMm ? n with { LineId = firstId } : n with { LineId = secondId, AlongMm = n.AlongMm - firstLengthMm }).ToArray();
+        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations);
     }
 
     /// <summary>
@@ -141,9 +141,12 @@ public static class LineParts
             var k = lineIds.ToList().IndexOf(nt.LineId);
             if (k < 0) return nt;
             var along = reversedInNew[k] ? lengthsMm[k] - nt.AlongMm : nt.AlongMm;
-            return new Notch(newLineId, offsets[k] + along);
+            var at = offsets[k] + along;
+            // Una esquina que queda dentro de la línea unida ya no es esquina: el piquete pasa a ser normal.
+            var stillCorner = at < 0.5 || at > offsets[^1] + lengthsMm[^1] - 0.5;
+            return new Notch(newLineId, at, nt.Bisector && stillCorner);
         }).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals);
+        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations);
     }
 
     /// <summary>La interna partida en dos pasa a ser dos internas (del mismo tipo).</summary>

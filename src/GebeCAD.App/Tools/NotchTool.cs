@@ -10,7 +10,13 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
 {
     private Vec2? hover;
 
-    public string Hint => "Piquete: haz clic en el contorno de una pieza, en el sitio del piquete";
+    public ToolInputs Inputs { get; } = new("Piquete") { OptionTexts = ["En una esquina: en la mitad del ángulo"] };
+
+    public bool HasPopup => false;
+
+    public string Hint => Inputs.Option
+        ? "Piquete en la mitad del ángulo: haz clic en una esquina del contorno de una pieza"
+        : "Piquete: haz clic en el contorno de una pieza, en el sitio del piquete";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -19,7 +25,16 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
             report("Haz clic sobre el contorno de una pieza.");
             return;
         }
-        if (editor.TryExecute(new AddNotchCommand(at.PieceId, at.LineId, at.Along)) is { } error) report(error);
+        var along = at.Along;
+        if (Inputs.Option)
+        {
+            // En la mitad del ángulo: el clic cerca de una esquina vale como la esquina.
+            var length = editor.Document.LineLength(editor.Document.FindLine(at.LineId)!);
+            var reach = 12 / view().PixelsPerMm;
+            if (along <= reach) along = 0;
+            else if (along >= length - reach) along = length;
+        }
+        if (editor.TryExecute(new AddNotchCommand(at.PieceId, at.LineId, along, Inputs.Option)) is { } error) report(error);
         else editor.SelectPiece(at.PieceId);
     }
 

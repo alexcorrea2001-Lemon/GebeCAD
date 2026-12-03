@@ -37,7 +37,7 @@ public sealed class SetSeamCommand(int pieceId, int? edgeIndex, double seamMm) :
     }
 }
 
-public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm) : PieceEditCommand(pieceId)
+public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm, bool bisector = false) : PieceEditCommand(pieceId)
 {
     public override string Description => "Piquete";
 
@@ -47,9 +47,16 @@ public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm) : P
         var length = doc.LineLength(doc.LineOf(lineId));
         if (!double.IsFinite(alongMm)) throw new ArgumentException("Posición de piquete no válida.");
         var along = Math.Clamp(alongMm, 0, length);
+        if (bisector)
+        {
+            // En la mitad del ángulo: solo en una esquina (un extremo de la línea).
+            if (along > 0.5 && along < length - 0.5)
+                throw new ArgumentException("El piquete en la mitad del ángulo va en una esquina: haz clic en el extremo de la línea.");
+            along = along <= 0.5 ? 0 : length;
+        }
         if (piece.Notches.Any(n => n.LineId == lineId && Math.Abs(n.AlongMm - along) < 0.5))
             throw new ArgumentException("Ya hay un piquete en ese sitio.");
-        return piece.WithNotches([.. piece.Notches, new Notch(lineId, along)]);
+        return piece.WithNotches([.. piece.Notches, new Notch(lineId, along, bisector)]);
     }
 }
 

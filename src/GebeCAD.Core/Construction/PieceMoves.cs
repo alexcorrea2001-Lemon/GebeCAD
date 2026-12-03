@@ -139,7 +139,8 @@ public static class PieceMoves
                     batch.MovedPoints[id] = f.Apply(p.Position);
                     if (p.Grade is not null) batch.Regraded[id] = Grade(p);
                 }
-                batch.ReplacedPieces.Add(piece.WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)));
+                var (drills, notes) = piece.MarksMoved(f.Apply, f.Linear);
+                batch.ReplacedPieces.Add(piece.WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)).WithDrills(drills).WithAnnotations(notes));
                 return batch;
             }
             // Se separa: copia de sus puntos y líneas, ya colocada; el trazo se queda donde estaba.
@@ -158,11 +159,12 @@ public static class PieceMoves
                 lineMap[l.Id] = newId;
                 batch.AddedLines.Add(new LineEntity(newId, l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners));
             }
+            var (movedDrills, movedNotes) = piece.MarksMoved(f.Apply, f.Linear);
             batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name,
                 piece.Edges.Select(e => e with { LineId = lineMap[e.LineId] }).ToArray(), piece.SeamMm,
                 piece.Notches.Select(n => n with { LineId = lineMap[n.LineId] }).ToArray(),
                 f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd),
-                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray()));
+                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray(), movedDrills, movedNotes));
             return batch;
         });
 }

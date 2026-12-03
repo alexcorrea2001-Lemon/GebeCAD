@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
 using GebeCAD.Core.Input;
 using MouseAction = GebeCAD.Core.Input.MouseAction;
 using MouseEvent = GebeCAD.Core.Input.MouseEvent;
@@ -223,6 +224,9 @@ internal sealed class DrawingSurface : FrameworkElement
 
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
 
+        foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
+        foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
+
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
         dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));
@@ -262,6 +266,29 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawText(text, new Point(30, legendY));
             legendY += 20;
         }
+    }
+
+    /// <summary>Taladro: círculo del diámetro real (mínimo visible) con una cruz.</summary>
+    internal static void DrawDrill(DrawingContext dc, ViewTransform view, Vec2 at, double diameterMm, Pen pen)
+    {
+        var c = P(view.WorldToScreen(at));
+        var r = Math.Max(diameterMm / 2 * view.PixelsPerMm, 3);
+        var arm = Math.Max(r * 1.6, 6);
+        dc.DrawEllipse(null, pen, c, r, r);
+        dc.DrawLine(pen, new Point(c.X - arm, c.Y), new Point(c.X + arm, c.Y));
+        dc.DrawLine(pen, new Point(c.X, c.Y - arm), new Point(c.X, c.Y + arm));
+    }
+
+    /// <summary>Anotación: texto centrado en su posición, del alto real y girado con la pieza.</summary>
+    internal static void DrawAnnotation(DrawingContext dc, ViewTransform view, string text, Annotation note, Brush brush, double dpi)
+    {
+        var size = note.HeightMm * view.PixelsPerMm;
+        if (size < 3) return;
+        var c = P(view.WorldToScreen(note.Position));
+        var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, Math.Min(size, 2000), brush, dpi);
+        dc.PushTransform(new RotateTransform(-note.AngleDeg, c.X, c.Y));
+        dc.DrawText(label, new Point(c.X - label.Width / 2, c.Y - label.Height / 2));
+        dc.Pop();
     }
 
     private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)

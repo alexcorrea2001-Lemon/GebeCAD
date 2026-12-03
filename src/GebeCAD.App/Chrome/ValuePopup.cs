@@ -114,9 +114,10 @@ internal sealed class ValuePopup
     {
         if (tool is null || inputs is null) return false;
         var ok = true;
-        foreach (var box in boxes)
+        for (var bi = 0; bi < boxes.Count; bi++)
         {
-            var valid = string.IsNullOrWhiteSpace(box.Text) || Calculator.TryEvaluate(box.Text, out _, out _);
+            var box = boxes[bi];
+            var valid = inputs.TextFields.Contains(bi) || string.IsNullOrWhiteSpace(box.Text) || Calculator.TryEvaluate(box.Text, out _, out _);
             if (valid) box.ClearValue(Control.BorderBrushProperty);
             else
             {

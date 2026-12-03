@@ -405,20 +405,20 @@ unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
 | Puntos | Atributos de punto (marca, fuente, atributo) que condicionan costura, escalado y piquetes | 0.13 (inicio) |
 | Piezas | Crear trazo con líneas internas, lomo, desdoblar, espejo, unir, cortar pieza | Hecho en 0.13 |
 | Piezas | Mover, girar, invertir, colocar y girar, realinear hilo | Hecho en 0.14 |
-| Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | 0.13 |
-| Piezas | Taladros, anotaciones, realinear hilo | 0.13 |
+| Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | Hecho en 0.15 (margen en un tramo; esquina siempre prolongada: D-033) |
+| Piezas | Taladros, anotaciones, piquete en esquina, hilo al bies | Hecho en 0.15 |
 | Medidas | Medir longitudes, ángulos, curvas, contornos; círculos y arcos | 0.14 |
-| Confección | Pinzas, pliegues, fruncidos, holgura repartida | 0.15 |
-| Verificación | Recorrer pieza midiendo tramos; comparar contornos que se cosen | 0.16 |
-| Escalado | Tabla de reglas en forma de hoja: incrementos X e Y por talla y punto, método de escalado, saltos de tabla | 0.17 |
-| Escalado | Tablas de medidas por talla, vista previa de cada talla | 0.17 |
-| Modelo | Modelo con piezas, tejidos, cantidades y tallas | 0.18 |
-| Orden | Orden de producción: número, ancho y largo de tejido, límites, casados de cuadro o raya, tabla de tallas con cantidad y dirección | 0.18 |
-| Área de trabajo | Teclas F2 y F10, enviar pieza al menú | 0.19 |
-| Marcada | Separación, bloque sin fin (tubular), ocultar piezas, bordes, código, límites de tendido por categoría, rotaciones y hilo respetado | 0.20 |
+| Confección | Pinzas, pliegues, fruncidos, holgura repartida | 0.16 |
+| Verificación | Recorrer pieza midiendo tramos; comparar contornos que se cosen | 0.17 |
+| Escalado | Tabla de reglas en forma de hoja: incrementos X e Y por talla y punto, método de escalado, saltos de tabla | 0.18 |
+| Escalado | Tablas de medidas por talla, vista previa de cada talla | 0.18 |
+| Modelo | Modelo con piezas, tejidos, cantidades y tallas | 0.19 |
+| Orden | Orden de producción: número, ancho y largo de tejido, límites, casados de cuadro o raya, tabla de tallas con cantidad y dirección | 0.19 |
+| Área de trabajo | Teclas F2 y F10, enviar pieza al menú | 0.20 |
+| Marcada | Separación, bloque sin fin (tubular), ocultar piezas, bordes, código, límites de tendido por categoría, rotaciones y hilo respetado | 0.21 |
 | Digitalización | Digitalizar con tableta y con líneas internas | Nueva versión, sin asignar |
 | Archivos | Carpetas, categoría y descripción por pieza, búsqueda por descripción | Nueva versión, sin asignar |
-| Salida | DXF AAMA/ASTM, impresión y plotter a escala real | 0.21 |
+| Salida | DXF AAMA/ASTM, impresión y plotter a escala real | 0.22 |
 | Costo | Consumo de tejido (módulo 10 de la sección 2.1) | Nueva versión, sin asignar |
 
 Pendiente de decidir con el usuario: cuál de las filas sin versión
@@ -938,6 +938,12 @@ pendientes y de las dependencias técnicas.
                           que comparte trazo, se  (2026-12-03)
                           separa sola (opción a)  
 
+  D-033                   Esquina del margen:     Confirmada
+                          siempre prolongada (no  (2026-12-03)
+                          hay selector de tipo);  
+                          0.15 acabado, pinzas a  
+                          0.16                    
+
   D-029                   Sujetar, Intercambiar,  Pendiente de
                           Reemplazar y Aplanar    explicación del
                           quedan fuera hasta      usuario
@@ -1131,6 +1137,10 @@ Pendiente:
   2026-12-03   Versión 0.13.2 (arreglos)  Borrar, arrastre con vista
                y 0.14: colocar piezas;    previa, aviso flotante.
                D-032
+  2026-12-03   Versiones 0.14.1 y 0.15:   Barra personalizable, más
+               acabado de pieza; D-033    valores en el pop-up; taladros,
+                                          anotaciones, piquete en ángulo,
+                                          bies, margen en un tramo.
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------

@@ -181,6 +181,7 @@ public partial class MainWindow
         Execute("select");
 
         RunToolsSmokeTest(name => Shot(name));
+        RunFinishSmokeTest(name => Shot(name));
 
         // Avisos con el diseño de la app (0.12.1).
         const string notes = """

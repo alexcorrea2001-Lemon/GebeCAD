@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.15.0]
+
+**Acabado de pieza** (Avanzado › Costuras, Hilo y Marcas).
+
+- **Taladro**: clic dentro de la pieza para poner la marca (círculo con cruz, 0,3 cm de serie). Clic en un taladro y clic en otro sitio lo mueve; Mayús+clic lo quita.
+- **Anotación**: textos dentro de la pieza, del alto que quieras y con ángulo. `{pieza}` pone el nombre de la pieza y `{talla}` la talla base, y se actualizan solos. Se mueven y se quitan igual que los taladros.
+- **Piquete en la mitad del ángulo**: en Piquete, marca «En una esquina: en la mitad del ángulo» y haz clic en una esquina; el piquete sale de la esquina del corte hacia dentro.
+- **Hilo al bies**: clic en una pieza y su hilo queda a 45°. «Realinear hilo» gira la pieza para cortarla al bies.
+- **Margen en un tramo**: clic en dos sitios de una línea del contorno y ese tramo lleva el margen que escribas (por ejemplo, más margen en la cremallera). La línea se parte sola en esos dos sitios.
+- Mover, girar, invertir, espejo, desdoblar, cortar y unir piezas llevan consigo los taladros y los textos.
+- Los archivos guardados con esta versión no se abren en versiones anteriores; los antiguos se abren sin problema.
+
 ## [0.14.1]
 
 - **Barra de la izquierda a tu gusto**: botón «Personalizar…» debajo de los iconos (o clic derecho en uno). Marca las herramientas que quieres, búscalas por nombre, ordénalas con Subir/Bajar o vuelve a la barra de serie.

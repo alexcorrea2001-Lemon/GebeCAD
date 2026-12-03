@@ -1,0 +1,255 @@
+using System.Windows.Input;
+using System.Windows.Media;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.View;
+using ICommand = GebeCAD.Core.Commands.ICommand;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>
+/// Base de Taladro y Anotación: clic dentro de una pieza = nueva marca; clic en una que ya está = la coges
+/// y el siguiente clic la deja donde quieras; Mayús+clic en una = la quitas.
+/// </summary>
+internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+{
+    protected readonly Editor Editor = editor;
+    private (int PieceId, int Index)? picked;
+    private Vec2 cursor;
+
+    public abstract ToolInputs Inputs { get; }
+
+    protected abstract string Noun { get; }
+
+    /// <summary>Marca más cercana bajo el cursor: pieza e índice, o null.</summary>
+    protected abstract (int PieceId, int Index)? HitMark(Vec2 screenPx, Vec2 worldMm, ViewTransform v);
+
+    protected abstract ICommand Add(PieceEntity piece, Vec2 at);
+
+    protected abstract ICommand Move(int pieceId, int index, Vec2 to);
+
+    protected abstract ICommand Remove(int pieceId, int index);
+
+    protected abstract void DrawGhost(DrawingContext dc, ViewTransform v, PieceEntity piece, int index, Vec2 at);
+
+    public virtual string Hint => picked is null
+        ? $"{Noun}: haz clic dentro de una pieza para ponerlo · clic en uno para moverlo · Mayús+clic lo quita"
+        : $"{Noun}: haz clic donde va (Esc cancela)";
+
+    public bool IsMoving => picked is not null;
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        var v = view();
+        if (picked is { } p)
+        {
+            picked = null;
+            if (EditRun.Run(Editor, () => Move(p.PieceId, p.Index, worldMm), report, _ => { })) Editor.SelectPiece(p.PieceId);
+            return;
+        }
+        if (HitMark(screenPx, worldMm, v) is { } hit)
+        {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                if (EditRun.Run(Editor, () => Remove(hit.PieceId, hit.Index), report, _ => { })) Editor.SelectPiece(hit.PieceId);
+            }
+            else
+            {
+                picked = hit;
+                cursor = worldMm;
+                Editor.SelectPiece(hit.PieceId);
+            }
+            return;
+        }
+        if (Editor.Document.PieceAt(worldMm) is not { } piece)
+        {
+            report("Haz clic dentro de una pieza.");
+            return;
+        }
+        if (EditRun.Run(Editor, () => Add(piece, worldMm), report, _ => { })) Editor.SelectPiece(piece.Id);
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel() => picked = null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (picked is not { } p || Editor.Document.FindPiece(p.PieceId) is not { } piece) return;
+        DrawGhost(dc, v, piece, p.Index, cursor);
+    }
+}
+
+/// <summary>Taladro: marca circular con cruz dentro de la pieza.</summary>
+internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<string> report) : PieceMarkTool(editor, view, report), ITool
+{
+    public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3"));
+
+    protected override string Noun => "Taladro";
+
+    protected override (int PieceId, int Index)? HitMark(Vec2 screenPx, Vec2 worldMm, ViewTransform v)
+    {
+        (int, int, double)? best = null;
+        foreach (var piece in Editor.Document.Pieces)
+            for (var i = 0; i < piece.Drills.Count; i++)
+            {
+                var d = piece.Drills[i];
+                var px = v.WorldToScreen(d.Position).DistanceTo(screenPx);
+                var reach = Math.Max(d.DiameterMm / 2 * v.PixelsPerMm, 6) + 3;
+                if (px <= reach && (best is null || px < best.Value.Item3)) best = (piece.Id, i, px);
+            }
+        return best is { } b ? (b.Item1, b.Item2) : null;
+    }
+
+    protected override ICommand Add(PieceEntity piece, Vec2 at) => new AddDrillCommand(piece.Id, at, EditRun.Mm(Inputs, 0));
+
+    protected override ICommand Move(int pieceId, int index, Vec2 to) => new MoveDrillCommand(pieceId, index, to);
+
+    protected override ICommand Remove(int pieceId, int index) => new RemoveDrillCommand(pieceId, index);
+
+    protected override void DrawGhost(DrawingContext dc, ViewTransform v, PieceEntity piece, int index, Vec2 at) =>
+        Drawing.DrawingSurface.DrawDrill(dc, v, at, piece.Drills[index].DiameterMm, Preview.Pen);
+}
+
+/// <summary>Anotación: texto dentro de la pieza ({pieza} y {talla} se rellenan solos).</summary>
+internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Action<string> report) : PieceMarkTool(editor, view, report), ITool
+{
+    public const string DefaultText = "{pieza} · {talla}";
+
+    public override ToolInputs Inputs { get; } = new("Anotación",
+        ("Texto ({pieza} = nombre, {talla} = talla base)", DefaultText),
+        ("Alto del texto (cm)", "1"),
+        ("Ángulo desde la horizontal (°, vacío = horizontal)", ""))
+    { TextFields = [0] };
+
+    protected override string Noun => "Anotación";
+
+    /// <summary>Caja aproximada del texto (en mm) para saber si el clic cae encima.</summary>
+    internal static bool Contains(Annotation a, string text, Vec2 world, double extraMm)
+    {
+        var r = -a.AngleDeg * Math.PI / 180;
+        var d = world - a.Position;
+        var local = new Vec2(d.X * Math.Cos(r) - d.Y * Math.Sin(r), d.X * Math.Sin(r) + d.Y * Math.Cos(r));
+        var halfW = Math.Max(text.Length, 1) * a.HeightMm * 0.3 + extraMm;
+        var halfH = a.HeightMm * 0.6 + extraMm;
+        return Math.Abs(local.X) <= halfW && Math.Abs(local.Y) <= halfH;
+    }
+
+    protected override (int PieceId, int Index)? HitMark(Vec2 screenPx, Vec2 worldMm, ViewTransform v)
+    {
+        var doc = Editor.Document;
+        for (var k = doc.Pieces.Count - 1; k >= 0; k--)
+        {
+            var piece = doc.Pieces[k];
+            for (var i = piece.Annotations.Count - 1; i >= 0; i--)
+                if (Contains(piece.Annotations[i], doc.AnnotationText(piece, piece.Annotations[i]), worldMm, 3 / v.PixelsPerMm))
+                    return (piece.Id, i);
+        }
+        return null;
+    }
+
+    protected override ICommand Add(PieceEntity piece, Vec2 at)
+    {
+        var angle = Inputs.IsEmpty(2) ? 0 : EditRun.Number(Inputs, 2);
+        return new AddAnnotationCommand(piece.Id, at, Inputs.Values[0], EditRun.Mm(Inputs, 1), angle);
+    }
+
+    protected override ICommand Move(int pieceId, int index, Vec2 to) => new MoveAnnotationCommand(pieceId, index, to);
+
+    protected override ICommand Remove(int pieceId, int index) => new RemoveAnnotationCommand(pieceId, index);
+
+    protected override void DrawGhost(DrawingContext dc, ViewTransform v, PieceEntity piece, int index, Vec2 at)
+    {
+        var a = piece.Annotations[index];
+        Drawing.DrawingSurface.DrawAnnotation(dc, v, Editor.Document.AnnotationText(piece, a), a with { Position = at }, Preview.Pen.Brush, Preview.PixelsPerDip);
+    }
+}
+
+/// <summary>Hilo al bies: clic dentro de la pieza y su hilo queda a 45° de la horizontal.</summary>
+internal sealed class BiasGrainTool(Editor editor, Action<string> report) : ITool
+{
+    public string Hint => "Hilo al bies: haz clic dentro de la pieza para poner su hilo a 45°";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (editor.Document.PieceAt(worldMm) is not { } piece)
+        {
+            report("Haz clic dentro de una pieza.");
+            return;
+        }
+        if (EditRun.Run(editor, () => PieceEdits.BiasGrain(editor.Document, piece.Id), report, _ => { })) editor.SelectPiece(piece.Id);
+    }
+}
+
+/// <summary>
+/// Margen en un tramo: clic en dos sitios de una línea del contorno; ese tramo recibe el margen escrito
+/// (la línea se parte sola en esos dos sitios).
+/// </summary>
+internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+{
+    private (int PieceId, int LineId, double Along)? first;
+    private Vec2 cursor;
+
+    public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2"));
+
+    public string Hint => first is null
+        ? "Margen en un tramo: haz clic en el contorno de una pieza, donde empieza el tramo"
+        : "Margen en un tramo: haz clic en la misma línea, donde acaba el tramo (Esc cancela)";
+
+    private (int PieceId, int LineId, double Along, Vec2 Point)? Locate(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (editor.HitPieceEdge(screenPx, worldMm, view()) is not { } hit) return null;
+        var poly = editor.Document.LinePolyline(hit.Line);
+        var target = editor.HitPoint(screenPx, view()) is { } p && hit.Line.Uses(p.Id) ? p.Position : worldMm;
+        var (along, point, _) = Polyline.Closest(poly, target);
+        return (hit.Piece.Id, hit.Line.Id, along, point);
+    }
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (first is not { } a)
+        {
+            if (Locate(screenPx, worldMm) is not { } at)
+            {
+                report("Haz clic sobre el contorno de una pieza.");
+                return;
+            }
+            first = (at.PieceId, at.LineId, at.Along);
+            editor.SelectPiece(at.PieceId);
+            return;
+        }
+        var line = editor.Document.FindLine(a.LineId);
+        if (line is null || editor.Document.FindPiece(a.PieceId) is null)
+        {
+            first = null;
+            return;
+        }
+        var along = Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Along;
+        if (EditRun.Run(editor, () => PieceEdits.SeamOnSpan(editor.Document, a.PieceId, a.LineId, a.Along, along, EditRun.Mm(Inputs, 0)), report, _ => { }))
+        {
+            editor.SelectPiece(a.PieceId);
+            first = null;
+        }
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel() => first = null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (first is not { } a || editor.Document.FindLine(a.LineId) is not { } line) return;
+        var poly = editor.Document.LinePolyline(line);
+        var b = Polyline.Closest(poly, cursor).Along;
+        var (lo, hi) = (Math.Min(a.Along, b), Math.Max(a.Along, b));
+        Preview.Marker(dc, v, Polyline.AtDistance(poly, a.Along).Point);
+        if (hi - lo < 0.5) return;
+        var span = new List<Vec2>();
+        const int steps = 40;
+        for (var k = 0; k <= steps; k++) span.Add(Polyline.AtDistance(poly, lo + (hi - lo) * k / steps).Point);
+        Preview.Polyline(dc, v, span, Preview.Highlight);
+        Preview.LabelAt(dc, v, span[^1], $"Tramo de {Units.Format(hi - lo)} {Units.Symbol}");
+    }
+}

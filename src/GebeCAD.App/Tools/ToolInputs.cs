@@ -16,6 +16,9 @@ internal sealed class ToolInputs
     public string[] Labels { get; }
     public string[] Values { get; }
 
+    /// <summary>Campos de texto libre (no son números: no se comprueban como operaciones).</summary>
+    public int[] TextFields { get; init; } = [];
+
     /// <summary>Textos de las casillas opcionales (por ejemplo «Es un porcentaje»).</summary>
     public string[] OptionTexts { get; init; } = [];
 

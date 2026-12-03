@@ -88,7 +88,9 @@ public static partial class PieceEdits
             foreach (var i in p.Internals)
                 if (mirror.Line(i.LineId) is var m && m != i.LineId) internals.Add(i with { LineId = m });
             foreach (var id in runLines) internals.Add(new InternalLine(id, true));
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals));
+            // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
+            var drills = p.Drills.Concat(p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills).ToArray();
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations));
             return batch;
         });
     }
@@ -109,8 +111,9 @@ public static partial class PieceEdits
             var internals = p.Internals.Select(i => i with { LineId = mirror.Line(i.LineId) }).ToArray();
             var name = p.Name + " espejo";
             if (name.Length > PieceEntity.MaxNameLength) name = p.Name;
+            var (drills, notes) = p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero));
             batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), name, edges, p.SeamMm, notches,
-                mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals));
+                mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals, drills, notes));
             return batch;
         });
     }
