@@ -102,12 +102,21 @@ internal sealed class Ribbon
         }
     }
 
-    /// <summary>Marca la herramienta activa y los interruptores. No reconstruye nada.</summary>
+    /// <summary>¿Se puede usar el comando ahora? (Deshacer sin nada que deshacer, en gris).</summary>
+    public Func<string, bool> IsEnabled { get; set; } = _ => true;
+
+    /// <summary>Marca la herramienta activa y los interruptores, y pone en gris lo que no se puede usar. No reconstruye nada.</summary>
     public void Refresh()
     {
         foreach (var (id, button) in buttons)
+        {
             button.Tag = isChecked(id) ? "on" : null;
+            button.IsEnabled = IsEnabled(id);
+        }
     }
+
+    /// <summary>¿El botón del comando está activo? (para la prueba de humo).</summary>
+    public bool IsButtonEnabled(string id) => buttons.Any(b => b.Id == id && b.Button.IsEnabled);
 
     /// <summary>¿El botón del comando está marcado? (para la prueba de humo).</summary>
     public bool IsMarked(string id) => buttons.Any(b => b.Id == id && (string?)b.Button.Tag == "on");
@@ -195,10 +204,20 @@ internal sealed class Ribbon
         MaxWidth = 280,
         Children =
         {
-            new TextBlock { Text = command.Key is null ? command.Name : $"{command.Name}  ({command.Key})", FontWeight = FontWeights.SemiBold },
+            new TextBlock { Text = Keys(command) is { } keys ? $"{command.Name}  ({keys})" : command.Name, FontWeight = FontWeights.SemiBold },
             new TextBlock { Text = command.Description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) },
         },
     };
+
+    /// <summary>Teclas del comando para mostrar («U · Ctrl+F9»), o null.</summary>
+    public static string? Keys(UiCommand command) =>
+        (command.Key, command.AltKey) switch
+        {
+            (null, null) => null,
+            ({ } k, null) => k,
+            (null, { } a) => a,
+            ({ } k, { } a) => $"{k} · {a}",
+        };
 
     /// <summary>Altura total de la cinta (pestañas + franja).</summary>
     public double TotalHeight => TabsBar.ActualHeight + Body.ActualHeight;

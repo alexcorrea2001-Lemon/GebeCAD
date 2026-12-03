@@ -57,6 +57,21 @@ public partial class MainWindow : Window
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
             ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["moveParallel"] = new MoveParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["moveLine"] = new ShiftLineTool(editor, () => Surface.View, ShowMessage, ShowResult, copy: false),
+            ["copyLine"] = new ShiftLineTool(editor, () => Surface.View, ShowMessage, ShowResult, copy: true),
+            ["rotateLine"] = new RotateLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["makeParallel"] = new TwoLineTool(editor, () => Surface.View, ShowMessage, ShowResult, mirror: false),
+            ["mirrorLine"] = new TwoLineTool(editor, () => Surface.View, ShowMessage, ShowResult, mirror: true),
+            ["changeLength"] = new ChangeLengthTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["splitLine"] = new SplitLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["joinLines"] = new JoinLinesTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["addPoint"] = new AddPointTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["removePoint"] = new LinePointTool(editor, () => Surface.View, ShowMessage, ShowResult, toggle: false),
+            ["toggleCorner"] = new LinePointTool(editor, () => Surface.View, ShowMessage, ShowResult, toggle: true),
+            ["reducePoints"] = new ReducePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["movePoints"] = new MovePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["alignPoints"] = new AlignPointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
         };
 
         BuildRibbon();
@@ -222,6 +237,7 @@ public partial class MainWindow : Window
             MarkerArea.InvalidateVisual();
         }
         UpdatePanels();
+        CommandStateChanged?.Invoke();
         UpdateHint();
         Surface.InvalidateVisual();
         CommandManager.InvalidateRequerySuggested();
@@ -339,6 +355,14 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2)
         {
             (e.Key == Key.D1 ? PatternModeButton : MarkerModeButton).IsChecked = true;
+            e.Handled = true;
+            return;
+        }
+        if (!markerMode && Keyboard.FocusedElement is not TextBox
+            && ComboText(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers) is { } combo
+            && ComboKeys.TryGetValue(combo, out var comboId))
+        {
+            Execute(comboId);
             e.Handled = true;
             return;
         }

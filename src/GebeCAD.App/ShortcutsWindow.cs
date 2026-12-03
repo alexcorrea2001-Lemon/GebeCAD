@@ -32,9 +32,9 @@ internal sealed class ShortcutsWindow : Window
         var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
         foreach (var tab in CommandCatalog.Tabs)
         {
-            var commands = CommandCatalog.All.Where(c => c.Tab == tab && c.Key is not null).ToList();
+            var commands = CommandCatalog.All.Where(c => c.Tab == tab && Chrome.Ribbon.Keys(c) is not null).ToList();
             if (commands.Count == 0) continue;
-            AddSection(stack, tab, commands.Select(c => (c.Key!, c.Name)));
+            AddSection(stack, tab, commands.Select(c => (Chrome.Ribbon.Keys(c)!, c.Name)));
         }
         AddSection(stack, "Ratón", Mouse);
 

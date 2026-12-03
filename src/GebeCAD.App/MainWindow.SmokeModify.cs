@@ -1,0 +1,115 @@
+using System.IO;
+using System.Windows.Input;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.App;
+
+/// <summary>Prueba de humo de Modificar líneas y puntos (0.12).</summary>
+public partial class MainWindow
+{
+    internal void RunModifySmokeTest(string? shots)
+    {
+        string? Shot(string name) => shots is null ? null : Path.Combine(shots, name);
+        void Must(GebeCAD.Core.Commands.ICommand c)
+        {
+            if (editor.TryExecute(c) is { } error) throw new InvalidOperationException(error);
+        }
+        void Fail(string what) => throw new InvalidOperationException(what);
+        Vec2 Screen(double x, double y) => Surface.View.WorldToScreen(new Vec2(x, y));
+        void Click(MouseButton b, Vec2 at)
+        {
+            Surface.Simulate(b, true, at);
+            Surface.Simulate(b, false, at);
+        }
+        void Render()
+        {
+            UpdateLayout();
+            Surface.InvalidateVisual();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        }
+        LineEntity Bottom() => editor.Document.Lines.First(l =>
+            editor.Document.LineVertices(l).All(p => Math.Abs(p.Y) < 1e-6 && p.X >= 999 && p.X <= 1201));
+        double SideLength(double x) => editor.Document.LineLength(editor.Document.Lines.First(l =>
+            editor.Document.LineVertices(l).All(p => Math.Abs(p.X - x) < 1e-6)));
+
+        Execute("select");
+        Must(GebeCAD.Core.Construction.Construct.Rectangle(new Vec2(1000, 0), 200, 300));
+        Surface.FitToDocument();
+        Render();
+
+        // Cortar a la mitad con el pop-up (botón Mitad).
+        var lines = editor.Document.Lines.Count;
+        Execute("splitLine");
+        var over = Screen(1060, 0);
+        OnPopupRequested(over, Surface.View.ScreenToWorld(over));
+        if (!Values.IsOpen) Fail("El pop-up de Cortar línea no se abrió sobre la línea.");
+        Render();
+        if (Shot("modificar-cortar.png") is { } cutShot) SaveScreenshot(cutShot);
+        if (!Values.Half()) Fail("El botón Mitad no cortó la línea.");
+        if (editor.Document.Lines.Count != lines + 1) Fail("Cortar línea no creó la segunda línea.");
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(1100, 0), 1e-6))) Fail("El corte no está a la mitad.");
+
+        // Unir las dos mitades: clic en cada una y clic derecho.
+        Execute("joinLines");
+        Click(MouseButton.Left, Screen(1050, 0));
+        Click(MouseButton.Left, Screen(1150, 0));
+        Click(MouseButton.Right, Screen(1150, 0));
+        if (editor.Document.Lines.Count != lines) Fail($"Unir líneas dejó {editor.Document.Lines.Count} líneas (se esperaban {lines}).");
+
+        // Subir el bajo 3 cm con Mover paralelo: los costados se acortan.
+        Execute("moveParallel");
+        tools["moveParallel"].Inputs!.Values[0] = "3";
+        Click(MouseButton.Left, Screen(1100, 0));
+        Click(MouseButton.Left, Screen(1100, 100));
+        if (Math.Abs(SideLength(1000) - 270) > 1e-6 || Math.Abs(SideLength(1200) - 270) > 1e-6)
+            Fail($"Mover paralelo dejó los costados en {SideLength(1000):0.###} y {SideLength(1200):0.###} mm (se esperaban 270).");
+
+        // Esquina / curva sobre el punto del medio de una curva.
+        var curve = GebeCAD.Core.Construction.Construct.Curve([(null, new Vec2(1300, 0)), (null, new Vec2(1350, 80)), (null, new Vec2(1420, 20))]);
+        Must(curve);
+        Surface.FitToDocument();
+        Render();
+        Execute("toggleCorner");
+        var middle = Screen(1350, 80);
+        Surface.Tool!.OnMouseMove(middle, Surface.View.ScreenToWorld(middle));
+        Click(MouseButton.Left, middle);
+        if (!editor.Document.FindLine(curve.CreatedLineIds[0])!.IsCorner(1)) Fail("Esquina / curva no cambió el punto.");
+        Surface.Tool!.OnMouseMove(middle, Surface.View.ScreenToWorld(middle));
+        Render();
+        if (Shot("modificar-curva.png") is { } curveShot) SaveScreenshot(curveShot);
+
+        // Reducir puntos en una curva casi recta de 30 puntos.
+        var wavy = GebeCAD.Core.Construction.Construct.Curve(Enumerable.Range(0, 30)
+            .Select(i => ((int?)null, new Vec2(1000 + i * 10, -200 + Math.Sin(i) * 0.05))).ToArray());
+        Must(wavy);
+        Surface.FitToDocument();
+        Render();
+        Execute("reducePoints");
+        Click(MouseButton.Left, Screen(1145, -200));
+        var reduced = editor.Document.FindLine(wavy.CreatedLineIds[0])!;
+        if (reduced.PointIds.Count >= 30) Fail("Reducir puntos no quitó ningún punto.");
+        if (!MessageText.Text.Contains("quitado", StringComparison.Ordinal)) Fail($"Reducir puntos no avisó: «{MessageText.Text}».");
+
+        // Combinaciones de teclas de AccuMark.
+        if (ComboText(Key.F9, ModifierKeys.Control) is not { } join || !ComboKeys.TryGetValue(join, out var joinId) || joinId != "joinLines")
+            Fail("Ctrl+F9 no lleva a Unir líneas.");
+        if (ComboText(Key.D7, ModifierKeys.Alt) is not { } alt7 || !ComboKeys.TryGetValue(alt7, out var lineId) || lineId != "line")
+            Fail("Alt+7 no lleva a Línea.");
+
+        // Cinta de Modificar.
+        ribbon.SelectedTab = "Modificar";
+        Execute("splitLine");
+        UpdateLayout();
+        if (Shot("modificar-cinta.png") is { } ribbonShot) SaveElementImage(RibbonBorder, ribbonShot);
+        if (!ribbon.IsButtonEnabled("undo")) Fail("Deshacer está en gris aunque hay cambios.");
+
+        // Deshacer en gris sin nada que deshacer.
+        var saved = editor.Document;
+        editor.Reset(new PatternDocument());
+        ribbon.SelectedTab = "Editar";
+        if (ribbon.IsButtonEnabled("undo") || ribbon.IsButtonEnabled("redo")) Fail("Deshacer o Rehacer no están en gris con un documento nuevo.");
+        editor.Reset(saved);
+        Execute("select");
+    }
+}

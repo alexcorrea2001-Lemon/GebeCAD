@@ -38,6 +38,21 @@
     <Geometry x:Key="IconNotch">M3,7 L10,7 L12,12 L14,7 L21,7 M3,17 L21,17</Geometry>
     <Geometry x:Key="IconGrain">M12,3 L12,21 M12,3 L9,6.5 M12,3 L15,6.5 M12,21 L9,17.5 M12,21 L15,17.5</Geometry>
     <Geometry x:Key="IconCopyGrade">M4,20 L4,9 M4,20 L15,20 M4,20 L13,11 M13,11 L13,15 M13,11 L9,11 M15,4 L21,4 L21,10 M21,4 L17,8</Geometry>
+    <Geometry x:Key="IconMoveParallel">M3,8 L21,8 M3,18 L21,18 M12,9.5 L12,16.5 M12,16.5 L9.5,14 M12,16.5 L14.5,14</Geometry>
+    <Geometry x:Key="IconMoveLine">M4,16 L16,4 M14,20 L20,14 M12,18 L18,12 M18,12 L18,16 M18,12 L14,12</Geometry>
+    <Geometry x:Key="IconRotateLine">M4,20 L20,20 M4,20 L15,9 M17,20 A13,13 0 0 0 13.5,11</Geometry>
+    <Geometry x:Key="IconMakeParallel">M3,8 L21,8 M5,19 L19,15 M19,15 L19,19</Geometry>
+    <Geometry x:Key="IconChangeLength">M3,12 L15,12 M15,12 L21,12 M18,9 L21,12 L18,15 M3,8 L3,16</Geometry>
+    <Geometry x:Key="IconSplitLine">M3,12 L10,12 M14,12 L21,12 M12,5 L12,19</Geometry>
+    <Geometry x:Key="IconJoinLines">M3,17 L12,7 L21,17 M10,7 A2,2 0 1 0 14,7 A2,2 0 1 0 10,7</Geometry>
+    <Geometry x:Key="IconAddPoint">M3,18 C8,6 16,6 21,18 M12,6 L12,12 M9,9 L15,9</Geometry>
+    <Geometry x:Key="IconRemovePoint">M3,18 C8,6 16,6 21,18 M9,9 L15,9</Geometry>
+    <Geometry x:Key="IconToggleCorner">M3,19 L12,5 L21,19 M7,13 Q12,3 17,13</Geometry>
+    <Geometry x:Key="IconReducePoints">M3,17 C8,5 16,5 21,17 M6,12 L6,12.5 M9,8.5 L9,9 M15,8.5 L15,9 M18,12 L18,12.5</Geometry>
+    <Geometry x:Key="IconMovePoints">M5,5 L8,8 M8,5 L5,8 M12,10 L15,13 M15,10 L12,13 M14,17 L21,17 M18,14 L21,17 L18,20</Geometry>
+    <Geometry x:Key="IconAlignPoints">M3,12 L21,12 M6,6 L6,10 M12,16 L12,14 M18,6 L18,10</Geometry>
+    <Geometry x:Key="IconCopyLine">M3,13 L13,3 M8,21 L18,11 M18,11 L18,15 M18,11 L14,11</Geometry>
+    <Geometry x:Key="IconMirrorLine">M12,3 L12,21 M4,6 L9,17 M20,6 L15,17</Geometry>
     <Geometry x:Key="IconMeasure">M3,15 L15,3 L21,9 L9,21 Z M7,11 L9,13 M10,8 L12,10 M13,5 L15,7</Geometry>
 
     <Style x:Key="ToolIcon" TargetType="Path">

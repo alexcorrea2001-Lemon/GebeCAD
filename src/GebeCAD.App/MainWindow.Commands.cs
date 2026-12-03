@@ -67,6 +67,36 @@ public partial class MainWindow
         CommandStateChanged?.Invoke();
     }
 
+    /// <summary>¿Se puede usar ahora? Deshacer y Rehacer solo si hay algo que deshacer o rehacer.</summary>
+    internal bool IsEnabled(string id) => id switch
+    {
+        "undo" => editor.Undo.CanUndo,
+        "redo" => editor.Undo.CanRedo,
+        _ => true,
+    };
+
+    private Dictionary<string, string>? comboKeys;
+
+    /// <summary>Combinaciones de teclas del catálogo («Ctrl+F9» → Unir líneas).</summary>
+    internal Dictionary<string, string> ComboKeys => comboKeys ??= CommandCatalog.All
+        .Where(c => c.AltKey is not null)
+        .ToDictionary(c => c.AltKey!, c => c.Id);
+
+    /// <summary>Texto de la combinación pulsada, como en el catálogo, o null si la tecla no tiene nombre útil.</summary>
+    internal static string? ComboText(Key key, ModifierKeys modifiers)
+    {
+        string? name = key switch
+        {
+            >= Key.F1 and <= Key.F12 => key.ToString(),
+            >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
+            >= Key.NumPad0 and <= Key.NumPad9 => ((char)('0' + (key - Key.NumPad0))).ToString(),
+            >= Key.A and <= Key.Z => key.ToString(),
+            _ => null,
+        };
+        if (name is null || modifiers == ModifierKeys.None) return null;
+        return Shortcut.Format(modifiers.HasFlag(ModifierKeys.Control), modifiers.HasFlag(ModifierKeys.Shift), modifiers.HasFlag(ModifierKeys.Alt), name);
+    }
+
     /// <summary>Herramienta activa (en modo Patrón) o interruptor encendido.</summary>
     internal bool IsChecked(string id) => id switch
     {
