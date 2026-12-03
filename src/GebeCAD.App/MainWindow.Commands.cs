@@ -68,7 +68,7 @@ public partial class MainWindow
     }
 
     /// <summary>¿Se puede usar ahora? Deshacer y Rehacer solo si hay algo que deshacer o rehacer.</summary>
-    internal bool IsEnabled(string id) => id switch
+    internal bool CanRun(string id) => id switch
     {
         "undo" => editor.Undo.CanUndo,
         "redo" => editor.Undo.CanRedo,

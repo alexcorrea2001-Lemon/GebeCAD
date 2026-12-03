@@ -1,6 +1,6 @@
 using System.Windows.Input;
 using System.Windows.Media;
-using GebeCAD.Core.Commands;
+using ICommand = GebeCAD.Core.Commands.ICommand;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;

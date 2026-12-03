@@ -14,7 +14,7 @@ public partial class MainWindow
     private void BuildRibbon()
     {
         filePanel = new FilePanel(Execute, () => settings.RecentFiles ?? [], OpenRecent);
-        ribbon = new Ribbon(IsChecked, Execute, AddToQuickBar, target => filePanel.Show(target)) { IsEnabled = IsEnabled };
+        ribbon = new Ribbon(IsChecked, Execute, AddToQuickBar, target => filePanel.Show(target)) { IsEnabled = CanRun };
         if (settings.RibbonTab is { } tab) ribbon.SelectedTab = tab;
         ribbon.TabChanged += t =>
         {
