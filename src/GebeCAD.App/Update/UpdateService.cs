@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using GebeCAD.App.Chrome;
 using GebeCAD.Core.Update;
 
 namespace GebeCAD.App.Update;
@@ -34,13 +35,9 @@ internal static class UpdateService
             return;
         }
 
-        var notes = release.Notes.Length > 1500 ? release.Notes[..1500] + "…" : release.Notes;
-        var question =
-            $"Hay una versión nueva: {release.Version} (tienes la {App.CurrentVersion}).\n\n" +
-            (notes.Length > 0 ? $"Novedades:\n{notes}\n\n" : "") +
-            "¿Descargar e instalar ahora? GEBECAD se cerrará y se volverá a abrir.";
-        if (MessageBox.Show(owner, question, "GEBECAD — Actualización", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
+        var dialog = UpdateDialog(owner, release.Version.ToString(), App.CurrentVersion.ToString(), release.Notes);
+        dialog.ShowDialog();
+        if (dialog.Choice != 1) return;
         if (!owner.ConfirmDiscardChanges()) return;
 
         if (!await DownloadVerifyInstallAsync(owner, layout, release)) return;
@@ -184,9 +181,20 @@ internal static class UpdateService
         return client;
     }
 
+    /// <summary>Aviso de versión nueva: novedades con formato (enteras, con desplazamiento), «Más tarde» o «Instalar ahora».</summary>
+    internal static AppDialog UpdateDialog(Window owner, string newVersion, string currentVersion, string notes)
+    {
+        const int MaxNotes = 20000;
+        var text = notes.Length > MaxNotes ? notes[..MaxNotes] + "…" : notes;
+        return new AppDialog(owner, DialogKind.Question, $"GEBECAD {newVersion} disponible", $"Tienes la {currentVersion}.",
+            ["Más tarde", "Instalar ahora"], 1, 0,
+            rich: text.Trim().Length > 0 ? text : null,
+            footnote: "GEBECAD se cerrará y se volverá a abrir. Si tienes cambios sin guardar, te lo preguntaré antes.");
+    }
+
     private static void Info(Window owner, string message) =>
-        MessageBox.Show(owner, message, "GEBECAD — Actualización", MessageBoxButton.OK, MessageBoxImage.Information);
+        AppDialog.Tell(owner, DialogKind.Info, "Actualización", message);
 
     private static void Warn(Window owner, string message) =>
-        MessageBox.Show(owner, message, "GEBECAD — Actualización", MessageBoxButton.OK, MessageBoxImage.Warning);
+        AppDialog.Tell(owner, DialogKind.Warning, "Actualización", message);
 }

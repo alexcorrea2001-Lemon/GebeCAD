@@ -106,10 +106,9 @@ public partial class App : Application
             return;
         }
         var log = ErrorLog.Write(e.Exception);
-        MessageBox.Show(
-            "Se ha producido un error inesperado. El programa sigue abierto; por precaución, guarda una copia con «Guardar como».\n\n" +
-            $"Detalle: {e.Exception.Message}" + (log is null ? "" : $"\nRegistro: {log}"),
-            "GEBECAD", MessageBoxButton.OK, MessageBoxImage.Error);
+        GebeCAD.App.Chrome.AppDialog.Tell(MainWindow, GebeCAD.App.Chrome.DialogKind.Error, "Se ha producido un error inesperado",
+            "El programa sigue abierto; por precaución, guarda una copia con «Guardar como».\n\n" +
+            $"Detalle: {e.Exception.Message}" + (log is null ? "" : $"\nRegistro: {log}"));
         e.Handled = true;
     }
 }

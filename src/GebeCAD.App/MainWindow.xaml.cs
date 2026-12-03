@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using GebeCAD.App.Chrome;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
@@ -119,12 +121,12 @@ public partial class MainWindow : Window
         if (orphans.Count == 0) return;
         var latest = orphans[0];
         var name = latest.OriginalPath is null ? "un proyecto sin título" : $"«{Path.GetFileName(latest.OriginalPath)}»";
-        var answer = MessageBox.Show(this,
+        // Cerrar la ventana equivale a «Recuperar»: así un descuido nunca borra trabajo.
+        var answer = AppDialog.Ask(this, DialogKind.Question, "¿Recuperar el trabajo sin guardar?",
             $"GEBECAD no se cerró correctamente la última vez y hay trabajo sin guardar de {name} " +
-            $"({latest.SavedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}).\n\n¿Quieres recuperarlo?\n\n" +
-            "Si eliges «No», esa copia se borrará.",
-            "Recuperar trabajo", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer == MessageBoxResult.Yes)
+            $"({latest.SavedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}).",
+            ["Descartar", "Recuperar"], 1, 1, footnote: "Si eliges «Descartar», esa copia se borrará.");
+        if (answer == 1)
         {
             try
             {
@@ -339,8 +341,12 @@ public partial class MainWindow : Window
     private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x00, 0x20));
     private static readonly Brush ResultBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x5A, 0xA0));
 
-    private void ShowError(string message) =>
-        MessageBox.Show(this, message, "GEBECAD", MessageBoxButton.OK, MessageBoxImage.Warning);
+    /// <summary>Aviso de un problema: la primera frase hace de título y el resto de detalle.</summary>
+    private void ShowError(string message)
+    {
+        var cut = message.IndexOf("\n\n", StringComparison.Ordinal);
+        AppDialog.Tell(this, DialogKind.Warning, cut < 0 ? message : message[..cut], cut < 0 ? "" : message[(cut + 2)..]);
+    }
 
     private void ToolMenu_Click(object? sender, RoutedEventArgs e)
     {
@@ -683,15 +689,20 @@ public partial class MainWindow : Window
     internal bool ConfirmDiscardChanges()
     {
         if (!editor.Undo.IsDirty) return true;
-        var answer = MessageBox.Show(this, $"¿Quieres guardar los cambios en «{DocumentName}»?", "GEBECAD",
-            MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-        return answer switch
+        var dialog = SaveChangesDialog();
+        dialog.ShowDialog();
+        return dialog.Choice switch
         {
-            MessageBoxResult.Yes => Save(),
-            MessageBoxResult.No => true,
+            0 => Save(),
+            1 => true,
             _ => false,
         };
     }
+
+    /// <summary>Aviso de cambios sin guardar: Guardar (Intro), No guardar, Cancelar (Esc).</summary>
+    internal AppDialog SaveChangesDialog() =>
+        new(this, DialogKind.Question, "¿Guardar los cambios?", $"«{DocumentName}» tiene cambios sin guardar.",
+            ["Guardar", "No guardar", "Cancelar"], 0, 2);
 
     private void New_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
@@ -828,13 +839,21 @@ public partial class MainWindow : Window
         else Surface.FitToDocument();
     }
 
-    private void About_Click(object? sender, RoutedEventArgs e) =>
-        MessageBox.Show(this,
-            $"GEBECAD Professional {App.CurrentVersion}\n\n" +
+    private void About_Click(object? sender, RoutedEventArgs e) => AboutDialog().ShowDialog();
+
+    /// <summary>Acerca de: logo, nombre y versión.</summary>
+    internal AppDialog AboutDialog()
+    {
+        var logo = new System.Windows.Controls.Image
+        {
+            Source = new BitmapImage(new Uri("pack://application:,,,/Assets/gebecad.ico")),
+            Width = 56, Height = 56, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10),
+        };
+        return new AppDialog(this, DialogKind.Info, $"GEBECAD Professional {App.CurrentVersion}",
             "CAD de patronaje textil para Windows, gratuito y sin conexión.\n" +
-            "No recopila datos. Solo se conecta a Internet cuando pulsas «Buscar actualizaciones».\n\n" +
-            "Licencia pendiente de definir. Todos los derechos reservados.",
-            "Acerca de GEBECAD", MessageBoxButton.OK, MessageBoxImage.Information);
+            "No recopila datos. Solo se conecta a Internet cuando pulsas «Buscar actualizaciones».",
+            ["Cerrar"], 0, 0, footnote: "Licencia pendiente de definir. Todos los derechos reservados.", header: logo);
+    }
 
     private bool updating;
 

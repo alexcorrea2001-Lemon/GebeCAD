@@ -128,5 +128,26 @@ public partial class MainWindow
         if (ribbon.IsButtonEnabled("undo") || ribbon.IsButtonEnabled("redo")) Fail("Deshacer o Rehacer no están en gris con un documento nuevo.");
         editor.Reset(saved);
         Execute("select");
+
+        // Avisos con el diseño de la app (0.12.1).
+        const string notes = """
+            **Modificar líneas y puntos**: la pestaña Modificar trae las herramientas para corregir un trazo ya dibujado.
+
+            - **Líneas con esquinas y curvas**: cada punto intermedio de una línea es esquina o curva.
+            - **Mover paralelo**: desplaza una línea una distancia exacta; los costados quedan rectos.
+            - **Cambiar largo**: alarga o acorta por el extremo que elijas.
+            - **Cortar línea**: a una distancia, a un porcentaje o con el botón **Mitad**.
+            - **Unir líneas**: elige las líneas seguidas y clic derecho; la forma no cambia.
+            - **Reducir puntos**: quita los puntos que sobran sin mover la línea más de 0,5 mm.
+            - **Teclas de AccuMark**: Mayús+F6 Rectángulo, Alt+7 Línea, Alt+8 Curva, Ctrl+F4 Paralela, Ctrl+F9 Unir líneas.
+            - **Deshacer y Rehacer en gris** cuando no hay nada que deshacer.
+            """;
+        var update = Update.UpdateService.UpdateDialog(this, "0.12.1", App.CurrentVersion.ToString(), notes);
+        if (update.Choice != 0) Fail("Cerrar el aviso de actualización no equivale a «Más tarde».");
+        SaveDialogScreenshot(update, Shot("aviso-actualizar.png"));
+        var save = SaveChangesDialog();
+        if (save.Choice != 2) Fail("Cerrar el aviso de guardar no equivale a «Cancelar».");
+        SaveDialogScreenshot(save, Shot("aviso-guardar.png"));
+        SaveDialogScreenshot(AboutDialog(), Shot("acerca.png"));
     }
 }
