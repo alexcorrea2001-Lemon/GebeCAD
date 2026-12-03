@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## [0.13.2]
+
+- **Borrar** de la cinta (Editar › Borrar) ya borra lo elegido, también lo elegido con un rectángulo; si no hay nada elegido, te dice cómo elegirlo.
+- **Arrastrar con vista previa**: en cuanto empiezas a arrastrar (una línea nueva, un punto, una copia…) ves cómo va a quedar mientras mueves el ratón.
+- Al mover una línea con Seleccionar se ven también las líneas que la siguen.
+- Las vistas previas se ven más (trazo más grueso).
+- El **aviso** sale flotando encima del lienzo y se quita solo: la guía de arriba ya no crece ni encoge.
+
 ## [0.13.1]
 
 **Revisión de todas las herramientas** para que hagan lo que esperas, también si nunca has usado un CAD.
