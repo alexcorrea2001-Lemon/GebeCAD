@@ -1,0 +1,124 @@
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Construction;
+
+/// <summary>Operaciones sobre piezas: crear trazo (normal o en lomo), desdoblar, espejo, cortar y unir.</summary>
+public static partial class PieceEdits
+{
+    /// <summary>
+    /// Crea una pieza con las líneas del contorno (en cualquier orden) y, si se dan, líneas internas.
+    /// Con <paramref name="foldLineId"/> la pieza sale entera, reflejada sobre esa recta del contorno,
+    /// que queda como línea interna de lomo.
+    /// </summary>
+    public static ICommand CreateTrace(PatternDocument doc, IReadOnlyList<int> contourLineIds, IReadOnlyList<int> internalLineIds,
+        int? foldLineId, double seamMm, string? name = null)
+    {
+        if (foldLineId is int f)
+        {
+            if (!contourLineIds.Contains(f)) throw new ArgumentException("El lomo tiene que ser una de las líneas del contorno.");
+            if (doc.LineOf(f).PointIds.Count != 2) throw new ArgumentException("El lomo tiene que ser una recta.");
+        }
+        foreach (var id in internalLineIds) doc.LineOf(id);
+        if (internalLineIds.Any(contourLineIds.Contains)) throw new ArgumentException("Una línea no puede ser a la vez del contorno e interna.");
+        if (internalLineIds.Distinct().Count() != internalLineIds.Count) throw new ArgumentException("Has elegido una línea interna dos veces.");
+
+        var create = new CreatePieceCommand(contourLineIds, name, seamMm);
+        var steps = new List<Func<PatternDocument, ICommand>> { _ => create };
+        if (internalLineIds.Count > 0)
+        {
+            var internals = internalLineIds.Select(id => new InternalLine(id, false)).ToArray();
+            steps.Add(d => new ApplyEditCommand("Líneas internas", dd =>
+            {
+                var b = new EditBatch();
+                b.ReplacedPieces.Add(dd.PieceOf(create.CreatedId).WithInternals(internals));
+                return b;
+            }));
+        }
+        if (foldLineId is int fold) steps.Add(d => Unfold(d, create.CreatedId, fold));
+        return new SequenceCommand("Crear trazo", steps.ToArray());
+    }
+
+    /// <summary>Completa la pieza reflejándola sobre un tramo recto de su contorno, que pasa a ser línea de lomo.</summary>
+    public static ApplyEditCommand Unfold(PatternDocument doc, int pieceId, int foldLineId)
+    {
+        var piece = doc.PieceOf(pieceId);
+        var k = piece.EdgeIndexOf(foldLineId);
+        if (k < 0) throw new ArgumentException("El lomo tiene que ser un tramo del contorno de la pieza.");
+        if (doc.LineOf(foldLineId).PointIds.Count != 2) throw new ArgumentException("El lomo tiene que ser un tramo recto.");
+        if (piece.Edges.Count < 2) throw new ArgumentException("La pieza no tiene nada que desdoblar.");
+        return new ApplyEditCommand("Desdoblar", d =>
+        {
+            var p = d.PieceOf(pieceId);
+            var foldIndex = p.EdgeIndexOf(foldLineId);
+            var axis = d.LineVertices(d.LineOf(foldLineId));
+            var batch = new EditBatch();
+            var mirror = new Mirrorer(d, batch, axis[0], axis[1]);
+            var n = p.Edges.Count;
+            var order = Enumerable.Range(1, n - 1).Select(i => (foldIndex + i) % n).ToArray();
+            var edges = new List<PieceEdge>();
+            var seams = new List<double>();
+            foreach (var i in order)
+            {
+                edges.Add(p.Edges[i]);
+                seams.Add(p.SeamMm[i]);
+            }
+            foreach (var i in order.Reverse())
+            {
+                edges.Add(new PieceEdge(mirror.Line(p.Edges[i].LineId), !p.Edges[i].Reversed));
+                seams.Add(p.SeamMm[i]);
+            }
+            var notches = p.Notches.Concat(p.Notches.Where(nt => nt.LineId != foldLineId)
+                .Select(nt => nt with { LineId = mirror.Line(nt.LineId) })).ToList();
+            notches.RemoveAll(nt => nt.LineId == foldLineId);
+            var internals = p.Internals.ToList();
+            foreach (var i in p.Internals)
+                if (mirror.Line(i.LineId) is var m && m != i.LineId) internals.Add(i with { LineId = m });
+            internals.Add(new InternalLine(foldLineId, true));
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals));
+            return batch;
+        });
+    }
+
+    /// <summary>Refleja líneas respecto a una recta, creando cada punto reflejado una sola vez.</summary>
+    private sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b)
+    {
+        private readonly Dictionary<int, int> points = [];
+        private readonly Dictionary<int, int> lines = [];
+        private readonly Vec2 u = (b - a) * (1 / b.DistanceTo(a));
+
+        public Vec2 Reflect(Vec2 p)
+        {
+            var rel = p - a;
+            var foot = a + u * (rel.X * u.X + rel.Y * u.Y);
+            return foot * 2 - p;
+        }
+
+        /// <summary>Un vector (incremento de escalado) reflejado: sin traslación.</summary>
+        private Vec2 ReflectVector(Vec2 v) => u * (2 * (v.X * u.X + v.Y * u.Y)) - v;
+
+        public int Point(int id)
+        {
+            if (points.TryGetValue(id, out var known)) return known;
+            var p = doc.PointOf(id);
+            var r = Reflect(p.Position);
+            if (r.DistanceTo(p.Position) <= LineEdits.SameSpotMm) return points[id] = id;
+            var newId = batch.NewId(doc);
+            batch.AddedPoints.Add((newId, r, p.Grade?.Select(ReflectVector).ToArray()));
+            return points[id] = newId;
+        }
+
+        /// <summary>Id de la línea reflejada (la misma si la línea está entera sobre el eje).</summary>
+        public int Line(int id)
+        {
+            if (lines.TryGetValue(id, out var known)) return known;
+            var line = doc.LineOf(id);
+            var ids = line.PointIds.Select(Point).ToArray();
+            if (ids.SequenceEqual(line.PointIds)) return lines[id] = id;
+            var newId = batch.NewId(doc);
+            batch.AddedLines.Add(new LineEntity(newId, ids, line.Kind, line.Corners));
+            return lines[id] = newId;
+        }
+    }
+}
