@@ -1,0 +1,168 @@
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Construction;
+
+/// <summary>
+/// Colocar piezas: mover, girar, invertir, colocar y girar, realinear hilo. Si la pieza comparte líneas
+/// o puntos con otra cosa (el trazo del que salió u otra pieza), se separa sola: pasa a tener su propio
+/// dibujo y lo demás se queda donde estaba.
+/// </summary>
+public static class PieceMoves
+{
+    /// <summary>Transformación afín: p ↦ L·p + T (L = giro y/o simetría).</summary>
+    public readonly record struct Affine(double A, double B, double C, double D, Vec2 T)
+    {
+        public Vec2 Apply(Vec2 p) => Linear(p) + T;
+        public Vec2 Linear(Vec2 v) => new(A * v.X + B * v.Y, C * v.X + D * v.Y);
+
+        public static Affine Translation(Vec2 d) => new(1, 0, 0, 1, d);
+
+        public static Affine Rotation(double radians, Vec2 pivot)
+        {
+            var (s, c) = Math.SinCos(radians);
+            var r = new Affine(c, -s, s, c, Vec2.Zero);
+            return r with { T = pivot - r.Linear(pivot) };
+        }
+
+        public static Affine Mirror(bool horizontal, bool vertical, Vec2 center)
+        {
+            var m = new Affine(horizontal ? -1 : 1, 0, 0, vertical ? -1 : 1, Vec2.Zero);
+            return m with { T = center - m.Linear(center) };
+        }
+    }
+
+    public static ApplyEditCommand Move(PatternDocument doc, int pieceId, Vec2 delta)
+    {
+        if (!delta.IsFinite || delta.Length <= LineEdits.SameSpotMm) throw new ArgumentException("Indica cuánto mover la pieza.");
+        doc.PieceOf(pieceId);
+        return Transform("Mover pieza", pieceId, _ => Affine.Translation(delta));
+    }
+
+    /// <summary>Gira la pieza alrededor de <paramref name="pivot"/>; positivo = sentido antihorario.</summary>
+    public static ApplyEditCommand Rotate(PatternDocument doc, int pieceId, double angleDegrees, Vec2 pivot)
+    {
+        if (!double.IsFinite(angleDegrees) || Math.Abs(Math.IEEERemainder(angleDegrees, 360)) < 1e-9)
+            throw new ArgumentException("Indica un ángulo distinto de 0°.");
+        doc.PieceOf(pieceId);
+        return Transform("Girar pieza", pieceId, _ => Affine.Rotation(angleDegrees * Math.PI / 180, pivot));
+    }
+
+    /// <summary>Invierte la pieza respecto a su centro: izquierda ↔ derecha, arriba ↔ abajo o las dos.</summary>
+    public static ApplyEditCommand Flip(PatternDocument doc, int pieceId, bool horizontal, bool vertical)
+    {
+        if (!horizontal && !vertical) throw new ArgumentException("Elige cómo invertir la pieza: izquierda ↔ derecha, arriba ↔ abajo o las dos.");
+        doc.PieceOf(pieceId);
+        return Transform("Invertir pieza", pieceId, d => Affine.Mirror(horizontal, vertical, Center(d, pieceId)));
+    }
+
+    /// <summary>Gira la pieza lo mínimo para dejar su hilo vertical (u horizontal).</summary>
+    public static ApplyEditCommand AlignGrain(PatternDocument doc, int pieceId, bool horizontal)
+    {
+        var piece = doc.PieceOf(pieceId);
+        var angle = GrainCorrection(piece, horizontal);
+        if (Math.Abs(angle) < 1e-9) throw new ArgumentException(horizontal ? "El hilo ya está horizontal." : "El hilo ya está vertical.");
+        return Transform("Realinear hilo", pieceId, d =>
+        {
+            var p = d.PieceOf(pieceId);
+            return Affine.Rotation(GrainCorrection(p, horizontal), (p.GrainStart + p.GrainEnd) * 0.5);
+        });
+    }
+
+    private static double GrainCorrection(PieceEntity piece, bool horizontal)
+    {
+        var g = piece.GrainEnd - piece.GrainStart;
+        var target = horizontal ? 0 : Math.PI / 2;
+        // El hilo no tiene sentido: se elige el giro más pequeño (a ±90°).
+        return Math.IEEERemainder(target - Math.Atan2(g.Y, g.X), Math.PI);
+    }
+
+    /// <summary>
+    /// Colocar y girar: lleva la pieza para que su punto coincida con el de destino y su línea (desde ese
+    /// punto) quede en la dirección de la línea de destino (desde el suyo).
+    /// </summary>
+    public static ApplyEditCommand PlaceOnto(PatternDocument doc, int pieceId, int fromPointId, int fromLineId, int toPointId, int toLineId)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (!piece.UsesLine(fromLineId) && !piece.UsesInternal(fromLineId)) throw new ArgumentException("La primera línea tiene que ser de la pieza que se mueve.");
+        var from = Direction(doc, fromPointId, fromLineId);
+        var to = Direction(doc, toPointId, toLineId);
+        var a = doc.PointOf(fromPointId).Position;
+        var b = doc.PointOf(toPointId).Position;
+        var angle = Math.Atan2(to.Y, to.X) - Math.Atan2(from.Y, from.X);
+        return Transform("Colocar y girar", pieceId, _ =>
+        {
+            var r = Affine.Rotation(angle, a);
+            return r with { T = r.T + (b - a) };
+        });
+    }
+
+    /// <summary>Dirección de la línea saliendo del punto (que tiene que ser uno de sus extremos o estar en ella).</summary>
+    private static Vec2 Direction(PatternDocument doc, int pointId, int lineId)
+    {
+        var line = doc.LineOf(lineId);
+        var p = doc.PointOf(pointId).Position;
+        var poly = doc.LinePolyline(line);
+        var (along, _, distance) = Polyline.Closest(poly, p);
+        if (distance > LineEdits.SameSpotMm) throw new ArgumentException("El punto tiene que estar en su línea.");
+        var length = Polyline.Length(poly);
+        var (_, t) = Polyline.AtDistance(poly, along);
+        // Desde el punto hacia la parte más larga de la línea.
+        return along <= length / 2 ? t : t * -1;
+    }
+
+    /// <summary>Centro del contorno de costura de la pieza.</summary>
+    public static Vec2 Center(PatternDocument doc, int pieceId)
+    {
+        var sew = doc.PieceSewLine(doc.PieceOf(pieceId));
+        return new Vec2((sew.Min(p => p.X) + sew.Max(p => p.X)) / 2, (sew.Min(p => p.Y) + sew.Max(p => p.Y)) / 2);
+    }
+
+    private static ApplyEditCommand Transform(string description, int pieceId, Func<PatternDocument, Affine> make) =>
+        new(description, d =>
+        {
+            var f = make(d);
+            var piece = d.PieceOf(pieceId);
+            var lineIds = piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).ToHashSet();
+            var lines = lineIds.Select(d.LineOf).ToArray();
+            var pointIds = lines.SelectMany(l => l.PointIds).ToHashSet();
+            var shared = d.Pieces.Any(p => p.Id != pieceId && lineIds.Any(id => p.UsesLine(id) || p.UsesInternal(id)))
+                || d.Lines.Any(l => !lineIds.Contains(l.Id) && l.PointIds.Any(pointIds.Contains));
+            var batch = new EditBatch();
+            IReadOnlyList<Vec2>? Grade(PointEntity p) => p.Grade?.Select(f.Linear).ToArray();
+            if (!shared)
+            {
+                foreach (var id in pointIds)
+                {
+                    var p = d.PointOf(id);
+                    batch.MovedPoints[id] = f.Apply(p.Position);
+                    if (p.Grade is not null) batch.Regraded[id] = Grade(p);
+                }
+                batch.ReplacedPieces.Add(piece.WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)));
+                return batch;
+            }
+            // Se separa: copia de sus puntos y líneas, ya colocada; el trazo se queda donde estaba.
+            var pointMap = new Dictionary<int, int>();
+            foreach (var id in pointIds)
+            {
+                var p = d.PointOf(id);
+                var newId = batch.NewId(d);
+                pointMap[id] = newId;
+                batch.AddedPoints.Add((newId, f.Apply(p.Position), Grade(p)));
+            }
+            var lineMap = new Dictionary<int, int>();
+            foreach (var l in lines)
+            {
+                var newId = batch.NewId(d);
+                lineMap[l.Id] = newId;
+                batch.AddedLines.Add(new LineEntity(newId, l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners));
+            }
+            batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name,
+                piece.Edges.Select(e => e with { LineId = lineMap[e.LineId] }).ToArray(), piece.SeamMm,
+                piece.Notches.Select(n => n with { LineId = lineMap[n.LineId] }).ToArray(),
+                f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd),
+                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray()));
+            return batch;
+        });
+}

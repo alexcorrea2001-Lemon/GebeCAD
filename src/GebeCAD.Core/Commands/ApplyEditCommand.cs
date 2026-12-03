@@ -39,6 +39,7 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
         foreach (var (id, position, grade) in b.AddedPoints)
             doc.InsertPoint(new PointEntity(id, $"P{id}", position) { Grade = grade });
         foreach (var (id, position) in b.MovedPoints) doc.SetPosition(id, position);
+        foreach (var (id, grade) in b.Regraded) doc.PointOf(id).Grade = grade;
         foreach (var l in b.ReplacedLines) doc.ReplaceLine(l);
         foreach (var l in b.AddedLines) doc.InsertLine(l);
         foreach (var id in b.RemovedLines) doc.RemoveLine(id);
@@ -62,6 +63,7 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
             if (!position.IsWithinLimits) throw new ArgumentException("Hay coordenadas no válidas o demasiado lejos.");
             if (!points.Contains(id)) throw new ArgumentException(invalid);
         }
+        foreach (var id in b.Regraded.Keys) if (!points.Contains(id)) throw new ArgumentException(invalid);
         foreach (var id in b.RemovedPoints) if (!points.Remove(id)) throw new ArgumentException(invalid);
 
         var lines = doc.Lines.ToDictionary(l => l.Id);

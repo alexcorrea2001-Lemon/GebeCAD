@@ -11,6 +11,9 @@ public sealed class EditBatch
 {
     public List<(int Id, Vec2 Position, IReadOnlyList<Vec2>? Grade)> AddedPoints { get; } = [];
     public Dictionary<int, Vec2> MovedPoints { get; } = [];
+
+    /// <summary>Puntos que cambian de regla de escalado (null = sin regla).</summary>
+    public Dictionary<int, IReadOnlyList<Vec2>?> Regraded { get; } = [];
     public HashSet<int> RemovedPoints { get; } = [];
     public List<LineEntity> AddedLines { get; } = [];
     public List<LineEntity> ReplacedLines { get; } = [];
@@ -23,7 +26,7 @@ public sealed class EditBatch
     public string? Note { get; set; }
 
     public bool IsEmpty =>
-        AddedPoints.Count == 0 && MovedPoints.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
+        AddedPoints.Count == 0 && MovedPoints.Count == 0 && Regraded.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
         && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0;
 
     /// <summary>Reserva un identificador nuevo del documento.</summary>
