@@ -316,6 +316,7 @@ public partial class MainWindow
         Execute("removePoint");
         Click(S(0, 0));
         if (string.IsNullOrEmpty(toast.Text)) Fail("El aviso de Quitar punto no se ve.");
+        UpdateLayout();
         var guideHeight = GuideHost.ActualHeight;
         Surface.InvalidateVisual();
         UpdateLayout();
