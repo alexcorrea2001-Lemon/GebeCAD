@@ -1,5 +1,15 @@
 # Historial de versiones
 
+## [0.12.1]
+
+**Avisos con el diseño de GEBECAD** en lugar de los cuadros de Windows.
+
+- **Actualización**: «GEBECAD X disponible», las novedades completas y con formato (negritas y viñetas) en una zona con desplazamiento, y botones **Instalar ahora** / **Más tarde**.
+- **Guardar cambios**: botones **Guardar**, **No guardar** y **Cancelar**.
+- **Recuperar trabajo**: **Recuperar** / **Descartar** (cerrar la ventana nunca borra el trabajo).
+- **Acerca de** con el logo y la versión; los errores y avisos usan el mismo diseño.
+- Intro elige el botón principal (en verde azulado) y Esc cancela.
+
 ## [0.12.0]
 
 **Modificar líneas y puntos**: la pestaña Modificar trae las herramientas para corregir un trazo ya dibujado.

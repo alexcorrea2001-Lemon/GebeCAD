@@ -1104,6 +1104,9 @@ Pendiente:
   2026-12-03   Versión 0.12: modificar    D-028 y D-029. Herramientas
                líneas y puntos; D-028,    de la pestaña Modificar
                D-029                      (Líneas, Curva, Puntos).
+  2026-12-03   Versión 0.12.1: avisos     Petición del usuario: los
+               con el diseño de la app    avisos de Windows enseñaban
+                                          «**» y botones «Sí / No».
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
