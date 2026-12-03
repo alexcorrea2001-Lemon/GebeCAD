@@ -28,8 +28,6 @@ public partial class MainWindow
             Surface.InvalidateVisual();
             Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
         }
-        LineEntity Bottom() => editor.Document.Lines.First(l =>
-            editor.Document.LineVertices(l).All(p => Math.Abs(p.Y) < 1e-6 && p.X >= 999 && p.X <= 1201));
         double SideLength(double x) => editor.Document.LineLength(editor.Document.Lines.First(l =>
             editor.Document.LineVertices(l).All(p => Math.Abs(p.X - x) < 1e-6)));
 

@@ -53,7 +53,7 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
         {
             var preview = Construct.Parallel(editor.Document, line, d, cursor);
             var pts = preview.NewPoints;
-            Preview.Polyline(dc, v, LineGeometry.Sample(pts, line.Corners, 24), Preview.Pen);
+            Preview.Polyline(dc, v, GebeCAD.Core.Geometry.LineGeometry.Sample(pts, line.Corners, 24), Preview.Pen);
         }
         catch (ArgumentException)
         {
