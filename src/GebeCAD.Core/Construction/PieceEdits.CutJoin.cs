@@ -1,0 +1,194 @@
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Construction;
+
+public static partial class PieceEdits
+{
+    private const double Near = LineEdits.SameSpotMm;
+
+    /// <summary>
+    /// Corta la pieza en dos por una línea que la atraviesa de lado a lado. Las líneas del contorno y la
+    /// de corte se parten en los cruces; el tramo de corte lleva el margen <paramref name="seamMm"/>.
+    /// </summary>
+    public static SequenceCommand Cut(PatternDocument doc, int pieceId, int cutLineId, double seamMm)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (PieceEntity.ValidateSeam(seamMm) is { } seamError) throw new ArgumentException(seamError);
+        if (piece.UsesLine(cutLineId)) throw new ArgumentException("La línea de corte no puede ser del contorno de la pieza.");
+        var cutPoly = doc.LinePolyline(doc.LineOf(cutLineId));
+        var sew = doc.PieceSewLine(piece).ToList();
+        if (!sew[0].NearlyEquals(sew[^1])) sew.Add(sew[0]);
+        var hits = new List<Vec2>();
+        foreach (var h in Polyline.Intersections(cutPoly, sew))
+            if (!hits.Any(x => x.DistanceTo(h) <= Near)) hits.Add(h);
+        if (hits.Count != 2) throw new ArgumentException("La línea tiene que atravesar la pieza de lado a lado (cortar el contorno en dos sitios).");
+        hits = hits.OrderBy(h => Polyline.Closest(cutPoly, h).Along).ToList();
+        var (p1, p2) = (hits[0], hits[1]);
+
+        ICommand? cutAtFirst = null;
+        return new SequenceCommand("Cortar pieza",
+            d => SplitContourAt(d, pieceId, p1),
+            d => SplitContourAt(d, pieceId, p2),
+            d => cutAtFirst = SplitLineAt(d, cutLineId, p1),
+            d => SplitLineAt(d, LineContaining(d, CutParts(cutLineId, cutAtFirst), p2), p2),
+            d => BuildCut(d, pieceId, p1, p2, seamMm));
+    }
+
+    private static IEnumerable<int> CutParts(int cutLineId, ICommand? split) =>
+        split is ApplyEditCommand { Batch: { } b } ? [cutLineId, .. b.AddedLines.Select(l => l.Id)] : [cutLineId];
+
+    private static int LineContaining(PatternDocument doc, IEnumerable<int> candidates, Vec2 p) =>
+        candidates.Where(id => doc.FindLine(id) is not null)
+            .MinBy(id => Polyline.Closest(doc.LinePolyline(doc.LineOf(id)), p).Distance);
+
+    private static ICommand Nothing() => new ApplyEditCommand("", _ => new EditBatch());
+
+    /// <summary>Parte la línea del contorno que pasa por <paramref name="p"/> (si no hay ya un punto ahí).</summary>
+    private static ICommand SplitContourAt(PatternDocument doc, int pieceId, Vec2 p)
+    {
+        var piece = doc.PieceOf(pieceId);
+        var lineId = LineContaining(doc, piece.Edges.Select(e => e.LineId), p);
+        return SplitLineAt(doc, lineId, p);
+    }
+
+    private static ICommand SplitLineAt(PatternDocument doc, int lineId, Vec2 p)
+    {
+        var line = doc.LineOf(lineId);
+        var poly = doc.LinePolyline(line);
+        var along = Polyline.Closest(poly, p).Along;
+        var length = Polyline.Length(poly);
+        if (along <= Near || along >= length - Near) return Nothing();
+        // Si ya hay un punto intermedio justo ahí, se corta por él.
+        var existing = line.PointIds.Skip(1).Take(line.PointIds.Count - 2).FirstOrDefault(id => doc.PointOf(id).Position.DistanceTo(p) <= Near);
+        return existing != 0 ? LineEdits.SplitAtPoint(doc, lineId, existing) : LineEdits.Split(doc, lineId, true, along);
+    }
+
+    private static ApplyEditCommand BuildCut(PatternDocument doc, int pieceId, Vec2 p1, Vec2 p2, double seamMm) =>
+        new("Cortar pieza", d =>
+        {
+            var piece = d.PieceOf(pieceId);
+            var directed = piece.Edges.Select(e =>
+            {
+                var l = d.LineOf(e.LineId);
+                return (Edge: e, From: e.Reversed ? l.EndPointId : l.StartPointId, To: e.Reversed ? l.StartPointId : l.EndPointId);
+            }).ToArray();
+            int PointAt(Vec2 p) => directed.Select(x => x.From).First(id => d.PointOf(id).Position.DistanceTo(p) <= Near);
+            var a = PointAt(p1);
+            var b = PointAt(p2);
+            bool At(int pointId, Vec2 p) => d.PointOf(pointId).Position.DistanceTo(p) <= Near;
+            var found = d.Lines.FirstOrDefault(l => !piece.UsesLine(l.Id)
+                && ((At(l.StartPointId, p1) && At(l.EndPointId, p2)) || (At(l.StartPointId, p2) && At(l.EndPointId, p1))))
+                ?? throw new ArgumentException("No se ha encontrado el tramo de corte dentro de la pieza.");
+            var batch = new EditBatch();
+            // El tramo de corte tiene que usar los mismos puntos que el contorno en los cruces.
+            var startIsA = At(found.StartPointId, p1);
+            var ids = found.PointIds.ToArray();
+            var (oldStart, oldEnd) = (ids[0], ids[^1]);
+            ids[0] = startIsA ? a : b;
+            ids[^1] = startIsA ? b : a;
+            var segment = found;
+            if (ids[0] != oldStart || ids[^1] != oldEnd)
+            {
+                segment = found.WithPoints(ids, found.Corners);
+                batch.ReplacedLines.Add(segment);
+                foreach (var old in new[] { oldStart, oldEnd }.Distinct())
+                    if (!ids.Contains(old) && !d.Lines.Any(l => l.Id != found.Id && l.Uses(old))) batch.RemovedPoints.Add(old);
+            }
+            var n = directed.Length;
+            var ia = Array.FindIndex(directed, x => x.From == a);
+            var ib = Array.FindIndex(directed, x => x.From == b);
+
+            PieceEntity Part(int from, int to, int closeFrom, int id, string suffix)
+            {
+                var edges = new List<PieceEdge>();
+                var seams = new List<double>();
+                for (var i = from; i != to; i = (i + 1) % n)
+                {
+                    edges.Add(directed[i].Edge);
+                    seams.Add(piece.SeamMm[i]);
+                }
+                edges.Add(new PieceEdge(segment.Id, segment.StartPointId != closeFrom));
+                seams.Add(seamMm);
+                var lines = edges.Select(e => e.LineId).ToHashSet();
+                var name = piece.Name + suffix;
+                if (name.Length > PieceEntity.MaxNameLength) name = piece.Name;
+                var draft = new PieceEntity(id, name, edges, seams, piece.Notches.Where(nt => lines.Contains(nt.LineId)).ToArray(),
+                    piece.GrainStart, piece.GrainEnd);
+                var sew = d.PieceSewLine(draft);
+                var internals = piece.Internals.Where(i =>
+                {
+                    var poly = d.LinePolyline(d.LineOf(i.LineId));
+                    return Polygon.Contains(sew, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point);
+                }).ToArray();
+                // El hilo conserva su dirección y se centra en la parte.
+                var center = new Vec2((sew.Min(p => p.X) + sew.Max(p => p.X)) / 2, (sew.Min(p => p.Y) + sew.Max(p => p.Y)) / 2);
+                var half = (piece.GrainEnd - piece.GrainStart) * 0.5;
+                return draft.WithInternals(internals).WithGrain(center - half, center + half);
+            }
+
+            batch.RemovedPieces.Add(piece.Id);
+            batch.AddedPieces.Add(Part(ia, ib, b, batch.NewId(d), "-1"));
+            batch.AddedPieces.Add(Part(ib, ia, a, batch.NewId(d), "-2"));
+            return batch;
+        });
+
+    /// <summary>
+    /// Une dos piezas que comparten una o varias líneas seguidas del contorno. La pieza resultante
+    /// conserva el nombre y el hilo de la primera; las líneas compartidas quedan como internas.
+    /// </summary>
+    public static ApplyEditCommand Join(PatternDocument doc, int firstPieceId, int secondPieceId)
+    {
+        if (firstPieceId == secondPieceId) throw new ArgumentException("Elige dos piezas distintas.");
+        JoinBatch(doc, firstPieceId, secondPieceId);
+        return new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId));
+    }
+
+    private static EditBatch JoinBatch(PatternDocument doc, int firstPieceId, int secondPieceId)
+    {
+        var a = doc.PieceOf(firstPieceId);
+        var b = doc.PieceOf(secondPieceId);
+        var shared = a.Edges.Select(e => e.LineId).Where(b.UsesLine).ToHashSet();
+        if (shared.Count == 0) throw new ArgumentException("Las piezas no comparten ninguna línea del contorno; colócalas para que compartan un lado.");
+        var restA = Rest(doc, a, shared);
+        var restB = Rest(doc, b, shared);
+        if (restA.Count == 0 || restB.Count == 0) throw new ArgumentException("Una de las piezas quedaría sin contorno.");
+        var (fromA, toA) = (restA[0].From, restA[^1].To);
+        if (restB[0].From == fromA && restB[^1].To == toA)
+            restB = restB.AsEnumerable().Reverse().Select(x => (x.Index, x.Edge with { Reversed = !x.Edge.Reversed }, x.To, x.From)).ToList();
+        if (restB[0].From != toA || restB[^1].To != fromA)
+            throw new ArgumentException("Las líneas que comparten las piezas no están seguidas.");
+
+        var edges = restA.Select(x => x.Edge).Concat(restB.Select(x => x.Edge)).ToArray();
+        var seams = restA.Select(x => a.SeamMm[x.Index]).Concat(restB.Select(x => b.SeamMm[x.Index])).ToArray();
+        var notches = a.Notches.Concat(b.Notches).Where(nt => !shared.Contains(nt.LineId)).ToArray();
+        var internals = a.Internals.Concat(b.Internals).Concat(shared.Select(id => new InternalLine(id, false)))
+            .DistinctBy(i => i.LineId).ToArray();
+        var batch = new EditBatch();
+        batch.ReplacedPieces.Add(new PieceEntity(a.Id, a.Name, edges, seams, notches, a.GrainStart, a.GrainEnd, internals));
+        batch.RemovedPieces.Add(b.Id);
+        return batch;
+    }
+
+    /// <summary>Tramos del contorno que no son compartidos, en orden, empezando justo después de los compartidos.</summary>
+    private static List<(int Index, PieceEdge Edge, int From, int To)> Rest(PatternDocument doc, PieceEntity piece, HashSet<int> shared)
+    {
+        var n = piece.Edges.Count;
+        var isShared = piece.Edges.Select(e => shared.Contains(e.LineId)).ToArray();
+        // Los compartidos tienen que formar un solo bloque seguido.
+        var blocks = Enumerable.Range(0, n).Count(i => isShared[i] && !isShared[(i - 1 + n) % n]);
+        if (blocks != 1) throw new ArgumentException($"En la pieza «{piece.Name}» las líneas comunes no están seguidas.");
+        var start = Enumerable.Range(0, n).First(i => !isShared[i] && isShared[(i - 1 + n) % n]);
+        var result = new List<(int, PieceEdge, int, int)>();
+        for (var k = 0; k < n; k++)
+        {
+            var i = (start + k) % n;
+            if (isShared[i]) break;
+            var e = piece.Edges[i];
+            var l = doc.LineOf(e.LineId);
+            result.Add((i, e, e.Reversed ? l.EndPointId : l.StartPointId, e.Reversed ? l.StartPointId : l.EndPointId));
+        }
+        return result;
+    }
+}
