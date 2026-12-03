@@ -362,8 +362,28 @@ internal sealed class DrawingSurface : FrameworkElement
             hoverPointId = Editor.HitPoint(s, View)?.Id;
             hoverLineId = hoverPointId is null ? Editor.HitLine(s, View)?.Id : null;
         }
-        Tool?.OnMouseMove(s, world);
+        ToolMove(s, world);
         CursorMoved?.Invoke(world);
+        InvalidateVisual();
+    }
+
+    /// <summary>Movimiento para la herramienta: si empieza un arrastre de dos pasos, primero su clic inicial.</summary>
+    private void ToolMove(Vec2 screenPx, Vec2 world)
+    {
+        if (Tool is null) return;
+        if (!chord.IsIdle)
+        {
+            chord.DragAsTwoClicks = Tool.DragAsTwoClicks;
+            var events = chord.Move(screenPx);
+            if (events.Count > 0) Dispatch(events);
+        }
+        Tool.OnMouseMove(screenPx, world);
+    }
+
+    /// <summary>Prueba de humo: simula que el ratón se mueve hasta ahí.</summary>
+    internal void SimulateMove(Vec2 screenPx)
+    {
+        ToolMove(screenPx, View.ScreenToWorld(screenPx));
         InvalidateVisual();
     }
 

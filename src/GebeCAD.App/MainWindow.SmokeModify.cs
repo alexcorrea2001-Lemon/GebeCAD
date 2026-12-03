@@ -224,7 +224,8 @@ public partial class MainWindow
         void DragTo(Vec2 from, Vec2 to)
         {
             Surface.Simulate(MouseButton.Left, true, from);
-            Surface.Tool!.OnMouseMove(to, Surface.View.ScreenToWorld(to));
+            Surface.SimulateMove(from + (to - from) * 0.5);
+            Surface.SimulateMove(to);
             Surface.Simulate(MouseButton.Left, false, to);
         }
         LineEntity? LineAt(params Vec2[] ends) => editor.Document.Lines.FirstOrDefault(l =>
@@ -286,6 +287,19 @@ public partial class MainWindow
         Click(S(110, 95));
         if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(110, 95), 1.5))) Fail("Mover punto no llevó el punto al destino.");
 
+        // Mover punto arrastrándolo: mientras se arrastra, el punto ya está elegido (se ve la vista previa).
+        Execute("move");
+        Surface.Simulate(MouseButton.Left, true, S(110, 95));
+        Surface.SimulateMove(S(115, 100));
+        Surface.SimulateMove(S(120, 105));
+        if (!guide.StepText.Contains("donde va", StringComparison.Ordinal)) Fail($"Al arrastrar un punto no se ve la vista previa: «{guide.StepText}».");
+        Surface.Simulate(MouseButton.Left, false, S(120, 105));
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(120, 105), 1.5))) Fail("Mover punto arrastrando no lo dejó donde se soltó.");
+        Surface.Simulate(MouseButton.Left, true, S(120, 105));
+        Surface.SimulateMove(S(115, 100));
+        Surface.SimulateMove(S(110, 95));
+        Surface.Simulate(MouseButton.Left, false, S(110, 95));
+
         // Copiar línea arrastrándola.
         Execute("copyLine");
         lines = editor.Document.Lines.Count;
@@ -301,10 +315,14 @@ public partial class MainWindow
         // Avisos visibles: Quitar punto sobre un extremo explica qué pasa.
         Execute("removePoint");
         Click(S(0, 0));
-        if (string.IsNullOrEmpty(guide.AlertText)) Fail("El aviso de Quitar punto no se ve en la guía.");
+        if (string.IsNullOrEmpty(toast.Text)) Fail("El aviso de Quitar punto no se ve.");
+        var guideHeight = GuideHost.ActualHeight;
         Surface.InvalidateVisual();
         UpdateLayout();
         if (shot("aviso-guia.png") is { } alertShot) SaveScreenshot(alertShot);
+        Click(S(400, 400));
+        UpdateLayout();
+        if (Math.Abs(GuideHost.ActualHeight - guideHeight) > 0.5) Fail("La guía cambia de alto al salir o quitarse el aviso.");
 
         // Medir: clic en una línea dice su largo.
         Execute("measure");

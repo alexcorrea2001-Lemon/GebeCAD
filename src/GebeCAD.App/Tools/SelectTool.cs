@@ -27,6 +27,7 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         Box,
     }
 
+    private readonly PreviewCache previews = new();
     private Drag mode;
     private int dragId;
     private Vec2 pressScreen;
@@ -137,9 +138,12 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         }
         if (Delta() is not { } d) return;
         var doc = editor.Document;
-        if (mode == Drag.Line && doc.FindLine(dragId) is { } line)
+        if (mode == Drag.Line && doc.FindLine(dragId) is not null)
         {
-            Preview.Polyline(dc, v, doc.LinePolyline(line).Select(p => p + d).ToArray(), Preview.Pen);
+            // Cómo quedará todo: la línea movida y las que la siguen por compartir sus puntos.
+            var (id, delta) = (dragId, d);
+            if (delta.Length > LineEdits.SameSpotMm)
+                previews.Draw(dc, v, doc, $"{id}|{delta.X:0.##}|{delta.Y:0.##}", pd => LineEdits.Translate(pd, id, delta));
             Preview.LabelAt(dc, v, currentWorld, $"Δx {Units.Format(d.X)}  Δy {Units.Format(d.Y)} {Units.Symbol}");
             return;
         }

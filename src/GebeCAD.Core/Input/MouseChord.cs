@@ -38,6 +38,7 @@ public sealed class MouseChord
     private bool swallowLeftUp;
     private bool swallowRightUp;
     private Vec2 first;
+    private bool dragStarted;
 
     /// <summary>La herramienta actúa al pulsar el izquierdo (seleccionar y arrastrar), no al soltar.</summary>
     public bool ActsOnPress { get; set; }
@@ -108,8 +109,26 @@ public sealed class MouseChord
             pressSent = false;
             return [];
         }
+        if (dragStarted)
+        {
+            dragStarted = false;
+            return [new(MouseAction.Click, p)];
+        }
         if (DragAsTwoClicks && first.DistanceTo(p) >= DragThresholdPx)
             return [new(MouseAction.Click, first), new(MouseAction.Click, p)];
+        return [new(MouseAction.Click, first)];
+    }
+
+    /// <summary>
+    /// El ratón se mueve. En las herramientas de dos pasos, en cuanto el izquierdo pulsado se aleja lo
+    /// bastante empieza el arrastre: se manda ya el primer clic (para que se vea la vista previa
+    /// mientras se arrastra) y el segundo llegará al soltar.
+    /// </summary>
+    public IReadOnlyList<MouseEvent> Move(Vec2 p)
+    {
+        if (!left || right || chord || pressSent || swallowLeftUp || dragStarted || !DragAsTwoClicks) return [];
+        if (first.DistanceTo(p) < DragThresholdPx) return [];
+        dragStarted = true;
         return [new(MouseAction.Click, first)];
     }
 
@@ -129,7 +148,7 @@ public sealed class MouseChord
     /// <summary>Captura perdida o ventana desactivada: volver a reposo sin hacer nada.</summary>
     public void Reset()
     {
-        left = right = chord = pressSent = swallowLeftUp = swallowRightUp = false;
+        left = right = chord = pressSent = swallowLeftUp = swallowRightUp = dragStarted = false;
     }
 
     private IReadOnlyList<MouseEvent> EndChord()

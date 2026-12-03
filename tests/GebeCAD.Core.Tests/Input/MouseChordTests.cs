@@ -145,4 +145,29 @@ public class MouseChordTests
         m.LeftDown(A, 1);
         Assert.Equal([MouseAction.Click], Actions(m.LeftUp(new Vec2(80, 40))));
     }
+
+    [Fact]
+    public void Al_arrastrar_el_primer_clic_llega_en_cuanto_se_mueve()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        Assert.Empty(m.Move(B));
+        var start = m.Move(new Vec2(40, 40));
+        Assert.Equal([MouseAction.Click], Actions(start));
+        Assert.Equal(A, start[0].Position);
+        Assert.Empty(m.Move(new Vec2(60, 50)));
+        var end = m.LeftUp(new Vec2(80, 40));
+        Assert.Equal([MouseAction.Click], Actions(end));
+        Assert.Equal(new Vec2(80, 40), end[0].Position);
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void Sin_arrastre_de_dos_pasos_mover_no_manda_nada()
+    {
+        var m = new MouseChord();
+        m.LeftDown(A, 1);
+        Assert.Empty(m.Move(new Vec2(80, 40)));
+        Assert.Empty(new MouseChord { DragAsTwoClicks = true }.Move(new Vec2(80, 40)));
+    }
 }

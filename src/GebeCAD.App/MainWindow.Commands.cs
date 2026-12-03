@@ -41,7 +41,10 @@ public partial class MainWindow
             case "exit": Close(); break;
             case "undo": ApplicationCommands.Undo.Execute(null, this); break;
             case "redo": ApplicationCommands.Redo.Execute(null, this); break;
-            case "delete": ApplicationCommands.Delete.Execute(null, this); break;
+            case "delete":
+                if (CanDelete) Delete_Executed(this, null!);
+                else ShowMessage("Primero elige lo que quieres borrar: con Seleccionar, haz clic en ello o arrastra un rectángulo alrededor.");
+                break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
             case "fit": Fit_Click(this, new RoutedEventArgs()); break;
             case "zoomIn": ZoomActive(1.25); break;

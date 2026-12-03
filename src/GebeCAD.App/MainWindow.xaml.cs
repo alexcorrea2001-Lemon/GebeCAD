@@ -96,7 +96,8 @@ public partial class MainWindow : Window
         Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
-        Surface.ActionStarting += () => guide.SetAlert(null, false);
+        Surface.ActionStarting += toast.Hide;
+        ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(toast);
         Surface.PopupRequested += OnPopupRequested;
         editor.Changed += OnEditorChanged;
         editor.Reset(new PatternDocument(settings.DefaultSizeTable));
@@ -314,6 +315,7 @@ public partial class MainWindow : Window
     }
 
     private readonly Chrome.GuideStrip guide = new();
+    private readonly Chrome.AlertToast toast = new();
 
     private void UpdateHint()
     {
@@ -337,14 +339,14 @@ public partial class MainWindow : Window
         messagesShown++;
         MessageText.Foreground = ErrorBrush;
         MessageText.Text = Units.Text(message);
-        guide.SetAlert(Units.Text(message), error: true);
+        toast.Show(Units.Text(message), error: true);
     }
 
     private void ShowResult(string message)
     {
         MessageText.Foreground = ResultBrush;
         MessageText.Text = message;
-        guide.SetAlert(message, error: false);
+        toast.Show(message, error: false);
     }
 
     private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x00, 0x20));
@@ -502,7 +504,7 @@ public partial class MainWindow : Window
         else
         {
             MessageText.Text = "";
-            guide.SetAlert(null, false);
+            toast.Hide();
         }
     }
 
@@ -812,10 +814,12 @@ public partial class MainWindow : Window
 
     private void Redo_CanExecute(object? sender, CanExecuteRoutedEventArgs e) => e.CanExecute = editor.Undo.CanRedo;
 
-    private void Delete_CanExecute(object? sender, CanExecuteRoutedEventArgs e) =>
-        e.CanExecute = markerMode
-            ? MarkerArea.SelectedIndex is not null
-            : editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
+    private void Delete_CanExecute(object? sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanDelete;
+
+    /// <summary>¿Hay algo elegido que se pueda borrar?</summary>
+    internal bool CanDelete => markerMode
+        ? MarkerArea.SelectedIndex is not null
+        : editor.HasMultiSelection || editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
