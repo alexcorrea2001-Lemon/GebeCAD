@@ -1,5 +1,23 @@
 # Historial de versiones
 
+## [0.12.0]
+
+**Modificar líneas y puntos**: la pestaña Modificar trae las herramientas para corregir un trazo ya dibujado.
+
+- **Líneas con esquinas y curvas**: cada punto intermedio de una línea es esquina o curva. Los proyectos de antes se abren igual (.gbc pasa a la versión 6).
+- **Mover paralelo**: desplaza una línea una distancia exacta; si a un extremo llega una sola recta, esta se alarga o acorta en su dirección (subir un bajo deja los costados rectos).
+- **Mover línea**, **Girar línea** (sobre un extremo, en grados) y **Hacer paralela** (gira una recta hasta dejarla paralela a otra).
+- **Cambiar largo**: alarga o acorta por el extremo que elijas, sumando una cantidad o dejando un largo total.
+- **Cortar línea**: a una distancia desde Ini o Fin, a un porcentaje, con el botón **Mitad** del pop-up o por un punto que ya está en la línea.
+- **Unir líneas**: elige las líneas seguidas y clic derecho; la forma no cambia.
+- **Añadir punto**, **Quitar punto**, **Esquina / curva** y **Reducir puntos** (quita los puntos que sobran sin mover la línea más de 0,5 mm).
+- **Mover puntos** (varios a la vez, con rectángulo) y **Alinear puntos** (sobre la recta de dos puntos; Mayús para horizontal o vertical).
+- **Copiar línea** y **Línea espejo** en la pestaña Crear.
+- Cortar, unir o recortar una línea de una pieza actualiza la pieza, sus costuras y sus piquetes; los puntos nuevos reciben una regla de escalado repartida.
+- **Teclas de AccuMark**: Mayús+F6 Rectángulo, Alt+7 Línea, Alt+8 Curva, Ctrl+F4 Paralela, Ctrl+F9 Unir líneas (U también une).
+- **Deshacer y Rehacer en gris** cuando no hay nada que deshacer o rehacer.
+- El **buscador** ya no mezcla resultados que solo coinciden por la descripción cuando hay coincidencias por el nombre.
+
 ## [0.11.0]
 
 **Menú nuevo por tareas y valores exactos junto al cursor**, pensado para quien viene de AccuMark y para quien empieza.

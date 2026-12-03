@@ -401,7 +401,7 @@ unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
 | Área | Qué hace AccuMark | Versión prevista |
 |------|-------------------|------------------|
 | Dibujo | Punto, punto en línea, intersección, línea, curva, paralela, perpendicular, rectángulo, piquete | Hecho hasta 0.11 |
-| Dibujo | Modificar líneas: alargar, acortar, dividir, unir, copiar, reflejar | 0.12 |
+| Dibujo | Modificar líneas: alargar, acortar, dividir, unir, copiar, reflejar | Hecho en 0.12 (salvo Sujetar, Intercambiar, Reemplazar y Aplanar: D-029) |
 | Puntos | Atributos de punto (marca, fuente, atributo) que condicionan costura, escalado y piquetes | 0.13 (inicio) |
 | Piezas | Crear pieza desde líneas internas, lomo, desdoblar, espejo, unir, cortar pieza, girar, voltear | 0.13 |
 | Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | 0.13 |
@@ -912,6 +912,23 @@ pendientes y de las dependencias técnicas.
                           sin atar a quien sabe,  
                           fluida y ligera (ver    
                           0.8)                    
+
+  D-027                   Unidad de trabajo:      Confirmada
+                          siempre centímetros;    (2026-12-02)
+                          no se añaden pulgadas   
+                          ni fracciones           
+
+  D-028                   Líneas mixtas: cada     Confirmada
+                          punto intermedio es     (2026-12-03)
+                          esquina o curva;        
+                          formato .gbc v6 (los    
+                          v1 a v5 se siguen       
+                          abriendo)               
+
+  D-029                   Sujetar, Intercambiar,  Pendiente de
+                          Reemplazar y Aplanar    explicación del
+                          quedan fuera hasta      usuario
+                          saber qué hacen         
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -1081,6 +1098,12 @@ Pendiente:
                guía del paso, Ctrl+K,     comandos y teclas de AccuMark
                pop-up de valores          (M = Rectángulo; Mover en X).
                exactos y calculadora
+  2026-12-02   Sección 2.3: paridad con   Decisión del usuario: hacer
+               AccuMark e inventario de   todo lo que hace AccuMark,
+               los vídeos; D-027          mejor; siempre en cm.
+  2026-12-03   Versión 0.12: modificar    D-028 y D-029. Herramientas
+               líneas y puntos; D-028,    de la pestaña Modificar
+               D-029                      (Líneas, Curva, Puntos).
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
