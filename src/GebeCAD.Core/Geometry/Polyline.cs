@@ -29,6 +29,29 @@ public static class Polyline
         return (pts[^1], lastTangent);
     }
 
+    /// <summary>Parte la polilínea a una distancia del inicio (limitada a [0, longitud]). Las dos partes comparten el punto de corte.</summary>
+    public static (IReadOnlyList<Vec2> First, IReadOnlyList<Vec2> Second) Split(IReadOnlyList<Vec2> pts, double distance)
+    {
+        if (pts.Count < 2) throw new ArgumentException("La línea es demasiado corta.");
+        var first = new List<Vec2> { pts[0] };
+        var remaining = Math.Max(0, distance);
+        for (var i = 1; i < pts.Count; i++)
+        {
+            var len = pts[i - 1].DistanceTo(pts[i]);
+            if (remaining <= len)
+            {
+                var cut = len <= Vec2.Tolerance ? pts[i] : pts[i - 1] + (pts[i] - pts[i - 1]) * (remaining / len);
+                if (!first[^1].NearlyEquals(cut)) first.Add(cut);
+                var second = new List<Vec2> { cut };
+                for (var j = i; j < pts.Count; j++) if (!second[^1].NearlyEquals(pts[j])) second.Add(pts[j]);
+                return (first, second);
+            }
+            remaining -= len;
+            first.Add(pts[i]);
+        }
+        return (first, [pts[^1]]);
+    }
+
     /// <summary>Punto de la polilínea más cercano a <paramref name="p"/>: distancia a lo largo, punto y separación.</summary>
     public static (double Along, Vec2 Point, double Distance) Closest(IReadOnlyList<Vec2> pts, Vec2 p)
     {
