@@ -122,6 +122,14 @@ public partial class MainWindow
         if (!ribbon.IsButtonEnabled("undo")) Fail("Deshacer está en gris aunque hay cambios.");
 
         // Deshacer en gris sin nada que deshacer.
+        // Las pruebas anteriores dejan valores escritos (con el pop-up): aquí se prueba el modo ratón.
+        foreach (var id in new[] { "line", "rectangle", "parallel", "pointOnLine", "move", "copyLine", "changeLength" })
+        {
+            if (tools[id].Inputs is not { } inputs) continue;
+            for (var i = 0; i < inputs.Values.Length; i++)
+                if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
+            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = false;
+        }
         var saved = editor.Document;
         editor.Reset(new PatternDocument());
         ribbon.SelectedTab = "Editar";
@@ -226,6 +234,14 @@ public partial class MainWindow
                 || (v[0].NearlyEquals(ends[^1], 0.5) && v[^1].NearlyEquals(ends[0], 0.5)));
         });
 
+        // Las pruebas anteriores dejan valores escritos (con el pop-up): aquí se prueba el modo ratón.
+        foreach (var id in new[] { "line", "rectangle", "parallel", "pointOnLine", "move", "copyLine", "changeLength" })
+        {
+            if (tools[id].Inputs is not { } inputs) continue;
+            for (var i = 0; i < inputs.Values.Length; i++)
+                if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
+            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = false;
+        }
         var saved = editor.Document;
         editor.Reset(new PatternDocument());
         Must(GebeCAD.Core.Construction.Construct.Rectangle(new Vec2(0, 0), 100, 80));
