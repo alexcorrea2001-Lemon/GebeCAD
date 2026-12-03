@@ -227,6 +227,8 @@ internal sealed class DrawingSurface : FrameworkElement
         foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
+        // Con textos propios, el nombre automático sobra (y se montaría encima).
+        if (piece.Annotations.Count > 0) return;
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
         dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));
