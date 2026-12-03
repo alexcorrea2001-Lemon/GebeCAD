@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.14.0]
+
+**Colocar piezas** (Avanzado › Colocar).
+
+- **Mover pieza**: clic dentro y clic donde va, o arrástrala; o Δx y Δy exactos.
+- **Girar pieza**: gírala con el ratón alrededor de su centro (Mayús: de 15 en 15°) o escribe el ángulo.
+- **Invertir pieza** (Mayús+F9): izquierda ↔ derecha, arriba ↔ abajo o las dos.
+- **Colocar y girar** (Mayús+F12): punto y línea de una pieza sobre punto y línea de otra (por ejemplo, hombro con hombro).
+- **Realinear hilo**: la pieza gira lo mínimo para dejar el hilo vertical (u horizontal).
+- **La pieza se separa sola**: si comparte líneas con el trazo del que salió o con otra pieza, al colocarla pasa a tener su propio dibujo y el trazo se queda donde estaba.
+- Todas con vista previa mientras mueves el ratón y con deshacer.
+
 ## [0.13.2]
 
 - **Borrar** de la cinta (Editar › Borrar) ya borra lo elegido, también lo elegido con un rectángulo; si no hay nada elegido, te dice cómo elegirlo.

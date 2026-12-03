@@ -404,7 +404,7 @@ unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
 | Dibujo | Modificar líneas: alargar, acortar, dividir, unir, copiar, reflejar | Hecho en 0.12 (salvo Sujetar, Intercambiar, Reemplazar y Aplanar: D-029) |
 | Puntos | Atributos de punto (marca, fuente, atributo) que condicionan costura, escalado y piquetes | 0.13 (inicio) |
 | Piezas | Crear trazo con líneas internas, lomo, desdoblar, espejo, unir, cortar pieza | Hecho en 0.13 |
-| Piezas | Girar, voltear (invertir), colocar y girar, realinear hilo | 0.14 |
+| Piezas | Mover, girar, invertir, colocar y girar, realinear hilo | Hecho en 0.14 |
 | Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | 0.13 |
 | Piezas | Taladros, anotaciones, realinear hilo | 0.13 |
 | Medidas | Medir longitudes, ángulos, curvas, contornos; círculos y arcos | 0.14 |
@@ -934,6 +934,10 @@ pendientes y de las dependencias técnicas.
                           entera e independiente  (2026-12-03)
                           (no enlazada)           
 
+  D-032                   Al colocar una pieza    Confirmada
+                          que comparte trazo, se  (2026-12-03)
+                          separa sola (opción a)  
+
   D-029                   Sujetar, Intercambiar,  Pendiente de
                           Reemplazar y Aplanar    explicación del
                           quedan fuera hasta      usuario
@@ -1124,6 +1128,9 @@ Pendiente:
                de todas las herramientas  probarlas: «ratón o valor»,
                                           arrastrar, selección por área,
                                           avisos visibles.
+  2026-12-03   Versión 0.13.2 (arreglos)  Borrar, arrastre con vista
+               y 0.14: colocar piezas;    previa, aviso flotante.
+               D-032
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
