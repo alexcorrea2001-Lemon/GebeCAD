@@ -197,7 +197,7 @@ public sealed class PatternDocument
         // La línea es inmutable: solo se reutiliza si es la misma instancia que la del documento.
         var current = ReferenceEquals(FindLine(line.Id), line);
         if (current && linePolylines.TryGetValue(line.Id, out var hit)) return hit;
-        var result = line.Kind == LineKind.Curve ? CatmullRom.Sample(LineVertices(line)) : LineVertices(line);
+        var result = LineGeometry.Sample(LineVertices(line), line.Corners);
         if (current) linePolylines[line.Id] = result;
         return result;
     }

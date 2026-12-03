@@ -14,7 +14,18 @@ public sealed class AddGeometryCommand(
     string description) : ICommand
 {
     private readonly Vec2[] points = newPoints.ToArray();
-    private readonly (LineKind Kind, VertexRef[] Vertices)[] lineSpecs = lines.Select(l => (l.Kind, l.Vertices.ToArray())).ToArray();
+    private readonly (LineKind Kind, VertexRef[] Vertices, int[] Corners)[] lineSpecs = lines.Select(l => (l.Kind, l.Vertices.ToArray(), Array.Empty<int>())).ToArray();
+
+    /// <summary>Como el constructor, pero cada línea indica qué puntos intermedios son esquina.</summary>
+    public static AddGeometryCommand WithCorners(
+        IReadOnlyList<Vec2> newPoints,
+        IReadOnlyList<(LineKind Kind, IReadOnlyList<VertexRef> Vertices, IReadOnlyCollection<int> Corners)> lines,
+        string description)
+    {
+        var command = new AddGeometryCommand(newPoints, lines.Select(l => (l.Kind, l.Vertices)).ToArray(), description);
+        for (var i = 0; i < lines.Count; i++) command.lineSpecs[i].Corners = lines[i].Corners.ToArray();
+        return command;
+    }
     private int[] pointIds = [];
     private int[] lineIds = [];
 
@@ -36,7 +47,7 @@ public sealed class AddGeometryCommand(
         for (var i = 0; i < points.Length; i++)
             doc.InsertPoint(new PointEntity(pointIds[i], $"P{pointIds[i]}", points[i]));
         for (var i = 0; i < lineSpecs.Length; i++)
-            doc.InsertLine(new LineEntity(lineIds[i], lineSpecs[i].Vertices.Select(Resolve).ToArray(), lineSpecs[i].Kind));
+            doc.InsertLine(new LineEntity(lineIds[i], lineSpecs[i].Vertices.Select(Resolve).ToArray(), lineSpecs[i].Kind, lineSpecs[i].Corners));
     }
 
     public void Undo(PatternDocument doc)
@@ -53,9 +64,11 @@ public sealed class AddGeometryCommand(
             throw new ArgumentException("Hay coordenadas no válidas o demasiado lejos.");
 
         var newStraights = new List<(int, int)>();
-        foreach (var (kind, vertices) in lineSpecs)
+        foreach (var (kind, vertices, corners) in lineSpecs)
         {
             if (LineEntity.ValidatePointCount(kind, vertices.Length) is { } error) throw new ArgumentException(error);
+            if (corners.Any(c => c < 1 || c > vertices.Length - 2))
+                throw new ArgumentException("Solo los puntos intermedios de una línea pueden ser esquina.");
             foreach (var v in vertices)
             {
                 if (v.IsNew ? v.Value < 0 || v.Value >= points.Length : doc.FindPoint(v.Value) is null)

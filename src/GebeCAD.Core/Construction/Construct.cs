@@ -75,14 +75,9 @@ public static class Construct
             throw new ArgumentException("La distancia debe ser mayor que 0.");
         var poly = doc.LinePolyline(line);
         var sign = SideSign(poly, sideHint);
-        var vertices = doc.LineVertices(line);
-        var moved = vertices.Select(v =>
-        {
-            var (_, tangent) = Polyline.AtDistance(poly, Polyline.Closest(poly, v).Along);
-            return v + LeftNormal(tangent) * (sign * distanceMm);
-        }).ToArray();
-        return new AddGeometryCommand(moved,
-            [Line(line.Kind, moved.Select((_, i) => VertexRef.New(i)).ToArray())], "Paralela");
+        var moved = LineGeometry.OffsetVertices(doc.LineVertices(line), line.Corners, sign * distanceMm);
+        return AddGeometryCommand.WithCorners(moved,
+            [(line.Kind, moved.Select((_, i) => VertexRef.New(i)).ToArray(), line.Corners.ToArray())], "Paralela");
     }
 
     /// <summary>

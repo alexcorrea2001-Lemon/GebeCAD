@@ -1,13 +1,26 @@
 namespace GebeCAD.Core.Model;
 
-/// <summary>Línea recta (2 puntos) o curva (3 o más puntos por los que pasa). Inmutable.</summary>
+/// <summary>
+/// Línea que pasa por sus puntos en orden. Cada punto intermedio es esquina o curva: la línea se
+/// parte en sus esquinas en tramos; un tramo de dos puntos es recto y uno de tres o más es curvo.
+/// Una recta es una línea de dos puntos. Inmutable.
+/// </summary>
 public sealed class LineEntity : IEquatable<LineEntity>
 {
-    public LineEntity(int id, IReadOnlyList<int> pointIds, LineKind kind)
+    private static readonly IReadOnlySet<int> NoCorners = new HashSet<int>();
+
+    public LineEntity(int id, IReadOnlyList<int> pointIds, LineKind kind, IReadOnlyCollection<int>? corners = null)
     {
         Id = id;
         PointIds = pointIds.ToArray();
         Kind = kind;
+        if (corners is null || corners.Count == 0) Corners = NoCorners;
+        else
+        {
+            if (corners.Any(i => i < 1 || i > PointIds.Count - 2))
+                throw new ArgumentException("Solo los puntos intermedios de una línea pueden ser esquina.");
+            Corners = new SortedSet<int>(corners);
+        }
     }
 
     public LineEntity(int id, int startPointId, int endPointId) : this(id, [startPointId, endPointId], LineKind.Straight) { }
@@ -16,8 +29,23 @@ public sealed class LineEntity : IEquatable<LineEntity>
     public IReadOnlyList<int> PointIds { get; }
     public LineKind Kind { get; }
 
+    /// <summary>Índices de los puntos intermedios que son esquina (los demás intermedios son curva).</summary>
+    public IReadOnlySet<int> Corners { get; }
+
     public int StartPointId => PointIds[0];
     public int EndPointId => PointIds[^1];
+
+    /// <summary>¿El punto en esa posición de la línea es esquina? Los extremos cuentan como esquina.</summary>
+    public bool IsCorner(int vertexIndex) =>
+        vertexIndex <= 0 || vertexIndex >= PointIds.Count - 1 || Corners.Contains(vertexIndex);
+
+    /// <summary>Misma línea (mismo id) con otros puntos. Dos puntos = recta; más = curva.</summary>
+    public LineEntity WithPoints(IReadOnlyList<int> pointIds, IReadOnlyCollection<int> corners) =>
+        new(Id, pointIds, pointIds.Count == 2 ? LineKind.Straight : LineKind.Curve, pointIds.Count == 2 ? null : corners);
+
+    /// <summary>Nombre del tipo para la interfaz.</summary>
+    public string KindLabel =>
+        PointIds.Count == 2 ? "Recta" : Corners.Count == PointIds.Count - 2 ? "Línea con esquinas" : "Curva";
 
     public bool Uses(int pointId) => PointIds.Contains(pointId);
 
@@ -26,13 +54,15 @@ public sealed class LineEntity : IEquatable<LineEntity>
         Kind == LineKind.Straight && ((StartPointId == a && EndPointId == b) || (StartPointId == b && EndPointId == a));
 
     public bool Equals(LineEntity? other) =>
-        other is not null && Id == other.Id && Kind == other.Kind && PointIds.SequenceEqual(other.PointIds);
+        other is not null && Id == other.Id && Kind == other.Kind && PointIds.SequenceEqual(other.PointIds)
+        && Corners.SetEquals(other.Corners);
 
     public override bool Equals(object? obj) => Equals(obj as LineEntity);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Kind, PointIds.Count, PointIds[0], PointIds[^1]);
+    public override int GetHashCode() => HashCode.Combine(Id, Kind, PointIds.Count, PointIds[0], PointIds[^1], Corners.Count);
 
-    public override string ToString() => $"{Kind} {Id}: {string.Join("-", PointIds)}";
+    public override string ToString() =>
+        $"{Kind} {Id}: {string.Join("-", PointIds)}" + (Corners.Count > 0 ? $" esquinas {string.Join(",", Corners)}" : "");
 
     /// <summary>Número mínimo de puntos válido para el tipo, o null si el número es correcto.</summary>
     public static string? ValidatePointCount(LineKind kind, int count) => kind switch

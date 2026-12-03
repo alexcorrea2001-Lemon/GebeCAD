@@ -258,7 +258,7 @@ public partial class MainWindow : Window
         if (line is not null)
         {
             var names = string.Join(" → ", line.PointIds.Select(id => editor.Document.FindPoint(id)!.Name));
-            var kind = line.Kind == LineKind.Curve ? "Curva" : "Recta";
+            var kind = line.KindLabel;
             LineInfoText.Text = $"{kind}: {names}\nLongitud: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}";
         }
 

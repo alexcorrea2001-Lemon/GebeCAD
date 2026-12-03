@@ -53,7 +53,7 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
         {
             var preview = Construct.Parallel(editor.Document, line, d, cursor);
             var pts = preview.NewPoints;
-            Preview.Polyline(dc, v, line.Kind == LineKind.Curve ? CatmullRom.Sample(pts, 24) : pts, Preview.Pen);
+            Preview.Polyline(dc, v, LineGeometry.Sample(pts, line.Corners, 24), Preview.Pen);
         }
         catch (ArgumentException)
         {
