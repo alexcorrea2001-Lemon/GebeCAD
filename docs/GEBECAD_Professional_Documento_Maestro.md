@@ -1120,6 +1120,10 @@ Pendiente:
                piezas (trazo, lomo,
                desdoblar, espejo, cortar,
                unir); D-030, D-031
+  2026-12-03   Versión 0.13.1: revisión   Petición del usuario tras
+               de todas las herramientas  probarlas: «ratón o valor»,
+                                          arrastrar, selección por área,
+                                          avisos visibles.
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------

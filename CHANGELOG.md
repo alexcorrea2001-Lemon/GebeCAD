@@ -1,5 +1,25 @@
 # Historial de versiones
 
+## [0.13.1]
+
+**Revisión de todas las herramientas** para que hagan lo que esperas, también si nunca has usado un CAD.
+
+- **Ratón o valor**, como en AccuMark: los campos de distancia, tamaño o ángulo vienen vacíos y entonces decides con el ratón (con la medida al lado del cursor); si escribes un valor, se usa ese.
+- **Arrastrar funciona**: pulsar en un sitio y soltar en otro cuenta como dos clics. Puedes dibujar una línea, un rectángulo o el hilo arrastrando, y mover o copiar una línea arrastrándola.
+- **Línea**: cada línea son dos clics (ya no encadena).
+- **Rectángulo**: clic en una esquina y en la opuesta (o escribe ancho y alto).
+- **Paralela**: después de crearla vuelve a pedir la línea; ya no se apilan copias. La distancia la marca el ratón si no la escribes.
+- **Nada duplicado**: ninguna herramienta crea una línea encima de otra igual.
+- **Punto en línea** y **Cortar línea**: sin valor, en el sitio donde haces clic.
+- **Mover punto**: el punto sigue al ratón y lo dejas con un clic.
+- **Copiar / Mover línea**: se agarra por donde haces clic y se suelta donde quieras.
+- **Cambiar largo**, **Perpendicular** y **Mover paralelo**: con el ratón si no escribes la medida.
+- **Seleccionar**: arrastra en vacío para elegir un área (Mayús suma) y **Supr** borra todo lo elegido de una vez; arrastra una línea para moverla.
+- **Mover puntos**: arrastra uno de los elegidos y se mueven todos.
+- **Quitar punto / Esquina-curva**: al pasar por una línea se marcan los puntos que se pueden usar.
+- **Hilo**: dos clics dentro de la pieza. **Medir**: clic en una línea y te dice su largo.
+- **Avisos visibles**: si algo no se puede hacer, lo dice en rojo en la guía de arriba y explica qué hacer.
+
 ## [0.13.0]
 
 **Construir piezas**, como en AccuMark pero más sencillo.
