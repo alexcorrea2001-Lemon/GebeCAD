@@ -46,7 +46,7 @@ public partial class MainWindow
 
     private void BuildQuickBar()
     {
-        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute);
+        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute, CustomizeQuickBar);
         quickBar.SetCommands(QuickBar.Normalize(settings.QuickBar));
         quickBar.Changed += ids =>
         {
@@ -55,6 +55,15 @@ public partial class MainWindow
         };
         SetRailCollapsed(settings.RailCollapsed);
         CommandStateChanged += quickBar.Refresh;
+    }
+
+    private void CustomizeRail_Click(object? sender, RoutedEventArgs e) => CustomizeQuickBar();
+
+    /// <summary>Abre «Personalizar barra rápida» y guarda la lista si el usuario acepta.</summary>
+    private void CustomizeQuickBar()
+    {
+        var dialog = new Chrome.QuickBarDialog(this, quickBar.Ids);
+        if (dialog.ShowDialog() == true && dialog.Result is { } ids) quickBar.Replace(ids);
     }
 
     private void AddToQuickBar(string id)

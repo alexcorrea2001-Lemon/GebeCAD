@@ -193,6 +193,20 @@ public partial class MainWindow
         UpdateLayout();
         if (Shot("barra-rapida-plegada.png") is { } folded) SaveScreenshot(folded);
         SetRailCollapsed(false);
+
+        // Personalizar barra: marcar añade al final, subir lo mueve, desmarcar lo quita; Aceptar lo aplica.
+        var custom = new Chrome.QuickBarDialog(this, quickBar.Ids);
+        custom.Toggle("mirrorPiece");
+        if (custom.Bar[^1] != "mirrorPiece") throw new InvalidOperationException("Personalizar: marcar no añade la herramienta al final.");
+        custom.Select("mirrorPiece");
+        custom.Move(-1);
+        if (custom.Bar[^2] != "mirrorPiece") throw new InvalidOperationException("Personalizar: «Subir» no mueve la herramienta.");
+        custom.Toggle("mirrorPiece");
+        if (custom.Bar.Contains("mirrorPiece")) throw new InvalidOperationException("Personalizar: desmarcar no quita la herramienta.");
+        custom.Toggle("rotatePiece");
+        SaveDialogScreenshot(custom, Shot("personalizar-barra.png"));
+        quickBar.Replace(custom.Bar.ToArray());
+        if (!quickBar.Ids.Contains("rotatePiece")) throw new InvalidOperationException("Personalizar: la barra no recibe la lista nueva.");
         quickBar.SetCommands(originalBar);
         settings.QuickBar = null;
         Execute("select");

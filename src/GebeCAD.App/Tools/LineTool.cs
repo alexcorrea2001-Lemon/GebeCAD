@@ -17,7 +17,9 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
     private (int? ExistingId, Vec2 Position)? start;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Línea", ("Longitud fija (cm, opcional)", ""));
+    public ToolInputs Inputs { get; } = new("Línea",
+        ("Longitud (cm, vacío = con el ratón)", ""),
+        ("Ángulo desde la horizontal (°, vacío = con el ratón)", ""));
 
     public bool DragAsTwoClicks => true;
 
@@ -33,8 +35,8 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
             start = snapped;
             return;
         }
-        if (!Inputs.TryGetOptionalMm(0, report, out var fixedLength)) return;
-        var end = Target(a, snapped, fixedLength);
+        if (!Inputs.TryGetOptionalMm(0, report, out var fixedLength) || !TryAngle(report, out var angle)) return;
+        var end = Target(a, snapped, fixedLength, angle);
         try
         {
             var command = Construct.Line(a, end);
@@ -63,7 +65,8 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         if (start is not { } a) return;
         Inputs.TryGetOptionalMm(0, _ => { }, out var fixedLength);
-        var end = Target(a, (null, cursor), fixedLength).Position;
+        TryAngle(_ => { }, out var fixedAngle);
+        var end = Target(a, (null, cursor), fixedLength, fixedAngle).Position;
         Preview.Polyline(dc, v, [a.Position, end], Preview.Pen);
         Preview.Marker(dc, v, a.Position);
         var d = end - a.Position;
@@ -71,14 +74,34 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
         Preview.LabelAt(dc, v, end, $"{Units.Format(d.Length)} {Units.Symbol} · {angle:0.#}°");
     }
 
-    /// <summary>Final de la línea: con Mayús a 45°, y con longitud fija si se ha escrito.</summary>
-    private static (int? ExistingId, Vec2 Position) Target((int? ExistingId, Vec2 Position) a, (int? ExistingId, Vec2 Position) b, double? fixedLength)
+    /// <summary>Ángulo escrito (grados), o null si el campo está vacío.</summary>
+    private bool TryAngle(Action<string> onError, out double? angle)
     {
+        angle = null;
+        if (Inputs.IsEmpty(1)) return true;
+        if (!Inputs.TryGetNumber(1, onError, out var value)) return false;
+        angle = value;
+        return true;
+    }
+
+    /// <summary>
+    /// Final de la línea: con ángulo escrito sale en esa dirección (la longitud, la escrita o la del ratón
+    /// medida en esa dirección); si no, con Mayús a 45°, y con longitud fija si se ha escrito.
+    /// </summary>
+    private static (int? ExistingId, Vec2 Position) Target((int? ExistingId, Vec2 Position) a, (int? ExistingId, Vec2 Position) b, double? fixedLength, double? angle)
+    {
+        if (angle is double deg)
+        {
+            var dir = Construct.EndAtAngle(Vec2.Zero, deg, 1);
+            var len = fixedLength ?? Math.Abs((b.Position.X - a.Position.X) * dir.X + (b.Position.Y - a.Position.Y) * dir.Y);
+            if (len < 1e-6) len = (b.Position - a.Position).Length;
+            return (null, Construct.EndAtAngle(a.Position, deg, len));
+        }
         var constrained = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if (!constrained && fixedLength is null) return b;
         var to = constrained ? Editor.ConstrainAngle(a.Position, b.Position) : b.Position;
-        if (fixedLength is double len && (to - a.Position).Length > 1e-9)
-            to = a.Position + (to - a.Position) * (len / (to - a.Position).Length);
+        if (fixedLength is double len2 && (to - a.Position).Length > 1e-9)
+            to = a.Position + (to - a.Position) * (len2 / (to - a.Position).Length);
         return (null, to);
     }
 }

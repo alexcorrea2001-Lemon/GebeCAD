@@ -134,6 +134,16 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
         if (EditRun.Run(editor, () => PieceMoves.Rotate(editor.Document, piece.Id, angle, pivot), report, _ => { })) pieceId = null;
     }
 
+    /// <summary>Ángulo del hilo respecto a la horizontal (grados, antihorario).</summary>
+    internal static double GrainAngle(PieceEntity piece)
+    {
+        var g = piece.GrainEnd - piece.GrainStart;
+        return Math.Atan2(g.Y, g.X) * 180 / Math.PI;
+    }
+
+    /// <summary>Ángulo entre -180° y 180°.</summary>
+    internal static double Normalize(double degrees) => Math.IEEERemainder(degrees, 360);
+
     /// <summary>Ángulo (grados) que marca el ratón respecto al primer clic.</summary>
     private double Angle(Vec2 at)
     {
@@ -176,12 +186,19 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (Piece is not { } piece) return;
+        if (Piece is not { } piece)
+        {
+            // Antes de girar: cómo está ahora (hilo respecto a la horizontal).
+            if (editor.Document.PieceAt(cursor) is { } under)
+                Preview.LabelAt(dc, v, cursor, $"Hilo a {Normalize(GrainAngle(under)):0.#}° de la horizontal");
+            return;
+        }
         Preview.Marker(dc, v, pivot);
         var (id, angle, center) = (piece.Id, Angle(cursor), pivot);
         if (Math.Abs(angle) < 0.05) return;
         previews.Draw(dc, v, editor.Document, $"{id}|{angle:0.##}", d => PieceMoves.Rotate(d, id, angle, center));
-        Preview.LabelAt(dc, v, cursor, $"{angle:0.#}°");
+        var grain = GrainAngle(piece) + angle;
+        Preview.LabelAt(dc, v, cursor, $"Giro {angle:0.#}° · hilo a {Normalize(grain):0.#}° de la horizontal");
     }
 }
 

@@ -86,6 +86,13 @@
                         <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE700;" />
                     </Button>
                     <WrapPanel x:Name="QuickBarPanel" Margin="0,6,0,0" />
+                    <Button x:Name="CustomizeRail" Click="CustomizeRail_Click" ToolTip="Elegir qué herramientas salen en esta barra y en qué orden"
+                            Margin="6,10,0,0" Padding="8,4" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RailTextBrush}" Cursor="Hand" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE70F;" />
+                            <TextBlock x:Name="CustomizeRailLabel" Text="  Personalizar…" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </ScrollViewer>
         </Border>

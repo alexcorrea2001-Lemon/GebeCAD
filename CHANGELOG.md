@@ -1,5 +1,15 @@
 # Historial de versiones
 
+## [0.14.1]
+
+- **Barra de la izquierda a tu gusto**: botón «Personalizar…» debajo de los iconos (o clic derecho en uno). Marca las herramientas que quieres, búscalas por nombre, ordénalas con Subir/Bajar o vuelve a la barra de serie.
+- **Más valores en el pop-up** (clic derecho o izquierdo con valores exactos):
+  - **Línea**: longitud y **ángulo desde la horizontal** (por ejemplo 90° = vertical hacia arriba).
+  - **Paralela**: **número de copias**; salen a 1, 2, 3… veces la distancia y se deshacen de una vez.
+  - **Punto en línea**: **número de puntos**; sin distancia reparten la línea en partes iguales, con distancia van cada tantos cm (o %).
+- **Girar** (pieza y línea): ves a cuántos grados queda **respecto a la horizontal** mientras giras; al pasar por encima de una pieza ves el ángulo de su hilo, y también en el panel de la pieza.
+- **Corregido**: al desdoblar una pieza dos veces quedaba un tramo del contorno sobre el eje del segundo doblez (la línea salía mitad continua, mitad discontinua). Ahora ese tramo pasa a ser parte del doblez.
+
 ## [0.14.0]
 
 **Colocar piezas** (Avanzado › Colocar).

@@ -482,7 +482,9 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
             var (id, atStart, target) = (line.Id, pivotAtStart, cursor);
             var angle = LineEdits.AngleToward(doc, id, atStart, target);
             previews.Draw(dc, v, doc, $"{id}|{atStart}|{angle:0.###}", d => LineEdits.RotateToward(d, id, atStart, target));
-            Preview.LabelAt(dc, v, target, $"{angle:0.#}°");
+            var pivotPos = doc.FindPoint(pivotAtStart ? line.StartPointId : line.EndPointId)!.Position;
+            var absolute = Math.Atan2(target.Y - pivotPos.Y, target.X - pivotPos.X) * 180 / Math.PI;
+            Preview.LabelAt(dc, v, target, $"Giro {angle:0.#}° · a {absolute:0.#}° de la horizontal");
             return;
         }
         if (hover is null || doc.FindLine(hover.Id) is not { } h) return;

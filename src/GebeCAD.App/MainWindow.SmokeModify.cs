@@ -280,6 +280,38 @@ public partial class MainWindow
         Click(S(30, 80));
         if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(30, 80), 1.5))) Fail("Punto en línea no puso el punto donde se hizo clic.");
 
+        // Punto en línea con «Número de puntos» = 3 y sin distancia: reparte la línea en 4 partes iguales.
+        tools["pointOnLine"].Inputs!.Values[1] = "3";
+        Click(S(60, 0));
+        foreach (var x in new[] { 25.0, 50.0, 75.0 })
+            if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(x, 0), 0.01))) Fail($"3 puntos en línea: falta el de x = {x / 10} cm.");
+        tools["pointOnLine"].Inputs!.Values[1] = "";
+
+        // Paralela con 2 copias a 1 cm: quedan a 1 y a 2 cm, en un solo paso de deshacer.
+        Execute("parallel");
+        tools["parallel"].Inputs!.Values[0] = "1";
+        tools["parallel"].Inputs!.Values[1] = "2";
+        lines = editor.Document.Lines.Count;
+        Click(S(0, 40));
+        Click(S(-5, 40));
+        if (LineAt(new Vec2(-10, 0), new Vec2(-10, 80)) is null || LineAt(new Vec2(-20, 0), new Vec2(-20, 80)) is null)
+            Fail("Paralela con 2 copias no las dejó a 1 y 2 cm.");
+        editor.Undo.Undo();
+        if (editor.Document.Lines.Count != lines) Fail("Deshacer no quitó las 2 paralelas de una vez.");
+        tools["parallel"].Inputs!.Values[0] = "";
+        tools["parallel"].Inputs!.Values[1] = "";
+
+        // Línea con longitud y ángulo escritos: 5 cm a 90° desde la horizontal.
+        Execute("line");
+        tools["line"].Inputs!.Values[0] = "5";
+        tools["line"].Inputs!.Values[1] = "90";
+        Click(S(300, 0));
+        Click(S(330, 10));
+        if (LineAt(new Vec2(300, 0), new Vec2(300, 50)) is null) Fail("La línea con ángulo 90° y 5 cm no salió vertical de 5 cm.");
+        tools["line"].Inputs!.Values[0] = "";
+        tools["line"].Inputs!.Values[1] = "";
+        tools["line"].Cancel();
+
         // Mover punto: clic en el punto y clic en el destino.
         Execute("move");
         Click(S(100, 80));

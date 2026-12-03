@@ -56,7 +56,19 @@ public static partial class PieceEdits
             var batch = new EditBatch();
             var mirror = new Mirrorer(d, batch, axis[0], axis[1]);
             var n = p.Edges.Count;
-            var order = Enumerable.Range(1, n - 1).Select(i => (foldIndex + i) % n).ToArray();
+            // Tramos del contorno que caen sobre el lomo (p. ej. un bajo ya partido por otro desdoblado):
+            // forman parte del lomo, seguidos al tramo elegido.
+            bool OnAxis(int edge) => d.LineVertices(d.LineOf(p.Edges[edge].LineId)).All(v => Distance(v, axis[0], axis[1]) <= LineEdits.SameSpotMm);
+            var first = foldIndex;
+            var last = foldIndex;
+            while ((last + 1) % n != first && OnAxis((last + 1) % n)) last = (last + 1) % n;
+            while ((first - 1 + n) % n != last && OnAxis((first - 1 + n) % n)) first = (first - 1 + n) % n;
+            var runLength = (last - first + n) % n + 1;
+            if (runLength >= n) throw new ArgumentException("La pieza no tiene nada que desdoblar.");
+            var run = Enumerable.Range(0, runLength).Select(k => (first + k) % n).ToHashSet();
+            var order = Enumerable.Range(1, n - runLength).Select(i => (last + i) % n).ToArray();
+            if (order.Any(OnAxis)) throw new ArgumentException("El contorno toca el lomo en otro sitio; no se puede desdoblar por ahí.");
+            var runLines = run.Select(i => p.Edges[i].LineId).ToHashSet();
             var edges = new List<PieceEdge>();
             var seams = new List<double>();
             foreach (var i in order)
@@ -69,13 +81,13 @@ public static partial class PieceEdits
                 edges.Add(new PieceEdge(mirror.Line(p.Edges[i].LineId), !p.Edges[i].Reversed));
                 seams.Add(p.SeamMm[i]);
             }
-            var notches = p.Notches.Concat(p.Notches.Where(nt => nt.LineId != foldLineId)
+            var notches = p.Notches.Concat(p.Notches.Where(nt => !runLines.Contains(nt.LineId))
                 .Select(nt => nt with { LineId = mirror.Line(nt.LineId) })).ToList();
-            notches.RemoveAll(nt => nt.LineId == foldLineId);
+            notches.RemoveAll(nt => runLines.Contains(nt.LineId));
             var internals = p.Internals.ToList();
             foreach (var i in p.Internals)
                 if (mirror.Line(i.LineId) is var m && m != i.LineId) internals.Add(i with { LineId = m });
-            internals.Add(new InternalLine(foldLineId, true));
+            foreach (var id in runLines) internals.Add(new InternalLine(id, true));
             batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals));
             return batch;
         });
@@ -101,6 +113,13 @@ public static partial class PieceEdits
                 mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals));
             return batch;
         });
+    }
+
+    private static double Distance(Vec2 p, Vec2 a, Vec2 b)
+    {
+        var ab = b - a;
+        var rel = p - a;
+        return Math.Abs(ab.X * rel.Y - ab.Y * rel.X) / ab.Length;
     }
 
     /// <summary>Refleja líneas respecto a una recta, creando cada punto reflejado una sola vez.</summary>

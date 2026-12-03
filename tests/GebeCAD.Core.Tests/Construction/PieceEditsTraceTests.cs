@@ -101,4 +101,23 @@ public class PieceEditsTraceTests
         stack.Execute(PieceEdits.CreateTrace(doc, [fold, .. others], [], null, 10));
         Assert.Throws<ArgumentException>(() => PieceEdits.Unfold(doc, doc.Pieces[0].Id, others[2]));
     }
+
+    [Fact]
+    public void Desdoblar_dos_veces_no_deja_tramos_sobre_el_eje()
+    {
+        stack.Execute(Construct.Rectangle(new Vec2(0, 0), 100, 50));
+        var create = new CreatePieceCommand(doc.Lines.Select(l => l.Id).ToArray(), "Pieza");
+        stack.Execute(create);
+        var id = create.CreatedId;
+        var right = doc.Lines.First(l => doc.LineVertices(l).All(p => Math.Abs(p.X - 100) < 1e-9));
+        stack.Execute(PieceEdits.Unfold(doc, id, right.Id));
+        // Ahora el bajo son dos rectas seguidas sobre y = 0; se desdobla por una de ellas.
+        var bottom = doc.Lines.First(l => doc.FindPiece(id)!.UsesLine(l.Id) && doc.LineVertices(l).All(p => Math.Abs(p.Y) < 1e-9));
+        stack.Execute(PieceEdits.Unfold(doc, id, bottom.Id));
+        var piece = doc.FindPiece(id)!;
+        Assert.Equal(8, piece.Edges.Count);
+        Assert.All(piece.Edges, e => Assert.False(doc.LineVertices(doc.LineOf(e.LineId)).All(p => Math.Abs(p.Y) < 1e-9)));
+        Assert.Equal(4, piece.Internals.Count(i => i.Fold));
+        Assert.Equal(200 * 100, Math.Abs(Polygon.SignedArea(doc.PieceSewLine(piece))), 6);
+    }
 }

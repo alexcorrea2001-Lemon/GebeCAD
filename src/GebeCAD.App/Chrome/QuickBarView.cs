@@ -8,7 +8,7 @@ namespace GebeCAD.App.Chrome;
 /// Barra rápida (a la izquierda): los comandos que el usuario quiere a mano. Se cambia con el clic derecho
 /// (quitar, subir, bajar) y desde la cinta («Añadir a la barra rápida»).
 /// </summary>
-internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked, Action<string> execute)
+internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked, Action<string> execute, Action customize)
 {
     private readonly List<(string Id, Button Button, TextBlock Label)> items = [];
     private string[] ids = [];
@@ -65,6 +65,9 @@ internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked,
 
     public void Add(string id) => Change(QuickBar.Add(ids, id));
 
+    /// <summary>Pone la barra entera (desde «Personalizar…») y avisa para guardarla.</summary>
+    public void Replace(IReadOnlyList<string> next) => Change(QuickBar.Normalize(next));
+
     private ContextMenu Menu(string id)
     {
         var menu = new ContextMenu();
@@ -77,6 +80,10 @@ internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked,
         Item("Quitar de la barra rápida", () => QuickBar.Remove(ids, id));
         Item("Subir", () => QuickBar.Move(ids, id, -1));
         Item("Bajar", () => QuickBar.Move(ids, id, 1));
+        menu.Items.Add(new Separator());
+        var more = new MenuItem { Header = "Personalizar barra…" };
+        more.Click += (_, _) => customize();
+        menu.Items.Add(more);
         return menu;
     }
 

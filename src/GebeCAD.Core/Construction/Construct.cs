@@ -80,6 +80,51 @@ public static class Construct
             [(line.Kind, moved.Select((_, i) => VertexRef.New(i)).ToArray(), line.Corners.ToArray())], "Paralela");
     }
 
+    /// <summary>Varias paralelas de una vez: a d, 2d, 3d… del lado de <paramref name="sideHint"/> (un solo deshacer).</summary>
+    public static AddGeometryCommand Parallels(PatternDocument doc, LineEntity line, double distanceMm, Vec2 sideHint, int count)
+    {
+        if (count < 1) throw new ArgumentException("El número de copias debe ser 1 o más.");
+        if (count == 1) return Parallel(doc, line, distanceMm, sideHint);
+        if (!double.IsFinite(distanceMm) || distanceMm <= Vec2.Tolerance)
+            throw new ArgumentException("La distancia debe ser mayor que 0.");
+        var sign = SideSign(doc.LinePolyline(line), sideHint);
+        var vertices = doc.LineVertices(line);
+        var points = new List<Vec2>();
+        var lines = new List<(LineKind Kind, IReadOnlyList<VertexRef> Vertices, IReadOnlyCollection<int> Corners)>();
+        for (var k = 1; k <= count; k++)
+        {
+            var moved = LineGeometry.OffsetVertices(vertices, line.Corners, sign * distanceMm * k);
+            var first = points.Count;
+            points.AddRange(moved);
+            lines.Add((line.Kind, moved.Select((_, i) => VertexRef.New(first + i)).ToArray(), line.Corners.ToArray()));
+        }
+        return AddGeometryCommand.WithCorners(points, lines, $"{count} paralelas");
+    }
+
+    /// <summary>
+    /// Varios puntos en una línea: sin distancia, la reparten en partes iguales (3 puntos = 4 partes);
+    /// con distancia, van a d, 2d, 3d… desde el extremo elegido.
+    /// </summary>
+    public static AddGeometryCommand PointsOnLine(PatternDocument doc, LineEntity line, bool fromStart, double? distanceMm, int count)
+    {
+        if (count < 1) throw new ArgumentException("El número de puntos debe ser 1 o más.");
+        var poly = doc.LinePolyline(line);
+        var length = Polyline.Length(poly);
+        var step = distanceMm ?? length / (count + 1);
+        if (!double.IsFinite(step) || step <= Vec2.Tolerance || step * count >= length - Vec2.Tolerance)
+            throw new ArgumentException($"{count} puntos cada {InputParser.FormatCm(step)} cm no caben en la línea ({InputParser.FormatCm(length)} cm).");
+        var points = Enumerable.Range(1, count)
+            .Select(k => Polyline.AtDistance(poly, fromStart ? step * k : length - step * k).Point).ToArray();
+        return new AddGeometryCommand(points, [], count == 1 ? "Punto en línea" : $"{count} puntos en línea");
+    }
+
+    /// <summary>Final de una línea que sale de <paramref name="start"/> con ese ángulo (grados desde la horizontal, antihorario) y longitud.</summary>
+    public static Vec2 EndAtAngle(Vec2 start, double angleDeg, double lengthMm)
+    {
+        var r = angleDeg * Math.PI / 180;
+        return start + new Vec2(Math.Cos(r), Math.Sin(r)) * lengthMm;
+    }
+
     /// <summary>
     /// Perpendicular a la línea en el punto de ella más cercano a <paramref name="at"/> (o en un
     /// punto existente), de la longitud dada, hacia el lado de <paramref name="sideHint"/>.

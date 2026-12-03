@@ -308,6 +308,7 @@ public partial class MainWindow : Window
                     $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
                     $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
                     $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}"
+                    + $"\nHilo: {Tools.RotatePieceTool.Normalize(Tools.RotatePieceTool.GrainAngle(piece)):0.#}° respecto a la horizontal"
                     + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "");
             }
             catch (ArgumentException e)
@@ -559,6 +560,7 @@ public partial class MainWindow : Window
         settings.RailCollapsed = collapsed;
         RailBorder.Width = collapsed ? 60 : 152;
         quickBar.Collapsed = collapsed;
+        CustomizeRailLabel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ZoomIn_Click(object? sender, RoutedEventArgs e) => ZoomActive(1.25);

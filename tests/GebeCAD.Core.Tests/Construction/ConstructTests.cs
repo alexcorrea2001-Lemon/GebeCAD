@@ -237,4 +237,52 @@ public class ConstructTests
         Assert.Equal(30, m.Dx, 12);
         Assert.Equal(-40, m.Dy, 12);
     }
+
+    [Fact]
+    public void Paralelas_varias_copias_a_distancia_creciente()
+    {
+        var l = Straight(new(0, 0), new(100, 0));
+        var c = Construct.Parallels(doc, l, 10, new Vec2(50, 5), 3);
+        stack.Execute(c);
+        Assert.Equal(3, c.CreatedLineIds.Count);
+        var ys = c.CreatedLineIds.Select(id => doc.LineVertices(doc.FindLine(id)!)[0].Y).ToArray();
+        Assert.Equal([10.0, 20.0, 30.0], ys.Select(y => Math.Round(y, 6)));
+    }
+
+    [Fact]
+    public void Paralelas_cero_copias_da_error()
+    {
+        var l = Straight(new(0, 0), new(100, 0));
+        Assert.Throws<ArgumentException>(() => Construct.Parallels(doc, l, 10, new Vec2(50, 5), 0));
+    }
+
+    [Fact]
+    public void Puntos_en_linea_sin_distancia_reparten_en_partes_iguales()
+    {
+        var l = Straight(new(0, 0), new(100, 0));
+        var c = Construct.PointsOnLine(doc, l, fromStart: true, distanceMm: null, count: 3);
+        Assert.Equal([25.0, 50.0, 75.0], c.NewPoints.Select(p => Math.Round(p.X, 6)));
+    }
+
+    [Fact]
+    public void Puntos_en_linea_con_distancia_van_cada_tantos_cm_desde_el_extremo()
+    {
+        var l = Straight(new(0, 0), new(100, 0));
+        var c = Construct.PointsOnLine(doc, l, fromStart: false, distanceMm: 20, count: 2);
+        Assert.Equal([80.0, 60.0], c.NewPoints.Select(p => Math.Round(p.X, 6)));
+    }
+
+    [Fact]
+    public void Puntos_en_linea_que_se_salen_dan_error()
+    {
+        var l = Straight(new(0, 0), new(100, 0));
+        Assert.Throws<ArgumentException>(() => Construct.PointsOnLine(doc, l, true, 40, 3));
+    }
+
+    [Fact]
+    public void Linea_con_angulo_y_longitud()
+    {
+        var end = Construct.EndAtAngle(new Vec2(10, 10), 90, 50);
+        Assert.True(end.NearlyEquals(new Vec2(10, 60)));
+    }
 }
