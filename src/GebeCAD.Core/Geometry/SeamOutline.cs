@@ -4,6 +4,15 @@ namespace GebeCAD.Core.Geometry;
 /// Línea de corte de una pieza: cada tramo del contorno (línea de costura) se desplaza hacia fuera
 /// su margen; en cada esquina los tramos se recortan donde se cruzan o se prolongan hasta cortarse.
 /// </summary>
+/// <summary>
+/// Pliegue (o pinza) que se dobla para cortar el margen. Los tramos <c>FirstEdgeIndex</c>..<c>LastEdgeIndex</c> son la
+/// tela del pliegue en el borde; el anterior y el siguiente, el borde a cada lado. <c>FoldLines</c>: rectas de doblez
+/// (punto interior, punto en el borde) de la 0 a la m − 1, empezando junto al tramo anterior; la última recta del
+/// pliegue es <c>Close⁻¹(FoldLines[0])</c>. <c>Close</c> lleva el lado del tramo siguiente a su sitio con el pliegue
+/// cerrado. <c>TowardPrev</c>: se plancha hacia el lado del tramo anterior.
+/// </summary>
+public sealed record SeamFold(int FirstEdgeIndex, int LastEdgeIndex, IReadOnlyList<(Vec2 Inner, Vec2 Outer)> FoldLines, Affine2 Close, bool TowardPrev);
+
 /// <summary>Pinza en el contorno para el margen: índice de la pata A (la B es la siguiente) y lado de planchado.</summary>
 public readonly record struct DartFold(int LegAIndex, bool PressTowardA);
 
@@ -12,7 +21,8 @@ public static class SeamOutline
     /// <param name="edges">Tramos del contorno en orden; el final de cada uno es el inicio del siguiente y el último cierra con el primero.</param>
     /// <param name="seams">Margen de cada tramo en mm (0 = sin margen).</param>
     /// <returns>Polígono cerrado de la línea de corte (sin repetir el primer punto).</returns>
-    public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<DartFold>? darts = null)
+    public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<DartFold>? darts = null,
+        IReadOnlyList<SeamFold>? folds = null)
     {
         var n = edges.Count;
         if (n == 0 || seams.Count != n) throw new ArgumentException("Cada tramo necesita su margen.");
