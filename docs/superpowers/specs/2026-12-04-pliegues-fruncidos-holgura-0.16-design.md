@@ -53,6 +53,12 @@ separa las mitades. Propiedades:
   de la pieza debe seguir dentro del contorno (se comprueba).
 - Con corte **de borde a punto interior** no se parte la pieza entera: se abre en abanico alrededor de ese punto
   (profundidad en el borde, cero en el punto). Mismo giro que «Trasladar pinza».
+- **Decidido por el usuario (2026-12-04)**: abrir en abanico alrededor del punto interior es el modo por defecto
+  y el contorno sigue siendo líneas y puntos editables. Hay un interruptor **«Solo marcar líneas»** que traza las
+  líneas del pliegue y sus piquetes sin mover ni abrir nada (para pliegues añadidos o cuando el giro no
+  interesa). La herramienta **avisa** (sin impedirlo) cuando el giro puede deformar curvas cercanas: punto
+  interior muy cerca del borde (**llamada del constructor:** menos de 3 cm) o apertura grande (más de 30°); el
+  aviso sugiere «Solo marcar» y Ctrl+Z lo deshace.
 - Un solo comando deshacible. Se queda con una pieza (no se trocea en varias): los trozos se unen por los
   nuevos bordes de apertura.
 - Los puntos nuevos heredan la regla de escalado por interpolación del tramo partido (como al cortar una línea).
