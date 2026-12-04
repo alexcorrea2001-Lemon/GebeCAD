@@ -53,6 +53,9 @@ public static class Darts
             d => new CheckDart(pieceId));
     }
 
+    public static ICommand Transfer(PatternDocument doc, int pieceId, int dartIndex, int lineId, Vec2 target, double percent) =>
+        throw new NotImplementedException();
+
     /// <summary>Quita del contorno la línea de la boca y pone las dos patas, el ápice y la marca.</summary>
     private static EditBatch Open(PatternDocument d, int pieceId, int mouthLineId, Vec2 apex, DartPress press, bool marks)
     {
