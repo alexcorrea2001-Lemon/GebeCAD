@@ -67,7 +67,7 @@ public partial class MainWindow
         tools["transferDart"].Inputs!.Values[0] = "50 %";
         Execute("transferDart");
         Click(S(225, 250));
-        Click(S(220, 400));
+        Click(S(60, 400));
         if (P().Darts.Count != 2) Fail($"Trasladar pinza con «50 %»: no quedaron dos pinzas. {MessageText.Text}");
         editor.Undo.Undo();
         tools["transferDart"].Inputs!.Values[0] = "";
