@@ -13,7 +13,7 @@ public class CommandCatalogTests
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
-        "dart", "transferDart", "adjustDart",
+        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease",
     ];
 
     [Fact]
@@ -24,6 +24,9 @@ public class CommandCatalogTests
     [InlineData("dart")]
     [InlineData("transferDart")]
     [InlineData("adjustDart")]
+    [InlineData("pleat")]
+    [InlineData("gather")]
+    [InlineData("ease")]
     public void Pinzas_en_confeccion(string id)
     {
         var c = CommandCatalog.Find(id)!;
