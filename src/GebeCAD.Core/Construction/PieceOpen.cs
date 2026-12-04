@@ -41,6 +41,9 @@ public static class PieceOpen
             d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done)));
     }
 
+    public static SequenceCommand OpenToPoint(PatternDocument doc, int pieceId, Vec2 from, Vec2 pivot, double amountMm,
+        Action<OpenResult>? done = null) => throw new NotImplementedException();
+
     /// <summary>Sitio del contorno más cercano (pegado a un punto del contorno si está a menos de 0,5 mm).</summary>
     internal static Vec2 OnContour(PatternDocument doc, PieceEntity piece, Vec2 p)
     {
