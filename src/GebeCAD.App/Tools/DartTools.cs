@@ -1,0 +1,260 @@
+using System.Windows.Media;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.View;
+using ICommand = GebeCAD.Core.Commands.ICommand;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>Ayudas comunes de las herramientas de pinzas: encontrar la pinza bajo el cursor y dibujarla cerrada.</summary>
+internal static class DartPick
+{
+    private const double ReachPx = 8;
+
+    /// <summary>Pinza cuya pata o ápice queda bajo el cursor: pieza e índice de la pinza.</summary>
+    public static (int PieceId, int Index)? Hit(Editor editor, Vec2 screenPx, ViewTransform v)
+    {
+        var doc = editor.Document;
+        (int, int, double)? best = null;
+        foreach (var piece in doc.Pieces)
+            for (var i = 0; i < piece.Darts.Count; i++)
+            {
+                var d = piece.Darts[i];
+                foreach (var leg in new[] { d.LegALineId, d.LegBLineId })
+                {
+                    if (doc.FindLine(leg) is not { } line) continue;
+                    var px = Polyline.Closest(doc.LinePolyline(line).Select(v.WorldToScreen).ToArray(), screenPx).Distance;
+                    if (px <= ReachPx && (best is null || px < best.Value.Item3)) best = (piece.Id, i, px);
+                }
+            }
+        return best is { } b ? (b.Item1, b.Item2) : null;
+    }
+
+    /// <summary>Bordes a cada lado de la pinza con la pinza cerrada (el lado B girado sobre el A), para verla.</summary>
+    public static (IReadOnlyList<Vec2> Before, IReadOnlyList<Vec2> After)? Closed(PatternDocument doc, PieceEntity piece, Dart dart)
+    {
+        if (DartGeometry.Problem(doc, piece, dart) is not null) return null;
+        var s = DartGeometry.Shape(doc, piece, dart);
+        var polys = doc.PieceEdgePolylines(piece);
+        var n = polys.Count;
+        var va = s.MouthA - s.Apex;
+        var vb = s.MouthB - s.Apex;
+        var close = Math.Atan2(vb.X * va.Y - vb.Y * va.X, vb.X * va.X + vb.Y * va.Y);
+        var (cos, sin) = (Math.Cos(close), Math.Sin(close));
+        Vec2 Rotate(Vec2 p)
+        {
+            var r = p - s.Apex;
+            return s.Apex + new Vec2(r.X * cos - r.Y * sin, r.X * sin + r.Y * cos);
+        }
+        return ([.. polys[(s.LegAIndex - 1 + n) % n], s.Apex], [s.MouthA, .. polys[(s.LegAIndex + 2) % n].Select(Rotate)]);
+    }
+
+    public static void HighlightLegs(DrawingContext dc, ViewTransform v, PatternDocument doc, Dart dart)
+    {
+        foreach (var leg in new[] { dart.LegALineId, dart.LegBLineId })
+            if (doc.FindLine(leg) is { } line) Preview.Polyline(dc, v, doc.LinePolyline(line), Preview.Highlight);
+    }
+}
+
+/// <summary>Pinza: clic en el borde de una pieza (centro de la boca) y clic en el ápice.</summary>
+internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+{
+    private (int PieceId, int LineId, Vec2 Mouth)? first;
+    private Vec2 cursor;
+
+    public ToolInputs Inputs { get; } = MakeInputs();
+
+    private static ToolInputs MakeInputs()
+    {
+        var inputs = new ToolInputs("Pinza",
+            ("Boca (cm)", ""),
+            ("Largo (cm, vacío = hasta el clic)", ""),
+            ("Retroceso del ápice (cm, vacío = 0)", ""))
+        {
+            OptionTexts = ["Marcas de pinza (piquetes en la boca y taladro junto al ápice)", "Planchar hacia la otra pata"],
+        };
+        inputs.Options[0] = true;
+        return inputs;
+    }
+
+    public string Hint => first is null
+        ? "Pinza: escribe la boca y haz clic en el borde de una pieza, donde va el centro de la boca"
+        : "Pinza: haz clic en el ápice, el punto de más volumen (Esc cancela)";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (first is not { } a)
+        {
+            if (editor.HitPieceEdge(screenPx, worldMm, view()) is not { } hit)
+            {
+                report("Haz clic sobre el borde de una pieza.");
+                return;
+            }
+            first = (hit.Piece.Id, hit.Line.Id, Polyline.Closest(editor.Document.LinePolyline(hit.Line), worldMm).Point);
+            editor.SelectPiece(hit.Piece.Id);
+            return;
+        }
+        if (editor.Document.FindPiece(a.PieceId) is null || editor.Document.FindLine(a.LineId) is null)
+        {
+            first = null;
+            return;
+        }
+        if (EditRun.Run(editor, () => Make(a, worldMm), report, _ => { }))
+        {
+            editor.SelectPiece(a.PieceId);
+            first = null;
+        }
+    }
+
+    private ICommand Make((int PieceId, int LineId, Vec2 Mouth) a, Vec2 apex)
+    {
+        var mouth = Inputs.IsEmpty(0) ? double.NaN : EditRun.Mm(Inputs, 0);
+        string? error = null;
+        if (!Inputs.TryGetOptionalMm(1, m => error = m, out var length) || !Inputs.TryGetOptionalMm(2, m => error = m, out var backoff))
+            throw new ArgumentException(error);
+        return Darts.Create(editor.Document, a.PieceId, a.LineId, a.Mouth, apex, mouth, length, backoff ?? 0,
+            Inputs.Options[1] ? DartPress.TowardB : DartPress.TowardA, Inputs.Options[0]);
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel() => first = null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (first is not { } a) return;
+        Preview.Marker(dc, v, a.Mouth);
+        Preview.Polyline(dc, v, [a.Mouth, cursor], Preview.Pen);
+        Preview.LabelAt(dc, v, cursor, $"Largo {Units.Format(a.Mouth.DistanceTo(cursor))} {Units.Symbol}");
+    }
+}
+
+/// <summary>Trasladar pinza: clic en la pinza y clic en el sitio del borde donde debe abrirse.</summary>
+internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+{
+    private (int PieceId, int Index)? picked;
+    private Vec2 cursor;
+
+    public ToolInputs Inputs { get; } = new("Trasladar pinza", ("Parte a trasladar (%, vacío = toda)", ""));
+
+    public string Hint => picked is null
+        ? "Trasladar pinza: haz clic en una pata de la pinza"
+        : "Trasladar pinza: haz clic en el borde, donde debe abrirse la pinza (Esc cancela)";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (picked is not { } p)
+        {
+            if (DartPick.Hit(editor, screenPx, view()) is not { } hit)
+            {
+                report("Haz clic en una pata de una pinza.");
+                return;
+            }
+            picked = hit;
+            editor.SelectPiece(hit.PieceId);
+            return;
+        }
+        if (editor.Document.FindPiece(p.PieceId) is null)
+        {
+            picked = null;
+            return;
+        }
+        if (editor.HitPieceEdge(screenPx, worldMm, view()) is not { } edge || edge.Piece.Id != p.PieceId)
+        {
+            report("Haz clic en el borde de la misma pieza.");
+            return;
+        }
+        if (EditRun.Run(editor, () => Darts.Transfer(editor.Document, p.PieceId, p.Index, edge.Line.Id, worldMm,
+                Inputs.IsEmpty(0) ? 100 : EditRun.Number(Inputs, 0)), report, _ => { }))
+        {
+            editor.SelectPiece(p.PieceId);
+            picked = null;
+        }
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel() => picked = null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (picked is not { } p || editor.Document.FindPiece(p.PieceId) is not { } piece || p.Index >= piece.Darts.Count) return;
+        DartPick.HighlightLegs(dc, v, editor.Document, piece.Darts[p.Index]);
+        if (editor.Document.FindPoint(piece.Darts[p.Index].ApexPointId) is { } apex) Preview.Polyline(dc, v, [apex.Position, cursor], Preview.Pen);
+    }
+}
+
+/// <summary>
+/// Ajustar pinza: con boca o largo escritos, clic en la pinza los aplica; con los campos vacíos, te dice sus medidas.
+/// Opciones: cambiar el lado de planchado y ver la pinza cerrada al pasar por encima.
+/// </summary>
+internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
+{
+    private Vec2 hoverScreen;
+
+    public ToolInputs Inputs { get; } = new("Ajustar pinza",
+        ("Boca (cm, vacío = no cambiar)", ""),
+        ("Largo (cm, vacío = no cambiar)", ""))
+    {
+        OptionTexts = ["Cambiar el lado de planchado", "Ver la pinza cerrada al pasar por encima"],
+    };
+
+    public string Hint => "Ajustar pinza: haz clic en una pata de la pinza (con los campos vacíos te dice sus medidas)";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (DartPick.Hit(editor, screenPx, view()) is not { } hit)
+        {
+            report("Haz clic en una pata de una pinza.");
+            return;
+        }
+        var doc = editor.Document;
+        var piece = doc.FindPiece(hit.PieceId)!;
+        var dart = piece.Darts[hit.Index];
+        editor.SelectPiece(hit.PieceId);
+        var change = !Inputs.IsEmpty(0) || !Inputs.IsEmpty(1);
+        var flip = Inputs.Options[0];
+        if (!change && !flip)
+        {
+            if (DartGeometry.Problem(doc, piece, dart) is { } problem)
+            {
+                report(problem);
+                return;
+            }
+            var s = DartGeometry.Shape(doc, piece, dart);
+            showResult($"Pinza: boca {Units.Format(s.MouthMm)} {Units.Symbol} · largo {Units.Format(s.LengthMm)} {Units.Symbol} · "
+                + $"planchada hacia la {(dart.Press == DartPress.TowardA ? "primera" : "segunda")} pata");
+            return;
+        }
+        EditRun.Run(editor, () =>
+        {
+            var steps = new List<Func<PatternDocument, ICommand>>();
+            if (change)
+            {
+                double? mouth = Inputs.IsEmpty(0) ? null : EditRun.Mm(Inputs, 0);
+                double? length = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
+                var adjust = Darts.Adjust(doc, hit.PieceId, hit.Index, mouth, length);
+                steps.Add(_ => adjust);
+            }
+            if (flip)
+                steps.Add(_ => new SetDartPressCommand(hit.PieceId, hit.Index, dart.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA));
+            return steps.Count == 1 ? steps[0](doc) : new SequenceCommand("Ajustar pinza", [.. steps]);
+        }, report, _ => { });
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hoverScreen = screenPx;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (DartPick.Hit(editor, hoverScreen, v) is not { } hit) return;
+        var piece = editor.Document.FindPiece(hit.PieceId)!;
+        var dart = piece.Darts[hit.Index];
+        DartPick.HighlightLegs(dc, v, editor.Document, dart);
+        if (!Inputs.Options[1] || DartPick.Closed(editor.Document, piece, dart) is not { } closed) return;
+        Preview.Polyline(dc, v, closed.Before, Preview.Pen);
+        Preview.Polyline(dc, v, closed.After, Preview.Pen);
+    }
+}

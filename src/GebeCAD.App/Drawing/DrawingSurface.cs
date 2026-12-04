@@ -30,6 +30,10 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Línea de lomo: punto y raya, como en los patrones en papel.</summary>
     private static readonly Pen FoldPen = DashDotPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
 
+    /// <summary>Línea central de una pinza, y patas de una pinza que no es válida.</summary>
+    private static readonly Pen DartAxisPen = DashDotPen(Color.FromRgb(0x7A, 0x86, 0x92), 1);
+    private static readonly Pen InvalidDartPen = FrozenPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 2.4);
+
     private static Pen DashDotPen(Color color, double thickness)
     {
         var pen = new Pen(new SolidColorBrush(color), thickness) { DashStyle = new DashStyle([8, 3, 1.5, 3], 0) };
@@ -225,6 +229,18 @@ internal sealed class DrawingSurface : FrameworkElement
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
 
         foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
+        foreach (var dart in piece.Darts)
+        {
+            // Pinza: línea central de punto y raya; si no es válida, las patas en rojo.
+            if (GebeCAD.Core.Construction.DartGeometry.Problem(doc, piece, dart) is not null)
+            {
+                foreach (var leg in new[] { dart.LegALineId, dart.LegBLineId })
+                    if (doc.FindLine(leg) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), InvalidDartPen);
+                continue;
+            }
+            var shape = GebeCAD.Core.Construction.DartGeometry.Shape(doc, piece, dart);
+            dc.DrawLine(DartAxisPen, P(View.WorldToScreen(shape.Apex)), P(View.WorldToScreen(shape.MouthCenter)));
+        }
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
         // Con textos propios, el nombre automático sobra (y se montaría encima).

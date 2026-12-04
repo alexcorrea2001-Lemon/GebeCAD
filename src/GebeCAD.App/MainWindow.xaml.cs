@@ -61,6 +61,9 @@ public partial class MainWindow : Window
             ["biasGrain"] = new BiasGrainTool(editor, ShowMessage),
             ["drill"] = new DrillTool(editor, () => Surface.View, ShowMessage),
             ["annotation"] = new AnnotationTool(editor, () => Surface.View, ShowMessage),
+            ["dart"] = new DartTool(editor, () => Surface.View, ShowMessage),
+            ["transferDart"] = new TransferDartTool(editor, () => Surface.View, ShowMessage),
+            ["adjustDart"] = new AdjustDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["moveParallel"] = new MoveParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -313,6 +316,9 @@ public partial class MainWindow : Window
                     $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
                     $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}"
                     + (piece.Drills.Count + piece.Annotations.Count > 0 ? $"\nTaladros: {piece.Drills.Count} · Textos: {piece.Annotations.Count}" : "")
+                    + (piece.Darts.Count > 0 ? $"\nPinzas: {piece.Darts.Count}" + string.Concat(piece.Darts
+                        .Select(d => GebeCAD.Core.Construction.DartGeometry.Problem(editor.Document, piece, d))
+                        .OfType<string>().Distinct().Select(m => "\n⚠ " + m)) : "")
                     + $"\nHilo: {Tools.RotatePieceTool.Normalize(Tools.RotatePieceTool.GrainAngle(piece)):0.#}° respecto a la horizontal"
                     + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "");
             }
