@@ -90,7 +90,11 @@ public static partial class PieceEdits
             foreach (var id in runLines) internals.Add(new InternalLine(id, true));
             // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
             var drills = p.Drills.Concat(p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, p.Darts));
+            // Las pinzas salen también en la mitad nueva. Se recorre al revés: la pata que llega al ápice es la
+            // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
+            var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),
+                dt.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA))).ToArray();
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts));
             return batch;
         });
     }
@@ -113,7 +117,8 @@ public static partial class PieceEdits
             if (name.Length > PieceEntity.MaxNameLength) name = p.Name;
             var (drills, notes) = p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero));
             batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), name, edges, p.SeamMm, notches,
-                mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals, drills, notes));
+                mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals, drills, notes,
+                p.Darts.Select(dt => dt with { ApexPointId = mirror.Point(dt.ApexPointId), LegALineId = mirror.Line(dt.LegALineId), LegBLineId = mirror.Line(dt.LegBLineId) }).ToArray()));
             return batch;
         });
     }
