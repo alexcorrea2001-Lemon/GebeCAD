@@ -138,7 +138,7 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
     private (int PieceId, int Index)? picked;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Trasladar pinza", ("Parte a trasladar (%, vacío = toda)", ""));
+    public ToolInputs Inputs { get; } = new("Trasladar pinza", ("Parte a trasladar (%, por ejemplo 50; vacío = toda)", ""));
 
     public string Hint => picked is null
         ? "Trasladar pinza: haz clic en una pata de la pinza"
@@ -167,6 +167,8 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
             report("Haz clic en el borde de la misma pieza.");
             return;
         }
+        // «50» y «50 %» valen igual.
+        Inputs.Values[0] = Inputs.Values[0].Trim().TrimEnd('%').Trim();
         if (EditRun.Run(editor, () => Darts.Transfer(editor.Document, p.PieceId, p.Index, edge.Line.Id, worldMm,
                 Inputs.IsEmpty(0) ? 100 : EditRun.Number(Inputs, 0)), report, _ => { }))
         {

@@ -310,7 +310,8 @@ public partial class MainWindow : Window
                 var cut = editor.Document.PieceCutLine(piece);
                 var seams = piece.SeamMm.Distinct().Select(Units.Format);
                 PieceInfoText.Text =
-                    $"Perímetro de costura: {Units.Format(Polygon.Perimeter(sew))} {Units.Symbol}\n" +
+                    $"Perímetro de costura: {Units.Format(Polygon.Perimeter(sew))} {Units.Symbol}"
+                    + (piece.Darts.Count > 0 ? " (con las patas de las pinzas; por eso puede ser mayor que el de corte)" : "") + "\n" +
                     $"Perímetro de corte: {Units.Format(Polygon.Perimeter(cut))} {Units.Symbol}\n" +
                     $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
                     $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
