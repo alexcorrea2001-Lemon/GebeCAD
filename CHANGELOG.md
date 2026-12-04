@@ -1,5 +1,11 @@
 # Historial de versiones
 
+## [0.15.1]
+
+- **Corregido — Línea sobre otra línea**: si el inicio o el final de una línea cae en mitad de otra, esa línea se parte ahí y las dos comparten el punto (antes el punto quedaba suelto, fuera de la otra línea). Funciona también sobre el contorno de una pieza, y se deshace de una vez.
+- **Corregido — Pieza repetida**: con la herramienta Pieza ya no se puede crear dos veces la misma pieza haciendo clic en el mismo contorno; avisa «Ya hay una pieza con ese contorno».
+- **Corregido — Piquete repetido en una esquina**: ya no se pueden poner dos piquetes en la misma esquina (uno desde cada línea que llega a ella).
+
 ## [0.15.0]
 
 **Acabado de pieza** (Avanzado › Costuras, Hilo y Marcas).

@@ -260,6 +260,20 @@ public partial class MainWindow
         if (LineAt(new Vec2(150, 0), new Vec2(200, 50)) is null) Fail("La línea arrastrada no va de donde se pulsó a donde se soltó.");
         tools["line"].Cancel();
 
+        // Línea que empieza en mitad de otra: esa línea se parte y las dos comparten el punto.
+        Must(GebeCAD.Core.Construction.Construct.Line((null, new Vec2(400, -300)), (null, new Vec2(500, -300))));
+        var beforeTouch = editor.Document.Lines.Count;
+        Execute("line");
+        Click(S(450, -300));
+        Click(S(450, -380));
+        if (editor.Document.Lines.Count != beforeTouch + 2) Fail($"Línea desde mitad de otra: {editor.Document.Lines.Count - beforeTouch} líneas nuevas (se esperaban 2: la nueva y la mitad partida).");
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(450, -300)) && editor.Document.Lines.Count(l => l.Uses(p.Id)) == 3))
+            Fail("La línea que empieza en mitad de otra no comparte el punto con ella.");
+        tools["line"].Cancel();
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+        if (editor.Document.Lines.Count != beforeTouch - 1) Fail("Deshacer no quitó la línea desde mitad de otra de una vez.");
+
         // Rectángulo con dos esquinas.
         Execute("rectangle");
         lines = editor.Document.Lines.Count;

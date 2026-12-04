@@ -21,6 +21,9 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
         {
             if (PieceEntity.ValidateSeam(seamMm) is { } seamError) throw new ArgumentException(seamError);
             var edges = Chain(doc, lineIds);
+            var lines = edges.Select(e => e.LineId).ToHashSet();
+            if (doc.Pieces.Any(p => p.Edges.Select(e => e.LineId).ToHashSet().SetEquals(lines)))
+                throw new ArgumentException("Ya hay una pieza con ese contorno.");
             var id = doc.AllocateId();
             var seams = Enumerable.Repeat(seamMm, edges.Count).ToArray();
             var draft = new PieceEntity(id, name ?? $"Pieza {doc.Pieces.Count + 1}", edges, seams, [], Vec2.Zero, new Vec2(0, 1));

@@ -128,6 +128,17 @@ internal sealed class Editor
     public (int? ExistingId, Vec2 Position) Snap(Vec2 screenPx, Vec2 worldMm, ViewTransform view) =>
         HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, worldMm);
 
+    /// <summary>
+    /// Imán que también engancha a las líneas: el punto bajo el cursor; si no hay, el sitio más cercano de la
+    /// línea bajo el cursor (con su id); si tampoco, la posición libre.
+    /// </summary>
+    public (int? ExistingId, Vec2 Position, int? OnLineId) SnapOnLine(Vec2 screenPx, Vec2 worldMm, ViewTransform view)
+    {
+        if (HitPoint(screenPx, view) is { } p) return (p.Id, p.Position, null);
+        if (HitLine(screenPx, view) is { } l) return (null, Polyline.Closest(Document.LinePolyline(l), worldMm).Point, l.Id);
+        return (null, worldMm, null);
+    }
+
     /// <summary>Restringe la dirección desde <paramref name="from"/> a múltiplos de 45° (con Mayús).</summary>
     public static Vec2 ConstrainAngle(Vec2 from, Vec2 to)
     {

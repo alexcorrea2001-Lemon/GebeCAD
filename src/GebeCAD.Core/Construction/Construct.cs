@@ -40,6 +40,67 @@ public static class Construct
         return Curve([start, end]);
     }
 
+    /// <summary>
+    /// Recta entre dos clics en la que cada extremo puede caer sobre una línea existente (<c>OnLineId</c>):
+    /// esa línea se parte ahí y la recta empieza o acaba en el punto del corte. Todo se deshace de una vez.
+    /// </summary>
+    public static ICommand LineTouching(
+        (int? ExistingId, Vec2 Position, int? OnLineId) start,
+        (int? ExistingId, Vec2 Position, int? OnLineId) end)
+    {
+        var startOnLine = start.ExistingId is null ? start.OnLineId : null;
+        var endOnLine = end.ExistingId is null ? end.OnLineId : null;
+        if (startOnLine is null && endOnLine is null)
+            return Line((start.ExistingId, start.Position), (end.ExistingId, end.Position));
+        if (start.Position.NearlyEquals(end.Position))
+            throw new ArgumentException("Los dos extremos de la línea no pueden estar en el mismo sitio.");
+
+        // Cortes hechos: línea original y comando que la partió (sus partes nuevas están en el lote).
+        var splits = new List<(int LineId, ICommand Split)>();
+        IEnumerable<int> Parts(int lineId) =>
+            [lineId, .. splits.Where(s => s.LineId == lineId)
+                .SelectMany(s => s.Split is ApplyEditCommand { Batch: { } b } ? b.AddedLines.Select(l => l.Id) : Enumerable.Empty<int>())];
+        int? Resolve(PatternDocument d, int? existing, int? onLine, Vec2 p) =>
+            existing ?? (onLine is int l ? PointAt(d, Parts(l), p) : null);
+
+        var steps = new List<Func<PatternDocument, ICommand>>();
+        foreach (var (onLine, p) in new[] { (startOnLine, start.Position), (endOnLine, end.Position) })
+        {
+            if (onLine is not int lineId) continue;
+            steps.Add(d =>
+            {
+                var split = SplitUnder(d, Parts(lineId), p);
+                splits.Add((lineId, split));
+                return split;
+            });
+        }
+        steps.Add(d =>
+        {
+            var a = Resolve(d, start.ExistingId, startOnLine, start.Position);
+            var b = Resolve(d, end.ExistingId, endOnLine, end.Position);
+            return Line((a, a is int ai ? d.PointOf(ai).Position : start.Position), (b, b is int bi ? d.PointOf(bi).Position : end.Position));
+        });
+        return new SequenceCommand("Línea", [.. steps]);
+    }
+
+    /// <summary>Parte por <paramref name="p"/> la línea más cercana de las candidatas (nada si cae en un extremo).</summary>
+    private static ICommand SplitUnder(PatternDocument d, IEnumerable<int> candidates, Vec2 p)
+    {
+        var lineId = candidates.Where(id => d.FindLine(id) is not null)
+            .MinBy(id => Polyline.Closest(d.LinePolyline(d.LineOf(id)), p).Distance);
+        var poly = d.LinePolyline(d.LineOf(lineId));
+        var along = Polyline.Closest(poly, p).Along;
+        if (along <= LineEdits.SameSpotMm || along >= Polyline.Length(poly) - LineEdits.SameSpotMm)
+            return new ApplyEditCommand("", _ => new EditBatch());
+        return LineEdits.Split(d, lineId, true, along);
+    }
+
+    /// <summary>Punto de las líneas indicadas más cercano a <paramref name="p"/> (el del corte).</summary>
+    private static int PointAt(PatternDocument d, IEnumerable<int> lineIds, Vec2 p) =>
+        lineIds.Distinct().Where(id => d.FindLine(id) is not null)
+            .SelectMany(id => d.LineOf(id).PointIds).Distinct()
+            .MinBy(id => d.PointOf(id).Position.DistanceTo(p));
+
     public static AddGeometryCommand PointOnLine(PatternDocument doc, LineEntity line, bool fromStart, double distanceMm)
     {
         var poly = doc.LinePolyline(line);
