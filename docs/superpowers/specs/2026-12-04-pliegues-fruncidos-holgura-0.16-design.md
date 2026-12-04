@@ -72,6 +72,10 @@ separa las mitades. Propiedades:
 - Flotante: solo se puede **marcar** (líneas y taladros en los extremos); no hay borde por donde añadir tela.
 - Casilla «Solo marcar» (la tela ya está en el patrón): no abre, solo crea las líneas internas de doblez y
   colocación y los piquetes.
+- Borde a punto interior (decidido por el usuario el 2026-12-04): por defecto **abre en abanico** alrededor del
+  punto interior, con giro controlado y el resultado como líneas y puntos normales editables. «Solo marcar» es el
+  otro modo, para pliegues añadidos sobre tela ya existente o cuando el giro deformaría curvas cercanas (sisa,
+  escote). La vista previa muestra el abanico antes de aplicar.
 - Marcas automáticas: líneas de doblez y de colocación como líneas internas de la pieza; piquetes de inicio,
   fin y doblez en el borde de entrada.
 - **Margen**: el tejado (mismo mecanismo que las pinzas, con el pliegue doblado hacia `Side`) solo en el borde
