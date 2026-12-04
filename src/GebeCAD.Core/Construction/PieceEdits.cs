@@ -94,7 +94,15 @@ public static partial class PieceEdits
             // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
             var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),
                 dt.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA))).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, p.Pleats, p.Gathers));
+            // Pliegues y fruncidos también salen en la mitad nueva (el fruncido se recorre al revés: sus extremos se cambian).
+            var pleats = p.Pleats.Concat(p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(mirror.Line).ToArray() })).ToArray();
+            var gathers = p.Gathers.Concat(p.Gathers.Select(g => g with
+            {
+                StartPointId = mirror.Point(g.EndPointId),
+                EndPointId = mirror.Point(g.StartPointId),
+                BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
+            })).ToArray();
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers));
             return batch;
         });
     }
@@ -118,7 +126,14 @@ public static partial class PieceEdits
             var (drills, notes) = p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero));
             batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), name, edges, p.SeamMm, notches,
                 mirror.Reflect(p.GrainStart), mirror.Reflect(p.GrainEnd), internals, drills, notes,
-                p.Darts.Select(dt => dt with { ApexPointId = mirror.Point(dt.ApexPointId), LegALineId = mirror.Line(dt.LegALineId), LegBLineId = mirror.Line(dt.LegBLineId) }).ToArray()));
+                p.Darts.Select(dt => dt with { ApexPointId = mirror.Point(dt.ApexPointId), LegALineId = mirror.Line(dt.LegALineId), LegBLineId = mirror.Line(dt.LegBLineId) }).ToArray(),
+                p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(mirror.Line).ToArray() }).ToArray(),
+                p.Gathers.Select(g => g with
+                {
+                    StartPointId = mirror.Point(g.StartPointId),
+                    EndPointId = mirror.Point(g.EndPointId),
+                    BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
+                }).ToArray()));
             return batch;
         });
     }
