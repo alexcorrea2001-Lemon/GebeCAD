@@ -23,6 +23,19 @@ public readonly record struct Annotation(Vec2 Position, string Text, double Heig
 /// <summary>Línea dibujada dentro de una pieza (cadera, centro…). <c>Fold</c>: es la línea de lomo.</summary>
 public readonly record struct InternalLine(int LineId, bool Fold);
 
+/// <summary>Hacia qué pata se plancha la pinza.</summary>
+public enum DartPress
+{
+    TowardA,
+    TowardB,
+}
+
+/// <summary>
+/// Marca de pinza: dos tramos rectos seguidos del contorno que se unen en el ápice. La pata A es la que la pieza
+/// recorre antes del ápice; la B, la que sale de él. No guarda medidas: se calculan de los puntos.
+/// </summary>
+public readonly record struct Dart(int ApexPointId, int LegALineId, int LegBLineId, DartPress Press);
+
 /// <summary>Pieza de patrón. Inmutable: los comandos sustituyen la pieza entera.</summary>
 public sealed class PieceEntity : IEquatable<PieceEntity>
 {
@@ -72,6 +85,9 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     /// <summary>Líneas internas de la pieza (no forman parte del contorno).</summary>
     public IReadOnlyList<InternalLine> Internals { get; }
 
+    /// <summary>Pinzas de la pieza.</summary>
+    public IReadOnlyList<Dart> Darts { get; } = [];
+
     /// <summary>¿La línea es un tramo del contorno?</summary>
     public bool UsesLine(int lineId) => Edges.Any(e => e.LineId == lineId);
 
@@ -85,6 +101,8 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
     public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations);
     public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations);
+
+    public PieceEntity WithDarts(IReadOnlyList<Dart> darts) => this;
 
     public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations);
     public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations);
