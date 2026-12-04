@@ -64,6 +64,15 @@ internal sealed class Editor
         Changed?.Invoke();
     }
 
+    /// <summary>Suma el punto a los elegidos, o lo quita si ya estaba (Ctrl+clic). El punto elegido antes, si lo había, se queda.</summary>
+    public void TogglePoint(int id)
+    {
+        if (SelectedPointId is int single) selectedPoints.Add(single);
+        if (!selectedPoints.Remove(id)) selectedPoints.Add(id);
+        SelectedPointId = SelectedLineId = SelectedPieceId = null;
+        Changed?.Invoke();
+    }
+
     public void SelectPoint(int? id)
     {
         selectedPoints.Clear();

@@ -281,8 +281,8 @@ public partial class MainWindow : Window
             PointY.Text = Units.Format(point.Position.Y);
             ClearError(PointX);
             ClearError(PointY);
-            if (!GradePanel.IsKeyboardFocusWithin) BuildGradePanel(point);
         }
+        RefreshGradePanels();
         var sizes = editor.Document.Sizes;
         SizesButtonText.Text = $"Base {sizes.BaseName}";
         SizesButton.ToolTip = $"Tallas {string.Join(", ", sizes.Names)} · base {sizes.BaseName}. Pulsa para cambiarlas.";
@@ -322,7 +322,7 @@ public partial class MainWindow : Window
             }
         }
 
-        EmptyHint.Visibility = point is null && line is null && piece is null ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private readonly Chrome.GuideStrip guide = new();
@@ -604,21 +604,46 @@ public partial class MainWindow : Window
 
     private readonly List<(TextBox Dx, TextBox Dy)> gradeBoxes = [];
 
-    /// <summary>Editor de la regla de escalado del punto seleccionado: un ΔX y ΔY por salto de talla.</summary>
-    private void BuildGradePanel(PointEntity point)
+    /// <summary>Puntos a los que se aplica la regla escrita en el panel visible (uno o varios).</summary>
+    private int[] gradeTargets = [];
+
+    /// <summary>
+    /// Editor de la regla de escalado: un ΔX y ΔY por salto de talla. Sirve para el punto seleccionado o
+    /// para varios puntos a la vez (los elegidos con el rectángulo o con Ctrl+clic).
+    /// </summary>
+    private void BuildGradePanel(StackPanel panel, IReadOnlyList<PointEntity> points)
     {
-        GradePanel.Children.Clear();
+        panel.Children.Clear();
         gradeBoxes.Clear();
+        gradeTargets = points.Select(p => p.Id).ToArray();
+        var many = points.Count > 1;
         var sizes = editor.Document.Sizes;
-        GradePanel.Children.Add(new TextBlock { Text = "Escalado", Style = (Style)FindResource("CardTitle") });
+        panel.Children.Add(new TextBlock { Text = many ? $"Escalado de {points.Count} puntos" : "Escalado", Style = (Style)FindResource("CardTitle") });
         if (sizes.StepCount == 0)
         {
-            GradePanel.Children.Add(new TextBlock { Text = "Solo hay una talla. Añade tallas en «Tallas».", TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = "Solo hay una talla. Añade tallas en «Tallas».", TextWrapping = TextWrapping.Wrap });
             return;
         }
-        GradePanel.Children.Add(new TextBlock
+
+        // La regla que se muestra: la común a todos, o ninguna si son distintas.
+        var first = points[0].Grade;
+        var same = points.All(p => SameGrade(p.Grade, first));
+        var shown = same ? first : null;
+        var anyGrade = points.Any(p => p.Grade is not null);
+        string info;
+        if (!many)
+            info = first is null
+                ? "Este punto no escala. Escribe cuánto se mueve en cada salto de talla (cm) y pulsa «Aplicar regla»."
+                : $"Cuánto se mueve el punto en cada salto de talla (cm). La talla base es {sizes.BaseName}.";
+        else if (!anyGrade)
+            info = "Ninguno de estos puntos escala. Escribe cuánto se mueven en cada salto de talla (cm) y pulsa «Aplicar regla»: se pone en todos.";
+        else if (same)
+            info = "Todos tienen la misma regla. Lo que cambies se aplica a todos.";
+        else
+            info = "Tienen reglas distintas. Lo que escribas sustituye la regla de todos.";
+        panel.Children.Add(new TextBlock
         {
-            Text = Units.Text(point.Grade is null ? "Este punto no escala. Escribe los incrementos en cm y pulsa «Aplicar regla»." : $"Incrementos en cm desde la talla base {sizes.BaseName}."),
+            Text = Units.Text(info),
             Style = (Style)FindResource("FieldLabel"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -636,12 +661,13 @@ public partial class MainWindow : Window
         Cell(new TextBlock { Text = "Salto", Style = (Style)FindResource("FieldLabel") }, 0, 0);
         Cell(new TextBlock { Text = "ΔX", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
         Cell(new TextBlock { Text = "ΔY", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
+        var blank = many && anyGrade && !same;
         for (var i = 0; i < sizes.StepCount; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var step = point.Grade?[i] ?? Vec2.Zero;
-            var dx = new TextBox { Text = Units.Format(step.X), Margin = new Thickness(6, 0, 0, 4) };
-            var dy = new TextBox { Text = Units.Format(step.Y), Margin = new Thickness(6, 0, 0, 4) };
+            var step = shown?[i] ?? Vec2.Zero;
+            var dx = new TextBox { Text = blank ? "" : Units.Format(step.X), Margin = new Thickness(6, 0, 0, 4) };
+            var dy = new TextBox { Text = blank ? "" : Units.Format(step.Y), Margin = new Thickness(6, 0, 0, 4) };
             dx.KeyDown += GradeBox_KeyDown;
             dy.KeyDown += GradeBox_KeyDown;
             Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center }, i + 1, 0);
@@ -649,11 +675,11 @@ public partial class MainWindow : Window
             Cell(dy, i + 1, 2);
             gradeBoxes.Add((dx, dy));
         }
-        GradePanel.Children.Add(grid);
+        panel.Children.Add(grid);
 
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
-        var same = new Button { Content = "Igual en todos", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Copia el primer salto a todos los demás" };
-        same.Click += (_, _) =>
+        var copyFirst = new Button { Content = "Igual en todos", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Copia el primer salto a todos los demás saltos" };
+        copyFirst.Click += (_, _) =>
         {
             foreach (var (dx, dy) in gradeBoxes.Skip(1))
             {
@@ -662,18 +688,25 @@ public partial class MainWindow : Window
             }
             ApplyGrade();
         };
-        var apply = new Button { Content = "Aplicar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 0, 6) };
-        apply.Click += (_, _) => ApplyGrade();
-        buttons.Children.Add(same);
-        buttons.Children.Add(apply);
-        if (point.Grade is not null)
+        var apply = new Button
         {
-            var remove = new Button { Content = "Quitar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 6) };
-            remove.Click += (_, _) => Run(new SetGradeCommand(point.Id, null));
+            Content = "Aplicar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 0, 6),
+            ToolTip = many ? $"Pone esta regla en los {points.Count} puntos" : null,
+        };
+        apply.Click += (_, _) => ApplyGrade();
+        buttons.Children.Add(copyFirst);
+        buttons.Children.Add(apply);
+        if (anyGrade)
+        {
+            var remove = new Button { Content = many ? "Quitar regla a todos" : "Quitar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 6) };
+            remove.Click += (_, _) => Run(new SetGradesCommand(gradeTargets, null));
             buttons.Children.Add(remove);
         }
-        GradePanel.Children.Add(buttons);
+        panel.Children.Add(buttons);
     }
+
+    private static bool SameGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b) =>
+        a is null ? b is null : b is not null && a.SequenceEqual(b);
 
     private void GradeBox_KeyDown(object? sender, KeyEventArgs e)
     {
@@ -684,16 +717,38 @@ public partial class MainWindow : Window
 
     private void ApplyGrade()
     {
-        if (editor.SelectedPoint is not { } point) return;
+        if (gradeTargets.Length == 0) return;
         var steps = new List<Vec2>();
         foreach (var (dx, dy) in gradeBoxes)
         {
             if (!TryRead(dx, out var x) || !TryRead(dy, out var y)) return;
             steps.Add(new Vec2(x, y));
         }
-        Run(new SetGradeCommand(point.Id, steps));
+        Run(new SetGradesCommand(gradeTargets, steps));
         Surface.Focus();
-        BuildGradePanel(point);
+        RefreshGradePanels(force: true);
+    }
+
+    /// <summary>Muestra el escalado del punto seleccionado o, con varios puntos elegidos, el de todos ellos.</summary>
+    private void RefreshGradePanels(bool force = false)
+    {
+        var doc = editor.Document;
+        var many = editor.SelectedPoint is null
+            ? editor.SelectedPoints.Select(doc.FindPoint).OfType<PointEntity>().OrderBy(p => p.Id).ToArray()
+            : [];
+        MultiGradeBox.Visibility = many.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (editor.SelectedPoint is { } point)
+        {
+            if (force || !GradePanel.IsKeyboardFocusWithin) BuildGradePanel(GradePanel, [point]);
+        }
+        else if (many.Length > 0)
+        {
+            if (force || !MultiGradePanel.IsKeyboardFocusWithin) BuildGradePanel(MultiGradePanel, many);
+        }
+        else
+        {
+            gradeTargets = [];
+        }
     }
 
     private void GradingToggle_Changed(object? sender, RoutedEventArgs e)

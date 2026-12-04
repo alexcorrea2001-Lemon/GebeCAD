@@ -2,6 +2,8 @@
 
 ## [0.15.1]
 
+- **Escalado de varios puntos a la vez**: elige varios puntos con el rectángulo de selección (o suma y quita puntos sueltos con **Ctrl+clic**) y en el panel derecho sale «Escalado de N puntos». Escribe los saltos una vez y «Aplicar regla» la pone en todos; «Quitar regla a todos» la quita. Se deshace de una vez. Si los puntos ya tenían reglas distintas, las casillas salen vacías y lo que escribas las sustituye.
+- **Texto del escalado más claro**: cada casilla es lo que se mueve el punto en ese salto de talla (36→38, 38→40…), no un total desde la talla base.
 - **Corregido — Línea sobre otra línea**: si el inicio o el final de una línea cae en mitad de otra, esa línea se parte ahí y las dos comparten el punto (antes el punto quedaba suelto, fuera de la otra línea). Funciona también sobre el contorno de una pieza, y se deshace de una vez.
 - **Corregido — Pieza repetida**: con la herramienta Pieza ya no se puede crear dos veces la misma pieza haciendo clic en el mismo contorno; avisa «Ya hay una pieza con ese contorno».
 - **Corregido — Piquete repetido en una esquina**: ya no se pueden poner dos piquetes en la misma esquina (uno desde cada línea que llega a ella).

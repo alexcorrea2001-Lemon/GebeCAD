@@ -22,6 +22,30 @@ public sealed class SetGradeCommand(int pointId, IReadOnlyList<Vec2>? steps) : I
     public void Undo(PatternDocument doc) => doc.PointOf(pointId).Grade = before;
 }
 
+/// <summary>Pone (o quita, con null) la misma regla de escalado en varios puntos a la vez. Se deshace de una vez.</summary>
+public sealed class SetGradesCommand(IReadOnlyList<int> pointIds, IReadOnlyList<Vec2>? steps) : ICommand
+{
+    private readonly int[] ids = pointIds.Distinct().ToArray();
+    private readonly Vec2[]? newSteps = steps?.ToArray();
+    private IReadOnlyList<Vec2>?[] before = [];
+
+    public string Description => ids.Length == 1 ? "Regla de escalado" : $"Regla de escalado ({ids.Length} puntos)";
+
+    public void Do(PatternDocument doc)
+    {
+        if (ids.Length == 0) throw new ArgumentException("Elige al menos un punto.");
+        if (PointEntity.ValidateGrade(newSteps, doc.Sizes) is { } error) throw new ArgumentException(error);
+        var points = ids.Select(doc.PointOf).ToArray();
+        before = points.Select(p => p.Grade).ToArray();
+        foreach (var p in points) p.Grade = newSteps;
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        for (var i = 0; i < ids.Length; i++) doc.PointOf(ids[i]).Grade = before[i];
+    }
+}
+
 /// <summary>Copia la regla de escalado de un punto a otro, pudiendo invertir X o Y.</summary>
 public sealed class CopyGradeCommand(int fromPointId, int toPointId, bool flipX, bool flipY) : ICommand
 {

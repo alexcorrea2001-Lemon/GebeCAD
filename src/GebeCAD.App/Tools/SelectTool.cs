@@ -13,7 +13,7 @@ namespace GebeCAD.App.Tools;
 /// <summary>
 /// Seleccionar: clic en un punto, una línea o una pieza. Arrastrar un punto o una línea la mueve
 /// (con vista previa); arrastrar en vacío dibuja un rectángulo que elige todo lo que queda dentro
-/// (Mayús suma a lo ya elegido). Supr borra lo elegido.
+/// (Mayús suma a lo ya elegido). Ctrl+clic en un punto lo suma o lo quita de lo elegido. Supr borra lo elegido.
 /// </summary>
 internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : ITool
 {
@@ -45,7 +45,7 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         (Drag.Box, true) => "Suelta para elegir lo que queda dentro del rectángulo (Mayús: sumar a lo elegido)",
         _ => editor.HasMultiSelection
             ? $"{editor.SelectedPoints.Count} puntos y {editor.SelectedLines.Count} líneas elegidos · Supr para borrarlos"
-            : "Seleccionar: clic en un punto, una línea o una pieza. Arrastra para mover, o en vacío para elegir un área",
+            : "Seleccionar: clic en un punto, una línea o una pieza. Arrastra para mover, o en vacío para elegir un área. Ctrl+clic: sumar puntos",
     };
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
@@ -55,6 +55,12 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         moved = false;
         if (editor.HitPoint(screenPx, view()) is { } p)
         {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                editor.TogglePoint(p.Id);
+                mode = Drag.None;
+                return;
+            }
             editor.SelectPoint(p.Id);
             (mode, dragId) = (Drag.Point, p.Id);
             return;

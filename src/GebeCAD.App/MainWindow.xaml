@@ -140,6 +140,10 @@
                         </StackPanel>
                     </Border>
 
+                    <Border x:Name="MultiGradeBox" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel x:Name="MultiGradePanel" />
+                    </Border>
+
                     <Border x:Name="LinePropsBox" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Línea seleccionada" />

@@ -382,6 +382,29 @@ public partial class MainWindow
         lines = editor.Document.Lines.Count;
         DragTo(S(-40, -10), S(-20, 90));
         if (!editor.HasMultiSelection) Fail("El rectángulo de selección no eligió nada.");
+
+        // Escalado de varios puntos a la vez (0.15.1): sale la tarjeta y la regla se pone en todos de una vez.
+        var chosen = editor.SelectedPoints.ToArray();
+        if (chosen.Length < 2) Fail($"El rectángulo eligió {chosen.Length} puntos (se esperaban 2).");
+        UpdateLayout();
+        if (MultiGradeBox.Visibility != System.Windows.Visibility.Visible) Fail("Con varios puntos elegidos no sale «Escalado de N puntos».");
+        var gradesBefore = chosen.Select(id => editor.Document.FindPoint(id)!.Grade).ToArray();
+        foreach (var (dx, dy) in gradeBoxes)
+        {
+            dx.Text = Units.Format(5);
+            dy.Text = Units.Format(0);
+        }
+        ApplyGrade();
+        if (!chosen.All(id => editor.Document.FindPoint(id)!.Grade is { } g && Math.Abs(g[0].X - 5) < 1e-6))
+            Fail("«Aplicar regla» no puso la regla en todos los puntos elegidos.");
+        editor.Undo.Undo();
+        if (chosen.Where((id, i) => !ReferenceEquals(editor.Document.FindPoint(id)!.Grade, gradesBefore[i])).Any())
+            Fail("Deshacer no quitó la regla de todos los puntos de una vez.");
+        editor.TogglePoint(chosen[0]);
+        if (editor.SelectedPoints.Contains(chosen[0])) Fail("Ctrl+clic no quitó el punto de lo elegido.");
+        editor.TogglePoint(chosen[0]);
+        if (!editor.SelectedPoints.Contains(chosen[0])) Fail("Ctrl+clic no volvió a sumar el punto.");
+
         Delete_Executed(this, null!);
         if (editor.Document.Lines.Count != lines - 1 || LineAt(new Vec2(-30, 0), new Vec2(-30, 80)) is not null) Fail("Supr no borró lo elegido con el rectángulo.");
         editor.Undo.Undo();
