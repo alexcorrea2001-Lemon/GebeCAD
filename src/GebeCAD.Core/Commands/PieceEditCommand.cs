@@ -91,5 +91,5 @@ public sealed class SetDartPressCommand(int pieceId, int dartIndex, DartPress pr
 {
     public override string Description => "Planchado de la pinza";
 
-    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece) => throw new NotImplementedException();
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece) => throw new NotImplementedException($"{dartIndex} {press}");
 }
