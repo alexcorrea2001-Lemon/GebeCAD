@@ -172,7 +172,7 @@ public static class Gathers
                     ids.Add(id);
                 }
                 var kind = ids.Count == 2 ? LineKind.Straight : LineKind.Curve;
-                var line = new LineEntity(batch.NewId(d), ids, kind, kind == LineKind.Curve ? Enumerable.Range(0, ids.Count).ToArray() : null);
+                var line = new LineEntity(batch.NewId(d), ids, kind, kind == LineKind.Curve ? Enumerable.Range(1, ids.Count - 2).ToArray() : null);
                 batch.AddedLines.Add(line);
                 bastings.Add(line.Id);
                 internals.Add(new InternalLine(line.Id, false));
