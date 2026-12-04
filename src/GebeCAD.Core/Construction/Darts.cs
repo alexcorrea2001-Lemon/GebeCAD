@@ -99,8 +99,8 @@ public static class Darts
         public void Do(PatternDocument doc)
         {
             var piece = doc.PieceOf(pieceId);
-            if (piece.Darts.Count == 0 || DartGeometry.Problem(doc, piece, piece.Darts[^1]) is { } problem)
-                throw new ArgumentException(piece.Darts.Count == 0 ? "No se pudo crear la pinza." : problem!);
+            if (piece.Darts.Count == 0) throw new ArgumentException("No se pudo crear la pinza.");
+            if (DartGeometry.Problem(doc, piece, piece.Darts[^1]) is { } problem) throw new ArgumentException(problem);
         }
 
         public void Undo(PatternDocument doc)
