@@ -42,10 +42,19 @@ public static class Gathers
         var span = Span(doc, piece, s, e);
         var length = Polyline.Length(span);
         var added = gatheredMm - length;
+        // Los extremos se buscan por su sitio solo al principio: al abrir, el final puede moverse.
+        int? sId = null, eId = null;
         var steps = new List<Func<PatternDocument, ICommand>>
         {
             d => PieceOpen.SplitAt(d, pieceId, s),
             d => PieceOpen.SplitAt(d, pieceId, e),
+            d =>
+            {
+                var directed = PieceOpen.Directed(d, d.PieceOf(pieceId));
+                int At(Vec2 p) => directed.Select(x => x.From).First(id => d.PointOf(id).Position.DistanceTo(p) <= 0.5);
+                (sId, eId) = (At(s), At(e));
+                return new ApplyEditCommand("", _ => new EditBatch());
+            },
         };
         if (added > LineEdits.SameSpotMm)
         {
@@ -68,7 +77,7 @@ public static class Gathers
             foreach (var (from, to) in lines.OrderByDescending(l => DistanceToLine(center, l.From, l.To)))
                 steps.Add(d => PieceOpen.Open(d, pieceId, from, to, each, fan ? 0 : each));
         }
-        steps.Add(d => new ApplyEditCommand("Fruncido", dd => Marks(dd, pieceId, s, e, final, targetLineId, basting, added)));
+        steps.Add(d => new ApplyEditCommand("Fruncido", dd => Marks(dd, pieceId, sId!.Value, eId!.Value, final, targetLineId, basting, added)));
         return new SequenceCommand("Fruncido", [.. steps]);
     }
 
@@ -104,12 +113,9 @@ public static class Gathers
         return [exact[0], .. ordered, exact[^1]];
     }
 
-    private static EditBatch Marks(PatternDocument d, int pieceId, Vec2 s, Vec2 e, double final, int? targetLineId, bool basting, double added)
+    private static EditBatch Marks(PatternDocument d, int pieceId, int sId, int eId, double final, int? targetLineId, bool basting, double added)
     {
         var piece = d.PieceOf(pieceId);
-        var directed = PieceOpen.Directed(d, piece);
-        int PointAt(Vec2 p) => directed.Select(x => x.From).First(id => d.PointOf(id).Position.DistanceTo(p) <= 0.5);
-        var (sId, eId) = (PointAt(s), PointAt(e));
         // En el sentido de la pieza, por el lado más corto.
         var gather = new Gather(sId, eId, final, targetLineId, []);
         var reverse = new Gather(eId, sId, final, targetLineId, []);
