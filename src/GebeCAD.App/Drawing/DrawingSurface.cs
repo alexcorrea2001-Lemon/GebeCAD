@@ -32,6 +32,16 @@ internal sealed class DrawingSurface : FrameworkElement
 
     /// <summary>Línea central de una pinza, y patas de una pinza que no es válida.</summary>
     private static readonly Pen DartAxisPen = DashDotPen(Color.FromRgb(0x7A, 0x86, 0x92), 1);
+    private static readonly Pen PleatPen = DashPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1, [4, 3]);
+    private static readonly Pen GatherPen = DashPen(Color.FromRgb(0xC0, 0x6A, 0x2B), 2.6, [1.5, 1.5]);
+
+    private static Pen DashPen(Color color, double thickness, double[] dashes)
+    {
+        var pen = new Pen(new SolidColorBrush(color), thickness) { DashStyle = new DashStyle(dashes, 0) };
+        pen.Freeze();
+        return pen;
+    }
+
     private static readonly Pen InvalidDartPen = FrozenPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 2.4);
 
     private static Pen DashDotPen(Color color, double thickness)
@@ -229,6 +239,15 @@ internal sealed class DrawingSurface : FrameworkElement
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
 
         foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
+        // Pliegues: sus líneas de raya corta. Fruncidos: el tramo, marcado.
+        foreach (var pleat in piece.Pleats)
+            foreach (var id in pleat.LineIds)
+                if (doc.FindLine(id) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), PleatPen);
+        foreach (var gather in piece.Gathers.Where(g => doc.GatherFits(piece, g)))
+        {
+            var polys = doc.PieceEdgePolylines(piece);
+            foreach (var i in GebeCAD.Core.Construction.Gathers.GatherPath(doc, piece, gather)) Preview.Polyline(dc, View, polys[i], GatherPen);
+        }
         foreach (var dart in piece.Darts)
         {
             // Pinza: línea central de punto y raya; si no es válida, las patas en rojo.

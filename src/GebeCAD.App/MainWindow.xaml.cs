@@ -64,6 +64,9 @@ public partial class MainWindow : Window
             ["dart"] = new DartTool(editor, () => Surface.View, ShowMessage),
             ["transferDart"] = new TransferDartTool(editor, () => Surface.View, ShowMessage),
             ["adjustDart"] = new AdjustDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["pleat"] = new PleatTool(editor, () => Surface.View, ShowMessage),
+            ["gather"] = new GatherTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["ease"] = new EaseTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["moveParallel"] = new MoveParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -320,6 +323,9 @@ public partial class MainWindow : Window
                     + (piece.Darts.Count > 0 ? $"\nPinzas: {piece.Darts.Count}" + string.Concat(piece.Darts
                         .Select(d => GebeCAD.Core.Construction.DartGeometry.Problem(editor.Document, piece, d))
                         .OfType<string>().Distinct().Select(m => "\n⚠ " + m)) : "")
+                    + (piece.Pleats.Count + piece.Gathers.Count > 0 ? $"\nPliegues: {piece.Pleats.Count} · Fruncidos: {piece.Gathers.Count(g => editor.Document.GatherFits(piece, g))}" : "")
+                    + string.Concat(piece.Gathers.Where(g => editor.Document.GatherFits(piece, g))
+                        .Select(g => editor.Document.GatherWarning(piece, g)).OfType<string>().Select(m => "\n⚠ " + m))
                     + $"\nHilo: {Tools.RotatePieceTool.Normalize(Tools.RotatePieceTool.GrainAngle(piece)):0.#}° respecto a la horizontal"
                     + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "");
             }

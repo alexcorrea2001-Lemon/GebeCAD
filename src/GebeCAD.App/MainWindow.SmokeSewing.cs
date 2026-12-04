@@ -46,12 +46,12 @@ public partial class MainWindow
         tools["pleat"].Inputs!.Values[0] = "";
         if (shot("pliegue.png") is { } pleatShot) SaveScreenshot(pleatShot);
 
-        // Fruncido: el tramo de 9 cm del bajo hasta 15 cm, para fruncir a 10.
+        // Fruncido: un tramo de 9 cm del borde de arriba (en la parte que no se movió) hasta 15 cm, para fruncir a 10.
         Execute("gather");
         tools["gather"].Inputs!.Values[0] = "15";
         tools["gather"].Inputs!.Values[1] = "10";
-        Click(S(5, 400));
-        Click(S(95, 400));
+        Click(S(110, 400));
+        Click(S(200, 400));
         if (P().Gathers.Count != 1 || Math.Abs(editor.Document.GatherLength(P(), P().Gathers[0]) - 150) > 1e-3) Fail($"Fruncido: el tramo no llegó a 15 cm. {MessageText.Text}");
         tools["gather"].Inputs!.Values[0] = "";
         tools["gather"].Inputs!.Values[1] = "";
@@ -61,12 +61,10 @@ public partial class MainWindow
         Execute("ease");
         tools["ease"].Inputs!.Values[0] = "4";
         Click(S(50, 200));
-        var right = P().Edges.Select(e => editor.Document.FindLine(e.LineId)!).Single(l =>
-            editor.Document.LinePolyline(l).All(p => Math.Abs(p.X - 320) < 1e-6) && editor.Document.LinePolyline(l).Any(p => p.Y > 300));
-        Click(S(320, 300));
+        // El pliegue movió la parte izquierda (la que no lleva el hilo): el costado derecho sigue en x = 300.
+        Click(S(300, 300));
         tools["ease"].Submit();
-        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(340, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text}");
-        _ = right;
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(320, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text}");
         tools["ease"].Inputs!.Values[0] = "";
         if (shot("holgura.png") is { } easeShot) SaveScreenshot(easeShot);
         Execute("select");

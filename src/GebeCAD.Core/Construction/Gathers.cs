@@ -193,7 +193,7 @@ public static class Gathers
     }
 
     /// <summary>Índices de los tramos del contorno que recorre el fruncido.</summary>
-    internal static List<int> GatherPath(PatternDocument d, PieceEntity piece, Gather gather)
+    public static List<int> GatherPath(PatternDocument d, PieceEntity piece, Gather gather)
     {
         var directed = PieceOpen.Directed(d, piece);
         var start = Array.FindIndex(directed, x => x.From == gather.StartPointId);

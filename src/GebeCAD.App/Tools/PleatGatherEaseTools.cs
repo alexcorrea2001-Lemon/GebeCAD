@@ -1,0 +1,309 @@
+using System.Windows.Input;
+using System.Windows.Media;
+using GebeCAD.Core.Construction;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.View;
+using ICommand = GebeCAD.Core.Commands.ICommand;
+
+namespace GebeCAD.App.Tools;
+
+/// <summary>
+/// Pliegue: clic en el borde por donde entra y clic en el borde opuesto (de borde a borde, o cosido si se escribe) o
+/// dentro de la pieza (hasta un punto). Empezando dentro de la pieza, es un pliegue flotante (solo se marca).
+/// </summary>
+internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+{
+    private (int PieceId, Vec2 At, bool OnEdge)? first;
+    private Vec2 cursor;
+
+    public ToolInputs Inputs { get; } = new("Pliegue",
+        ("Profundidad (cm)", ""),
+        ("Profundidad al otro extremo (cm, vacío = igual)", ""),
+        ("Cosido desde el borde (cm, vacío = no va cosido)", ""))
+    {
+        OptionTexts = ["Hueco (tabla hacia fuera)", "Encontrado (tabla hacia dentro)", "Solo marcar (no añade tela)", "Planchar hacia el otro lado"],
+    };
+
+    public string Hint => first is null
+        ? "Pliegue: haz clic en el borde por donde entra (o dentro de la pieza para un pliegue flotante)"
+        : "Pliegue: haz clic en el borde opuesto, o dentro de la pieza donde termina (Esc cancela)";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (first is not { } a)
+        {
+            if (editor.HitPieceEdge(screenPx, worldMm, view()) is { } hit)
+                first = (hit.Piece.Id, Polyline.Closest(editor.Document.LinePolyline(hit.Line), worldMm).Point, true);
+            else if (editor.Document.PieceAt(worldMm) is { } inside)
+                first = (inside.Id, worldMm, false);
+            else
+            {
+                report("Haz clic en el borde de una pieza.");
+                return;
+            }
+            editor.SelectPiece(first.Value.PieceId);
+            return;
+        }
+        if (editor.Document.FindPiece(a.PieceId) is null)
+        {
+            first = null;
+            return;
+        }
+        var edge = editor.HitPieceEdge(screenPx, worldMm, view());
+        var onEdge = edge is { } e && e.Piece.Id == a.PieceId;
+        var to = onEdge ? Polyline.Closest(editor.Document.LinePolyline(edge!.Value.Line), worldMm).Point : worldMm;
+        if (EditRun.Run(editor, () => Make(a, to, onEdge), report, _ => { }))
+        {
+            editor.SelectPiece(a.PieceId);
+            first = null;
+        }
+    }
+
+    private ICommand Make((int PieceId, Vec2 At, bool OnEdge) a, Vec2 to, bool toEdge)
+    {
+        var depth = Inputs.IsEmpty(0) ? double.NaN : EditRun.Mm(Inputs, 0);
+        double? depthEnd = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
+        double? sewn = Inputs.IsEmpty(2) ? null : EditRun.Mm(Inputs, 2);
+        var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
+        var reach = !a.OnEdge ? PleatReach.Floating : !toEdge ? PleatReach.ToPoint : sewn is not null ? PleatReach.Sewn : PleatReach.EdgeToEdge;
+        return Pleats.Create(editor.Document, a.PieceId, a.At, to, kind, reach, depth, depthEnd, sewn,
+            Inputs.Options[3] ? PleatSide.TowardMoved : PleatSide.TowardFixed, Inputs.Options[2]);
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel() => first = null;
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (first is not { } a) return;
+        Preview.Marker(dc, v, a.At);
+        Preview.Polyline(dc, v, [a.At, cursor], Preview.Pen);
+        if (!Inputs.IsEmpty(0) && Inputs.TryGetMm(0, _ => { }, out var depth))
+        {
+            // La tela que se va a añadir, al lado de la línea.
+            var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
+            var axis = cursor - a.At;
+            if (axis.Length < 1) return;
+            var normal = new Vec2(-axis.Y, axis.X) * (Pleats.Factor(kind) * depth / axis.Length);
+            Preview.Polyline(dc, v, [a.At + normal, cursor + normal], Preview.Pen);
+            Preview.LabelAt(dc, v, cursor, $"+{Units.Format(Pleats.Factor(kind) * depth)} {Units.Symbol} de tela");
+        }
+    }
+}
+
+/// <summary>
+/// Fruncido: clic en el borde donde empieza el tramo y clic donde acaba. Mayús+clic en una línea toma de ella la
+/// medida final (se copia como número).
+/// </summary>
+internal sealed class GatherTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
+{
+    private (int PieceId, Vec2 At)? first;
+    private int? target;
+    private Vec2 cursor;
+
+    public ToolInputs Inputs { get; } = new("Fruncido",
+        ("Largo a fruncir (cm)", ""),
+        ("Medida final (cm, o Mayús+clic en la línea donde se cose)", ""),
+        ("Cortes (vacío = uno cada 5 cm)", ""))
+    {
+        OptionTexts = ["En abanico (solo se abre el borde fruncido)", "Líneas de hilván en el margen"],
+    };
+
+    public string Hint => first is null
+        ? "Fruncido: haz clic en el borde donde empieza el tramo (Mayús+clic en una línea: medida final)"
+        : "Fruncido: haz clic donde acaba el tramo (Esc cancela)";
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        var doc = editor.Document;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            if (editor.HitLine(screenPx, view()) is not { } line)
+            {
+                report("Mayús+clic sobre la línea donde se cose el fruncido.");
+                return;
+            }
+            target = line.Id;
+            Inputs.Values[1] = "";
+            showResult($"Medida final: {Units.Format(doc.LineLength(line))} {Units.Symbol} (de la línea elegida).");
+            return;
+        }
+        if (first is not { } a)
+        {
+            if (editor.HitPieceEdge(screenPx, worldMm, view()) is not { } hit)
+            {
+                report("Haz clic en el borde de una pieza.");
+                return;
+            }
+            first = (hit.Piece.Id, Polyline.Closest(doc.LinePolyline(hit.Line), worldMm).Point);
+            editor.SelectPiece(hit.Piece.Id);
+            return;
+        }
+        if (editor.HitPieceEdge(screenPx, worldMm, view()) is not { } end || end.Piece.Id != a.PieceId)
+        {
+            report("Haz clic en el borde de la misma pieza.");
+            return;
+        }
+        var at = Polyline.Closest(doc.LinePolyline(end.Line), worldMm).Point;
+        ICommand? made = null;
+        if (EditRun.Run(editor, () => made = Make(a, at), report, showResult))
+        {
+            if (made is GebeCAD.Core.Commands.SequenceCommand seq && seq.Steps.OfType<GebeCAD.Core.Commands.ApplyEditCommand>().LastOrDefault()?.Batch?.Note is { } note)
+                showResult(note);
+            editor.SelectPiece(a.PieceId);
+            first = null;
+            target = null;
+        }
+    }
+
+    private ICommand Make((int PieceId, Vec2 At) a, Vec2 end)
+    {
+        var gathered = Inputs.IsEmpty(0) ? throw new ArgumentException("Escribe el largo a fruncir (cm).") : EditRun.Mm(Inputs, 0);
+        double? final = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
+        int? cuts = Inputs.IsEmpty(2) ? null : (int)Math.Round(EditRun.Number(Inputs, 2));
+        return Gathers.Create(editor.Document, a.PieceId, a.At, end, gathered, final, final is null ? target : null, cuts, Inputs.Options[0], Inputs.Options[1]);
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+
+    public void Cancel()
+    {
+        first = null;
+        target = null;
+    }
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (target is int t && editor.Document.FindLine(t) is { } line) Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
+        if (first is not { } a) return;
+        Preview.Marker(dc, v, a.At);
+        Preview.Marker(dc, v, cursor);
+    }
+}
+
+/// <summary>
+/// Holgura: por cada pieza, clic en su línea de referencia (pecho, cadera…) y clic en su costado (y en el otro si es
+/// entera). Escribe la holgura total y pulsa «Aplicar». Con «Solo en un tramo», Mayús+clic marca los dos sitios.
+/// </summary>
+internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
+{
+    private readonly List<(int PieceId, int Reference, List<int> Sides)> chosen = [];
+    private readonly List<Vec2> spanPoints = [];
+
+    public ToolInputs Inputs { get; } = new("Holgura",
+        ("Holgura total (cm, negativa para quitar)", ""),
+        ("% de la primera pieza (vacío = a partes iguales)", ""))
+    {
+        OptionTexts = ["Igual en todo el costado (sin degradado)", "Solo en un tramo del costado (Mayús+clic en los dos sitios)"],
+        ButtonText = "Aplicar",
+    };
+
+    public string Hint
+    {
+        get
+        {
+            if (chosen.Count == 0) return "Holgura: haz clic en la línea de referencia de una pieza (pecho, cadera…)";
+            var summary = Summary();
+            return chosen[^1].Sides.Count == 0
+                ? $"Holgura: haz clic en el costado de «{Name(chosen[^1].PieceId)}» · {summary}"
+                : $"Holgura: otra pieza (clic en su referencia), otro costado, o «Aplicar» · {summary}";
+        }
+    }
+
+    private string Name(int pieceId) => editor.Document.FindPiece(pieceId)?.Name ?? "?";
+
+    /// <summary>«Delantero: +2,0 cm en costado (medio patrón) · Espalda: …», o lo que falta para calcularlo.</summary>
+    private string Summary()
+    {
+        if (Inputs.IsEmpty(0) || !Inputs.TryGetMm(0, _ => { }, out var total)) return "escribe la holgura total";
+        try
+        {
+            var shares = Ease.Plan(Pieces(), total);
+            return string.Join(" · ", shares.Select((s, i) =>
+            {
+                var piece = editor.Document.FindPiece(s.PieceId)!;
+                var half = chosen[i].Sides.Count > 0 && Ease.IsHalfPattern(editor.Document, piece, chosen[i].Sides);
+                return $"{piece.Name}: {(s.PerSideMm >= 0 ? "+" : "")}{Units.Format(s.PerSideMm)} {Units.Symbol} en costado{(half ? " (medio patrón)" : "")}";
+            }));
+        }
+        catch (ArgumentException e)
+        {
+            return e.Message;
+        }
+    }
+
+    private List<EasePiece> Pieces()
+    {
+        double? firstPercent = Inputs.IsEmpty(1) ? null : EditRun.Number(Inputs, 1);
+        return chosen.Select((c, i) => new EasePiece(c.PieceId, c.Reference, c.Sides, i == 0 ? firstPercent : null, null)).ToList();
+    }
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        var doc = editor.Document;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            if (spanPoints.Count >= 2) spanPoints.Clear();
+            spanPoints.Add(worldMm);
+            return;
+        }
+        if (editor.HitPieceEdge(screenPx, worldMm, view()) is { } edge)
+        {
+            var at = chosen.FindLastIndex(c => c.PieceId == edge.Piece.Id);
+            if (at < 0)
+            {
+                report("Primero haz clic en la línea de referencia de esa pieza.");
+                return;
+            }
+            if (!chosen[at].Sides.Contains(edge.Line.Id)) chosen[at].Sides.Add(edge.Line.Id);
+            return;
+        }
+        if (editor.HitLine(screenPx, view()) is { } line && doc.PieceAt(worldMm) is { } piece)
+        {
+            chosen.RemoveAll(c => c.PieceId == piece.Id);
+            chosen.Add((piece.Id, line.Id, []));
+            editor.SelectPiece(piece.Id);
+            return;
+        }
+        report("Haz clic en la línea de referencia (dentro de una pieza) o en un costado.");
+    }
+
+    public void Submit()
+    {
+        if (chosen.Count == 0 || chosen.Any(c => c.Sides.Count == 0))
+        {
+            report("A cada pieza le falta su línea de referencia o su costado.");
+            return;
+        }
+        var mode = Inputs.Options[1] ? EaseMode.Span : Inputs.Options[0] ? EaseMode.Uniform : EaseMode.Gradual;
+        (Vec2, Vec2)? span = spanPoints.Count == 2 ? (spanPoints[0], spanPoints[1]) : null;
+        var summary = Summary();
+        if (EditRun.Run(editor, () =>
+        {
+            var total = Inputs.IsEmpty(0) ? throw new ArgumentException("Escribe la holgura total (cm).") : EditRun.Mm(Inputs, 0);
+            return Ease.Apply(editor.Document, Pieces(), total, mode, span);
+        }, report, _ => { }))
+        {
+            showResult("Holgura aplicada: " + summary);
+            Cancel();
+        }
+    }
+
+    public void Cancel()
+    {
+        chosen.Clear();
+        spanPoints.Clear();
+    }
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        var doc = editor.Document;
+        foreach (var (_, reference, sides) in chosen)
+            foreach (var id in sides.Append(reference))
+                if (doc.FindLine(id) is { } line) Preview.Polyline(dc, v, doc.LinePolyline(line), Preview.Highlight);
+        foreach (var p in spanPoints) Preview.Marker(dc, v, p);
+    }
+}
