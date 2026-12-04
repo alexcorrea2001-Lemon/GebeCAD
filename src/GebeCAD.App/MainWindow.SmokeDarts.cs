@@ -59,6 +59,19 @@ public partial class MainWindow
         if (!shape.MouthA.NearlyEquals(new Vec2(300, 200), 1e-6) && !shape.MouthB.NearlyEquals(new Vec2(300, 200), 1e-6))
             Fail("Trasladar pinza: la boca nueva no está donde se hizo clic.");
 
+        // Panel: con pinzas, el perímetro de costura avisa de que cuenta las patas.
+        UpdateLayout();
+        if (!PieceInfoText.Text.Contains("con las patas de las pinzas", StringComparison.Ordinal)) Fail($"Panel: no explica el perímetro de costura con pinzas. «{PieceInfoText.Text}»");
+
+        // Trasladar con «%» detrás del número: la mitad de la pinza vuelve arriba.
+        tools["transferDart"].Inputs!.Values[0] = "50 %";
+        Execute("transferDart");
+        Click(S(225, 250));
+        Click(S(220, 400));
+        if (P().Darts.Count != 2) Fail($"Trasladar pinza con «50 %»: no quedaron dos pinzas. {MessageText.Text}");
+        editor.Undo.Undo();
+        tools["transferDart"].Inputs!.Values[0] = "";
+
         // Ajustar: boca 3 cm.
         Execute("adjustDart");
         tools["adjustDart"].Inputs!.Values[0] = "3";
