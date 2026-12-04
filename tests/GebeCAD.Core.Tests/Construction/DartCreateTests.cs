@@ -33,7 +33,7 @@ public class DartCreateTests
         var (piece, top) = Rect();
         stack.Execute(Make(piece, top, new Vec2(100, 100), new Vec2(100, 20), 20));
         var p = doc.PieceOf(piece);
-        Assert.Equal(6, p.Edges.Count);
+        Assert.Equal(7, p.Edges.Count); // arriba: dos trozos de borde y las dos patas
         var dart = Assert.Single(p.Darts);
         Assert.Null(DartGeometry.Problem(doc, p, dart));
         var s = DartGeometry.Shape(doc, p, dart);
