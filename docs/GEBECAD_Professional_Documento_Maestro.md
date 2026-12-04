@@ -408,7 +408,7 @@ unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
 | Costuras | Margen con tipos (regular o manual), editar posición punto a punto, esquinas | Hecho en 0.15 (margen en un tramo; esquina siempre prolongada: D-033) |
 | Piezas | Taladros, anotaciones, piquete en esquina, hilo al bies | Hecho en 0.15 |
 | Medidas | Medir longitudes, ángulos, curvas, contornos; círculos y arcos | 0.14 |
-| Confección | Pinzas, pliegues, fruncidos, holgura repartida | 0.16 |
+| Confección | Pinzas, pliegues, fruncidos, holgura repartida | Hecho en 0.16 (huecos y encontrados sin tejado todavía) |
 | Verificación | Recorrer pieza midiendo tramos; comparar contornos que se cosen | 0.17 |
 | Escalado | Tabla de reglas en forma de hoja: incrementos X e Y por talla y punto, método de escalado, saltos de tabla | 0.18 |
 | Escalado | Tablas de medidas por talla, vista previa de cada talla | 0.18 |

@@ -1,5 +1,22 @@
 # Historial de versiones
 
+## [0.16.0]
+
+**Confección** (Avanzado › Confección): pinzas, pliegues, fruncidos y holgura repartida.
+
+- **Pinza**: escribe la boca, clic en el borde (centro de la boca) y clic en el ápice. Largo y retroceso del ápice opcionales. Pone piquetes en la boca y un taladro junto al ápice (se puede desmarcar).
+- **Trasladar pinza**: clic en una pata y clic en otro sitio del borde; gira esa parte del patrón alrededor del ápice. Toda la pinza o solo una parte («50» o «50 %»): con una parte quedan dos pinzas.
+- **Ajustar pinza**: con boca o largo escritos, clic en la pinza los cambia; con los campos vacíos te dice sus medidas. También cambia el lado de planchado y enseña la pinza cerrada al pasar por encima.
+- **Pliegue**: plano, hueco o encontrado, con otra profundidad en el otro extremo si es cónico. De borde a borde, hasta un punto dentro de la pieza (abre en abanico), cosido hasta una altura (taladro donde termina la costura) o flotante. «Solo marcar» no añade tela. Deja sus líneas y piquetes.
+- **Fruncido**: escribe el largo a fruncir y la medida final (o Mayús+clic en la línea donde se cose: la medida se copia), clic donde empieza y donde acaba el tramo. Abre la pieza lo que falta (en paralelo o en abanico), pone piquetes de reparto y la nota «Fruncir de A a B cm», y si quieres dos líneas de hilván. Si la línea donde se cose cambia después, el panel avisa.
+- **Holgura**: escribe la holgura total; por cada pieza, clic en su línea de referencia (pecho, cadera…) y en su costado, y «Aplicar». Se reparte a partes iguales (o con el % de la primera pieza) y cada costado sale total × % ÷ 2, con degradado hasta sus extremos, igual en todo el costado o solo en un tramo. Negativa, quita holgura.
+- **Margen con tejado**: en pinzas y pliegues planos, el margen se corta con la pinza o el pliegue doblado hacia su lado de planchado, y al desplegar sale el pico.
+- Pinzas, pliegues y fruncidos viajan con la pieza al moverla, girarla, invertirla, desdoblarla, hacer espejo, cortarla o unirla.
+- El panel de la pieza cuenta pinzas, pliegues y fruncidos, y explica por qué una pinza no es válida (se dibuja en rojo).
+- Formato **.gbc v9** (los archivos antiguos se abren; los nuevos no se abren en versiones anteriores).
+
+Limitaciones de esta versión: los pliegues hueco y encontrado aún no hacen tejado (llevan el margen normal); al trasladar una pinza, las líneas internas, taladros y textos de la parte que gira no se mueven; partir o unir una pata quita la marca de pinza (Ctrl+Z la devuelve).
+
 ## [0.15.1]
 
 - **Escalado de varios puntos a la vez**: elige varios puntos con el rectángulo de selección (o suma y quita puntos sueltos con **Ctrl+clic**) y en el panel derecho sale «Escalado de N puntos». Escribe los saltos una vez y «Aplicar regla» la pone en todos; «Quitar regla a todos» la quita. Se deshace de una vez. Si los puntos ya tenían reglas distintas, las casillas salen vacías y lo que escribas las sustituye.
