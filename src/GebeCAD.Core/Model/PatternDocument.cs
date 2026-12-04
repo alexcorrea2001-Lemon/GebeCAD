@@ -230,6 +230,10 @@ public sealed class PatternDocument
         annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
             .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase);
 
+    public double GatherLength(PieceEntity piece, Gather gather) => throw new NotImplementedException();
+
+    public string? GatherWarning(PieceEntity piece, Gather gather) => throw new NotImplementedException();
+
     /// <summary>¿Los dos extremos del fruncido son puntos del contorno de la pieza?</summary>
     public bool GatherFits(PieceEntity piece, Gather gather) =>
         gather.StartPointId != gather.EndPointId
