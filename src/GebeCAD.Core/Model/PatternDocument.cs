@@ -226,13 +226,35 @@ public sealed class PatternDocument
     }
 
     /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base.</summary>
-    public string AnnotationText(PieceEntity piece, Annotation annotation) =>
-        annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
+    public string AnnotationText(PieceEntity piece, Annotation annotation)
+    {
+        var text = annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
             .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase);
+        if (!text.Contains("{fruncido", StringComparison.OrdinalIgnoreCase)) return text;
+        // Fruncido: el primero de la pieza (lo que mide ahora su tramo y su medida final).
+        var gather = piece.Gathers.FirstOrDefault(g => GatherFits(piece, g));
+        var (from, to) = gather is null ? ("?", "?")
+            : (GebeCAD.Core.Construction.Gathers.Cm(GatherLength(piece, gather)), GebeCAD.Core.Construction.Gathers.Cm(gather.FinalMm));
+        return text.Replace("{fruncido_largo}", from, StringComparison.OrdinalIgnoreCase)
+            .Replace("{fruncido_final}", to, StringComparison.OrdinalIgnoreCase)
+            .Replace("{fruncido}", $"Fruncir de {from} a {to} cm", StringComparison.OrdinalIgnoreCase);
+    }
 
-    public double GatherLength(PieceEntity piece, Gather gather) => throw new NotImplementedException();
+    /// <summary>Lo que mide ahora el tramo del fruncido (de su principio a su final, en el sentido de la pieza).</summary>
+    public double GatherLength(PieceEntity piece, Gather gather)
+    {
+        var polys = PieceEdgePolylines(piece);
+        return GebeCAD.Core.Construction.Gathers.GatherPath(this, piece, gather).Sum(i => Polyline.Length(polys[i]));
+    }
 
-    public string? GatherWarning(PieceEntity piece, Gather gather) => throw new NotImplementedException();
+    /// <summary>Aviso si la línea donde se cose el fruncido ya no mide su medida final (null si mide lo mismo o ya no existe).</summary>
+    public string? GatherWarning(PieceEntity piece, Gather gather)
+    {
+        if (gather.TargetLineId is not int id || FindLine(id) is not { } line) return null;
+        var length = LineLength(line);
+        return Math.Abs(length - gather.FinalMm) <= 0.5 ? null
+            : $"La línea donde se cose mide {GebeCAD.Core.Construction.Gathers.Cm(length)} cm y el fruncido termina en {GebeCAD.Core.Construction.Gathers.Cm(gather.FinalMm)} cm.";
+    }
 
     /// <summary>¿Los dos extremos del fruncido son puntos del contorno de la pieza?</summary>
     public bool GatherFits(PieceEntity piece, Gather gather) =>
