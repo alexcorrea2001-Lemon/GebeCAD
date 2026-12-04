@@ -85,3 +85,11 @@ public sealed class RenamePieceCommand(int pieceId, string name) : PieceEditComm
         return piece.WithName(name.Trim());
     }
 }
+
+/// <summary>Lado hacia el que se plancha una pinza de la pieza.</summary>
+public sealed class SetDartPressCommand(int pieceId, int dartIndex, DartPress press) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Planchado de la pinza";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece) => throw new NotImplementedException();
+}
