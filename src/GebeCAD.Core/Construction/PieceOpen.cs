@@ -41,8 +41,243 @@ public static class PieceOpen
             d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done)));
     }
 
+    /// <summary>Por debajo de esto (mm de distancia al borde o grados de giro) el abanico avisa de que puede deformar.</summary>
+    private const double NearBorderMm = 30;
+    private const double BigTurnDeg = 30;
+
+    private const string DeformTooMuch = "El abanico deforma demasiado esa zona: usa «Solo marcar».";
+
+    /// <summary>
+    /// Abre la pieza en abanico desde un sitio del borde hasta un punto interior: la parte que no lleva el hilo gira
+    /// alrededor de ese punto hasta abrir <paramref name="amountMm"/> en el borde. Al otro lado del punto, la parte
+    /// girada se monta sobre la fija: ese solape se recorta. Si no se puede recortar limpio, no cambia nada.
+    /// </summary>
     public static SequenceCommand OpenToPoint(PatternDocument doc, int pieceId, Vec2 from, Vec2 pivot, double amountMm,
-        Action<OpenResult>? done = null) => throw new NotImplementedException();
+        Action<OpenResult>? done = null)
+    {
+        if (!double.IsFinite(amountMm) || amountMm <= 0) throw new ArgumentException("Escribe cuánto se abre la pieza (cm).");
+        var piece = doc.PieceOf(pieceId);
+        var sew = doc.PieceSewLine(piece);
+        if (!Polygon.Contains(sew, pivot)) throw new ArgumentException("El punto final tiene que estar dentro de la pieza.");
+        var p1 = OnContour(doc, piece, from);
+        var reach = p1.DistanceTo(pivot);
+        if (reach < 1) throw new ArgumentException("El punto final está demasiado cerca del borde.");
+        if (amountMm >= 2 * reach) throw new ArgumentException("La apertura es demasiado grande para esa línea.");
+        var closed = (IReadOnlyList<Vec2>)[.. sew, sew[0]];
+        if (Polyline.Intersections([p1, pivot], closed).Any(h => h.DistanceTo(p1) > SnapMm))
+            throw new ArgumentException("La línea tiene que ir del borde al punto sin salirse de la pieza.");
+        var dir = (pivot - p1) * (1 / reach);
+        var size = sew.Max(v => v.DistanceTo(pivot)) * 2 + 1;
+        var hits = Polyline.Intersections([pivot, pivot + dir * size], closed);
+        if (hits.Count == 0) throw new ArgumentException(DeformTooMuch);
+        var q = OnContour(doc, piece, hits.MinBy(h => h.DistanceTo(pivot)));
+        var angle = 2 * Math.Asin(amountMm / (2 * reach));
+
+        (Vec2 Fixed, Vec2 Moving)? trim = null;
+        return new SequenceCommand("Abrir en abanico",
+            d => SplitAt(d, pieceId, p1),
+            d => SplitAt(d, pieceId, q),
+            d =>
+            {
+                trim = FindTrim(d, pieceId, p1, q, pivot, angle);
+                return SplitAt(d, pieceId, trim.Value.Fixed);
+            },
+            d => SplitAt(d, pieceId, trim!.Value.Moving),
+            d => new ApplyEditCommand("Abrir en abanico", dd => Fan(dd, pieceId, p1, q, pivot, angle, trim!.Value, reach, done)));
+    }
+
+    /// <summary>Los dos lados del contorno entre dos puntos suyos, y cuál se mueve (el que no lleva el hilo).</summary>
+    private sealed record Sides((PieceEdge Edge, int From, int To)[] Directed, int Start, int End, List<int> First, List<int> Second, bool MoveFirst)
+    {
+        public List<int> Moving => MoveFirst ? First : Second;
+        public List<int> Fixed => MoveFirst ? Second : First;
+
+        public int IndexFrom(PatternDocument d, Vec2 p) => Array.FindIndex(Directed, x => d.PointOf(x.From).Position.DistanceTo(p) <= SnapMm);
+
+        /// <summary>Tramos de <paramref name="from"/> (incluido) a <paramref name="to"/> (sin incluir), dando la vuelta.</summary>
+        public List<int> Run(int from, int to)
+        {
+            var list = new List<int>();
+            for (var i = from; i != to; i = (i + 1) % Directed.Length) list.Add(i);
+            return list;
+        }
+    }
+
+    private static Sides Split(PatternDocument d, PieceEntity piece, Vec2 p1, Vec2 p2)
+    {
+        var directed = Directed(d, piece);
+        int IndexAt(Vec2 p) => Array.FindIndex(directed, x => d.PointOf(x.From).Position.DistanceTo(p) <= SnapMm);
+        var ia = IndexAt(p1);
+        var ib = IndexAt(p2);
+        if (ia < 0 || ib < 0 || ia == ib) throw new ArgumentException("La línea tiene que cruzar la pieza de lado a lado una sola vez.");
+        var probe = new Sides(directed, ia, ib, [], [], true);
+        var first = probe.Run(ia, ib);
+        var second = probe.Run(ib, ia);
+        var polys = d.PieceEdgePolylines(piece);
+        IReadOnlyList<Vec2> Outline(List<int> chain) => [.. chain.SelectMany(i => polys[i])];
+        double Length(List<int> chain) => chain.Sum(i => Polyline.Length(polys[i]));
+        var center = (piece.GrainStart + piece.GrainEnd) * 0.5;
+        var in1 = Polygon.Contains(Outline(first), center);
+        var in2 = Polygon.Contains(Outline(second), center);
+        return probe with { First = first, Second = second, MoveFirst = in1 == in2 ? Length(first) <= Length(second) : in2 };
+    }
+
+    private static IReadOnlyList<Vec2> Outline(PatternDocument d, PieceEntity piece, IEnumerable<int> chain)
+    {
+        var polys = d.PieceEdgePolylines(piece);
+        return [.. chain.SelectMany(i => polys[i])];
+    }
+
+    /// <summary>Giro alrededor de <paramref name="pivot"/> que separa <paramref name="p1"/> hacia el lado que se mueve.</summary>
+    private static Affine2 Opening(PatternDocument d, PieceEntity piece, Sides sides, Vec2 p1, Vec2 pivot, double angle)
+    {
+        var axis = pivot - p1;
+        var normal = new Vec2(-axis.Y, axis.X);
+        var side = Polygon.Centroid(Outline(d, piece, sides.Moving)) - p1;
+        if (side.X * normal.X + side.Y * normal.Y < 0) normal = normal * -1;
+        var turn = Affine2.Rotation(pivot, angle);
+        var shift = turn.Apply(p1) - p1;
+        return shift.X * normal.X + shift.Y * normal.Y >= 0 ? turn : Affine2.Rotation(pivot, -angle);
+    }
+
+    /// <summary>Dónde se cruzan, al otro lado del punto, la parte girada y la fija: ese sitio en la fija y en la girada (antes de girar).</summary>
+    private static (Vec2 Fixed, Vec2 Moving) FindTrim(PatternDocument d, int pieceId, Vec2 p1, Vec2 q, Vec2 pivot, double angle)
+    {
+        var piece = d.PieceOf(pieceId);
+        var sides = Split(d, piece, p1, q);
+        var turn = Opening(d, piece, sides, p1, pivot, angle);
+        var polys = d.PieceEdgePolylines(piece);
+        // Los tramos que tocan q: los últimos de la parte que va de p1 a q y los primeros de la que va de q a p1.
+        var towardQ = sides.First.AsEnumerable().Reverse().Take(3).ToList();
+        var fromQ = sides.Second.Take(3).ToList();
+        var (movingNear, fixedNear) = sides.MoveFirst ? (towardQ, fromQ) : (fromQ, towardQ);
+        (Vec2 Point, double Distance)? best = null;
+        foreach (var m in movingNear)
+        {
+            var turned = polys[m].Select(turn.Apply).ToArray();
+            foreach (var f in fixedNear)
+                foreach (var hit in Polyline.Intersections(turned, polys[f]))
+                {
+                    var dist = hit.DistanceTo(q);
+                    if (dist > SnapMm && (best is null || dist < best.Value.Distance)) best = (hit, dist);
+                }
+        }
+        if (best is not { } x) throw new ArgumentException(DeformTooMuch);
+        return (x.Point, turn.Inverse().Apply(x.Point));
+    }
+
+    private static EditBatch Fan(PatternDocument d, int pieceId, Vec2 p1, Vec2 q, Vec2 pivot, double angle, (Vec2 Fixed, Vec2 Moving) trim,
+        double reach, Action<OpenResult>? done)
+    {
+        var piece = d.PieceOf(pieceId);
+        var sides = Split(d, piece, p1, q);
+        var turn = Opening(d, piece, sides, p1, pivot, angle);
+        var directed = sides.Directed;
+        var (ia, iq) = (sides.Start, sides.End);
+        var ixf = sides.IndexFrom(d, trim.Fixed);
+        var ixm = sides.IndexFrom(d, trim.Moving);
+        if (ixf < 0 || ixm < 0) throw new ArgumentException(DeformTooMuch);
+        List<int> movingKept, movingOverlap, fixedKept, fixedOverlap;
+        if (sides.MoveFirst)
+        {
+            (movingKept, movingOverlap) = (sides.Run(ia, ixm), sides.Run(ixm, iq));
+            (fixedOverlap, fixedKept) = (sides.Run(iq, ixf), sides.Run(ixf, ia));
+        }
+        else
+        {
+            (movingOverlap, movingKept) = (sides.Run(iq, ixm), sides.Run(ixm, ia));
+            (fixedKept, fixedOverlap) = (sides.Run(ia, ixf), sides.Run(ixf, iq));
+        }
+        if (movingKept.Count == 0 || fixedKept.Count == 0 || movingOverlap.Count == 0 || fixedOverlap.Count == 0)
+            throw new ArgumentException(DeformTooMuch);
+        var removedLines = movingOverlap.Concat(fixedOverlap).Select(i => directed[i].Edge.LineId).ToHashSet();
+        var keptMovingLines = movingKept.Select(i => directed[i].Edge.LineId).ToHashSet();
+        if (d.Pieces.Any(p => p.Id != pieceId && removedLines.Concat(keptMovingLines).Any(l => p.UsesLine(l) || p.UsesInternal(l))))
+            throw new ArgumentException("Esa parte de la pieza comparte borde con otra pieza: sepáralas antes de abrir.");
+
+        var aId = directed[ia].From;
+        var xfId = directed[ixf].From;
+        var xmId = directed[ixm].From;
+        var movingOutline = Outline(d, piece, movingKept);
+        var batch = new EditBatch();
+        IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => g?.Select(turn.Linear).ToArray();
+        var a = d.PointOf(aId);
+        var aMoved = batch.NewId(d);
+        batch.AddedPoints.Add((aMoved, turn.Apply(a.Position), Turn(a.Grade)));
+        foreach (var lineId in keptMovingLines)
+        {
+            var l = d.LineOf(lineId);
+            var ids = l.PointIds.Select(x => x == aId ? aMoved : x == xmId ? xfId : x).ToArray();
+            if (!ids.SequenceEqual(l.PointIds)) batch.ReplacedLines.Add(l.WithPoints(ids, l.Corners));
+        }
+        var moved = new HashSet<int>();
+        void Move(int id)
+        {
+            if (id == aId || id == xmId || !moved.Add(id)) return;
+            var p = d.PointOf(id);
+            batch.MovedPoints[id] = turn.Apply(p.Position);
+            if (p.Grade is not null) batch.Regraded[id] = Turn(p.Grade);
+        }
+        foreach (var lineId in keptMovingLines)
+            foreach (var id in d.LineOf(lineId).PointIds) Move(id);
+        foreach (var internalLine in piece.Internals)
+        {
+            var l = d.LineOf(internalLine.LineId);
+            if (l.PointIds.All(id => Polygon.Contains(movingOutline, d.PointOf(id).Position) || moved.Contains(id)))
+                foreach (var id in l.PointIds) Move(id);
+        }
+
+        // Trozos solapados fuera: sus líneas y los puntos que ya no usa nadie.
+        foreach (var id in removedLines) batch.RemovedLines.Add(id);
+        var remaining = d.Lines.Where(l => !removedLines.Contains(l.Id)).Select(l => batch.ReplacedLines.FirstOrDefault(r => r.Id == l.Id) ?? l).ToList();
+        foreach (var id in removedLines.SelectMany(l => d.LineOf(l).PointIds).Append(xmId).Distinct())
+            if (id != aId && !remaining.Any(l => l.Uses(id))) batch.RemovedPoints.Add(id);
+        foreach (var id in batch.RemovedPoints)
+        {
+            batch.MovedPoints.Remove(id);
+            batch.Regraded.Remove(id);
+        }
+
+        var line = new LineEntity(batch.NewId(d), sides.MoveFirst ? [aId, aMoved] : [aMoved, aId], LineKind.Straight, null);
+        batch.AddedLines.Add(line);
+        var edges = new List<(PieceEdge Edge, double Seam)>();
+        var seam = piece.SeamMm[sides.MoveFirst ? fixedKept[^1] : fixedKept[0]];
+        foreach (var i in fixedKept) edges.Add((directed[i].Edge, piece.SeamMm[i]));
+        if (sides.MoveFirst)
+        {
+            edges.Add((new PieceEdge(line.Id, false), seam));
+            foreach (var i in movingKept) edges.Add((directed[i].Edge, piece.SeamMm[i]));
+        }
+        else
+        {
+            foreach (var i in movingKept) edges.Add((directed[i].Edge, piece.SeamMm[i]));
+            edges.Add((new PieceEdge(line.Id, false), seam));
+        }
+
+        var notches = piece.Notches.Where(n => !removedLines.Contains(n.LineId)).ToArray();
+        var drills = piece.Drills.Select(x => Polygon.Contains(movingOutline, x.Position) ? x with { Position = turn.Apply(x.Position) } : x).ToArray();
+        var (_, movedNotes) = piece.MarksMoved(turn.Apply, turn.Linear);
+        var notes = piece.Annotations.Select((x, i) => Polygon.Contains(movingOutline, x.Position) ? movedNotes[i] : x).ToArray();
+        batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
+            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, drills, notes, piece.Darts));
+
+        // Avisos (no impiden la apertura).
+        var warnings = new List<string>();
+        if (reach < NearBorderMm || angle * 180 / Math.PI > BigTurnDeg)
+            warnings.Add("El giro puede deformar curvas cercanas; si no te sirve, deshaz y usa «Solo marcar».");
+        if (piece.Notches.Count - notches.Length is var lost and > 0)
+            warnings.Add($"Se han quitado {lost} piquete{(lost == 1 ? "" : "s")} del tramo recortado.");
+        var fixedNeighbour = d.LineOf(directed[sides.MoveFirst ? ixf : (ixf - 1 + directed.Length) % directed.Length].Edge.LineId)
+            .PointIds.Where(id => id != xfId).Select(id => d.PointOf(id).Position).MinBy(v => v.DistanceTo(trim.Fixed));
+        var movingNeighbour = d.LineOf(directed[sides.MoveFirst ? (ixm - 1 + directed.Length) % directed.Length : ixm].Edge.LineId)
+            .PointIds.Where(id => id != xmId).Select(id => turn.Apply(d.PointOf(id).Position)).MinBy(v => v.DistanceTo(trim.Fixed));
+        var (u, v) = (fixedNeighbour - trim.Fixed, movingNeighbour - trim.Fixed);
+        var corner = Math.Abs(Math.Atan2(u.X * v.Y - u.Y * v.X, u.X * v.X + u.Y * v.Y)) * 180 / Math.PI;
+        if (corner < 30) warnings.Add("La esquina del recorte queda muy aguda; revisa que se pueda coser.");
+        if (warnings.Count > 0) batch.Note = string.Join(" ", warnings);
+        done?.Invoke(new OpenResult(aId, xfId, aMoved, xfId, [line.Id]));
+        return batch;
+    }
 
     /// <summary>Sitio del contorno más cercano (pegado a un punto del contorno si está a menos de 0,5 mm).</summary>
     internal static Vec2 OnContour(PatternDocument doc, PieceEntity piece, Vec2 p)
