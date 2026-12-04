@@ -153,6 +153,42 @@ public static class GbcSerializer
                     }
                     w.WriteEndArray();
                 }
+                if (pc.Pleats.Count > 0)
+                {
+                    w.WriteStartArray("pleats");
+                    foreach (var pl in pc.Pleats)
+                    {
+                        w.WriteStartObject();
+                        w.WriteString("kind", pl.Kind switch { PleatKind.Knife => "knife", PleatKind.Box => "box", _ => "inverted" });
+                        w.WriteString("reach", pl.Reach switch { PleatReach.EdgeToEdge => "edge", PleatReach.ToPoint => "point", PleatReach.Sewn => "sewn", _ => "floating" });
+                        w.WriteNumber("depth", pl.DepthMm);
+                        if (pl.DepthEndMm is double end) w.WriteNumber("depthEnd", end);
+                        if (pl.SewnMm is double sewn) w.WriteNumber("sewn", sewn);
+                        w.WriteString("side", pl.Side == PleatSide.TowardFixed ? "fixed" : "moved");
+                        w.WriteStartArray("lines");
+                        foreach (var id in pl.LineIds) w.WriteNumberValue(id);
+                        w.WriteEndArray();
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
+                if (pc.Gathers.Count > 0)
+                {
+                    w.WriteStartArray("gathers");
+                    foreach (var g in pc.Gathers)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("start", g.StartPointId);
+                        w.WriteNumber("end", g.EndPointId);
+                        w.WriteNumber("final", g.FinalMm);
+                        if (g.TargetLineId is int target) w.WriteNumber("target", target);
+                        w.WriteStartArray("basting");
+                        foreach (var id in g.BastingLineIds) w.WriteNumberValue(id);
+                        w.WriteEndArray();
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteStartObject("grain");
                 w.WriteNumber("x1", pc.GrainStart.X);
                 w.WriteNumber("y1", pc.GrainStart.Y);
@@ -359,9 +395,31 @@ public static class GbcSerializer
             })).Where(d => doc.FindPoint(d.ApexPointId) is not null).ToArray()
             : [];
         var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), internals,
-            drills, annotations, darts);
+            drills, annotations, darts, ReadPleats(e), null);
+        // Fruncidos (v9): uno que ya no está en el contorno se descarta.
+        var gathers = e.TryGetProperty("gathers", out _)
+            ? Items(e, "gathers").Select(x => new Gather(Int(x, "start"), Int(x, "end"), Num(x, "final"),
+                x.TryGetProperty("target", out _) ? Int(x, "target") : null,
+                Items(x, "basting").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) ? id : throw Bad("fruncido no válido")).ToArray()))
+                .ToArray()
+            : [];
+        if (gathers.Any(g => !double.IsFinite(g.FinalMm) || g.FinalMm <= 0)) throw Bad("fruncido no válido");
+        piece = piece.WithGathers(gathers.Where(g => doc.GatherFits(piece, g)).ToArray());
         return piece;
     }
+
+    private static Pleat[] ReadPleats(JsonElement e) =>
+        e.TryGetProperty("pleats", out _)
+            ? Items(e, "pleats").Select(x => new Pleat(
+                Str(x, "kind") switch { "knife" => PleatKind.Knife, "box" => PleatKind.Box, "inverted" => PleatKind.Inverted, _ => throw Bad("pliegue no válido") },
+                Str(x, "reach") switch { "edge" => PleatReach.EdgeToEdge, "point" => PleatReach.ToPoint, "sewn" => PleatReach.Sewn, "floating" => PleatReach.Floating, _ => throw Bad("pliegue no válido") },
+                Num(x, "depth"),
+                x.TryGetProperty("depthEnd", out _) ? Num(x, "depthEnd") : null,
+                x.TryGetProperty("sewn", out _) ? Num(x, "sewn") : null,
+                Str(x, "side") switch { "fixed" => PleatSide.TowardFixed, "moved" => PleatSide.TowardMoved, _ => throw Bad("pliegue no válido") },
+                Items(x, "lines").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) ? id : throw Bad("pliegue no válido")).ToArray()))
+                .ToArray()
+            : [];
 
     private static JsonElement.ArrayEnumerator Items(JsonElement e, string name)
     {

@@ -96,7 +96,7 @@ public static class LineParts
         }
         var notches = piece.Notches.Select(n => n.LineId != lineId ? n
             : n.AlongMm <= firstLengthMm ? n with { LineId = firstId } : n with { LineId = secondId, AlongMm = n.AlongMm - firstLengthMm }).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts);
+        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts, piece.Pleats, piece.Gathers);
     }
 
     /// <summary>
@@ -146,7 +146,7 @@ public static class LineParts
             var stillCorner = at < 0.5 || at > offsets[^1] + lengthsMm[^1] - 0.5;
             return new Notch(newLineId, at, nt.Bisector && stillCorner);
         }).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts);
+        return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts, piece.Pleats, piece.Gathers);
     }
 
     /// <summary>La interna partida en dos pasa a ser dos internas (del mismo tipo).</summary>

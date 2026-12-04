@@ -194,7 +194,7 @@ public static class Darts
         }
         darts.Add(new Dart(dart.ApexPointId, newA.Id, newB.Id, dart.Press));
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
-            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, darts));
+            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, darts, piece.Pleats, piece.Gathers));
         return batch;
     }
 
@@ -263,7 +263,7 @@ public static class Darts
             drills.Add(new Drill(apex + toMouth * (DrillFromApexMm / toMouth.Length), DrillDiameterMm));
         }
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd,
-            piece.Internals, drills, piece.Annotations, [.. piece.Darts, new Dart(apexId, legA.Id, legB.Id, press)]));
+            piece.Internals, drills, piece.Annotations, [.. piece.Darts, new Dart(apexId, legA.Id, legB.Id, press)], piece.Pleats, piece.Gathers));
         return batch;
     }
 

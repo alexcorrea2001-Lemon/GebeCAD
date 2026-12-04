@@ -170,6 +170,13 @@ public static class PieceMoves
                     ApexPointId = pointMap.GetValueOrDefault(dt.ApexPointId, dt.ApexPointId),
                     LegALineId = lineMap[dt.LegALineId],
                     LegBLineId = lineMap[dt.LegBLineId],
+                }).ToArray(),
+                piece.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(l => lineMap.GetValueOrDefault(l, l)).ToArray() }).ToArray(),
+                piece.Gathers.Select(g => g with
+                {
+                    StartPointId = pointMap.GetValueOrDefault(g.StartPointId, g.StartPointId),
+                    EndPointId = pointMap.GetValueOrDefault(g.EndPointId, g.EndPointId),
+                    BastingLineIds = g.BastingLineIds.Select(l => lineMap.GetValueOrDefault(l, l)).ToArray(),
                 }).ToArray()));
             return batch;
         });

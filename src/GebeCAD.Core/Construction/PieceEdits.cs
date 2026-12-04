@@ -94,7 +94,7 @@ public static partial class PieceEdits
             // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
             var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),
                 dt.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA))).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts));
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, p.Pleats, p.Gathers));
             return batch;
         });
     }

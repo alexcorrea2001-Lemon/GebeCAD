@@ -259,7 +259,7 @@ public static class PieceOpen
         var (_, movedNotes) = piece.MarksMoved(turn.Apply, turn.Linear);
         var notes = piece.Annotations.Select((x, i) => Polygon.Contains(movingOutline, x.Position) ? movedNotes[i] : x).ToArray();
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
-            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, drills, notes, piece.Darts));
+            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, drills, notes, piece.Darts, piece.Pleats, piece.Gathers));
 
         // Avisos (no impiden la apertura).
         var warnings = new List<string>();
@@ -436,7 +436,7 @@ public static class PieceOpen
             Bridge(aMoved, aId, seamAtStart);
         }
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
-            piece.Notches, piece.GrainStart, piece.GrainEnd, piece.Internals, drills, notes, piece.Darts));
+            piece.Notches, piece.GrainStart, piece.GrainEnd, piece.Internals, drills, notes, piece.Darts, piece.Pleats, piece.Gathers));
         done?.Invoke(new OpenResult(aId, bId, aMoved, bMoved, bridges));
         return batch;
     }
