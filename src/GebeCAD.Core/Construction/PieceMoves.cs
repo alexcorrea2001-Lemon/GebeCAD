@@ -164,7 +164,13 @@ public static class PieceMoves
                 piece.Edges.Select(e => e with { LineId = lineMap[e.LineId] }).ToArray(), piece.SeamMm,
                 piece.Notches.Select(n => n with { LineId = lineMap[n.LineId] }).ToArray(),
                 f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd),
-                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray(), movedDrills, movedNotes));
+                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray(), movedDrills, movedNotes,
+                piece.Darts.Select(dt => dt with
+                {
+                    ApexPointId = pointMap.GetValueOrDefault(dt.ApexPointId, dt.ApexPointId),
+                    LegALineId = lineMap[dt.LegALineId],
+                    LegBLineId = lineMap[dt.LegBLineId],
+                }).ToArray()));
             return batch;
         });
 }

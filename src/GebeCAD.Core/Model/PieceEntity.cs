@@ -46,7 +46,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
 
     public PieceEntity(int id, string name, IReadOnlyList<PieceEdge> edges, IReadOnlyList<double> seamMm,
         IReadOnlyList<Notch> notches, Vec2 grainStart, Vec2 grainEnd, IReadOnlyList<InternalLine>? internals = null,
-        IReadOnlyList<Drill>? drills = null, IReadOnlyList<Annotation>? annotations = null)
+        IReadOnlyList<Drill>? drills = null, IReadOnlyList<Annotation>? annotations = null, IReadOnlyList<Dart>? darts = null)
     {
         if (edges.Count == 0 || seamMm.Count != edges.Count)
             throw new ArgumentException("Cada tramo de la pieza necesita su margen.");
@@ -60,6 +60,15 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
         Internals = internals?.ToArray() ?? [];
         Drills = drills?.ToArray() ?? [];
         Annotations = annotations?.ToArray() ?? [];
+        Darts = darts?.Where(IsDartShape).ToArray() ?? [];
+    }
+
+    /// <summary>¿Las patas son dos tramos seguidos del contorno (B justo después de A)?</summary>
+    private bool IsDartShape(Dart d)
+    {
+        var a = EdgeIndexOf(d.LegALineId);
+        var b = EdgeIndexOf(d.LegBLineId);
+        return a >= 0 && b >= 0 && Edges.Count >= 3 && b == (a + 1) % Edges.Count;
     }
 
     public const double MinDrillMm = 0.5;
@@ -86,7 +95,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public IReadOnlyList<InternalLine> Internals { get; }
 
     /// <summary>Pinzas de la pieza.</summary>
-    public IReadOnlyList<Dart> Darts { get; } = [];
+    public IReadOnlyList<Dart> Darts { get; }
 
     /// <summary>¿La línea es un tramo del contorno?</summary>
     public bool UsesLine(int lineId) => Edges.Any(e => e.LineId == lineId);
@@ -96,16 +105,16 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
 
     public int EdgeIndexOf(int lineId) => Edges.ToList().FindIndex(e => e.LineId == lineId);
 
-    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
-    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
-    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations);
-    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations);
-    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations);
+    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts);
+    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts);
+    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts);
+    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations, Darts);
+    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations, Darts);
 
-    public PieceEntity WithDarts(IReadOnlyList<Dart> darts) => this;
+    public PieceEntity WithDarts(IReadOnlyList<Dart> darts) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, darts);
 
-    public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations);
-    public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations);
+    public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations, Darts);
+    public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations, Darts);
 
     /// <summary>Taladros y textos llevados con una transformación (mover, girar, reflejar). <paramref name="linear"/>: solo la parte lineal (para direcciones).</summary>
     public (Drill[] Drills, Annotation[] Annotations) MarksMoved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
@@ -151,7 +160,8 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public bool Equals(PieceEntity? o) =>
         o is not null && Id == o.Id && Name == o.Name && Edges.SequenceEqual(o.Edges) && SeamMm.SequenceEqual(o.SeamMm)
         && Notches.SequenceEqual(o.Notches) && GrainStart == o.GrainStart && GrainEnd == o.GrainEnd
-        && Internals.SequenceEqual(o.Internals) && Drills.SequenceEqual(o.Drills) && Annotations.SequenceEqual(o.Annotations);
+        && Internals.SequenceEqual(o.Internals) && Drills.SequenceEqual(o.Drills) && Annotations.SequenceEqual(o.Annotations)
+        && Darts.SequenceEqual(o.Darts);
 
     public override bool Equals(object? obj) => Equals(obj as PieceEntity);
     public override int GetHashCode() => HashCode.Combine(Id, Name, Edges.Count);

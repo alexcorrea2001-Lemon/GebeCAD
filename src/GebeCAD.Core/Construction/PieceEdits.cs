@@ -90,7 +90,7 @@ public static partial class PieceEdits
             foreach (var id in runLines) internals.Add(new InternalLine(id, true));
             // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
             var drills = p.Drills.Concat(p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations));
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, p.Darts));
             return batch;
         });
     }
