@@ -229,6 +229,11 @@ public sealed class PatternDocument
         annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
             .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>¿Los dos extremos del fruncido son puntos del contorno de la pieza?</summary>
+    public bool GatherFits(PieceEntity piece, Gather gather) =>
+        gather.StartPointId != gather.EndPointId
+        && new[] { gather.StartPointId, gather.EndPointId }.All(id => piece.Edges.Any(e => FindLine(e.LineId)?.Uses(id) == true));
+
     /// <summary>La pieza (la más reciente) cuya línea de corte contiene el punto, o null.</summary>
     public PieceEntity? PieceAt(Vec2 p)
     {
