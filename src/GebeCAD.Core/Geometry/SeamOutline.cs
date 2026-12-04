@@ -4,12 +4,15 @@ namespace GebeCAD.Core.Geometry;
 /// Línea de corte de una pieza: cada tramo del contorno (línea de costura) se desplaza hacia fuera
 /// su margen; en cada esquina los tramos se recortan donde se cruzan o se prolongan hasta cortarse.
 /// </summary>
+/// <summary>Pinza en el contorno para el margen: índice de la pata A (la B es la siguiente) y lado de planchado.</summary>
+public readonly record struct DartFold(int LegAIndex, bool PressTowardA);
+
 public static class SeamOutline
 {
     /// <param name="edges">Tramos del contorno en orden; el final de cada uno es el inicio del siguiente y el último cierra con el primero.</param>
     /// <param name="seams">Margen de cada tramo en mm (0 = sin margen).</param>
     /// <returns>Polígono cerrado de la línea de corte (sin repetir el primer punto).</returns>
-    public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams)
+    public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<DartFold>? darts = null)
     {
         var n = edges.Count;
         if (n == 0 || seams.Count != n) throw new ArgumentException("Cada tramo necesita su margen.");
