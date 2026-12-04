@@ -145,4 +145,15 @@ public class DartCreateTests
         var e = Assert.Throws<ArgumentException>(() => stack.Execute(Make(piece, top, new Vec2(100, 100), new Vec2(100, 20), 20)));
         Assert.Contains("Ese borde es de dos piezas", e.Message);
     }
+
+    [Fact]
+    public void Sobre_la_pata_de_otra_pinza_no_vale()
+    {
+        var (piece, top) = Rect();
+        stack.Execute(Make(piece, top, new Vec2(100, 100), new Vec2(100, 20), 20));
+        var dart = doc.PieceOf(piece).Darts[0];
+        var e = Assert.Throws<ArgumentException>(() => stack.Execute(Make(piece, dart.LegALineId, new Vec2(95, 60), new Vec2(60, 50), 10)));
+        Assert.Contains("Haz clic en el borde, fuera de las pinzas", e.Message);
+        Assert.Equal(dart, Assert.Single(doc.PieceOf(piece).Darts));
+    }
 }
