@@ -53,8 +53,148 @@ public static class Darts
             d => new CheckDart(pieceId));
     }
 
-    public static ICommand Transfer(PatternDocument doc, int pieceId, int dartIndex, int lineId, Vec2 target, double percent) =>
-        throw new NotImplementedException();
+    private const string OutsideDart = "Elige otro sitio del borde, fuera de la pinza.";
+
+    /// <summary>
+    /// Traslada la pinza (toda o una parte) a un sitio del borde: gira alrededor del ápice el tramo de contorno más
+    /// corto entre la pinza y ese sitio. Con 100 % la pinza vieja se cierra; con menos quedan las dos.
+    /// </summary>
+    public static ICommand Transfer(PatternDocument doc, int pieceId, int dartIndex, int lineId, Vec2 target, double percent)
+    {
+        if (!double.IsFinite(percent) || percent <= 0 || percent > 100) throw new ArgumentException("El porcentaje debe estar entre 0 y 100.");
+        var piece = doc.PieceOf(pieceId);
+        if (dartIndex < 0 || dartIndex >= piece.Darts.Count) throw new ArgumentException("Elige una pinza de la pieza.");
+        var dart = piece.Darts[dartIndex];
+        if (DartGeometry.Problem(doc, piece, dart) is { } problem) throw new ArgumentException(problem);
+        if (!piece.UsesLine(lineId) || piece.Darts.Any(x => x.LegALineId == lineId || x.LegBLineId == lineId))
+            throw new ArgumentException(OutsideDart);
+        var shape = DartGeometry.Shape(doc, piece, dart);
+        var line = doc.LineOf(lineId);
+        var poly = doc.LinePolyline(line);
+        var (along, at, _) = Polyline.Closest(poly, target);
+        if (at.DistanceTo(shape.MouthA) < 1 || at.DistanceTo(shape.MouthB) < 1) throw new ArgumentException(OutsideDart);
+        int? existing = along <= LineEdits.SameSpotMm ? line.StartPointId
+            : along >= Polyline.Length(poly) - LineEdits.SameSpotMm ? line.EndPointId
+            : null;
+
+        ICommand? split = null;
+        var steps = new List<Func<PatternDocument, ICommand>>();
+        if (existing is null) steps.Add(d => split = LineEdits.Split(d, lineId, true, along));
+        steps.Add(d => new ApplyEditCommand("Trasladar pinza", dd =>
+            Pivot(dd, pieceId, dart, existing ?? ((ApplyEditCommand)split!).Batch!.AddedLines[0].PointIds[0], percent / 100)));
+        steps.Add(d => new CheckDart(pieceId));
+        return new SequenceCommand("Trasladar pinza", [.. steps]);
+    }
+
+    /// <summary>Gira el tramo de borde entre la pinza y el punto <paramref name="zId"/> y abre allí la pinza nueva.</summary>
+    private static EditBatch Pivot(PatternDocument d, int pieceId, Dart dart, int zId, double fraction)
+    {
+        var piece = d.PieceOf(pieceId);
+        var n = piece.Edges.Count;
+        var ia = piece.EdgeIndexOf(dart.LegALineId);
+        var ib = piece.EdgeIndexOf(dart.LegBLineId);
+        var shape = DartGeometry.Shape(d, piece, dart);
+        int StartOf(int i) => piece.Edges[i].Reversed ? d.LineOf(piece.Edges[i].LineId).EndPointId : d.LineOf(piece.Edges[i].LineId).StartPointId;
+        int EndOf(int i) => piece.Edges[i].Reversed ? d.LineOf(piece.Edges[i].LineId).StartPointId : d.LineOf(piece.Edges[i].LineId).EndPointId;
+        double LengthOf(IEnumerable<int> edges) => edges.Sum(i => d.LineLength(d.LineOf(piece.Edges[i].LineId)));
+
+        // Tramos hacia delante desde la boca B, o hacia atrás desde la boca A, hasta el punto del traslado.
+        var forwardArc = new List<int>();
+        for (var i = (ib + 1) % n; forwardArc.Count < n; i = (i + 1) % n)
+        {
+            forwardArc.Add(i);
+            if (EndOf(i) == zId) break;
+        }
+        var backwardArc = new List<int>();
+        for (var i = (ia - 1 + n) % n; backwardArc.Count < n; i = (i - 1 + n) % n)
+        {
+            backwardArc.Add(i);
+            if (StartOf(i) == zId) break;
+        }
+        if (forwardArc.Contains(ia) || backwardArc.Contains(ib)) throw new ArgumentException(OutsideDart);
+        var forward = LengthOf(forwardArc) <= LengthOf(backwardArc);
+        var arc = forward ? forwardArc : backwardArc;
+        var arcLines = arc.Select(i => piece.Edges[i].LineId).ToList();
+        if (d.Pieces.Any(p => p.Id != pieceId && arcLines.Any(l => p.UsesLine(l) || p.UsesInternal(l))))
+            throw new ArgumentException("Esa parte del borde es de dos piezas: sepáralas antes de trasladar la pinza.");
+
+        var va = shape.MouthA - shape.Apex;
+        var vb = shape.MouthB - shape.Apex;
+        var close = Math.Atan2(vb.X * va.Y - vb.Y * va.X, vb.X * va.X + vb.Y * va.Y); // lleva la pata B sobre la A
+        var angle = (forward ? close : -close) * fraction;
+        var (cos, sin) = (Math.Cos(angle), Math.Sin(angle));
+        Vec2 Turn(Vec2 v) => new(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+        Vec2 Rotate(Vec2 p) => shape.Apex + Turn(p - shape.Apex);
+        IReadOnlyList<Vec2>? TurnGrade(IReadOnlyList<Vec2>? g) => g?.Select(Turn).ToArray();
+
+        var full = fraction >= 1 - 1e-12;
+        var movingMouth = forward ? EndOf(ib) : StartOf(ia);
+        var fixedMouth = forward ? StartOf(ia) : EndOf(ib);
+        var batch = new EditBatch();
+
+        // Punto del traslado: el fijo se queda; nace su copia girada al final del tramo que gira.
+        var z = d.PointOf(zId);
+        var zTurned = batch.NewId(d);
+        batch.AddedPoints.Add((zTurned, Rotate(z.Position), TurnGrade(z.Grade)));
+        var newPoints = arcLines.ToDictionary(id => id, id => d.LineOf(id).PointIds.ToArray());
+        var zLine = arcLines[^1]; // el tramo que llega al punto del traslado (es el último del recorrido en los dos sentidos)
+        newPoints[zLine] = newPoints[zLine].Select(q => q == zId ? zTurned : q).ToArray();
+        if (full)
+        {
+            if (Rotate(d.PointOf(movingMouth).Position).DistanceTo(d.PointOf(fixedMouth).Position) > 0.5)
+                throw new ArgumentException("Las patas de la pinza no miden lo mismo: ajústala antes de trasladarla entera.");
+            var mouthLine = arcLines[0];
+            newPoints[mouthLine] = newPoints[mouthLine].Select(q => q == movingMouth ? fixedMouth : q).ToArray();
+        }
+        foreach (var id in arcLines.SelectMany(l => d.LineOf(l).PointIds).Distinct())
+        {
+            if (id == zId || (full && id == movingMouth)) continue;
+            var p = d.PointOf(id);
+            batch.MovedPoints[id] = Rotate(p.Position);
+            if (p.Grade is not null) batch.Regraded[id] = TurnGrade(p.Grade);
+        }
+        foreach (var (id, ids) in newPoints)
+        {
+            var l = d.LineOf(id);
+            if (!ids.SequenceEqual(l.PointIds)) batch.ReplacedLines.Add(l.WithPoints(ids, l.Corners));
+        }
+
+        // Patas nuevas.
+        var (fromId, toId) = forward ? (zTurned, zId) : (zId, zTurned);
+        var newA = new LineEntity(batch.NewId(d), [fromId, dart.ApexPointId], LineKind.Straight, null);
+        var newB = new LineEntity(batch.NewId(d), [dart.ApexPointId, toId], LineKind.Straight, null);
+        batch.AddedLines.Add(newA);
+        batch.AddedLines.Add(newB);
+
+        var zEdge = arc[^1];
+        var edges = piece.Edges.Select((e, i) => (Edge: e, Seam: piece.SeamMm[i])).ToList();
+        var legSeam = piece.SeamMm[zEdge];
+        var insertAt = forward ? zEdge + 1 : zEdge;
+        edges.InsertRange(insertAt, [(new PieceEdge(newA.Id, false), legSeam), (new PieceEdge(newB.Id, false), legSeam)]);
+        var oldLegs = new[] { dart.LegALineId, dart.LegBLineId };
+        var hadMarks = piece.Notches.Any(x => oldLegs.Contains(x.LineId));
+        var notches = piece.Notches.ToList();
+        var darts = piece.Darts.ToList();
+        if (full)
+        {
+            edges.RemoveAll(x => oldLegs.Contains(x.Edge.LineId));
+            notches.RemoveAll(x => oldLegs.Contains(x.LineId));
+            darts.Remove(dart);
+            foreach (var leg in oldLegs) batch.RemovedLines.Add(leg);
+            var keep = new HashSet<int>(oldLegs.Concat(arcLines));
+            if (!d.Lines.Any(l => !keep.Contains(l.Id) && l.Uses(movingMouth))) batch.RemovedPoints.Add(movingMouth);
+        }
+        if (hadMarks)
+        {
+            notches.Add(new Notch(newA.Id, 0));
+            var toPosition = forward ? z.Position : Rotate(z.Position);
+            notches.Add(new Notch(newB.Id, shape.Apex.DistanceTo(toPosition)));
+        }
+        darts.Add(new Dart(dart.ApexPointId, newA.Id, newB.Id, dart.Press));
+        batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
+            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, darts));
+        return batch;
+    }
 
     /// <summary>Quita del contorno la línea de la boca y pone las dos patas, el ápice y la marca.</summary>
     private static EditBatch Open(PatternDocument d, int pieceId, int mouthLineId, Vec2 apex, DartPress press, bool marks)
@@ -94,7 +234,7 @@ public static class Darts
         return batch;
     }
 
-    /// <summary>Comprueba que la última pinza de la pieza es válida; si no, falla y la operación se deshace.</summary>
+    /// <summary>Comprueba que las pinzas de la pieza son válidas; si no, falla y la operación se deshace.</summary>
     private sealed class CheckDart(int pieceId) : ICommand
     {
         public string Description => "Pinza";
@@ -103,7 +243,8 @@ public static class Darts
         {
             var piece = doc.PieceOf(pieceId);
             if (piece.Darts.Count == 0) throw new ArgumentException("No se pudo crear la pinza.");
-            if (DartGeometry.Problem(doc, piece, piece.Darts[^1]) is { } problem) throw new ArgumentException(problem);
+            foreach (var dart in piece.Darts)
+                if (DartGeometry.Problem(doc, piece, dart) is { } problem) throw new ArgumentException(problem);
         }
 
         public void Undo(PatternDocument doc)
