@@ -61,10 +61,11 @@ public partial class MainWindow
         Execute("ease");
         tools["ease"].Inputs!.Values[0] = "4";
         Click(S(50, 200));
-        // El pliegue movió la parte izquierda (la que no lleva el hilo): el costado derecho sigue en x = 300.
-        Click(S(300, 300));
+        // El pliegue y el fruncido han movido partes de la pieza: el costado derecho está donde quede ahora.
+        var side = editor.Document.PieceSewLine(P()).Max(p => p.X);
+        Click(S(side, 300));
         tools["ease"].Submit();
-        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(320, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text}");
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(side + 20, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text}");
         tools["ease"].Inputs!.Values[0] = "";
         if (shot("holgura.png") is { } easeShot) SaveScreenshot(easeShot);
         Execute("select");
