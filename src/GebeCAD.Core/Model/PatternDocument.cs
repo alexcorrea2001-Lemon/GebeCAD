@@ -134,7 +134,9 @@ public sealed class PatternDocument
 
     /// <summary>Línea de corte (contorno más el margen de cada tramo) como polígono cerrado.</summary>
     public IReadOnlyList<Vec2> PieceCutLine(PieceEntity piece) =>
-        Cached(cutLines, piece, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm));
+        Cached(cutLines, piece, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm,
+            piece.Darts.Where(d => GebeCAD.Core.Construction.DartGeometry.Problem(this, piece, d) is null)
+                .Select(d => new DartFold(piece.EdgeIndexOf(d.LegALineId), d.Press == DartPress.TowardA)).ToArray()));
 
     // La pieza es inmutable: solo se reutiliza si es la misma instancia que la del documento.
     private IReadOnlyList<Vec2> Cached(Dictionary<int, IReadOnlyList<Vec2>> cache, PieceEntity piece, Func<IReadOnlyList<Vec2>> build)

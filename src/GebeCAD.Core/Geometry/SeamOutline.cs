@@ -28,6 +28,13 @@ public static class SeamOutline
             offsets[i] = seams[i] > 0 && clean.Count >= 2 ? Polyline.Offset(clean, outward * seams[i]).ToList() : clean;
         }
 
+        if (darts is { Count: > 0 }) (edges, offsets) = MergeDarts(edges, seams, offsets, darts, maxSeam);
+        return Assemble(edges, offsets, maxSeam);
+    }
+
+    private static IReadOnlyList<Vec2> Assemble(IReadOnlyList<IReadOnlyList<Vec2>> edges, List<Vec2>[] offsets, double maxSeam)
+    {
+        var n = edges.Count;
         // Recorte de cada esquina con los tramos sin modificar.
         var endCut = new (Vec2 Point, int KeepUpTo)[n];
         var startCut = new (Vec2 Point, int KeepFrom)[n];
@@ -66,6 +73,147 @@ public static class SeamOutline
         }
         if (result.Count > 1 && result[^1].NearlyEquals(result[0])) result.RemoveAt(result.Count - 1);
         return RemoveCollinear(result);
+    }
+
+    // ---------- Pinzas: tejado ----------
+
+    /// <summary>
+    /// Sustituye cada grupo «tramo anterior, pata A, pata B, tramo siguiente» de una pinza por un solo tramo cuyo
+    /// margen es el corte con la pinza plegada (tejado). Si no se puede calcular, la pinza se deja como esquinas.
+    /// </summary>
+    private static (IReadOnlyList<IReadOnlyList<Vec2>> Edges, List<Vec2>[] Offsets) MergeDarts(
+        IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, List<Vec2>[] offsets, IReadOnlyList<DartFold> darts, double maxSeam)
+    {
+        var n = edges.Count;
+        if (n < 5) return (edges, offsets);
+        var used = new bool[n];
+        var groups = new Dictionary<int, List<Vec2>>(); // índice del tramo anterior → margen del grupo
+        foreach (var d in darts)
+        {
+            var ia = d.LegAIndex;
+            if (ia < 0 || ia >= n) continue;
+            var ib = (ia + 1) % n;
+            var ip = (ia - 1 + n) % n;
+            var inx = (ia + 2) % n;
+            if (inx == ip || used[ip] || used[ia] || used[ib] || used[inx]) continue;
+            if (seams[ip] <= 0 || seams[inx] <= 0 || offsets[ip].Count < 2 || offsets[inx].Count < 2) continue;
+            var reach = edges[ia][0].DistanceTo(edges[ib][^1]) + 4 * maxSeam + 1;
+            var cut = Tejado(offsets[ip], offsets[inx], edges[ia][^1], edges[ia][0], edges[ib][^1], d.PressTowardA, reach);
+            if (cut is null) continue;
+            used[ip] = used[ia] = used[ib] = used[inx] = true;
+            groups[ip] = cut;
+        }
+        if (groups.Count == 0) return (edges, offsets);
+
+        // Empieza en un tramo que no está en medio de un grupo.
+        var interior = new HashSet<int>(groups.Keys.SelectMany(ip => new[] { (ip + 1) % n, (ip + 2) % n, (ip + 3) % n }));
+        var start = Enumerable.Range(0, n).First(i => !interior.Contains(i));
+        var newEdges = new List<IReadOnlyList<Vec2>>();
+        var newOffsets = new List<List<Vec2>>();
+        for (var k = 0; k < n; k++)
+        {
+            var i = (start + k) % n;
+            if (groups.TryGetValue(i, out var cut))
+            {
+                newEdges.Add([.. edges[i], .. edges[(i + 1) % n], .. edges[(i + 2) % n], .. edges[(i + 3) % n]]);
+                newOffsets.Add(cut);
+                k += 3;
+            }
+            else
+            {
+                newEdges.Add(edges[i]);
+                newOffsets.Add(offsets[i]);
+            }
+        }
+        return (newEdges, newOffsets.ToArray());
+    }
+
+    /// <summary>
+    /// Margen del borde que rodea una pinza, cortado con la pinza cerrada y planchada hacia un lado, y desplegado.
+    /// <paramref name="prev"/> y <paramref name="next"/> son los márgenes de los tramos de borde de cada lado.
+    /// </summary>
+    private static List<Vec2>? Tejado(List<Vec2> prev, List<Vec2> next, Vec2 apex, Vec2 mouthA, Vec2 mouthB, bool towardA, double reach)
+    {
+        if (!towardA)
+        {
+            // Planchada hacia B = planchada hacia A recorriendo el borde al revés.
+            var r = Tejado(next.AsEnumerable().Reverse().ToList(), prev.AsEnumerable().Reverse().ToList(), apex, mouthB, mouthA, true, reach);
+            r?.Reverse();
+            return r;
+        }
+        var va = mouthA - apex;
+        var vb = mouthB - apex;
+        if (va.Length < 1e-9 || vb.Length < 1e-9) return null;
+        var close = Math.Atan2(vb.X * va.Y - vb.Y * va.X, vb.X * va.X + vb.Y * va.Y); // lleva la pata B sobre la A
+        Vec2 Rotate(Vec2 p, double a)
+        {
+            var (c, sn) = (Math.Cos(a), Math.Sin(a));
+            var v = p - apex;
+            return apex + new Vec2(v.X * c - v.Y * sn, v.X * sn + v.Y * c);
+        }
+        var ua = va * (1 / va.Length);
+        Vec2 ReflectA(Vec2 p)
+        {
+            var v = p - apex;
+            var k = v.X * ua.X + v.Y * ua.Y;
+            return apex + ua * (2 * k) - v;
+        }
+
+        // Margen con la pinza cerrada (lado A quieto).
+        var rotated = next.Select(p => Rotate(p, close)).ToList();
+        List<Vec2> closed;
+        if (FindCrossing(prev, rotated, mouthA, reach) is { } hit)
+            closed = [.. prev.Take(hit.SegA + 1), hit.Point, .. rotated.Skip(hit.SegB + 1)];
+        else if (prev[^1].NearlyEquals(rotated[0]))
+            closed = [.. prev, .. rotated.Skip(1)];
+        else if (ExtendToMeet(prev, rotated, mouthA, reach) is { } meet)
+            closed = [.. prev.Take(prev.Count - 1), meet, .. rotated.Skip(1)];
+        else
+            return null;
+
+        // K: donde ese margen cruza la prolongación de la pata A. J: donde cruza el pliegue (la bisectriz reflejada).
+        var bis = ua + vb * (1 / vb.Length);
+        var fold = ReflectA(apex + bis) - apex;
+        if (RayHit(closed, mouthA, va, 0, closed.Count - 2, first: true) is not { } k) return null;
+        if (RayHit(closed, apex, fold, 0, k.Seg, first: false) is not { } j) return null;
+        if (j.Seg == k.Seg && j.T > k.T) return null;
+
+        var result = new List<Vec2>();
+        void Put(Vec2 p)
+        {
+            if (result.Count == 0 || !result[^1].NearlyEquals(p)) result.Add(p);
+        }
+        // Lado A: tal cual hasta K.
+        for (var i = 0; i <= k.Seg; i++) Put(closed[i]);
+        Put(k.Point);
+        // Capa de la mitad A: de K a J, reflejada sobre la pata A (llega a la punta, sobre la bisectriz).
+        for (var i = k.Seg; i > j.Seg; i--) Put(ReflectA(closed[i]));
+        Put(ReflectA(j.Point));
+        // Capa de la mitad B y lado B: de J en adelante, deshaciendo el cierre.
+        Put(Rotate(j.Point, -close));
+        for (var i = j.Seg + 1; i <= k.Seg; i++) Put(Rotate(closed[i], -close));
+        Put(Rotate(k.Point, -close));
+        for (var i = k.Seg + 1; i < closed.Count; i++) Put(Rotate(closed[i], -close));
+        return result;
+    }
+
+    /// <summary>Cruce de la polilínea (segmentos <paramref name="from"/>..<paramref name="to"/>) con un rayo; el primero o el último.</summary>
+    private static (Vec2 Point, int Seg, double T)? RayHit(List<Vec2> pts, Vec2 origin, Vec2 dir, int from, int to, bool first)
+    {
+        (Vec2, int, double)? found = null;
+        for (var i = from; i <= to && i < pts.Count - 1; i++)
+        {
+            var r = pts[i + 1] - pts[i];
+            var den = r.X * dir.Y - r.Y * dir.X;
+            if (Math.Abs(den) < 1e-12 * Math.Max(1, r.Length * dir.Length)) continue;
+            var q = origin - pts[i];
+            var t = (q.X * dir.Y - q.Y * dir.X) / den;
+            var u = (q.X * r.Y - q.Y * r.X) / den;
+            if (t < -1e-9 || t > 1 + 1e-9 || u < 0) continue;
+            found = (pts[i] + r * Math.Clamp(t, 0, 1), i, t);
+            if (first) return found;
+        }
+        return found;
     }
 
     /// <summary>Contorno de costura como polígono cerrado (tramos unidos, sin puntos repetidos).</summary>
