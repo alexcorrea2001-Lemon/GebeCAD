@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 8;
+    public const int FormatVersion = 9;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -135,6 +135,20 @@ public static class GbcSerializer
                         w.WriteString("text", a.Text);
                         w.WriteNumber("height", a.HeightMm);
                         w.WriteNumber("angle", a.AngleDeg);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
+                if (pc.Darts.Count > 0)
+                {
+                    w.WriteStartArray("darts");
+                    foreach (var d in pc.Darts)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("apex", d.ApexPointId);
+                        w.WriteNumber("legA", d.LegALineId);
+                        w.WriteNumber("legB", d.LegBLineId);
+                        w.WriteString("press", d.Press == DartPress.TowardA ? "a" : "b");
                         w.WriteEndObject();
                     }
                     w.WriteEndArray();
@@ -335,8 +349,17 @@ public static class GbcSerializer
             : [];
         if (annotations.Any(a => !a.Position.IsWithinLimits || PieceEntity.ValidateAnnotation(a.Text, a.HeightMm) is not null))
             throw Bad("anotación no válida");
+        // Pinzas (v9). Una marca que ya no encaja con el contorno se descarta: el archivo abre igual.
+        var darts = e.TryGetProperty("darts", out _)
+            ? Items(e, "darts").Select(x => new Dart(Int(x, "apex"), Int(x, "legA"), Int(x, "legB"), Str(x, "press") switch
+            {
+                "a" => DartPress.TowardA,
+                "b" => DartPress.TowardB,
+                _ => throw Bad("pinza no válida"),
+            })).Where(d => doc.FindPoint(d.ApexPointId) is not null).ToArray()
+            : [];
         var piece = new PieceEntity(Id(e), name.Trim(), edges, seams, notches, new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), internals,
-            drills, annotations);
+            drills, annotations, darts);
         return piece;
     }
 
