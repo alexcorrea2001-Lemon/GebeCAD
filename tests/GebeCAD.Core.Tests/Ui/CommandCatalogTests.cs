@@ -13,11 +13,23 @@ public class CommandCatalogTests
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
+        "dart", "transferDart", "adjustDart",
     ];
 
     [Fact]
-    public void Avanzado_tiene_costuras_hilo_marcas_y_pieza() =>
-        Assert.Equal(["Costuras", "Hilo", "Marcas", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Avanzado"));
+    public void Avanzado_tiene_costuras_hilo_marcas_pieza_confeccion_y_colocar() =>
+        Assert.Equal(["Costuras", "Hilo", "Marcas", "Pieza", "Confección", "Colocar"], CommandCatalog.GroupsOf("Avanzado"));
+
+    [Theory]
+    [InlineData("dart")]
+    [InlineData("transferDart")]
+    [InlineData("adjustDart")]
+    public void Pinzas_en_confeccion(string id)
+    {
+        var c = CommandCatalog.Find(id)!;
+        Assert.Equal(("Avanzado", "Confección", UiCommandKind.Tool), (c.Tab, c.Group, c.Kind));
+        Assert.False(string.IsNullOrWhiteSpace(c.Description));
+    }
 
     [Theory]
     [InlineData("moveParallel", "Modificar", "Líneas")]
