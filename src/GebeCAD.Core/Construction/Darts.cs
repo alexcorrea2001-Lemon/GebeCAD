@@ -26,6 +26,8 @@ public static class Darts
         if (!(mouthMm > 0) || !double.IsFinite(mouthMm)) throw new ArgumentException("Escribe la boca de la pinza (cm).");
         if (!double.IsFinite(backoffMm) || backoffMm < 0) throw new ArgumentException("El retroceso no puede ser negativo.");
         if (!piece.UsesLine(lineId)) throw new ArgumentException("Haz clic en el borde de la pieza.");
+        if (piece.Darts.Any(x => x.LegALineId == lineId || x.LegBLineId == lineId))
+            throw new ArgumentException("Haz clic en el borde, fuera de las pinzas.");
         if (doc.Pieces.Any(p => p.Id != pieceId && (p.UsesLine(lineId) || p.UsesInternal(lineId))))
             throw new ArgumentException("Ese borde es de dos piezas: sepáralas antes de poner la pinza.");
 
