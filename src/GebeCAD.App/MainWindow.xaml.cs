@@ -762,7 +762,7 @@ public partial class MainWindow : Window
     {
         var dialog = new SizeTableWindow(editor.Document.Sizes) { Owner = this };
         if (dialog.ShowDialog() == true) Run(new SetSizeTableCommand(dialog.Names, dialog.BaseIndex));
-        if (editor.SelectedPoint is { } p) BuildGradePanel(p);
+        RefreshGradePanels(force: true);
     }
 
     // ── Archivo ─────────────────────────────────────────────────────────
