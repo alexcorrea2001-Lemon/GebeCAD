@@ -196,8 +196,36 @@ public static class Darts
         return batch;
     }
 
-    public static ICommand Adjust(PatternDocument doc, int pieceId, int dartIndex, double? mouthMm, double? lengthMm) =>
-        throw new NotImplementedException();
+    /// <summary>
+    /// Cambia la boca y/o el largo de la pinza (null = no cambiar). Se conservan el centro de la boca y la dirección
+    /// de la línea central; el resultado vuelve a ser geometría normal con la misma marca.
+    /// </summary>
+    public static ICommand Adjust(PatternDocument doc, int pieceId, int dartIndex, double? mouthMm, double? lengthMm)
+    {
+        if (mouthMm is null && lengthMm is null) throw new ArgumentException("Escribe la boca o el largo de la pinza.");
+        if (mouthMm is double m && (!double.IsFinite(m) || m <= 0)) throw new ArgumentException("Escribe la boca de la pinza (cm).");
+        if (lengthMm is double l && (!double.IsFinite(l) || l <= MinLengthMm)) throw new ArgumentException("La pinza es demasiado corta.");
+        var piece = doc.PieceOf(pieceId);
+        if (dartIndex < 0 || dartIndex >= piece.Darts.Count) throw new ArgumentException("Elige una pinza de la pieza.");
+        var dart = piece.Darts[dartIndex];
+        if (DartGeometry.Problem(doc, piece, dart) is { } problem) throw new ArgumentException(problem);
+        var s = DartGeometry.Shape(doc, piece, dart);
+        var chord = (s.MouthB - s.MouthA) * (1 / s.MouthMm);
+        var axis = (s.Apex - s.MouthCenter) * (1 / s.LengthMm);
+        var half = (mouthMm ?? s.MouthMm) / 2;
+        var mouthA = doc.LineOf(dart.LegALineId).PointIds.Single(q => q != dart.ApexPointId);
+        var mouthB = doc.LineOf(dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
+        return new SequenceCommand("Ajustar pinza",
+            d => new ApplyEditCommand("Ajustar pinza", _ =>
+            {
+                var batch = new EditBatch();
+                batch.MovedPoints[mouthA] = s.MouthCenter - chord * half;
+                batch.MovedPoints[mouthB] = s.MouthCenter + chord * half;
+                batch.MovedPoints[dart.ApexPointId] = s.MouthCenter + axis * (lengthMm ?? s.LengthMm);
+                return batch;
+            }),
+            d => new CheckDart(pieceId));
+    }
 
     /// <summary>Quita del contorno la línea de la boca y pone las dos patas, el ápice y la marca.</summary>
     private static EditBatch Open(PatternDocument d, int pieceId, int mouthLineId, Vec2 apex, DartPress press, bool marks)

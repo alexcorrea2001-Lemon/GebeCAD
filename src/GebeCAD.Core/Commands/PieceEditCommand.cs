@@ -91,5 +91,9 @@ public sealed class SetDartPressCommand(int pieceId, int dartIndex, DartPress pr
 {
     public override string Description => "Planchado de la pinza";
 
-    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece) => throw new NotImplementedException($"{dartIndex} {press}");
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (dartIndex < 0 || dartIndex >= piece.Darts.Count) throw new ArgumentException("Elige una pinza de la pieza.");
+        return piece.WithDarts(piece.Darts.Select((d, i) => i == dartIndex ? d with { Press = press } : d).ToArray());
+    }
 }
