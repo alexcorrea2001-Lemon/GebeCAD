@@ -59,9 +59,13 @@ distintas        → giro alrededor de O sobre la recta p1p2, |O−p1| / |O−p2
 
 **Interfaces:** `public static SequenceCommand PieceOpen.OpenToPoint(PatternDocument doc, int pieceId, Vec2 from, Vec2 pivot, double amountMm, Action<OpenResult>? done = null)`.
 - `from` en el borde (p1), `pivot` dentro de la pieza (si no → «El punto final tiene que estar dentro de la pieza.»). Se prolonga la recta p1→pivot hasta el borde opuesto (q). Gira alrededor de `pivot` la cadena p1→q que no contiene el hilo, con α = 2·asin(amount / (2·|pivot−p1|)). En el lado de q la parte girada se monta sobre la fija: se busca el cruce X entre el tramo girado que llega a q′ y el tramo fijo que sale de q, se parten los dos en X y se quitan los trozos que se solapan (q–X fijo y X–q′ girado); el contorno pasa por X. Un solo puente p1→p1′. Si no hay cruce en esos dos tramos → «El abanico deforma demasiado esa zona: usa «Solo marcar».»
+- Decidido con el usuario (2026-12-04): si el recorte no sale limpio, la operación entera se deshace (la pieza queda
+  intacta, nunca un borde abierto) y el mensaje propone «Solo marcar». Los piquetes que caen en un trozo recortado se
+  quitan y la nota lo dice («Se han quitado N piquetes del tramo recortado.»). Si el ángulo del contorno en X queda
+  por debajo de 30°, nota: «La esquina del recorte queda muy aguda; revisa que se pueda coser.»
 - Nota del lote (aviso, no error) si |pivot − p1| < 30 mm o α > 30°: «El giro puede deformar curvas cercanas; si no te sirve, deshaz y usa «Solo marcar».»
 
-- [ ] **Step 1: Failing tests:** rectángulo 200×300, `OpenToPoint((100,0),(100,150), 20)` → puente de 20 mm en y=0, el borde de arriba sigue cerrado (un solo contorno simple, sin autocruces, área mayor que antes), X está en el borde de arriba; pivote a 20 mm del borde → nota del lote con el aviso; pivote fuera → mensaje.
+- [ ] **Step 1: Failing tests:** (además: piquete en el trozo recortado → quitado y contado en la nota; recorte imposible → excepción y documento igual) rectángulo 200×300, `OpenToPoint((100,0),(100,150), 20)` → puente de 20 mm en y=0, el borde de arriba sigue cerrado (un solo contorno simple, sin autocruces, área mayor que antes), X está en el borde de arriba; pivote a 20 mm del borde → nota del lote con el aviso; pivote fuera → mensaje.
 - [ ] **Step 2-4:** implement, run, commit `0.16: abrir en abanico hasta un punto interior`
 
 ### Task 3: Marcas de pliegue y fruncido en la pieza y formato v9
@@ -129,10 +133,13 @@ abierto = L hasta K, luego para cada capa j: M_j⁻¹(trozo de L de esa capa, en
   medida final.». T = largo actual del contorno entre `start` y `end` (por el lado más corto). Si A > T se abre la
   pieza `A − T` repartido en `cuts` líneas (vacío = `ceil(T / 50 mm)`), en paralelo (`fan = false`) o en abanico
   con el borde opuesto a 0 (`fan = true`); si A ≤ T solo se marca.
+- Decidido con el usuario (2026-12-04): B ≥ A se bloquea (no es un ensanche). La medida final tomada de otra pieza
+  **se copia como número** en `FinalMm`; `TargetLineId` solo sirve para el aviso, nunca cambia el fruncido solo.
+  Sin tela añadida, la nota del lote lo dice: «Sin tela añadida: el tramo ya mide X cm; solo se han puesto las marcas.»
 - Marcas: piquetes en inicio, final y centro; anotación nueva `{fruncido}` → «Fruncir de A a B cm» (comodines `{fruncido_largo}` = A y `{fruncido_final}` = B también); con `basting`, dos líneas internas a 3 y 6 mm del borde dentro del margen.
 - `PatternDocument.GatherWarning(PieceEntity, Gather) : string?` → «La línea donde se cose mide X cm y el fruncido termina en B cm.» si difieren > 0,5 mm; null si no hay línea o ya no existe.
 
-- [ ] **Step 1: Failing tests:** borde de 25 cm, A = 40, B = 25 → el tramo pasa a medir 40 (±1e-6) y lleva los piquetes; A ≤ T → solo marca; A ≤ B → error; final tomado de una línea; aviso al cambiar esa línea y sin aviso si se borra; comodines; `Undo`.
+- [ ] **Step 1: Failing tests:** borde de 25 cm, A = 40, B = 25 → el tramo pasa a medir 40 (±1e-6) y lleva los piquetes; A ≤ T → solo marca y la nota «Sin tela añadida…»; A ≤ B → error; la medida tomada de una línea queda copiada aunque la línea cambie después (solo aparece el aviso); final tomado de una línea; aviso al cambiar esa línea y sin aviso si se borra; comodines; `Undo`.
 - [ ] **Step 2-4:** implement, run, commit `0.16: fruncidos`
 
 ### Task 7: Holgura repartida
