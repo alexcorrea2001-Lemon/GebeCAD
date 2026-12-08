@@ -22,7 +22,8 @@ public class LinePartsTests
         Assert.Null(LineParts.InterpolateGrade(pa, pb, 0.5));
         var steps = doc.Sizes.StepCount;
         s.Execute(new SetGradeCommand(pa.Id, Enumerable.Repeat(new Vec2(2, 4), steps).ToArray()));
-        Assert.Null(LineParts.InterpolateGrade(pa, pb, 0.5));
+        // 0.17 #18: el extremo sin regla cuenta como quieto; el punto de en medio mantiene la mitad del escalado.
+        Assert.All(LineParts.InterpolateGrade(pa, pb, 0.5)!, v => Assert.Equal(new Vec2(1, 2), v));
         s.Execute(new SetGradeCommand(pb.Id, Enumerable.Repeat(new Vec2(6, 0), steps).ToArray()));
         var g = LineParts.InterpolateGrade(pa, pb, 0.5)!;
         Assert.All(g, v => Assert.True(v.NearlyEquals(new Vec2(4, 2))));
