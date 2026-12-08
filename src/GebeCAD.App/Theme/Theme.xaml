@@ -152,6 +152,7 @@
         <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Margin" Value="0,0,0,3" />
+        <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
     <!-- Menú superior compacto (plantilla propia: el tema de Windows 11 impone una altura grande) -->

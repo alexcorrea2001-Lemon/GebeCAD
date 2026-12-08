@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## [0.16.2]
+
+- **Corregido — Textos cortados**: las etiquetas de los campos del panel derecho y de los cuadros de valores («Profundidad al otro extremo (cm, vacío = igual)», «Ángulo desde la horizontal…») ahora se parten en varias líneas en vez de cortarse.
+- **Cinta con ventana estrecha**: cuando las herramientas no caben, aparece una barra para desplazarla (antes solo se movía con la rueda del ratón, sin ninguna pista).
+- **Pinza**: una flecha naranja marca hacia qué lado se plancha. Se nota al cambiar el lado con «Ajustar pinza».
+- **Colocar y girar**: el texto de ayuda dice «paso 1 de 4»… «paso 4 de 4» (son cuatro clics: punto y línea de la pieza, punto y línea de destino).
+- **Avisos**: el aviso rojo desaparece al cambiar de herramienta.
+
 ## [0.16.1]
 
 - **Corregido — Hilo fuera de la pieza**: al mover, girar o alargar líneas del contorno (o aplicar holgura), si la línea de hilo se quedaba fuera de la pieza, ahora vuelve dentro con el mismo ángulo (más corta si no cabe). Se deshace con el cambio. Un hilo que pongas fuera a propósito no se toca.

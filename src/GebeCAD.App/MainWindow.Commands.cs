@@ -119,6 +119,7 @@ public partial class MainWindow
             currentTool = key;
             Surface.Tool = tools[key];
             MessageText.Text = "";
+            toast.Hide();
             BuildToolInputs(tools[key].Inputs);
             UpdatePanels();
             UpdateHint();

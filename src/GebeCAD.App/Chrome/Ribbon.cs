@@ -60,7 +60,7 @@ internal sealed class Ribbon
         scroller = new ScrollViewer
         {
             Height = BodyHeight,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
         };

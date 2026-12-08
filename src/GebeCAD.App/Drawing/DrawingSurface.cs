@@ -43,6 +43,7 @@ internal sealed class DrawingSurface : FrameworkElement
     }
 
     private static readonly Pen InvalidDartPen = FrozenPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 2.4);
+    private static readonly Pen DartPressPen = FrozenPen(Color.FromRgb(0xC2, 0x5E, 0x00), 2);
 
     private static Pen DashDotPen(Color color, double thickness)
     {
@@ -259,6 +260,8 @@ internal sealed class DrawingSurface : FrameworkElement
             }
             var shape = GebeCAD.Core.Construction.DartGeometry.Shape(doc, piece, dart);
             dc.DrawLine(DartAxisPen, P(View.WorldToScreen(shape.Apex)), P(View.WorldToScreen(shape.MouthCenter)));
+            DrawDartPress(dc, View.WorldToScreen(shape.Apex), View.WorldToScreen(shape.MouthCenter),
+                View.WorldToScreen(dart.Press == GebeCAD.Core.Model.DartPress.TowardA ? shape.MouthA : shape.MouthB));
         }
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
@@ -326,6 +329,21 @@ internal sealed class DrawingSurface : FrameworkElement
         dc.PushTransform(new RotateTransform(-note.AngleDeg, c.X, c.Y));
         dc.DrawText(label, new Point(c.X - label.Width / 2, c.Y - label.Height / 2));
         dc.Pop();
+    }
+
+    /// <summary>Flecha naranja en la pinza, hacia el lado donde se plancha (junto a la pata elegida).</summary>
+    private static void DrawDartPress(DrawingContext dc, Vec2 apex, Vec2 mouthCenter, Vec2 pressedMouth)
+    {
+        var axis = mouthCenter - apex;
+        if (axis.Length < 30) return;
+        var u = axis * (1 / axis.Length);
+        var n = new Vec2(-u.Y, u.X);
+        if ((pressedMouth - mouthCenter).X * n.X + (pressedMouth - mouthCenter).Y * n.Y < 0) n = n * -1;
+        var start = apex + axis * 0.45;
+        var tip = start + n * 16;
+        dc.DrawLine(DartPressPen, P(start), P(tip));
+        foreach (var side in new[] { 1.0, -1.0 })
+            dc.DrawLine(DartPressPen, P(tip), P(tip - n * 6 + u * (4 * side)));
     }
 
     private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)

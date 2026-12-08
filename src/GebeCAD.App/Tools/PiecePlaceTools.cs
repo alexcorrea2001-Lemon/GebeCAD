@@ -278,10 +278,10 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
 
     public string Hint => (fromPoint, fromLine, toPoint) switch
     {
-        (null, _, _) => "Colocar y girar: haz clic en un punto de la pieza que quieres mover",
-        (_, null, _) => "Colocar y girar: haz clic en una línea de esa pieza que salga de ese punto",
-        (_, _, null) => "Colocar y girar: haz clic en el punto de destino",
-        _ => "Colocar y girar: haz clic en la línea de destino que sale de ese punto (Esc cancela)",
+        (null, _, _) => "Colocar y girar, paso 1 de 4: haz clic en un punto de la pieza que quieres mover",
+        (_, null, _) => "Colocar y girar, paso 2 de 4: haz clic en una línea de esa pieza que salga de ese punto",
+        (_, _, null) => "Colocar y girar, paso 3 de 4: haz clic en el punto de destino",
+        _ => "Colocar y girar, paso 4 de 4: haz clic en la línea de destino que sale de ese punto (Esc cancela)",
     };
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
