@@ -83,6 +83,8 @@ public static class CommandCatalog
         new("alignGrain", "Realinear hilo", "Avanzado", "Colocar", null, "IconAlignGrain", "hilo recto vertical horizontal", "Gira la pieza para dejar el hilo vertical u horizontal", T),
 
         new("measure", "Medir distancia", "Verificar", "Medir", "D", "IconMeasure", "distancia largo recto regla cota", "Mide la distancia entre dos puntos y deja la cota dibujada", T),
+        new("measurePieces", "Pieza a pieza", "Verificar", "Medir", null, "IconMeasurePieces", "distancia piezas separacion hueco", "Distancia más corta entre las líneas de corte de dos piezas", T),
+        new("measureLines", "Entre líneas", "Verificar", "Medir", null, "IconMeasureLines", "distancia dos lineas separacion paralelas", "Distancia más corta entre dos líneas o curvas", T),
         new("clearDimensions", "Borrar cotas", "Verificar", "Medir", null, "IconClearDimensions", "cotas medidas borrar quitar limpiar", "Borra todas las cotas dibujadas (con Medir, Mayús+clic quita una)", A),
 
         new("sizes", "Tabla de tallas…", "Escalado", "Tallas", null, "", "tallas base sistema", "Tallas del proyecto y talla base", A),

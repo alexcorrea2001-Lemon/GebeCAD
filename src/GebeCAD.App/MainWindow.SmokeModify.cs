@@ -62,6 +62,12 @@ public partial class MainWindow
         Execute("clearDimensions");
         if (editor.Document.Dimensions.Count != 0) Fail("«Borrar cotas» no las quitó.");
 
+        // Entre líneas (0.17 #9): del bajo al borde de arriba, 30 cm.
+        Execute("measureLines");
+        Click(MouseButton.Left, Screen(1100, 0));
+        Click(MouseButton.Left, Screen(1100, 300));
+        if (!MessageText.Text.Contains("30,00")) Fail($"Entre líneas no midió 30 cm: «{MessageText.Text}».");
+
         // Cortar a la mitad con el pop-up (botón Mitad).
         var lines = editor.Document.Lines.Count;
         Execute("splitLine");

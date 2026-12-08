@@ -133,6 +133,16 @@ public partial class MainWindow
                 Text = $"{selPiece.Name} · talla {doc.Sizes.Names[p.Instance.SizeIndex]}" + (p.Rotated180 ? " · girada 180°" : "") + (p.Flipped ? " · volteada" : ""),
                 FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TealBrush"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
             });
+            // Pieza a borde y pieza a pieza (lo más corto, entre líneas de corte).
+            var (bottom, top, start, end) = MarkerGeometry.EdgeDistances(doc, marker, sel);
+            var near = MarkerGeometry.NearestPiece(doc, marker, sel);
+            string Cm(double mm) => $"{Units.Format(mm)} {Units.Symbol}";
+            selected.Children.Add(new TextBlock
+            {
+                Text = $"Al orillo de abajo: {Cm(bottom)}\nAl orillo de arriba: {Cm(top)}\nAl inicio de la marcada: {Cm(start)}\nAl final de la marcada: {Cm(end)}"
+                    + (near is { } n ? $"\nA la pieza más cercana: {Cm(n.Distance)} ({doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} · {doc.Sizes.Names[marker.Placements[n.Index].Instance.SizeIndex]})" : ""),
+                LineHeight = 20, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
+            });
             var actions = new WrapPanel();
             actions.Children.Add(ActionButton("Girar 180° (R)", MarkerArea.RotateSelectedOrHeld));
             actions.Children.Add(ActionButton("Voltear (F)", MarkerArea.FlipSelectedOrHeld));

@@ -53,6 +53,31 @@ public static class MarkerGeometry
         }).ToArray();
     }
 
+    /// <summary>
+    /// Pieza a borde: distancia de la pieza colocada a cada borde de la marcada (orillo de abajo y de arriba,
+    /// inicio y final de la marcada).
+    /// </summary>
+    public static (double Bottom, double Top, double Start, double End) EdgeDistances(PatternDocument doc, Marker m, int index)
+    {
+        var shape = PlacedShape(doc, m.Placements[index]);
+        return (shape.Min(v => v.Y), m.FabricWidthMm - shape.Max(v => v.Y), shape.Min(v => v.X), Length(doc, m) - shape.Max(v => v.X));
+    }
+
+    /// <summary>Pieza a pieza en la marcada: la pieza colocada más cercana y a qué distancia (null si no hay otra).</summary>
+    public static (int Index, double Distance)? NearestPiece(PatternDocument doc, Marker m, int index)
+    {
+        var shape = PlacedShape(doc, m.Placements[index]);
+        (int Index, double Distance)? best = null;
+        for (var i = 0; i < m.Placements.Count; i++)
+        {
+            var p = m.Placements[i];
+            if (i == index || doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.Sizes.Count) continue;
+            var d = GebeCAD.Core.Construction.Measurements.Closest(shape, true, PlacedShape(doc, p), true).Distance;
+            if (best is null || d < best.Value.Distance) best = (i, d);
+        }
+        return best;
+    }
+
     /// <summary>Largo de la marcada: hasta el final de la pieza más alejada.</summary>
     public static double Length(PatternDocument doc, Marker m)
     {

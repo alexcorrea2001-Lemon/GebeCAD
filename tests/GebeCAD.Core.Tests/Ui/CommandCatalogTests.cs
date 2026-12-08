@@ -13,7 +13,7 @@ public class CommandCatalogTests
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
-        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease",
+        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines",
     ];
 
     [Fact]
