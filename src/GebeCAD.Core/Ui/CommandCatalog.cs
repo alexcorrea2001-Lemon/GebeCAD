@@ -30,6 +30,7 @@ public static class CommandCatalog
         new("parallel", "Paralela", "Crear", "Línea", "A", "IconParallel", "copiar en paralelo desplazar", "Copia una línea o curva a una distancia", T) { AltKey = "Ctrl+F4" },
         new("copyLine", "Copiar línea", "Crear", "Línea", null, "IconCopyLine", "duplicar trasladar copia", "Copia una línea desplazada a otro sitio", T),
         new("mirrorLine", "Línea espejo", "Crear", "Línea", null, "IconMirrorLine", "reflejar simetria simetrica", "Copia una línea reflejada respecto a una recta", T),
+        new("offsetLine", "Línea con desplazamiento", "Crear", "Línea", null, "IconOffsetLine", "desplazamiento dx dy x y desplazar escuadra delta", "Línea desde un punto de otra línea, desplazada en X y en Y (con inversión de signo)", T),
         new("perpendicular", "Perpendicular", "Crear", "Línea", "E", "IconPerpendicular", "escuadra angulo recto 90", "Línea a 90° desde un punto de otra línea", T),
         new("rectangle", "Rectángulo", "Crear", "Pieza", "M", "IconRectangle", "cuadrado base cinturilla", "Rectángulo de ancho por alto", T) { AltKey = "Mayús+F6" },
         new("piece", "Crear pieza", "Crear", "Pieza", "K", "IconPiece", "molde contorno cerrado", "Convierte un contorno cerrado en una pieza", T),
@@ -111,7 +112,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

@@ -36,6 +36,21 @@ public partial class MainWindow
         Surface.FitToDocument();
         Render();
 
+        // Línea con desplazamiento X/Y (0.17 #17): desde el bajo, 3 cm a la izquierda (invertido) y 5 cm arriba.
+        var before17 = editor.Document.Lines.Count;
+        Execute("offsetLine");
+        Click(MouseButton.Left, Screen(1050, 0));
+        var offset = tools["offsetLine"].Inputs!;
+        offset.Values[0] = "3";
+        offset.Values[1] = "5";
+        offset.Options[0] = true;
+        tools["offsetLine"].Submit();
+        if (editor.Document.Lines.Count != before17 + 2) Fail($"Línea con desplazamiento: {editor.Document.Lines.Count - before17} líneas nuevas (se esperaban 2: la nueva y el bajo partido). {MessageText.Text}");
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(1020, 50), 1e-6))) Fail("Línea con desplazamiento: el final no está en ΔX −3, ΔY 5.");
+        editor.Undo.Undo();
+        (offset.Values[0], offset.Values[1], offset.Options[0]) = ("", "", false);
+        if (editor.Document.Lines.Count != before17) Fail("Línea con desplazamiento no se deshizo de una vez.");
+
         // Cortar a la mitad con el pop-up (botón Mitad).
         var lines = editor.Document.Lines.Count;
         Execute("splitLine");

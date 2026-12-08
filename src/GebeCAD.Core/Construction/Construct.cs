@@ -40,14 +40,30 @@ public static class Construct
         return Curve([start, end]);
     }
 
-    /// <summary>Final de la línea con desplazamiento (stub).</summary>
-    public static Vec2 OffsetEnd(Vec2 start, double? dxMm, double? dyMm, Vec2 mouse, bool invertX, bool invertY) => mouse;
+    /// <summary>
+    /// Final de la línea con desplazamiento X/Y: el inicio más ΔX y ΔY escritos (con el signo cambiado si se
+    /// invierte; Y positiva = hacia arriba). Un campo vacío lo decide el ratón (su X o su Y).
+    /// </summary>
+    public static Vec2 OffsetEnd(Vec2 start, double? dxMm, double? dyMm, Vec2 mouse, bool invertX, bool invertY) =>
+        new(dxMm is double dx ? start.X + (invertX ? -dx : dx) : mouse.X,
+            dyMm is double dy ? start.Y + (invertY ? -dy : dy) : mouse.Y);
 
-    /// <summary>Línea con desplazamiento (stub).</summary>
-    public static ICommand OffsetLine((int? ExistingId, Vec2 Position, int? OnLineId) start, Vec2 end) => throw new NotImplementedException();
+    /// <summary>
+    /// Línea con desplazamiento X/Y: del inicio (un punto o un sitio sobre una línea, que se parte ahí) al final.
+    /// </summary>
+    public static ICommand OffsetLine((int? ExistingId, Vec2 Position, int? OnLineId) start, Vec2 end)
+    {
+        if (!end.IsFinite || start.Position.DistanceTo(end) <= 1e-6)
+            throw new ArgumentException("Escribe un desplazamiento X o Y distinto de 0, o mueve el ratón.");
+        return LineTouching(start, (null, end, null));
+    }
 
-    /// <summary>Distancia y ángulo (stub).</summary>
-    public static (double DistanceMm, double AngleDeg) OffsetMeasure(Vec2 start, Vec2 end) => (0, 0);
+    /// <summary>Distancia (mm) y ángulo desde la horizontal (grados, de −180 a 180) del inicio al final.</summary>
+    public static (double DistanceMm, double AngleDeg) OffsetMeasure(Vec2 start, Vec2 end)
+    {
+        var d = end - start;
+        return (d.Length, Math.Atan2(d.Y, d.X) * 180 / Math.PI);
+    }
 
     /// <summary>
     /// Recta entre dos clics en la que cada extremo puede caer sobre una línea existente (<c>OnLineId</c>):
