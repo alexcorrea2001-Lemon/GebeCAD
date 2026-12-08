@@ -83,7 +83,7 @@ public class MeasurementsTests
         var a = Square(0, 0);
         var b = Square(500, 0);
         var size = doc.Sizes.BaseIndex;
-        var marker = new Marker(1500, [], new Dictionary<int, int>(),
+        var marker = new GebeCAD.Core.Markers.Marker(1500, [], new Dictionary<int, int>(),
         [
             new Placement(new MarkerInstance(a, size, 0), new Vec2(300, 200), false, false),
             new Placement(new MarkerInstance(b, size, 0), new Vec2(600, 0), false, false),
