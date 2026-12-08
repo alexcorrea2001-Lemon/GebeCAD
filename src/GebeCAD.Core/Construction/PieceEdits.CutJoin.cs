@@ -141,11 +141,82 @@ public static partial class PieceEdits
     /// Une dos piezas que comparten una o varias líneas seguidas del contorno. La pieza resultante
     /// conserva el nombre y el hilo de la primera; las líneas compartidas quedan como internas.
     /// </summary>
-    public static ApplyEditCommand Join(PatternDocument doc, int firstPieceId, int secondPieceId)
+    public static ICommand Join(PatternDocument doc, int firstPieceId, int secondPieceId)
     {
         if (firstPieceId == secondPieceId) throw new ArgumentException("Elige dos piezas distintas.");
-        JoinBatch(doc, firstPieceId, secondPieceId);
-        return new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId));
+        var a = doc.PieceOf(firstPieceId);
+        var b = doc.PieceOf(secondPieceId);
+        if (a.Edges.Any(e => b.UsesLine(e.LineId)))
+        {
+            JoinBatch(doc, firstPieceId, secondPieceId);
+            return new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId));
+        }
+        // No comparten línea, pero un lado puede coincidir en el sitio (piezas cortadas y movidas): se suelda primero.
+        WeldBatch(doc, firstPieceId, secondPieceId);
+        return new SequenceCommand("Unir piezas",
+            _ => new ApplyEditCommand("Unir piezas", d => WeldBatch(d, firstPieceId, secondPieceId)),
+            _ => new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId)));
+    }
+
+    /// <summary>Distancia hasta la que dos lados se consideran el mismo (mm).</summary>
+    private const double WeldMm = 0.5;
+
+    /// <summary>
+    /// Los tramos de la segunda pieza que coinciden en el sitio con uno de la primera pasan a usar la línea y los
+    /// puntos de la primera; los suyos se borran.
+    /// </summary>
+    private static EditBatch WeldBatch(PatternDocument doc, int firstPieceId, int secondPieceId)
+    {
+        var a = doc.PieceOf(firstPieceId);
+        var b = doc.PieceOf(secondPieceId);
+        var pointMap = new Dictionary<int, int>();
+        var lineMap = new Dictionary<int, (int LineId, bool Flip)>();
+        foreach (var eb in b.Edges)
+        {
+            var lb = doc.LineOf(eb.LineId);
+            if (doc.Pieces.Any(p => p.Id != b.Id && (p.UsesLine(lb.Id) || p.UsesInternal(lb.Id)))) continue;
+            var pb = doc.LinePolyline(lb);
+            var lengthB = Polyline.Length(pb);
+            var midB = Polyline.AtDistance(pb, lengthB / 2).Point;
+            foreach (var ea in a.Edges)
+            {
+                var la = doc.LineOf(ea.LineId);
+                var pa = doc.LinePolyline(la);
+                var same = pa[0].DistanceTo(pb[0]) <= WeldMm && pa[^1].DistanceTo(pb[^1]) <= WeldMm;
+                var flip = pa[0].DistanceTo(pb[^1]) <= WeldMm && pa[^1].DistanceTo(pb[0]) <= WeldMm;
+                if (!same && !flip) continue;
+                if (Math.Abs(Polyline.Length(pa) - lengthB) > WeldMm || Polyline.Closest(pa, midB).Distance > WeldMm) continue;
+                lineMap[lb.Id] = (la.Id, !same);
+                pointMap[lb.StartPointId] = same ? la.StartPointId : la.EndPointId;
+                pointMap[lb.EndPointId] = same ? la.EndPointId : la.StartPointId;
+                break;
+            }
+        }
+        if (lineMap.Count == 0)
+            throw new ArgumentException("Las piezas no comparten ningún lado. Colócalas con «Colocar y girar» (punto con punto y línea con línea) para que un lado coincida, y vuelve a unirlas.");
+
+        var batch = new EditBatch();
+        foreach (var l in doc.Lines)
+        {
+            if (lineMap.ContainsKey(l.Id) || !l.PointIds.Any(pointMap.ContainsKey)) continue;
+            batch.ReplacedLines.Add(l.WithPoints(l.PointIds.Select(x => pointMap.GetValueOrDefault(x, x)).ToArray(), l.Corners));
+        }
+        foreach (var id in lineMap.Keys) batch.RemovedLines.Add(id);
+        foreach (var (from, to) in pointMap)
+            if (from != to && !batch.RemovedPoints.Contains(from)) batch.RemovedPoints.Add(from);
+        int L(int id) => lineMap.TryGetValue(id, out var m) ? m.LineId : id;
+        int P(int id) => pointMap.GetValueOrDefault(id, id);
+        batch.ReplacedPieces.Add(new PieceEntity(b.Id, b.Name,
+            b.Edges.Select(e => lineMap.TryGetValue(e.LineId, out var m) ? new PieceEdge(m.LineId, e.Reversed != m.Flip) : e).ToArray(),
+            b.SeamMm,
+            b.Notches.Select(nt => lineMap.TryGetValue(nt.LineId, out var m)
+                ? nt with { LineId = m.LineId, AlongMm = m.Flip ? doc.LineLength(doc.LineOf(nt.LineId)) - nt.AlongMm : nt.AlongMm }
+                : nt).ToArray(),
+            b.GrainStart, b.GrainEnd, b.Internals, b.Drills, b.Annotations,
+            b.Darts.Select(dt => dt with { ApexPointId = P(dt.ApexPointId), LegALineId = L(dt.LegALineId), LegBLineId = L(dt.LegBLineId) }).ToArray(),
+            b.Pleats,
+            b.Gathers.Select(g => g with { StartPointId = P(g.StartPointId), EndPointId = P(g.EndPointId) }).ToArray()));
+        return batch;
     }
 
     private static EditBatch JoinBatch(PatternDocument doc, int firstPieceId, int secondPieceId)
