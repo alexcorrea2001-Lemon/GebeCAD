@@ -339,11 +339,13 @@ internal sealed class DrawingSurface : FrameworkElement
         var u = axis * (1 / axis.Length);
         var n = new Vec2(-u.Y, u.X);
         if ((pressedMouth - mouthCenter).X * n.X + (pressedMouth - mouthCenter).Y * n.Y < 0) n = n * -1;
-        var start = apex + axis * 0.45;
-        var tip = start + n * 16;
+        // La pata hacia la que se plancha, en naranja, y una flecha clara cerca de la boca.
+        dc.DrawLine(DartPressPen, P(apex), P(pressedMouth));
+        var start = apex + axis * 0.7;
+        var tip = start + n * 22;
         dc.DrawLine(DartPressPen, P(start), P(tip));
         foreach (var side in new[] { 1.0, -1.0 })
-            dc.DrawLine(DartPressPen, P(tip), P(tip - n * 6 + u * (4 * side)));
+            dc.DrawLine(DartPressPen, P(tip), P(tip - n * 8 + u * (5 * side)));
     }
 
     private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)

@@ -60,7 +60,7 @@ internal sealed class Ribbon
         scroller = new ScrollViewer
         {
             Height = BodyHeight,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
         };
@@ -71,14 +71,44 @@ internal sealed class Ribbon
             scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset - e.Delta / 3.0);
             e.Handled = true;
         };
+        // Con la ventana estrecha no caben todas las herramientas: flechas a los lados para llegar a las ocultas.
+        var left = ScrollArrow("‹", "Ver las herramientas de la izquierda", -1);
+        var right = ScrollArrow("›", "Ver más herramientas a la derecha", 1);
+        scroller.ScrollChanged += (_, _) =>
+        {
+            left.Visibility = scroller.HorizontalOffset > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+            right.Visibility = scroller.HorizontalOffset < scroller.ScrollableWidth - 0.5 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        var strip = new Grid();
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        strip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(left, 0);
+        Grid.SetColumn(scroller, 1);
+        Grid.SetColumn(right, 2);
+        strip.Children.Add(left);
+        strip.Children.Add(scroller);
+        strip.Children.Add(right);
         Body = new Border
         {
             Background = Brushes.White,
             BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush"),
             BorderThickness = new Thickness(0, 1, 0, 1),
-            Child = scroller,
+            Child = strip,
         };
         SelectedTab = selectedTab;
+    }
+
+    private RepeatButton ScrollArrow(string glyph, string tip, int direction)
+    {
+        var button = new RepeatButton
+        {
+            Content = glyph, ToolTip = tip, Width = 20, FontSize = 16, Padding = new Thickness(0), Focusable = false,
+            Visibility = Visibility.Collapsed, Background = Brushes.White, BorderThickness = new Thickness(0),
+            Delay = 300, Interval = 60,
+        };
+        button.Click += (_, _) => scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset + direction * 80);
+        return button;
     }
 
     public StackPanel TabsBar { get; }

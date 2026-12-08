@@ -143,11 +143,25 @@ public static class PieceMoves
                 batch.ReplacedPieces.Add(piece.WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)).WithDrills(drills).WithAnnotations(notes));
                 return batch;
             }
-            // Se separa: copia de sus puntos y líneas, ya colocada; el trazo se queda donde estaba.
+            // Se separa. Si cuelga de un trazo (líneas sueltas que tocan sus puntos), copia todo su dibujo ya colocado
+            // y el trazo se queda donde estaba. Si solo comparte líneas con otra pieza (pieza espejo), copia solo eso y
+            // lo demás se mueve con ella: no deja dibujo suelto atrás.
+            bool InAnyPiece(int lineId) => d.Pieces.Any(p => p.UsesLine(lineId) || p.UsesInternal(lineId));
+            var fromTrace = d.Lines.Any(l => !lineIds.Contains(l.Id) && !InAnyPiece(l.Id) && l.PointIds.Any(pointIds.Contains));
+            var copyLines = fromTrace ? lineIds
+                : lineIds.Where(id => d.Pieces.Any(p => p.Id != pieceId && (p.UsesLine(id) || p.UsesInternal(id)))).ToHashSet();
+            var copyPoints = fromTrace ? pointIds
+                : pointIds.Where(id => d.Lines.Any(l => (!lineIds.Contains(l.Id) || copyLines.Contains(l.Id)) && l.Uses(id))).ToHashSet();
             var pointMap = new Dictionary<int, int>();
             foreach (var id in pointIds)
             {
                 var p = d.PointOf(id);
+                if (!copyPoints.Contains(id))
+                {
+                    batch.MovedPoints[id] = f.Apply(p.Position);
+                    if (p.Grade is not null) batch.Regraded[id] = Grade(p);
+                    continue;
+                }
                 var newId = batch.NewId(d);
                 pointMap[id] = newId;
                 batch.AddedPoints.Add((newId, f.Apply(p.Position), Grade(p)));
@@ -155,21 +169,27 @@ public static class PieceMoves
             var lineMap = new Dictionary<int, int>();
             foreach (var l in lines)
             {
+                var ids = l.PointIds.Select(x => pointMap.GetValueOrDefault(x, x)).ToArray();
+                if (!copyLines.Contains(l.Id))
+                {
+                    if (!ids.SequenceEqual(l.PointIds)) batch.ReplacedLines.Add(l.WithPoints(ids, l.Corners));
+                    continue;
+                }
                 var newId = batch.NewId(d);
                 lineMap[l.Id] = newId;
-                batch.AddedLines.Add(new LineEntity(newId, l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners));
+                batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners));
             }
             var (movedDrills, movedNotes) = piece.MarksMoved(f.Apply, f.Linear);
             batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name,
-                piece.Edges.Select(e => e with { LineId = lineMap[e.LineId] }).ToArray(), piece.SeamMm,
-                piece.Notches.Select(n => n with { LineId = lineMap[n.LineId] }).ToArray(),
+                piece.Edges.Select(e => e with { LineId = lineMap.GetValueOrDefault(e.LineId, e.LineId) }).ToArray(), piece.SeamMm,
+                piece.Notches.Select(n => n with { LineId = lineMap.GetValueOrDefault(n.LineId, n.LineId) }).ToArray(),
                 f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd),
-                piece.Internals.Select(i => i with { LineId = lineMap[i.LineId] }).ToArray(), movedDrills, movedNotes,
+                piece.Internals.Select(i => i with { LineId = lineMap.GetValueOrDefault(i.LineId, i.LineId) }).ToArray(), movedDrills, movedNotes,
                 piece.Darts.Select(dt => dt with
                 {
                     ApexPointId = pointMap.GetValueOrDefault(dt.ApexPointId, dt.ApexPointId),
-                    LegALineId = lineMap[dt.LegALineId],
-                    LegBLineId = lineMap[dt.LegBLineId],
+                    LegALineId = lineMap.GetValueOrDefault(dt.LegALineId, dt.LegALineId),
+                    LegBLineId = lineMap.GetValueOrDefault(dt.LegBLineId, dt.LegBLineId),
                 }).ToArray(),
                 piece.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(l => lineMap.GetValueOrDefault(l, l)).ToArray() }).ToArray(),
                 piece.Gathers.Select(g => g with

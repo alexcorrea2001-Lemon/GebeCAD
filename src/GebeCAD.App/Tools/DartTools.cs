@@ -49,7 +49,13 @@ internal static class DartPick
             var r = p - s.Apex;
             return s.Apex + new Vec2(r.X * cos - r.Y * sin, r.X * sin + r.Y * cos);
         }
-        return ([.. polys[(s.LegAIndex - 1 + n) % n], s.Apex], [s.MouthA, .. polys[(s.LegAIndex + 2) % n].Select(Rotate)]);
+        // Solo cerca de la pinza: al cerrarla gira todo el borde siguiente, y entero se sale de la vista.
+        var reach = Math.Max(3 * s.MouthA.DistanceTo(s.MouthB), 50);
+        var before = polys[(s.LegAIndex - 1 + n) % n];
+        var after = polys[(s.LegAIndex + 2) % n];
+        before = Polyline.Split(before, Math.Max(0, Polyline.Length(before) - reach)).Second;
+        after = Polyline.Split(after, Math.Min(Polyline.Length(after), reach)).First;
+        return ([.. before, s.Apex], [s.MouthA, .. after.Select(Rotate)]);
     }
 
     public static void HighlightLegs(DrawingContext dc, ViewTransform v, PatternDocument doc, Dart dart)

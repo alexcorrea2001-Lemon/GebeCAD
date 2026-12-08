@@ -280,7 +280,7 @@ internal sealed class ValuePopup
 
     private static TextBlock Caption(string text) => new()
     {
-        Text = text, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 3), TextWrapping = TextWrapping.Wrap,
+        Text = text, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 3), TextWrapping = TextWrapping.Wrap, TextWrapping = TextWrapping.Wrap,
         Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
     };
 
