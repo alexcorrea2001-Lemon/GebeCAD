@@ -151,7 +151,33 @@ public static class Construct
         var hit = hits.MinBy(h => h.DistanceTo(near));
         if (doc.Points.Any(p => p.Position.NearlyEquals(hit, 1e-4)))
             throw new ArgumentException("Ya hay un punto en ese cruce.");
-        return new AddGeometryCommand([hit], [], "Intersección");
+        return new AddGeometryCommand([hit], [], "Intersección") { Grades = [IntersectionGrade(doc, a.Id, b.Id, hit)] };
+    }
+
+    /// <summary>
+    /// Regla del punto de cruce: en cada talla, el cruce de las dos líneas escaladas (el más cercano al de la talla
+    /// de al lado). Null si ninguna escala o si en alguna talla ya no se cruzan.
+    /// </summary>
+    private static IReadOnlyList<Vec2>? IntersectionGrade(PatternDocument doc, int a, int b, Vec2 hit)
+    {
+        var sizes = doc.Sizes;
+        if (sizes.StepCount == 0) return null;
+        bool Graded(int id) => doc.LineOf(id).PointIds.Any(p => doc.PointOf(p).Grade is not null);
+        if (!Graded(a) && !Graded(b)) return null;
+        var at = new Vec2[sizes.Count];
+        at[sizes.BaseIndex] = hit;
+        Vec2? Cross(int k, Vec2 near)
+        {
+            var sized = doc.ForSize(k);
+            var hits = Polyline.Intersections(sized.LinePolyline(sized.LineOf(a)), sized.LinePolyline(sized.LineOf(b)));
+            return hits.Count == 0 ? null : hits.MinBy(h => h.DistanceTo(near));
+        }
+        for (var k = sizes.BaseIndex + 1; k < sizes.Count; k++)
+            if (Cross(k, at[k - 1]) is { } h) at[k] = h; else return null;
+        for (var k = sizes.BaseIndex - 1; k >= 0; k--)
+            if (Cross(k, at[k + 1]) is { } h) at[k] = h; else return null;
+        var steps = Enumerable.Range(0, sizes.StepCount).Select(i => at[i + 1] - at[i]).ToArray();
+        return steps.All(s => s.Length < 1e-9) ? null : steps;
     }
 
     /// <summary>Paralela a una distancia, del lado donde está <paramref name="sideHint"/>. Conserva el tipo (recta o curva).</summary>

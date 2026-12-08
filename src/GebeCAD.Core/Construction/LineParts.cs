@@ -13,7 +13,11 @@ public static class LineParts
 
     public static IReadOnlyList<Vec2>? InterpolateGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b, double t)
     {
-        if (a is null || b is null || a.Count != b.Count) return null;
+        // Un extremo sin regla no se mueve (incrementos 0): el punto nuevo mantiene el escalado del otro, repartido.
+        if (a is null && b is null) return null;
+        a ??= new Vec2[b!.Count];
+        b ??= new Vec2[a.Count];
+        if (a.Count != b.Count) return null;
         return a.Select((v, i) => v * (1 - t) + b[i] * t).ToArray();
     }
 

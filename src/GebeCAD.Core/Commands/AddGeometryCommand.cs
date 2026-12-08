@@ -26,6 +26,9 @@ public sealed class AddGeometryCommand(
         for (var i = 0; i < lines.Count; i++) command.lineSpecs[i].Corners = lines[i].Corners.ToArray();
         return command;
     }
+    /// <summary>Regla de escalado de cada punto nuevo (null = no escala); vacía si ninguno escala.</summary>
+    public IReadOnlyList<IReadOnlyList<Vec2>?> Grades { get; init; } = [];
+
     private int[] pointIds = [];
     private int[] lineIds = [];
 
@@ -45,7 +48,7 @@ public sealed class AddGeometryCommand(
             lineIds = lineSpecs.Select(_ => doc.AllocateId()).ToArray();
         }
         for (var i = 0; i < points.Length; i++)
-            doc.InsertPoint(new PointEntity(pointIds[i], $"P{pointIds[i]}", points[i]));
+            doc.InsertPoint(new PointEntity(pointIds[i], $"P{pointIds[i]}", points[i]) { Grade = i < Grades.Count ? Grades[i] : null });
         for (var i = 0; i < lineSpecs.Length; i++)
             doc.InsertLine(new LineEntity(lineIds[i], lineSpecs[i].Vertices.Select(Resolve).ToArray(), lineSpecs[i].Kind, lineSpecs[i].Corners));
     }
