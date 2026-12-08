@@ -35,7 +35,7 @@ public static class Ease
         var each = free > 0 ? (100 - given) / free : 0;
         return pieces.Select(p => p.ForcedMm is double forced
             ? new EaseShare(p.PieceId, forced, true)
-            : new EaseShare(p.PieceId, totalMm * (p.Percent ?? each) / 100 / 2, false)).ToArray();
+            : new EaseShare(p.PieceId, totalMm * (p.Percent ?? each) / 100 / (p.WholeOnOneSide ? 1 : 2), false)).ToArray();
     }
 
     /// <summary>¿Es medio patrón (al doblez)? Lo es si solo tiene un costado entre las líneas elegidas.</summary>
@@ -70,7 +70,7 @@ public static class Ease
     /// </summary>
     public static ICommand Apply(PatternDocument doc, IReadOnlyList<EasePiece> pieces, double totalMm, EaseMode mode, (Vec2 A, Vec2 B)? span = null)
     {
-        if (!double.IsFinite(totalMm) || Math.Abs(totalMm) < LineEdits.SameSpotMm) throw new ArgumentException("Escribe la holgura total (cm).");
+        if (!double.IsFinite(totalMm) || Math.Abs(totalMm) < LineEdits.SameSpotMm) throw new ArgumentException("Escribe una holgura distinta de 0 (cm).");
         if (mode == EaseMode.Span && span is null) throw new ArgumentException("Marca los dos sitios del costado entre los que va la holgura.");
         var shares = Plan(pieces, totalMm);
         var sides = new List<Side>();
@@ -79,16 +79,25 @@ public static class Ease
         {
             var ep = pieces[k];
             var piece = doc.PieceOf(ep.PieceId);
-            var reference = ep.ReferenceLineId is int refId && doc.FindLine(refId) is { } refLine ? doc.LinePolyline(refLine)
-                : throw new ArgumentException("Elige la línea de referencia (pecho, cadera…).");
+            IReadOnlyList<Vec2>? reference = ep.ReferenceLineId is int refId && doc.FindLine(refId) is { } refLine ? doc.LinePolyline(refLine) : null;
+            if (reference is null && mode == EaseMode.Gradual)
+                throw new ArgumentException("Para el degradado haz clic en la línea de referencia (pecho, cadera…), o marca «Igual en todo el costado».");
             var polys = doc.PieceEdgePolylines(piece);
             var sew = doc.PieceSewLine(piece);
-            foreach (var chain in Chains(doc, piece, ep.SideLineIds))
+            var chains = Chains(doc, piece, ep.SideLineIds);
+            if (ep.WholeOnOneSide && chains.Count != 1)
+                throw new ArgumentException("Con «Pieza entera: toda la holgura en un costado» elige un solo costado.");
+            foreach (var chain in chains)
             {
                 var path = Polyline.Dedupe([.. chain.SelectMany(i => polys[i])]);
-                var hits = Polyline.Intersections(reference, path);
-                if (hits.Count == 0) throw new ArgumentException("La línea de referencia no corta el costado.");
-                var at = Polyline.Closest(path, hits[0]).Along;
+                double at;
+                if (reference is null) at = Polyline.Length(path) / 2;
+                else
+                {
+                    var hits = Polyline.Intersections(reference, path);
+                    if (hits.Count == 0) throw new ArgumentException("La línea de referencia no corta el costado.");
+                    at = Polyline.Closest(path, hits[0]).Along;
+                }
                 var (point, tangent) = Polyline.AtDistance(path, at);
                 var outward = new Vec2(-tangent.Y, tangent.X);
                 if (Polygon.Contains(sew, point + outward * 0.5)) outward = outward * -1;

@@ -89,7 +89,8 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
             if (axis.Length < 1) return;
             var normal = new Vec2(-axis.Y, axis.X) * (Pleats.Factor(kind) * depth / axis.Length);
             Preview.Polyline(dc, v, [a.At + normal, cursor + normal], Preview.Pen);
-            Preview.LabelAt(dc, v, cursor, $"+{Units.Format(Pleats.Factor(kind) * depth)} {Units.Symbol} de tela");
+            var fabric = Pleats.AddedFabricMm(kind, depth, Inputs.Options[2]);
+            Preview.LabelAt(dc, v, cursor, fabric > 0 ? $"+{Units.Format(fabric)} {Units.Symbol} de tela" : "Solo marcas: no añade tela");
         }
     }
 }
@@ -190,14 +191,18 @@ internal sealed class GatherTool(Editor editor, Func<ViewTransform> view, Action
 /// </summary>
 internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
 {
-    private readonly List<(int PieceId, int Reference, List<int> Sides)> chosen = [];
+    private readonly List<(int PieceId, int? Reference, List<int> Sides)> chosen = [];
     private readonly List<Vec2> spanPoints = [];
 
     public ToolInputs Inputs { get; } = new("Holgura",
-        ("Holgura total (cm, negativa para quitar)", ""),
+        ("Holgura total de contorno (cm, negativa para quitar)", ""),
         ("% de la primera pieza (vacío = a partes iguales)", ""))
     {
-        OptionTexts = ["Igual en todo el costado (sin degradado)", "Solo en un tramo del costado (Mayús+clic en los dos sitios)"],
+        OptionTexts =
+        [
+            "Igual en todo el costado (sin degradado)", "Solo en un tramo del costado (Mayús+clic en los dos sitios)",
+            "Pieza entera: toda la holgura en el único costado elegido",
+        ],
         ButtonText = "Aplicar",
     };
 
@@ -205,11 +210,11 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         get
         {
-            if (chosen.Count == 0) return "Holgura: haz clic en la línea de referencia de una pieza (pecho, cadera…)";
+            if (chosen.Count == 0) return "Holgura: haz clic en la línea de referencia de una pieza (pecho, cadera…) o directamente en su costado";
             var summary = Summary();
             return chosen[^1].Sides.Count == 0
                 ? $"Holgura: haz clic en el costado de «{Name(chosen[^1].PieceId)}» · {summary}"
-                : $"Holgura: otra pieza (clic en su referencia), otro costado, o «Aplicar» · {summary}";
+                : $"Holgura: otra pieza, otro costado, o «Aplicar» · {summary}";
         }
     }
 
@@ -219,14 +224,16 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
     private string Summary()
     {
         if (Inputs.IsEmpty(0) || !Inputs.TryGetMm(0, _ => { }, out var total)) return "escribe la holgura total";
+        if (Math.Abs(total) < 1e-9) return "escribe una holgura distinta de 0";
         try
         {
             var shares = Ease.Plan(Pieces(), total);
             return string.Join(" · ", shares.Select((s, i) =>
             {
                 var piece = editor.Document.FindPiece(s.PieceId)!;
-                var half = chosen[i].Sides.Count > 0 && Ease.IsHalfPattern(editor.Document, piece, chosen[i].Sides);
-                return $"{piece.Name}: {(s.PerSideMm >= 0 ? "+" : "")}{Units.Format(s.PerSideMm)} {Units.Symbol} en costado{(half ? " (medio patrón)" : "")}";
+                var one = chosen[i].Sides.Count > 0 && Ease.IsHalfPattern(editor.Document, piece, chosen[i].Sides);
+                var where = !one ? "en cada costado" : Inputs.Options[2] ? "en este costado (toda la holgura)" : "en este costado (50 % por medio patrón)";
+                return $"{piece.Name}: se aplicarán {(s.PerSideMm >= 0 ? "+" : "")}{Units.Format(s.PerSideMm)} {Units.Symbol} {where}";
             }));
         }
         catch (ArgumentException e)
@@ -238,7 +245,7 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
     private List<EasePiece> Pieces()
     {
         double? firstPercent = Inputs.IsEmpty(1) ? null : EditRun.Number(Inputs, 1);
-        return chosen.Select((c, i) => new EasePiece(c.PieceId, c.Reference, c.Sides, i == 0 ? firstPercent : null, null)).ToList();
+        return chosen.Select((c, i) => new EasePiece(c.PieceId, c.Reference, c.Sides, i == 0 ? firstPercent : null, null, Inputs.Options[2])).ToList();
     }
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
@@ -255,7 +262,9 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
             var at = chosen.FindLastIndex(c => c.PieceId == edge.Piece.Id);
             if (at < 0)
             {
-                report("Primero haz clic en la línea de referencia de esa pieza.");
+                // Sin línea de referencia: vale para «igual en todo el costado» y «solo en un tramo».
+                chosen.Add((edge.Piece.Id, null, [edge.Line.Id]));
+                editor.SelectPiece(edge.Piece.Id);
                 return;
             }
             if (!chosen[at].Sides.Contains(edge.Line.Id)) chosen[at].Sides.Add(edge.Line.Id);
@@ -275,7 +284,7 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         if (chosen.Count == 0 || chosen.Any(c => c.Sides.Count == 0))
         {
-            report("A cada pieza le falta su línea de referencia o su costado.");
+            report("A cada pieza le falta su costado.");
             return;
         }
         var mode = Inputs.Options[1] ? EaseMode.Span : Inputs.Options[0] ? EaseMode.Uniform : EaseMode.Gradual;
@@ -302,7 +311,7 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         var doc = editor.Document;
         foreach (var (_, reference, sides) in chosen)
-            foreach (var id in sides.Append(reference))
+            foreach (var id in reference is int r ? sides.Append(r) : sides)
                 if (doc.FindLine(id) is { } line) Preview.Polyline(dc, v, doc.LinePolyline(line), Preview.Highlight);
         foreach (var p in spanPoints) Preview.Marker(dc, v, p);
     }

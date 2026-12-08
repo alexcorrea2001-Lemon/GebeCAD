@@ -22,6 +22,8 @@ public sealed class UndoStack(PatternDocument document)
 
     public void Execute(ICommand command)
     {
+        // El hilo no se queda fuera de su pieza al cambiar el contorno.
+        command = new KeepGrainInside(command);
         command.Do(Document);
         if (savedAt > done.Count) savedAt = -1;
         done.Add(command);
