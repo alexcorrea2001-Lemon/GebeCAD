@@ -26,7 +26,7 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
 
     public string Hint => (choosingInternals, contour.Count) switch
     {
-        (true, _) => $"Crear trazo: elige las líneas internas si las hay ({internals.Count}); clic derecho para crear la pieza",
+        (true, _) => $"Crear trazo: contorno cerrado. Elige las líneas internas si las hay ({internals.Count}) y clic derecho otra vez para crear la pieza",
         (false, 0) => Fold
             ? "Crear trazo: haz clic primero en la recta del lomo y después en las demás líneas del contorno"
             : "Crear trazo: haz clic en las líneas del contorno, en cualquier orden",
@@ -62,6 +62,11 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
             if (contour.Count == 0)
             {
                 report("Elige primero las líneas del contorno.");
+                return;
+            }
+            if (GebeCAD.Core.Commands.CreatePieceCommand.ContourProblem(editor.Document, contour) is { } problem)
+            {
+                report(problem);
                 return;
             }
             choosingInternals = true;

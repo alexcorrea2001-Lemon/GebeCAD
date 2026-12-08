@@ -48,7 +48,18 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
     }
 
     /// <summary>Por qué esas líneas no forman un contorno cerrado, o null si lo forman.</summary>
-    public static string? ContourProblem(PatternDocument doc, IReadOnlyList<int> lineIds) => null;
+    public static string? ContourProblem(PatternDocument doc, IReadOnlyList<int> lineIds)
+    {
+        try
+        {
+            Chain(doc, lineIds);
+            return null;
+        }
+        catch (ArgumentException e)
+        {
+            return e.Message;
+        }
+    }
 
     private static IReadOnlyList<PieceEdge> Chain(PatternDocument doc, IReadOnlyList<int> ids)
     {
