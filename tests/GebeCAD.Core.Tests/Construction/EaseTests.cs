@@ -109,7 +109,7 @@ public class EaseTests
     {
         var (piece, side, chest) = Body(0);
         var e = Assert.Throws<ArgumentException>(() => stack.Execute(Ease.Apply(doc, [new EasePiece(piece, chest, [side], null, null)], 0, EaseMode.Gradual)));
-        Assert.Contains("Escribe la holgura total", e.Message);
+        Assert.Contains("Escribe una holgura distinta de 0", e.Message);
         var far = Construct.Line((null, new Vec2(-10, 500)), (null, new Vec2(210, 500)));
         stack.Execute(far);
         e = Assert.Throws<ArgumentException>(() => stack.Execute(Ease.Apply(doc, [new EasePiece(piece, far.CreatedLineIds[0], [side], null, null)], 40, EaseMode.Gradual)));
