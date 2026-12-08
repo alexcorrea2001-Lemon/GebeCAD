@@ -87,4 +87,17 @@ public class Fixes0162Tests
         Assert.True(DistanceTo(cut, apex2) > 50, $"el corte pasa a {DistanceTo(cut, apex2):0.0} mm del ápice de la segunda pinza");
         Assert.True(DistanceTo(cut, new Vec2(150, 100)) > 50);
     }
+
+    [Fact]
+    public void Crear_trazo_avisa_si_el_contorno_no_cierra()
+    {
+        var a = Construct.Line((null, new Vec2(0, 0)), (null, new Vec2(100, 0)));
+        stack.Execute(a);
+        var b = Construct.Line((null, new Vec2(200, 50)), (null, new Vec2(300, 50)));
+        stack.Execute(b);
+        Assert.NotNull(CreatePieceCommand.ContourProblem(doc, [a.CreatedLineIds[0], b.CreatedLineIds[0]]));
+        var rect = Construct.Rectangle(new Vec2(500, 0), 100, 100);
+        stack.Execute(rect);
+        Assert.Null(CreatePieceCommand.ContourProblem(doc, rect.CreatedLineIds));
+    }
 }

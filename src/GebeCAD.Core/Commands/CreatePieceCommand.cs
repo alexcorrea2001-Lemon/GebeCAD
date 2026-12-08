@@ -47,6 +47,9 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
         return (new Vec2(cx, minY + 0.2 * h), new Vec2(cx, maxY - 0.2 * h));
     }
 
+    /// <summary>Por qué esas líneas no forman un contorno cerrado, o null si lo forman.</summary>
+    public static string? ContourProblem(PatternDocument doc, IReadOnlyList<int> lineIds) => null;
+
     private static IReadOnlyList<PieceEdge> Chain(PatternDocument doc, IReadOnlyList<int> ids)
     {
         if (ids.Count == 0) throw new ArgumentException("Elige las líneas del contorno de la pieza.");
