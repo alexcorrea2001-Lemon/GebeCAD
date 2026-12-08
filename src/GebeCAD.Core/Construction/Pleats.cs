@@ -16,6 +16,9 @@ public static class Pleats
     /// <summary>Posición de cada línea del pliegue a través de la apertura (0 = lado que se queda, 1 = lado que se mueve).</summary>
     public static double[] Fractions(PleatKind kind) => kind == PleatKind.Knife ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
 
+    /// <summary>Tela que añade el pliegue en su extremo (mm); nada si solo se marca.</summary>
+    public static double AddedFabricMm(PleatKind kind, double depthMm, bool markOnly) => Factor(kind) * depthMm;
+
     /// <summary>
     /// Pliegue entre <paramref name="from"/> (borde de entrada) y <paramref name="to"/> (borde opuesto o punto final).
     /// Abre la pieza la tela que hace falta, salvo con <paramref name="markOnly"/> o si es flotante, que solo marcan.

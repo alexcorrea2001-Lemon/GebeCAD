@@ -5,7 +5,8 @@ using GebeCAD.Core.Model;
 namespace GebeCAD.Core.Construction;
 
 /// <summary>Pieza que recibe holgura: su línea de referencia (pecho, cadera…), las líneas de su costado o costados y su parte.</summary>
-public sealed record EasePiece(int PieceId, int ReferenceLineId, IReadOnlyList<int> SideLineIds, double? Percent, double? ForcedMm);
+public sealed record EasePiece(int PieceId, int? ReferenceLineId, IReadOnlyList<int> SideLineIds, double? Percent, double? ForcedMm,
+    bool WholeOnOneSide = false);
 
 public enum EaseMode
 {
@@ -78,7 +79,7 @@ public static class Ease
         {
             var ep = pieces[k];
             var piece = doc.PieceOf(ep.PieceId);
-            var reference = doc.FindLine(ep.ReferenceLineId) is { } refLine ? doc.LinePolyline(refLine)
+            var reference = ep.ReferenceLineId is int refId && doc.FindLine(refId) is { } refLine ? doc.LinePolyline(refLine)
                 : throw new ArgumentException("Elige la línea de referencia (pecho, cadera…).");
             var polys = doc.PieceEdgePolylines(piece);
             var sew = doc.PieceSewLine(piece);
