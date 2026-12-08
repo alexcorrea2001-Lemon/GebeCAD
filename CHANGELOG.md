@@ -2,6 +2,8 @@
 
 ## [0.16.3]
 
+- **Escalado que se mantiene**: al cortar una línea con un extremo escalado y el otro sin regla, el punto del corte ya no pierde el escalado: lleva la parte que le toca (a mitad de la línea, la mitad). Lo mismo al abrir piezas y al añadir puntos.
+- **Intersección con regla**: el punto de cruce de dos líneas escaladas lleva su propia regla, calculada para que siga en el cruce en todas las tallas. Si ninguna de las dos escala, el punto no escala.
 - **Nueva — Línea con desplazamiento** (Crear › Línea): clic sobre una línea (o en uno de sus puntos) y escribe ΔX y ΔY; Intro o «Aplicar» crea la línea del clic al punto desplazado. «Invertir X» e «Invertir Y» cambian el signo (hacia la izquierda, hacia abajo, o los dos). Un campo vacío lo decide el ratón. Si el clic cae en mitad de la línea, esta se parte ahí. Junto al cursor se ven ΔX, ΔY, la distancia y el ángulo.
 - **Barra rápida sin nombres cortados**: los nombres largos pasan a dos renglones («Copiar / regla», «Guardar / como») en vez de cortarse con «…». Perpendicular se llama «Escuadra» en la barra.
 - **Corregido — Fruncido en abanico que daba la vuelta**: si el tramo abierto pasaba a medir más que el resto de la pieza, el fruncido y sus líneas de hilván se iban por el otro lado del contorno (por las esquinas). Ahora se quedan en el borde que se frunce.
