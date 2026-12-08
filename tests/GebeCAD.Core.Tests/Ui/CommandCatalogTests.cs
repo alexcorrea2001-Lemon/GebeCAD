@@ -9,7 +9,7 @@ public class CommandCatalogTests
         "select", "move", "point", "pointOnLine", "intersection", "line", "curve", "rectangle",
         "parallel", "perpendicular", "piece", "seam", "notch", "grain", "measure", "copyGrade",
         "moveParallel", "moveLine", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines",
-        "addPoint", "removePoint", "toggleCorner", "reducePoints", "movePoints", "alignPoints", "copyLine", "mirrorLine",
+        "addPoint", "removePoint", "toggleCorner", "reducePoints", "movePoints", "alignPoints", "copyLine", "mirrorLine", "offsetLine",
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
@@ -51,6 +51,7 @@ public class CommandCatalogTests
     [InlineData("alignPoints", "Modificar", "Puntos")]
     [InlineData("copyLine", "Crear", "Línea")]
     [InlineData("mirrorLine", "Crear", "Línea")]
+    [InlineData("offsetLine", "Crear", "Línea")]
     public void Comandos_de_modificar_en_su_sitio(string id, string tab, string group)
     {
         var c = CommandCatalog.Find(id)!;

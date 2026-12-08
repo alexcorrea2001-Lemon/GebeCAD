@@ -40,6 +40,15 @@ public static class Construct
         return Curve([start, end]);
     }
 
+    /// <summary>Final de la línea con desplazamiento (stub).</summary>
+    public static Vec2 OffsetEnd(Vec2 start, double? dxMm, double? dyMm, Vec2 mouse, bool invertX, bool invertY) => mouse;
+
+    /// <summary>Línea con desplazamiento (stub).</summary>
+    public static ICommand OffsetLine((int? ExistingId, Vec2 Position, int? OnLineId) start, Vec2 end) => throw new NotImplementedException();
+
+    /// <summary>Distancia y ángulo (stub).</summary>
+    public static (double DistanceMm, double AngleDeg) OffsetMeasure(Vec2 start, Vec2 end) => (0, 0);
+
     /// <summary>
     /// Recta entre dos clics en la que cada extremo puede caer sobre una línea existente (<c>OnLineId</c>):
     /// esa línea se parte ahí y la recta empieza o acaba en el punto del corte. Todo se deshace de una vez.
