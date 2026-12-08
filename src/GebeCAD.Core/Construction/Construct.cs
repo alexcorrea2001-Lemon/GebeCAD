@@ -58,6 +58,35 @@ public static class Construct
         return LineTouching(start, (null, end, null));
     }
 
+    /// <summary>Punto del centro de la curva de 2 puntos: el centro de la cuerda más la flecha (positiva = a la izquierda de inicio → fin).</summary>
+    public static Vec2 BulgePoint(Vec2 start, Vec2 end, double bulgeMm)
+    {
+        var chord = end - start;
+        var left = new Vec2(-chord.Y, chord.X) * (1 / chord.Length);
+        return (start + end) * 0.5 + left * bulgeMm;
+    }
+
+    /// <summary>Flecha que marca el ratón: su distancia a la recta de inicio a fin (positiva a la izquierda).</summary>
+    public static double BulgeOf(Vec2 start, Vec2 end, Vec2 mouse)
+    {
+        var chord = end - start;
+        var rel = mouse - start;
+        return (chord.X * rel.Y - chord.Y * rel.X) / chord.Length;
+    }
+
+    /// <summary>
+    /// Curva de 2 puntos: de inicio a fin, abombada <paramref name="bulgeMm"/> en el centro (la flecha). Con flecha 0
+    /// sale una recta.
+    /// </summary>
+    public static AddGeometryCommand Curve2Points((int? ExistingId, Vec2 Position) start, (int? ExistingId, Vec2 Position) end, double bulgeMm)
+    {
+        if (!start.Position.IsFinite || !end.Position.IsFinite || start.Position.DistanceTo(end.Position) <= 1e-6)
+            throw new ArgumentException("La curva necesita dos sitios distintos.");
+        if (!double.IsFinite(bulgeMm)) throw new ArgumentException("Escribe una flecha válida (cm).");
+        if (Math.Abs(bulgeMm) <= 1e-6) return Line(start, end);
+        return Curve([start, (null, BulgePoint(start.Position, end.Position, bulgeMm)), end]);
+    }
+
     /// <summary>Distancia (mm) y ángulo desde la horizontal (grados, de −180 a 180) del inicio al final.</summary>
     public static (double DistanceMm, double AngleDeg) OffsetMeasure(Vec2 start, Vec2 end)
     {

@@ -206,7 +206,7 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
 {
     private readonly List<int> selected = [];
 
-    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Mover" };
+    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
     private Vec2? grabWorld;
     private Vec2 dragWorld;

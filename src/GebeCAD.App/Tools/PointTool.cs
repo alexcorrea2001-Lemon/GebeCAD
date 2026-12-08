@@ -13,7 +13,7 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
 {
     private Vec2? preview;
 
-    public ToolInputs Inputs { get; } = new("Punto", ("X (cm)", "0"), ("Y (cm)", "0")) { ButtonText = "Crear punto", PositionField = 0 };
+    public ToolInputs Inputs { get; } = new("Punto", ("X (cm)", "0"), ("Y (cm)", "0")) { ButtonText = "Aplicar", PositionField = 0 };
 
     public string Hint => "Punto: clic donde quieras (sobre una línea queda en ella), o escribe X e Y a la derecha y pulsa Intro";
 

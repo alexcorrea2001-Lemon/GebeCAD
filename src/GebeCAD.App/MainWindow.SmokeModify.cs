@@ -62,6 +62,19 @@ public partial class MainWindow
         Execute("clearDimensions");
         if (editor.Document.Dimensions.Count != 0) Fail("«Borrar cotas» no las quitó.");
 
+        // Curva 2 puntos (0.17 #20): clic en el inicio, 10 cm a 0° con 2 cm de flecha y «Aplicar».
+        var linesBefore20 = editor.Document.Lines.Count;
+        Execute("curve2");
+        Click(MouseButton.Left, Screen(1300, 0));
+        var curve2 = tools["curve2"].Inputs!;
+        (curve2.Values[0], curve2.Values[1], curve2.Values[2]) = ("10", "0", "2");
+        tools["curve2"].Submit();
+        if (editor.Document.Lines.Count != linesBefore20 + 1) Fail($"Curva 2 puntos no creó la curva. {MessageText.Text}");
+        var made = editor.Document.Lines[^1];
+        if (made.Kind != LineKind.Curve || !editor.Document.LinePolyline(made).Any(p => p.NearlyEquals(new Vec2(1350, 20), 1e-6))) Fail("Curva 2 puntos: la flecha no es de 2 cm.");
+        editor.Undo.Undo();
+        (curve2.Values[0], curve2.Values[1], curve2.Values[2]) = ("", "", "");
+
         // Entre líneas (0.17 #9): del bajo al borde de arriba, 30 cm.
         Execute("measureLines");
         Click(MouseButton.Left, Screen(1100, 0));

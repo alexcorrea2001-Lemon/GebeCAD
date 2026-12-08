@@ -16,7 +16,7 @@ internal sealed class MoveTool(Editor editor, Func<ViewTransform> view, Action<s
     private int? pointId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover punto", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Mover" };
+    public ToolInputs Inputs { get; } = new("Mover punto", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => true;
 

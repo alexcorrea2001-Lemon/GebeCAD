@@ -19,7 +19,7 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm, vacío = con el ratón)", ""), ("Alto (cm, vacío = con el ratón)", ""), ("Esquina X (cm)", "0"), ("Esquina Y (cm)", "0"))
     {
-        ButtonText = "Crear en X, Y",
+        ButtonText = "Aplicar",
         PositionField = 2,
     };
 

@@ -294,7 +294,7 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
 
     private ToolInputs? inputs;
 
-    public ToolInputs Inputs => inputs ??= new(Name, ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = copy ? "Copiar" : "Mover" };
+    public ToolInputs Inputs => inputs ??= new(Name, ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => true;
 
@@ -405,7 +405,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
     private bool hoverAtStart;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Girar" };
+    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => true;
 

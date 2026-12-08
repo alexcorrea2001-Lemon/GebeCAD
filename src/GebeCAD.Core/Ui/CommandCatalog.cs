@@ -27,6 +27,7 @@ public static class CommandCatalog
         new("intersection", "Intersección", "Crear", "Punto", "I", "IconIntersection", "cruce corte", "Crea un punto donde se cruzan dos líneas", T),
         new("line", "Línea 2 puntos", "Crear", "Línea", "L", "IconLine", "recta segmento trazo", "Línea recta entre dos puntos", T) { AltKey = "Alt+7" },
         new("curve", "Curva", "Crear", "Línea", "C", "IconCurve", "curva sisa escote tiro", "Curva suave que pasa por los puntos que marques", T) { AltKey = "Alt+8" },
+        new("curve2", "Curva 2 puntos", "Crear", "Línea", null, "IconCurve2", "curva arco flecha abombar dos puntos", "Curva de un punto a otro con la flecha (lo que se abomba) con el ratón o escrita", T),
         new("parallel", "Paralela", "Crear", "Línea", "A", "IconParallel", "copiar en paralelo desplazar", "Copia una línea o curva a una distancia", T) { AltKey = "Ctrl+F4" },
         new("copyLine", "Copiar línea", "Crear", "Línea", null, "IconCopyLine", "duplicar trasladar copia", "Copia una línea desplazada a otro sitio", T),
         new("mirrorLine", "Línea espejo", "Crear", "Línea", null, "IconMirrorLine", "reflejar simetria simetrica", "Copia una línea reflejada respecto a una recta", T),

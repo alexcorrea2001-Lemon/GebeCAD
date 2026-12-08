@@ -15,7 +15,7 @@ internal sealed class MovePieceTool(Editor editor, Action<string> report) : IToo
     private Vec2 grab;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Mover" };
+    public ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => true;
 
@@ -104,7 +104,7 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
     private double reference;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Girar" };
+    public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => true;
 
