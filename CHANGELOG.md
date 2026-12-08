@@ -3,6 +3,9 @@
 ## [0.18.0]
 
 - **Nueva — Biblioteca de reglas** (Escalado › Reglas…): guarda reglas de escalado con número (1 a 9999) y nombre, una vez. En el panel del punto (o de varios puntos elegidos), «Regla nº» + «Poner regla» se la pone. Si cambias una regla, cambian todos los puntos que la llevan; si borras una regla, los puntos se quedan con su escalado. «Exportar CSV…» saca las reglas en una hoja (cm, separado por «;»). Al cambiar las tallas, las reglas se ajustan como los puntos.
+- **Regla enlazada y tallas alteradas**: un punto con regla queda enlazado a su número. Si retocas a mano una talla, el panel dice «Tallas alteradas: 44» (y la marca con *); al cambiar la regla, el punto sigue la regla nueva y conserva su retoque. «Volver a la regla» quita los retoques. Quitar el escalado o borrar la regla suelta el enlace.
+- **Ver el escalado de dos formas**: en el panel del punto, «Ver el total de cada talla desde la base» enseña cuánto se ha movido en total en cada talla (la base, 0) en vez de salto a salto. Se escribe igual en las dos formas; la app guarda los saltos.
+- **Repartir por igual**: con el total de la talla más pequeña y el de la más grande, reparte lo mismo en cada salto a cada lado de la base.
 - **Medidas en todas las tallas**: si la pieza escala, su panel enseña por cada talla el perímetro de costura, el de corte y el área.
 - **Pliegues más limpios**: el pliegue plano deja 2 líneas (doblez y colocación) y el hueco o encontrado 3 (dos dobleces y el centro), en vez de 3 y 5. El tejado del margen sale igual. Los puntos que salen solos en las líneas de pliegue y de hilván ya no llevan rótulo (P13, P42…); se ve si los eliges o pasas por encima. Los pliegues de archivos antiguos se quedan como estaban.
 - **Pliegue con vista previa**: el primer clic deja una marca grande y dice qué falta; sin profundidad avisa «Escribe la profundidad para ver el pliegue»; con ella se ven en vivo la tela que se añade y las líneas que quedarán.
