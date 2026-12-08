@@ -177,7 +177,7 @@ public static class Pleats
         var fixedFirst = directed[i].From == first;
         // El doblez de dentro va a mitad de camino entre el doblez y la colocación.
         var (fa, fb) = (Fold(lines[0]!), Fold(lines[^1]!));
-        var middle = lines.Length == 3 ? Fold(lines[1]!) : ((fa.Inner + fb.Inner) * 0.5, (fa.Outer + fb.Outer) * 0.5);
+        (Vec2 Inner, Vec2 Outer) middle = lines.Length == 3 ? Fold(lines[1]!) : ((fa.Inner + fb.Inner) * 0.5, (fa.Outer + fb.Outer) * 0.5);
         var (f0, f1) = (fixedFirst ? fa : fb, middle);
         if (f0.Inner.DistanceTo(f0.Outer) < 1e-6 || f1.Inner.DistanceTo(f1.Outer) < 1e-6) return null;
         var close = Affine2.Reflection(f1.Inner, f1.Outer).Then(Affine2.Reflection(f0.Inner, f0.Outer));
