@@ -14,7 +14,7 @@ public class GradeViewsTests
     [Fact]
     public void De_salto_a_acumulado_y_vuelta()
     {
-        Vec2[] steps = [new(-1, 0), new(-2, 0), new(3, 1), new(4, 1)];
+        Vec2[] steps = [new(1, 0), new(2, 0), new(3, 1), new(4, 1)];
         var totals = GradeMath.ToTotals(steps, Sizes);
         // 36: −3 · 38: −2 · 40: 0 (base) · 42: +3 · 44: +7.
         Assert.Equal([new(-3, 0), new(-2, 0), Vec2.Zero, new(3, 1), new(7, 2)], totals);
