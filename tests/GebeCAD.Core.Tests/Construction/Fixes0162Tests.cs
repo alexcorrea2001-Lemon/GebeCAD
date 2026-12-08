@@ -52,4 +52,39 @@ public class Fixes0162Tests
         stack.Undo();
         Assert.Equal(before, doc.PieceSewLine(doc.PieceOf(mirror)));
     }
+
+    /// <summary>Pieza 400 × 200 con dos pinzas seguidas en el borde de arriba (y = 200): una recta y otra inclinada.</summary>
+    private (int Piece, Vec2 SecondApex) TwoDarts(DartPress press)
+    {
+        var rect = Construct.Rectangle(Vec2.Zero, 400, 200);
+        stack.Execute(rect);
+        var create = new CreatePieceCommand(rect.CreatedLineIds, "Pieza 1");
+        stack.Execute(create);
+        var piece = create.CreatedId;
+        int TopAt(double x) => doc.PieceOf(piece).Edges.Select(e => e.LineId).First(l =>
+        {
+            var poly = doc.LinePolyline(doc.LineOf(l));
+            return poly.All(p => Math.Abs(p.Y - 200) < 1e-6) && Polyline.Closest(poly, new Vec2(x, 200)).Distance < 1e-6;
+        });
+        stack.Execute(Darts.Create(doc, piece, TopAt(150), new Vec2(150, 200), new Vec2(150, 100), 40, null, 0, press, false));
+        var apex2 = new Vec2(300, 120);
+        stack.Execute(Darts.Create(doc, piece, TopAt(250), new Vec2(250, 200), apex2, 40, null, 0, press, false));
+        Assert.Equal(2, doc.PieceOf(piece).Darts.Count);
+        return (piece, apex2);
+    }
+
+    private static double DistanceTo(IReadOnlyList<Vec2> closedPolygon, Vec2 p) =>
+        Polyline.Closest([.. closedPolygon, closedPolygon[0]], p).Distance;
+
+    [Theory]
+    [InlineData(DartPress.TowardA)]
+    [InlineData(DartPress.TowardB)]
+    public void Dos_pinzas_seguidas_hacen_tejado_las_dos(DartPress press)
+    {
+        var (piece, apex2) = TwoDarts(press);
+        var cut = doc.PieceCutLine(doc.PieceOf(piece));
+        // Con tejado el corte pasa por encima del borde; sin él bajaría por las patas hasta el ápice.
+        Assert.True(DistanceTo(cut, apex2) > 50, $"el corte pasa a {DistanceTo(cut, apex2):0.0} mm del ápice de la segunda pinza");
+        Assert.True(DistanceTo(cut, new Vec2(150, 100)) > 50);
+    }
 }
