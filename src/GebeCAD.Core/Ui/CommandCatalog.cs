@@ -118,6 +118,12 @@ public static class CommandCatalog
     public static string ShortName(string id) =>
         Short.TryGetValue(id, out var s) ? s : Find(id)?.Name.TrimEnd('…') ?? id;
 
+    /// <summary>Letras como mucho por renglón del rótulo de la barra rápida.</summary>
+    public const int QuickBarLineLength = 11;
+
+    /// <summary>Rótulo de la barra rápida en renglones (stub).</summary>
+    public static IReadOnlyList<string> QuickBarLines(string id) => [ShortName(id)];
+
     /// <summary>Barra rápida de serie: las herramientas de la antigua barra lateral, en su orden.</summary>
     public static IReadOnlyList<string> DefaultQuickBar { get; } =
     [

@@ -108,4 +108,51 @@ public class GatherTests
         Assert.Equal(before.Item1, doc.Lines.ToArray());
         Assert.Equal(before.Item2, Piece);
     }
+
+    [Fact]
+    public void La_nota_va_paralela_al_borde_fruncido()
+    {
+        // #37: en un costado vertical la nota «Fruncir de…» va a lo largo del costado, dentro de la pieza.
+        stack.Execute(Gathers.Create(doc, piece, new Vec2(250, 0), new Vec2(250, 300), 400, 300, null, null, false, false));
+        var note = Assert.Single(Piece.Annotations);
+        Assert.Equal(90, Math.Abs(note.AngleDeg), 6);
+        Assert.True(Polygon.Contains(doc.PieceSewLine(Piece), note.Position));
+    }
+
+    [Fact]
+    public void La_nota_del_fruncido_no_quita_el_nombre_de_la_pieza()
+    {
+        // #37: la nota automática no es un texto propio; el nombre de la pieza se sigue viendo.
+        Assert.True(Piece.ShowsAutoName);
+        stack.Execute(Make(400, 250));
+        Assert.True(Piece.ShowsAutoName);
+        Assert.True(Piece.Annotations[0].IsAutomatic);
+        stack.Execute(new AddAnnotationCommand(piece, new Vec2(100, 150), "{pieza}", 10));
+        Assert.False(Piece.ShowsAutoName);
+    }
+
+    [Fact]
+    public void Fruncido_en_abanico_largo_no_da_la_vuelta_por_las_esquinas()
+    {
+        // #35: en abanico, si el tramo abierto pasa a medir más que el resto del contorno, el fruncido (y su
+        // hilván) se iban por el otro lado de la pieza, por las esquinas. Tienen que seguir en el borde fruncido.
+        var d = new PatternDocument();
+        var s = new UndoStack(d);
+        var ab = Construct.Line((null, new Vec2(0, 0)), (null, new Vec2(400, 0)));
+        s.Execute(ab);
+        var (a, b) = (d.LineOf(ab.CreatedLineIds[0]).StartPointId, d.LineOf(ab.CreatedLineIds[0]).EndPointId);
+        var bc = Construct.Line((b, new Vec2(400, 0)), (null, new Vec2(200, 150)));
+        s.Execute(bc);
+        var c = d.LineOf(bc.CreatedLineIds[0]).EndPointId;
+        var ca = Construct.Line((c, new Vec2(200, 150)), (a, new Vec2(0, 0)));
+        s.Execute(ca);
+        var create = new CreatePieceCommand([ab.CreatedLineIds[0], bc.CreatedLineIds[0], ca.CreatedLineIds[0]]);
+        s.Execute(create);
+
+        s.Execute(Gathers.Create(d, create.CreatedId, new Vec2(0, 0), new Vec2(400, 0), 550, 400, null, null, true, true));
+        var piece = d.PieceOf(create.CreatedId);
+        var gather = Assert.Single(piece.Gathers);
+        Assert.Equal(550, d.GatherLength(piece, gather), 3);
+        Assert.All(gather.BastingLineIds, id => Assert.InRange(d.LineLength(d.LineOf(id)), 450, 560));
+    }
 }

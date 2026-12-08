@@ -158,6 +158,9 @@ public static partial class LineEdits
         });
     }
 
+    /// <summary>Puntos de en medio de las líneas (stub).</summary>
+    public static IReadOnlyList<(int LineId, int PointId)> MiddlePoints(PatternDocument doc) => [];
+
     /// <summary>Cambia un punto intermedio de esquina a curva o al revés.</summary>
     public static ApplyEditCommand ToggleCorner(PatternDocument doc, int lineId, int pointId)
     {

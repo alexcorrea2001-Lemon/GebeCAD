@@ -156,4 +156,21 @@ public class CommandCatalogTests
         Assert.Equal("Margen", CommandCatalog.ShortName("seam"));
         Assert.Equal("Seleccionar", CommandCatalog.ShortName("select"));
     }
+
+    [Fact]
+    public void QuickBarLabels_FitInTwoLinesWithoutCutting()
+    {
+        // #28: el rótulo de la barra rápida no se corta con «…»: como mucho dos renglones de 11 letras.
+        Assert.All(CommandCatalog.All, c =>
+        {
+            var lines = CommandCatalog.QuickBarLines(c.Id);
+            Assert.InRange(lines.Count, 1, 2);
+            Assert.All(lines, l => Assert.InRange(l.Length, 1, CommandCatalog.QuickBarLineLength));
+            Assert.Equal(CommandCatalog.ShortName(c.Id), string.Join(" ", lines));
+        });
+        Assert.Equal(["Guardar", "como"], CommandCatalog.QuickBarLines("saveAs"));
+        Assert.Equal(["Margen", "tramo"], CommandCatalog.QuickBarLines("seamSpan"));
+        Assert.Equal(["Seleccionar"], CommandCatalog.QuickBarLines("select"));
+        Assert.Equal(["Tabla de", "tallas"], CommandCatalog.QuickBarLines("sizes"));
+    }
 }

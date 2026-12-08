@@ -47,6 +47,9 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
         return (new Vec2(cx, minY + 0.2 * h), new Vec2(cx, maxY - 0.2 * h));
     }
 
+    /// <summary>Extremos sueltos de las líneas elegidas (stub).</summary>
+    public static IReadOnlyList<int> LooseEnds(PatternDocument doc, IReadOnlyList<int> lineIds) => [];
+
     /// <summary>Por qué esas líneas no forman un contorno cerrado, o null si lo forman.</summary>
     public static string? ContourProblem(PatternDocument doc, IReadOnlyList<int> lineIds)
     {

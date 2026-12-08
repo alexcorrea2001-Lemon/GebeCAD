@@ -18,7 +18,11 @@ public readonly record struct Drill(Vec2 Position, double DiameterMm);
 /// Texto dentro de la pieza. Admite los comodines «{pieza}» (nombre) y «{talla}» (talla base).
 /// <c>AngleDeg</c>: dirección del texto desde la horizontal (gira con la pieza).
 /// </summary>
-public readonly record struct Annotation(Vec2 Position, string Text, double HeightMm, double AngleDeg);
+public readonly record struct Annotation(Vec2 Position, string Text, double HeightMm, double AngleDeg)
+{
+    /// <summary>Nota puesta por una herramienta (stub).</summary>
+    public bool IsAutomatic => false;
+}
 
 /// <summary>Línea dibujada dentro de una pieza (cadera, centro…). <c>Fold</c>: es la línea de lomo.</summary>
 public readonly record struct InternalLine(int LineId, bool Fold);
@@ -180,6 +184,9 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations, Darts, Pleats, Gathers);
 
     /// <summary>Taladros y textos llevados con una transformación (mover, girar, reflejar). <paramref name="linear"/>: solo la parte lineal (para direcciones).</summary>
+    /// <summary>Se dibuja el nombre automático (stub).</summary>
+    public bool ShowsAutoName => Annotations.Count == 0;
+
     public (Drill[] Drills, Annotation[] Annotations) MarksMoved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
         (Drills.Select(d => d with { Position = apply(d.Position) }).ToArray(),
          Annotations.Select(a =>
