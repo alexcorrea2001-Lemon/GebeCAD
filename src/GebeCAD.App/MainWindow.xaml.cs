@@ -713,6 +713,41 @@ public partial class MainWindow : Window
         if (rule is not null)
             ruleRow.Children.Add(new TextBlock { Text = rule.Name.Length > 0 ? $"  ({rule.Name})" : "", VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(ruleRow);
+        // Tallas alteradas (#11): las que se apartan de su regla por un retoque a mano.
+        var altered = points.SelectMany(p => doc.AlteredSizes(p.Id)).Distinct().ToArray();
+        if (altered.Length > 0)
+        {
+            var alteredRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            alteredRow.Children.Add(new TextBlock
+            {
+                Text = $"Tallas alteradas (retocadas a mano): {string.Join(", ", altered)}. Si cambias la regla, el retoque se conserva.",
+                TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TealBrush"), Margin = new Thickness(0, 0, 0, 4),
+            });
+            var back = new Button { Content = "Volver a la regla", Padding = new Thickness(10, 2, 10, 2) };
+            var number = doc.RuleOf(points[0])?.Number;
+            back.Click += (_, _) =>
+            {
+                if (number is int n) Run(GebeCAD.Core.Commands.GradeRules.Assign(doc, gradeTargets, n));
+                RefreshGradePanels(force: true);
+            };
+            alteredRow.Children.Add(back);
+            panel.Children.Add(alteredRow);
+        }
+
+        // Ver salto a salto o el total de cada talla desde la base (#5 / #11).
+        var totalsView = settings.GradeTotals;
+        var viewBox = new CheckBox
+        {
+            Content = new TextBlock { Text = "Ver el total de cada talla desde la base", TextWrapping = TextWrapping.Wrap },
+            IsChecked = totalsView, Margin = new Thickness(0, 0, 0, 8),
+        };
+        viewBox.Click += (_, _) =>
+        {
+            settings.GradeTotals = viewBox.IsChecked == true;
+            settings.Save();
+            RefreshGradePanels(force: true);
+        };
+        panel.Children.Add(viewBox);
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -725,21 +760,29 @@ public partial class MainWindow : Window
             grid.Children.Add(e);
         }
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Cell(new TextBlock { Text = "Salto", Style = (Style)FindResource("FieldLabel") }, 0, 0);
+        Cell(new TextBlock { Text = totalsView ? "Talla" : "Salto", Style = (Style)FindResource("FieldLabel") }, 0, 0);
         Cell(new TextBlock { Text = "ΔX", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
         Cell(new TextBlock { Text = "ΔY", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
         var blank = many && anyGrade && !same;
-        for (var i = 0; i < sizes.StepCount; i++)
+        gradeTotalsView = totalsView;
+        var totals = shown is not null && shown.Count == sizes.StepCount ? Grading.ToTotals(shown, sizes) : new Vec2[sizes.Count];
+        // Con totales, una fila por talla salvo la base (que es 0); salto a salto, una por salto.
+        var rows = totalsView ? Enumerable.Range(0, sizes.Count).Where(k => k != sizes.BaseIndex).ToArray() : Enumerable.Range(0, sizes.StepCount).ToArray();
+        var r = 0;
+        foreach (var i in rows)
         {
+            r++;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var step = shown?[i] ?? Vec2.Zero;
-            var dx = new TextBox { Text = blank ? "" : Units.Format(step.X), Margin = new Thickness(6, 0, 0, 4) };
-            var dy = new TextBox { Text = blank ? "" : Units.Format(step.Y), Margin = new Thickness(6, 0, 0, 4) };
+            var value = totalsView ? totals[i] : shown?[i] ?? Vec2.Zero;
+            var dx = new TextBox { Text = blank ? "" : Units.Format(value.X), Margin = new Thickness(6, 0, 0, 4) };
+            var dy = new TextBox { Text = blank ? "" : Units.Format(value.Y), Margin = new Thickness(6, 0, 0, 4) };
             dx.KeyDown += GradeBox_KeyDown;
             dy.KeyDown += GradeBox_KeyDown;
-            Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center }, i + 1, 0);
-            Cell(dx, i + 1, 1);
-            Cell(dy, i + 1, 2);
+            var label = totalsView ? sizes.Names[i] : $"{sizes.Names[i]} → {sizes.Names[i + 1]}";
+            if (totalsView && altered.Contains(sizes.Names[i])) label += " *";
+            Cell(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, r, 0);
+            Cell(dx, r, 1);
+            Cell(dy, r, 2);
             gradeBoxes.Add((dx, dy));
         }
         panel.Children.Add(grid);
@@ -748,12 +791,11 @@ public partial class MainWindow : Window
         var copyFirst = new Button { Content = "Igual en todos", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Copia el primer salto a todos los demás saltos" };
         copyFirst.Click += (_, _) =>
         {
-            foreach (var (dx, dy) in gradeBoxes.Skip(1))
-            {
-                dx.Text = gradeBoxes[0].Dx.Text;
-                dy.Text = gradeBoxes[0].Dy.Text;
-            }
-            ApplyGrade();
+            // El primer salto, repetido en todos (vale igual viendo saltos o totales).
+            if (gradeTargets.Length == 0 || ReadGradeSteps() is not { Length: > 0 } st) return;
+            Run(new SetGradesCommand(gradeTargets, Enumerable.Repeat(st[0], st.Length).ToArray()));
+            Surface.Focus();
+            RefreshGradePanels(force: true);
         };
         var apply = new Button
         {
@@ -761,6 +803,19 @@ public partial class MainWindow : Window
             ToolTip = many ? $"Pone esta regla en los {points.Count} puntos" : null,
         };
         apply.Click += (_, _) => ApplyGrade();
+        var spread = new Button
+        {
+            Content = "Repartir por igual", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6),
+            ToolTip = "Con el total de la talla más pequeña y el de la más grande, cada salto lleva lo mismo a cada lado de la base",
+        };
+        spread.Click += (_, _) =>
+        {
+            if (ReadGradeSteps() is not { } current) return;
+            var all = Grading.ToTotals(current, sizes);
+            Run(new SetGradesCommand(gradeTargets, Grading.Distribute(all[0], all[^1], sizes)));
+            RefreshGradePanels(force: true);
+        };
+        buttons.Children.Add(spread);
         buttons.Children.Add(copyFirst);
         buttons.Children.Add(apply);
         if (anyGrade)
@@ -782,15 +837,30 @@ public partial class MainWindow : Window
         ApplyGrade();
     }
 
+    /// <summary>¿El panel enseña el total de cada talla (true) o salto a salto (false)?</summary>
+    private bool gradeTotalsView;
+
+    /// <summary>Saltos escritos en el panel (pasando de totales a saltos si se ven totales), o null si hay un error.</summary>
+    private Vec2[]? ReadGradeSteps()
+    {
+        var values = new List<Vec2>();
+        foreach (var (dx, dy) in gradeBoxes)
+        {
+            if (!TryRead(dx, out var x) || !TryRead(dy, out var y)) return null;
+            values.Add(new Vec2(x, y));
+        }
+        var sizes = editor.Document.Sizes;
+        if (!gradeTotalsView) return [.. values];
+        var totals = new Vec2[sizes.Count];
+        var k = 0;
+        for (var i = 0; i < sizes.Count; i++) totals[i] = i == sizes.BaseIndex ? Vec2.Zero : values[k++];
+        return Grading.FromTotals(totals, sizes);
+    }
+
     private void ApplyGrade()
     {
         if (gradeTargets.Length == 0) return;
-        var steps = new List<Vec2>();
-        foreach (var (dx, dy) in gradeBoxes)
-        {
-            if (!TryRead(dx, out var x) || !TryRead(dy, out var y)) return;
-            steps.Add(new Vec2(x, y));
-        }
+        if (ReadGradeSteps() is not { } steps) return;
         Run(new SetGradesCommand(gradeTargets, steps));
         Surface.Focus();
         RefreshGradePanels(force: true);

@@ -454,6 +454,32 @@ public partial class MainWindow
         editor.Undo.Undo();
         if (chosen.Where((id, i) => !ReferenceEquals(editor.Document.FindPoint(id)!.Grade, gradesBefore[i])).Any())
             Fail("Deshacer no quitó la regla de todos los puntos de una vez.");
+        // Totales desde la base (0.18 #5): escribir +2 cm en cada talla grande y −2 en cada pequeña da saltos de ±2 junto a la base.
+        settings.GradeTotals = true;
+        RefreshGradePanels(force: true);
+        var sizes18 = editor.Document.Sizes;
+        if (gradeBoxes.Count != sizes18.Count - 1) Fail($"Con totales salen {gradeBoxes.Count} filas (se esperaban {sizes18.Count - 1}).");
+        var rowSizes = Enumerable.Range(0, sizes18.Count).Where(k => k != sizes18.BaseIndex).ToArray();
+        for (var i = 0; i < gradeBoxes.Count; i++)
+        {
+            gradeBoxes[i].Dx.Text = Units.Format(rowSizes[i] < sizes18.BaseIndex ? -20 : 20);
+            gradeBoxes[i].Dy.Text = Units.Format(0);
+        }
+        ApplyGrade();
+        var g18 = editor.Document.FindPoint(chosen[0])!.Grade!;
+        if (Math.Abs(GebeCAD.Core.Model.Grading.ToTotals(g18, sizes18)[^1].X - 20) > 1e-6) Fail("Con totales, la talla más grande no quedó a +2 cm.");
+        editor.Undo.Undo();
+        settings.GradeTotals = false;
+        // Regla con número (0.18 #7) puesta en los puntos y retocada: sale como talla alterada.
+        Must(new GebeCAD.Core.Commands.SaveGradeRuleCommand(new GebeCAD.Core.Model.GradeRule(7, "Prueba", Enumerable.Repeat(new Vec2(10, 0), sizes18.StepCount).ToArray())));
+        Must(GebeCAD.Core.Commands.GradeRules.Assign(editor.Document, chosen, 7));
+        if (editor.Document.RuleNumberOf(chosen[0]) != 7) Fail("La regla 7 no quedó en el punto.");
+        Must(new GebeCAD.Core.Commands.SetGradeCommand(chosen[0], [.. Enumerable.Repeat(new Vec2(10, 0), sizes18.StepCount - 1), new Vec2(15, 0)]));
+        if (editor.Document.AlteredSizes(chosen[0]).Count != 1) Fail("El retoque no salió como talla alterada.");
+        RefreshGradePanels(force: true);
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+        editor.Undo.Undo();
         editor.TogglePoint(chosen[0]);
         if (editor.SelectedPoints.Contains(chosen[0])) Fail("Ctrl+clic no quitó el punto de lo elegido.");
         editor.TogglePoint(chosen[0]);

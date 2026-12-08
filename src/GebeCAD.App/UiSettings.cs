@@ -26,6 +26,9 @@ internal sealed class UiSettings
 
     // Dibujo
     public bool ShowGrid { get; set; } = true;
+
+    /// <summary>Escalado del punto: ver el total de cada talla desde la base en vez de salto a salto.</summary>
+    public bool GradeTotals { get; set; }
     public bool ShowPointNames { get; set; } = true;
     public bool SnapToPoints { get; set; } = true;
 
