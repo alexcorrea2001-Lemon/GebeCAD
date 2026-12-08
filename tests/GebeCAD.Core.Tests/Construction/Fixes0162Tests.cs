@@ -117,7 +117,7 @@ public class Fixes0162Tests
         var b = PieceAt(new Vec2(100.3, 0), 100, 100);
         stack.Execute(PieceEdits.Join(doc, a, b));
         Assert.Single(doc.Pieces);
-        Assert.Equal(20000, Math.Abs(Polygon.SignedArea(doc.PieceSewLine(doc.Pieces[0]))), 0);
+        Assert.Equal(100 * 200.3, Math.Abs(Polygon.SignedArea(doc.PieceSewLine(doc.Pieces[0]))), 6); // B sigue llegando a x = 200,3
         stack.Undo();
         Assert.Equal(2, doc.Pieces.Count);
     }
