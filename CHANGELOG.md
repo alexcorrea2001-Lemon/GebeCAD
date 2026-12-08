@@ -2,6 +2,16 @@
 
 ## [0.16.2]
 
+- **Corregido — Pinzas seguidas sin tejado**: si dos pinzas compartían el tramo de borde entre ellas, la segunda no hacía tejado y el margen se metía por sus patas (se veía sobre todo en pinzas inclinadas). Ahora las dos hacen su tejado.
+- **Corregido — Dibujo suelto al mover la pieza espejo**: al mover una pieza espejo se quedaba atrás una copia de sus líneas (la «cuadrícula fantasma»). Ahora solo se copia lo que comparte con la otra pieza y lo demás se mueve con ella. Las piezas que salen de un trazo siguen dejando el trazo donde estaba.
+- **Unir piezas más fácil**: se pueden unir dos piezas cuyos lados coinciden en el sitio aunque no sean la misma línea (por ejemplo, después de cortar y mover). Si no coinciden, explica cómo colocarlas con «Colocar y girar».
+- **Crear trazo avisa antes**: al primer clic derecho comprueba que el contorno cierra; si no, dice por qué, en vez de pasar en silencio a las líneas internas.
+- **Ajustar pinza**: «Ver la pinza cerrada» se queda cerca de la pinza (antes giraba el borde entero y la línea salía de la vista). El lado de planchado se ve claro: la pata hacia la que se plancha sale en naranja, con una flecha más grande.
+- **Textos que no se cortan**: los rótulos de los campos del panel derecho y del recuadro de valores pasan a varias líneas si no caben.
+- **Cinta con la ventana estrecha**: si no caben todas las herramientas, salen flechas ‹ › en los lados para llegar a las ocultas (la rueda del ratón también sirve).
+
+## [0.16.2]
+
 - **Corregido — Textos cortados**: las etiquetas de los campos del panel derecho y de los cuadros de valores («Profundidad al otro extremo (cm, vacío = igual)», «Ángulo desde la horizontal…») ahora se parten en varias líneas en vez de cortarse.
 - **Cinta con ventana estrecha**: cuando las herramientas no caben, aparece una barra para desplazarla (antes solo se movía con la rueda del ratón, sin ninguna pista).
 - **Pinza**: una flecha naranja marca hacia qué lado se plancha. Se nota al cambiar el lado con «Ajustar pinza».
