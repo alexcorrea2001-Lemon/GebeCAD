@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## [0.16.1]
+
+- **Corregido — Hilo fuera de la pieza**: al mover, girar o alargar líneas del contorno (o aplicar holgura), si la línea de hilo se quedaba fuera de la pieza, ahora vuelve dentro con el mismo ángulo (más corta si no cabe). Se deshace con el cambio. Un hilo que pongas fuera a propósito no se toca.
+- **Holgura sin línea de referencia**: ya no hace falta dibujar una línea interna. Haz clic directamente en el costado; vale para «Igual en todo el costado» y «Solo en un tramo». Para el degradado sigue haciendo falta la línea de referencia (pecho, cadera…), y si falta lo dice.
+- **Holgura más clara**: el campo se llama «Holgura total de contorno» y el aviso dice lo que se va a aplicar, por ejemplo «se aplicarán +2,00 cm en este costado (50 % por medio patrón)». Nueva casilla «Pieza entera: toda la holgura en el único costado elegido» (con 4 aplica los 4 cm en ese costado). Con 0 avisa «Escribe una holgura distinta de 0».
+- **Corregido — Pliegue «Solo marcar»**: la vista previa ya no anuncia «+X cm de tela» (dice «Solo marcas: no añade tela»). El área de la pieza no cambiaba; solo el aviso era engañoso.
+
 ## [0.16.0]
 
 **Confección** (Avanzado › Confección): pinzas, pliegues, fruncidos y holgura repartida.
