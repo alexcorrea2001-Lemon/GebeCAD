@@ -47,6 +47,20 @@ public sealed class RemoveDimensionCommand(int index) : DimensionsCommand
     }
 }
 
+/// <summary>Quita las cotas elegidas (por su posición en la lista).</summary>
+public sealed class RemoveDimensionsCommand(IReadOnlyCollection<int> indices) : DimensionsCommand
+{
+    private readonly HashSet<int> chosen = [.. indices];
+
+    public override string Description => "Quitar cotas";
+
+    protected override IReadOnlyList<Dimension> Change(PatternDocument doc)
+    {
+        if (chosen.Count == 0 || chosen.Any(i => i < 0 || i >= doc.Dimensions.Count)) throw new ArgumentException("Elige las cotas que quieres quitar.");
+        return doc.Dimensions.Where((_, i) => !chosen.Contains(i)).ToArray();
+    }
+}
+
 /// <summary>Borra todas las cotas.</summary>
 public sealed class ClearDimensionsCommand : DimensionsCommand
 {

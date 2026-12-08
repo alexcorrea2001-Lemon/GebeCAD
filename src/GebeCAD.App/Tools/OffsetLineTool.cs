@@ -104,7 +104,12 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
         Preview.Marker(dc, v, a.Position);
         var d = end - a.Position;
         var (distance, angle) = Construct.OffsetMeasure(a.Position, end);
+        // Recuadro de valores: inicio y fin en X/Y, el desplazamiento (con las inversiones ya puestas), distancia y ángulo.
+        var inv = (Inputs.Options[0] ? "X" : "") + (Inputs.Options[1] ? "Y" : "");
         Preview.LabelAt(dc, v, end,
-            $"ΔX {Units.Format(d.X)} · ΔY {Units.Format(d.Y)} {Units.Symbol}\n{Units.Format(distance)} {Units.Symbol} · {angle:0.#}°");
+            $"Inicio  X {Units.Format(a.Position.X)}  Y {Units.Format(a.Position.Y)}\n"
+            + $"Fin     X {Units.Format(end.X)}  Y {Units.Format(end.Y)}\n"
+            + $"ΔX {Units.Format(d.X)} · ΔY {Units.Format(d.Y)} {Units.Symbol}" + (inv.Length > 0 ? $" (invertido {inv})" : "") + "\n"
+            + $"{Units.Format(distance)} {Units.Symbol} · {angle:0.#}°");
     }
 }

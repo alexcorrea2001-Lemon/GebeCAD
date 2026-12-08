@@ -167,7 +167,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
         foreach (var l in doc.Lines)
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
-        foreach (var d in doc.Dimensions) DrawDimension(dc, doc, d, dpi);
+        for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
@@ -219,13 +219,13 @@ internal sealed class DrawingSurface : FrameworkElement
     /// Cota dibujada: línea con remates y la medida en el centro (en la talla base; con «Ver todas las tallas»,
     /// la de cada talla si sus puntos escalan). Rota (falta un punto): en rojo y discontinua.
     /// </summary>
-    private void DrawDimension(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, GebeCAD.Core.Model.Dimension d, double dpi)
+    private void DrawDimension(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, GebeCAD.Core.Model.Dimension d, bool selected, double dpi)
     {
         var (start, end, broken) = doc.DimensionEnds(d);
         var (a, b) = (View.WorldToScreen(start), View.WorldToScreen(end));
         var along = b - a;
         if (along.Length < 1) return;
-        var pen = broken ? BrokenDimensionPen : DimensionPen;
+        var pen = selected ? SelectedPen : broken ? BrokenDimensionPen : DimensionPen;
         var n = new Vec2(-along.Y, along.X) * (5 / along.Length);
         dc.DrawLine(pen, P(a), P(b));
         dc.DrawLine(pen, P(a - n), P(a + n));

@@ -71,6 +71,13 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
             (mode, dragId) = (Drag.Line, l.Id);
             return;
         }
+        // Cota dibujada: se elige (Ctrl+clic suma o quita) y Supr la borra.
+        if (editor.Document.DimensionAt(worldMm, 6 / view().PixelsPerMm) is int dimension)
+        {
+            editor.SelectDimensions([dimension], Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+            mode = Drag.None;
+            return;
+        }
         mode = Drag.Box;
     }
 
@@ -122,6 +129,8 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         var points = doc.Points.Where(p => Inside(p.Position)).Select(p => p.Id).ToArray();
         var lines = doc.Lines.Where(l => doc.LinePolyline(l).All(Inside)).Select(l => l.Id).ToArray();
         editor.SelectMany(points, lines, add);
+        var dimensions = doc.DimensionsInside(min, max);
+        if (dimensions.Count > 0) editor.SelectDimensions(dimensions, add: true);
     }
 
     private (Vec2 Min, Vec2 Max) Box() =>

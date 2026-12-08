@@ -903,7 +903,7 @@ public partial class MainWindow : Window
     /// <summary>¿Hay algo elegido que se pueda borrar?</summary>
     internal bool CanDelete => markerMode
         ? MarkerArea.SelectedIndex is not null
-        : editor.HasMultiSelection || editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
+        : editor.HasMultiSelection || editor.SelectedDimensions.Count > 0 || editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
@@ -927,6 +927,16 @@ public partial class MainWindow : Window
             return;
         }
         tools[currentTool].Cancel();
+        // Cotas elegidas (con Seleccionar): se quitan; si también hay puntos o líneas, van detrás.
+        if (editor.SelectedDimensions.Count > 0)
+        {
+            Run(new RemoveDimensionsCommand(editor.SelectedDimensions.Where(i => i < editor.Document.Dimensions.Count).ToArray()));
+            if (!editor.HasMultiSelection)
+            {
+                editor.ClearSelection();
+                return;
+            }
+        }
         if (editor.HasMultiSelection)
         {
             var (lines, points) = (editor.SelectedLines.ToArray(), editor.SelectedPoints.ToArray());

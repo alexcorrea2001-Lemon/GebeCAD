@@ -121,4 +121,18 @@ public class DimensionTests
         Assert.Equal(doc.Dimensions, back.Dimensions);
         Assert.Equal(120, back.DimensionLength(back.Dimensions[0]), 9);
     }
+
+    [Fact]
+    public void Se_borran_las_elegidas_y_se_eligen_con_un_rectangulo()
+    {
+        stack.Execute(new AddDimensionCommand(Linked()));
+        stack.Execute(new AddDimensionCommand(new Dimension(new DimensionEnd(null, new Vec2(0, 100)), new DimensionEnd(null, new Vec2(50, 100)))));
+        stack.Execute(new AddDimensionCommand(new Dimension(new DimensionEnd(null, new Vec2(0, 200)), new DimensionEnd(null, new Vec2(50, 200)))));
+        Assert.Equal([1, 2], doc.DimensionsInside(new Vec2(-10, 90), new Vec2(60, 210)));
+        stack.Execute(new RemoveDimensionsCommand([0, 2]));
+        Assert.Equal(100, doc.DimensionEnds(Assert.Single(doc.Dimensions)).Start.Y, 9);
+        stack.Undo();
+        Assert.Equal(3, doc.Dimensions.Count);
+        Assert.Throws<ArgumentException>(() => stack.Execute(new RemoveDimensionsCommand([])));
+    }
 }

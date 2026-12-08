@@ -38,6 +38,7 @@ internal sealed class Editor
         SelectedPieceId = null;
         selectedPoints.Clear();
         selectedLines.Clear();
+        selectedDimensions.Clear();
         Changed?.Invoke();
     }
 
@@ -46,6 +47,25 @@ internal sealed class Editor
     public IReadOnlySet<int> SelectedLines => selectedLines;
     private readonly HashSet<int> selectedPoints = [];
     private readonly HashSet<int> selectedLines = [];
+
+    /// <summary>Cotas elegidas (por su posición en la lista del documento).</summary>
+    public IReadOnlySet<int> SelectedDimensions => selectedDimensions;
+    private readonly HashSet<int> selectedDimensions = [];
+
+    /// <summary>Elige cotas; con <paramref name="add"/> se suman a lo ya elegido (con Ctrl+clic, una elegida se quita).</summary>
+    public void SelectDimensions(IEnumerable<int> indices, bool add)
+    {
+        if (!add)
+        {
+            selectedPoints.Clear();
+            selectedLines.Clear();
+            selectedDimensions.Clear();
+            SelectedPointId = SelectedLineId = SelectedPieceId = null;
+        }
+        foreach (var i in indices)
+            if (!add || !selectedDimensions.Remove(i)) selectedDimensions.Add(i);
+        Changed?.Invoke();
+    }
 
     /// <summary>¿Hay varios elementos elegidos con el rectángulo?</summary>
     public bool HasMultiSelection => selectedPoints.Count + selectedLines.Count > 0;
@@ -77,6 +97,7 @@ internal sealed class Editor
     {
         selectedPoints.Clear();
         selectedLines.Clear();
+        selectedDimensions.Clear();
         SelectedPointId = id;
         SelectedLineId = null;
         SelectedPieceId = null;
@@ -87,6 +108,7 @@ internal sealed class Editor
     {
         selectedPoints.Clear();
         selectedLines.Clear();
+        selectedDimensions.Clear();
         SelectedLineId = id;
         SelectedPointId = null;
         SelectedPieceId = null;
@@ -97,6 +119,7 @@ internal sealed class Editor
     {
         selectedPoints.Clear();
         selectedLines.Clear();
+        selectedDimensions.Clear();
         SelectedPieceId = id;
         SelectedPointId = null;
         SelectedLineId = null;

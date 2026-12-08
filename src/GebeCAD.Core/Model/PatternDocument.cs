@@ -88,6 +88,17 @@ public sealed class PatternDocument
     public bool DimensionGraded(Dimension d) =>
         new[] { d.Start, d.End }.Any(e => e.PointId is int id && FindPoint(id)?.Grade is not null);
 
+    /// <summary>Cotas con los dos extremos dentro del rectángulo (para elegirlas arrastrando).</summary>
+    public IReadOnlyList<int> DimensionsInside(Vec2 min, Vec2 max)
+    {
+        bool Inside(Vec2 p) => p.X >= min.X && p.X <= max.X && p.Y >= min.Y && p.Y <= max.Y;
+        return Enumerable.Range(0, dimensions.Length).Where(i =>
+        {
+            var (s, e, _) = DimensionEnds(dimensions[i]);
+            return Inside(s) && Inside(e);
+        }).ToArray();
+    }
+
     /// <summary>Índice de la cota más cercana a <paramref name="worldMm"/> (a menos de <paramref name="toleranceMm"/>), o null.</summary>
     public int? DimensionAt(Vec2 worldMm, double toleranceMm)
     {

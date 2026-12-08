@@ -59,6 +59,13 @@ public partial class MainWindow
         if (Math.Abs(editor.Document.DimensionLength(editor.Document.Dimensions[0]) - 200) > 1e-6) Fail("La cota no mide 20 cm.");
         Render();
         if (Shot("cota.png") is { } dimensionShot) SaveScreenshot(dimensionShot);
+        // Elegir la cota con Seleccionar y Supr la quita (0.17 #13).
+        Execute("select");
+        editor.SelectDimensions([0], add: false);
+        if (!CanDelete) Fail("Con una cota elegida no se puede borrar.");
+        Delete_Executed(this, null!);
+        if (editor.Document.Dimensions.Count != 0) Fail("Supr no quitó la cota elegida.");
+        editor.Undo.Undo();
         Execute("clearDimensions");
         if (editor.Document.Dimensions.Count != 0) Fail("«Borrar cotas» no las quitó.");
 
