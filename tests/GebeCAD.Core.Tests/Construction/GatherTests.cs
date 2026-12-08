@@ -153,6 +153,11 @@ public class GatherTests
         var piece = d.PieceOf(create.CreatedId);
         var gather = Assert.Single(piece.Gathers);
         Assert.Equal(550, d.GatherLength(piece, gather), 3);
-        Assert.All(gather.BastingLineIds, id => Assert.InRange(d.LineLength(d.LineOf(id)), 450, 560));
+        // El hilván va pegado al tramo fruncido (a 3 y 6 mm), no por los otros lados.
+        var polys = d.PieceEdgePolylines(piece);
+        var path = Gathers.GatherPath(d, piece, gather).SelectMany(i => polys[i]).ToArray();
+        Assert.Equal(2, gather.BastingLineIds.Count);
+        Assert.All(gather.BastingLineIds, id => Assert.All(d.LinePolyline(d.LineOf(id)),
+            p => Assert.True(Polyline.Closest(path, p).Distance < 10, $"Hilván lejos del tramo en {p}")));
     }
 }

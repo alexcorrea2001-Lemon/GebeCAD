@@ -171,6 +171,6 @@ public class CommandCatalogTests
         Assert.Equal(["Guardar", "como"], CommandCatalog.QuickBarLines("saveAs"));
         Assert.Equal(["Margen", "tramo"], CommandCatalog.QuickBarLines("seamSpan"));
         Assert.Equal(["Seleccionar"], CommandCatalog.QuickBarLines("select"));
-        Assert.Equal(["Tabla de", "tallas"], CommandCatalog.QuickBarLines("sizes"));
+        Assert.Equal(["Ajustar", "pinza"], CommandCatalog.QuickBarLines("adjustDart"));
     }
 }
