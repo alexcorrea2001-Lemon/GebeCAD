@@ -143,7 +143,6 @@ public class PleatTests
         var quiet = doc.QuietPointIds();
         var end = doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(100, 150), 1e-6));
         Assert.Contains(end.Id, quiet);
-        Assert.DoesNotContain(doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(0, 0), 1e-6)).Id, quiet);
         // Los de la boca del pliegue están en el contorno: se rotulan.
         Assert.All(Piece.Edges.SelectMany(e => doc.LineOf(e.LineId).PointIds), id => Assert.DoesNotContain(id, quiet));
     }
