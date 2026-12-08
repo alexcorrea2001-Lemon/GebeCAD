@@ -26,7 +26,7 @@ public class Curve2PointsTests
         // Positiva a la izquierda del sentido de inicio a fin (aquí, hacia arriba).
         var peak = bulge > 0 ? poly.Max(p => p.Y) : poly.Min(p => p.Y);
         Assert.Equal(bulge, peak, 0);
-        Assert.True(poly.Any(p => p.NearlyEquals(new Vec2(100, bulge), 1e-6)));
+        Assert.Contains(poly, p => p.NearlyEquals(new Vec2(100, bulge), 1e-6));
     }
 
     [Fact]
