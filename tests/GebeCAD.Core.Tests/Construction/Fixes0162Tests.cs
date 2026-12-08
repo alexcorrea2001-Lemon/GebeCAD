@@ -100,4 +100,34 @@ public class Fixes0162Tests
         stack.Execute(rect);
         Assert.Null(CreatePieceCommand.ContourProblem(doc, rect.CreatedLineIds));
     }
+
+    private int PieceAt(Vec2 corner, double w, double h)
+    {
+        var rect = Construct.Rectangle(corner, w, h);
+        stack.Execute(rect);
+        var create = new CreatePieceCommand(rect.CreatedLineIds);
+        stack.Execute(create);
+        return create.CreatedId;
+    }
+
+    [Fact]
+    public void Unir_piezas_con_un_lado_que_coincide_aunque_no_sea_la_misma_linea()
+    {
+        var a = PieceAt(Vec2.Zero, 100, 100);
+        var b = PieceAt(new Vec2(100.3, 0), 100, 100);
+        stack.Execute(PieceEdits.Join(doc, a, b));
+        Assert.Single(doc.Pieces);
+        Assert.Equal(20000, Math.Abs(Polygon.SignedArea(doc.PieceSewLine(doc.Pieces[0]))), 0);
+        stack.Undo();
+        Assert.Equal(2, doc.Pieces.Count);
+    }
+
+    [Fact]
+    public void Unir_piezas_separadas_explica_como_colocarlas()
+    {
+        var a = PieceAt(Vec2.Zero, 100, 100);
+        var b = PieceAt(new Vec2(105, 0), 100, 100);
+        var e = Assert.Throws<ArgumentException>(() => PieceEdits.Join(doc, a, b));
+        Assert.Contains("Colocar y girar", e.Message);
+    }
 }
