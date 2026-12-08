@@ -1,7 +1,9 @@
 # Historial de versiones
 
-## [0.17.0]
+## [0.18.0]
 
+- **Nueva — Biblioteca de reglas** (Escalado › Reglas…): guarda reglas de escalado con número (1 a 9999) y nombre, una vez. En el panel del punto (o de varios puntos elegidos), «Regla nº» + «Poner regla» se la pone. Si cambias una regla, cambian todos los puntos que la llevan; si borras una regla, los puntos se quedan con su escalado. «Exportar CSV…» saca las reglas en una hoja (cm, separado por «;»). Al cambiar las tallas, las reglas se ajustan como los puntos.
+- **Medidas en todas las tallas**: si la pieza escala, su panel enseña por cada talla el perímetro de costura, el de corte y el área.
 - **Pliegues más limpios**: el pliegue plano deja 2 líneas (doblez y colocación) y el hueco o encontrado 3 (dos dobleces y el centro), en vez de 3 y 5. El tejado del margen sale igual. Los puntos que salen solos en las líneas de pliegue y de hilván ya no llevan rótulo (P13, P42…); se ve si los eliges o pasas por encima. Los pliegues de archivos antiguos se quedan como estaban.
 - **Pliegue con vista previa**: el primer clic deja una marca grande y dice qué falta; sin profundidad avisa «Escribe la profundidad para ver el pliegue»; con ella se ven en vivo la tela que se añade y las líneas que quedarán.
 - **Ajustar pinza con «Aplicar»**: con boca, largo o «Cambiar el lado de planchado», el clic elige la pinza y enseña cómo quedará (la pata hacia la que se planchará, resaltada); se aplica con «Aplicar», Intro u otro clic en la misma pinza. Sin nada escrito, el clic sigue diciendo sus medidas.
