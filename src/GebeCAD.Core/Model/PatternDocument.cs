@@ -35,6 +35,21 @@ public sealed class PatternDocument
 
     internal void SetMarker(GebeCAD.Core.Markers.Marker m) => marker = m;
 
+    private GradeRule[] gradeRules = [];
+
+    /// <summary>Biblioteca de reglas de escalado con número, ordenadas por número.</summary>
+    public IReadOnlyList<GradeRule> GradeRules => gradeRules;
+
+    internal void SetGradeRules(IReadOnlyList<GradeRule> rules)
+    {
+        gradeRules = rules.OrderBy(r => r.Number).ToArray();
+        Version++;
+    }
+
+    /// <summary>Regla de la biblioteca que lleva el punto (la de su mismo escalado), o null.</summary>
+    public GradeRule? RuleOf(PointEntity point) =>
+        point.Grade is { } g ? gradeRules.FirstOrDefault(r => r.Steps.SequenceEqual(g)) : null;
+
     private Dimension[] dimensions = [];
 
     /// <summary>Cotas dibujadas del proyecto (Medir con «Dejar la cota dibujada»).</summary>
@@ -183,6 +198,7 @@ public sealed class PatternDocument
         copy.NextId = NextId;
         copy.marker = marker;
         copy.dimensions = dimensions;
+        copy.gradeRules = gradeRules;
         return copy;
     }
 

@@ -71,6 +71,24 @@ public static class GbcSerializer
             }
             w.WriteEndArray();
             WriteMarker(w, doc.Marker);
+            w.WriteStartArray("rules");
+            foreach (var r in doc.GradeRules)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("number", r.Number);
+                w.WriteString("name", r.Name);
+                w.WriteStartArray("steps");
+                foreach (var step in r.Steps)
+                {
+                    w.WriteStartArray();
+                    w.WriteNumberValue(step.X);
+                    w.WriteNumberValue(step.Y);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
             w.WriteStartArray("dimensions");
             foreach (var d in doc.Dimensions)
             {
@@ -296,6 +314,10 @@ public static class GbcSerializer
                 if (point is <= 0) throw Bad("cota no válida");
                 return new DimensionEnd(point, new Vec2(Num(e, "x"), Num(e, "y")));
             }
+            var rules = Items(root, "rules").Select(r => new GradeRule(Int(r, "number"), Str(r, "name"), ReadGrade(Prop(r, "steps")))).ToArray();
+            foreach (var r in rules) GebeCAD.Core.Commands.GradeRules.Validate(doc, r);
+            if (rules.Select(r => r.Number).Distinct().Count() != rules.Length) throw Bad("reglas con el mismo número");
+            doc.SetGradeRules(rules);
             doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
         }
 

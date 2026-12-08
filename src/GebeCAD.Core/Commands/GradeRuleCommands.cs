@@ -1,0 +1,84 @@
+using System.Globalization;
+using System.Text;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+
+namespace GebeCAD.Core.Commands;
+
+/// <summary>Guarda una regla con número (nueva o cambiada). Los puntos que llevaban esa regla pasan a la nueva.</summary>
+public sealed class SaveGradeRuleCommand(GradeRule rule) : ICommand
+{
+    private IReadOnlyList<GradeRule>? rulesBefore;
+    private readonly Dictionary<int, IReadOnlyList<Vec2>?> gradesBefore = [];
+
+    public string Description => $"Regla {rule.Number}";
+
+    public void Do(PatternDocument doc)
+    {
+        GradeRules.Validate(doc, rule);
+        rulesBefore = doc.GradeRules;
+        gradesBefore.Clear();
+        if (doc.GradeRules.FirstOrDefault(r => r.Number == rule.Number) is { } old)
+            foreach (var p in doc.Points.Where(p => p.Grade is { } g && g.SequenceEqual(old.Steps)).ToArray())
+            {
+                gradesBefore[p.Id] = p.Grade;
+                p.Grade = rule.Steps.ToArray();
+            }
+        doc.SetGradeRules([.. doc.GradeRules.Where(r => r.Number != rule.Number), rule with { Steps = rule.Steps.ToArray() }]);
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        foreach (var (id, g) in gradesBefore) doc.PointOf(id).Grade = g;
+        doc.SetGradeRules(rulesBefore!);
+    }
+}
+
+/// <summary>Borra una regla de la biblioteca. Los puntos se quedan con el escalado que tenían.</summary>
+public sealed class DeleteGradeRuleCommand(int number) : ICommand
+{
+    private IReadOnlyList<GradeRule>? before;
+
+    public string Description => $"Borrar regla {number}";
+
+    public void Do(PatternDocument doc)
+    {
+        if (doc.GradeRules.All(r => r.Number != number)) throw new ArgumentException($"No hay ninguna regla con el número {number}.");
+        before = doc.GradeRules;
+        doc.SetGradeRules(doc.GradeRules.Where(r => r.Number != number).ToArray());
+    }
+
+    public void Undo(PatternDocument doc) => doc.SetGradeRules(before!);
+}
+
+/// <summary>Biblioteca de reglas: validar, poner una regla en puntos y exportarlas.</summary>
+public static class GradeRules
+{
+    public static void Validate(PatternDocument doc, GradeRule rule)
+    {
+        if (rule.Number is < 1 or > GradeRule.MaxNumber) throw new ArgumentException($"Número de regla entre 1 y {GradeRule.MaxNumber}.");
+        if (rule.Name.Length > GradeRule.MaxNameLength) throw new ArgumentException($"El nombre de la regla puede tener como mucho {GradeRule.MaxNameLength} letras.");
+        if (PointEntity.ValidateGrade(rule.Steps, doc.Sizes) is { } error) throw new ArgumentException(error);
+    }
+
+    /// <summary>Pone la regla número <paramref name="number"/> en los puntos (se deshace de una vez).</summary>
+    public static ICommand Assign(PatternDocument doc, IReadOnlyList<int> pointIds, int number)
+    {
+        var rule = doc.GradeRules.FirstOrDefault(r => r.Number == number)
+            ?? throw new ArgumentException($"No hay ninguna regla con el número {number}. Créala en «Reglas».");
+        if (pointIds.Count == 0) throw new ArgumentException("Elige los puntos a los que quieres poner la regla.");
+        return new SetGradesCommand(pointIds, rule.Steps);
+    }
+
+    /// <summary>Reglas en CSV (separado por «;», en cm), para abrir en una hoja de cálculo.</summary>
+    public static string ToCsv(PatternDocument doc)
+    {
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        string Cm(double mm) => (mm / 10).ToString("0.##", es);
+        var sb = new StringBuilder("Regla;Nombre;Salto;ΔX (cm);ΔY (cm)\n");
+        foreach (var r in doc.GradeRules)
+            for (var i = 0; i < r.Steps.Count; i++)
+                sb.Append($"{r.Number};{r.Name.Replace(';', ',')};{doc.Sizes.Names[i]} → {doc.Sizes.Names[i + 1]};{Cm(r.Steps[i].X)};{Cm(r.Steps[i].Y)}\n");
+        return sb.ToString();
+    }
+}

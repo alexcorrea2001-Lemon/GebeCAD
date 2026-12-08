@@ -73,6 +73,7 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
 {
     private SizeTable? before;
     private Dictionary<int, IReadOnlyList<Vec2>?> gradesBefore = [];
+    private IReadOnlyList<GradeRule> rulesBefore = [];
 
     public string Description => "Tabla de tallas";
 
@@ -87,11 +88,18 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
             p.Grade = table.StepCount == 0 ? null
                 : Enumerable.Range(0, table.StepCount).Select(i => i < g.Count ? g[i] : g.Count > 0 ? g[^1] : Vec2.Zero).ToArray();
         }
+        // Las reglas de la biblioteca se ajustan igual que los puntos.
+        rulesBefore = doc.GradeRules;
+        doc.SetGradeRules(doc.GradeRules.Select(r => r with
+        {
+            Steps = Enumerable.Range(0, table.StepCount).Select(i => i < r.Steps.Count ? r.Steps[i] : r.Steps.Count > 0 ? r.Steps[^1] : Vec2.Zero).ToArray(),
+        }).ToArray());
         doc.Sizes = table;
     }
 
     public void Undo(PatternDocument doc)
     {
+        doc.SetGradeRules(rulesBefore);
         doc.Sizes = before!;
         foreach (var (id, grade) in gradesBefore)
             if (doc.FindPoint(id) is { } p) p.Grade = grade;

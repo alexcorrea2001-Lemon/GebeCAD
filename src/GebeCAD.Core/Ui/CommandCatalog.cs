@@ -90,6 +90,7 @@ public static class CommandCatalog
 
         new("sizes", "Tabla de tallas…", "Escalado", "Tallas", null, "", "tallas base sistema", "Tallas del proyecto y talla base", A),
         new("showGrading", "Ver todas las tallas", "Escalado", "Tallas", "T", "", "nido escalado superpuesto", "Muestra todas las tallas superpuestas", S),
+        new("gradeRules", "Reglas…", "Escalado", "Reglas", null, "IconGradeRules", "reglas numero biblioteca tabla escalado exportar", "Biblioteca de reglas de escalado con número: guárdalas una vez y ponlas en los puntos", A),
         new("copyGrade", "Copiar regla", "Escalado", "Reglas", "G", "IconCopyGrade", "escalado regla copiar", "Copia la regla de escalado de un punto a otros", T),
 
         new("fit", "Ver todo", "Ver", "Vista", "0", "", "encuadrar ajustar zoom", "Encuadra todo el patrón", A),

@@ -331,7 +331,8 @@ public partial class MainWindow : Window
                     + string.Concat(piece.Gathers.Where(g => editor.Document.GatherFits(piece, g))
                         .Select(g => editor.Document.GatherWarning(piece, g)).OfType<string>().Select(m => "\n⚠ " + m))
                     + $"\nHilo: {Tools.RotatePieceTool.Normalize(Tools.RotatePieceTool.GrainAngle(piece)):0.#}° respecto a la horizontal"
-                    + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "");
+                    + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "")
+                    + MeasuresBySize(piece);
             }
             catch (ArgumentException e)
             {
@@ -340,6 +341,18 @@ public partial class MainWindow : Window
         }
 
         EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Medidas en todas las tallas (0.18 #11), solo si algún punto de la pieza escala.</summary>
+    private string MeasuresBySize(PieceEntity piece)
+    {
+        var doc = editor.Document;
+        if (doc.Sizes.StepCount == 0) return "";
+        var ids = piece.Edges.SelectMany(e => doc.FindLine(e.LineId)?.PointIds ?? []).Distinct();
+        if (!ids.Any(id => doc.FindPoint(id)?.Grade is not null)) return "";
+        var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        return "\n\nPor talla (costura · corte · área):" + string.Concat(GebeCAD.Core.Construction.PieceMeasures.BySize(doc, piece.Id).Select(r =>
+            $"\n{r.Size}: {Units.Format(r.SewPerimeterMm)} · {Units.Format(r.CutPerimeterMm)} {Units.Symbol} · {(r.AreaMm2 / 100).ToString("0.0", es)} cm²"));
     }
 
     private readonly Chrome.GuideStrip guide = new();
@@ -663,6 +676,43 @@ public partial class MainWindow : Window
             Text = Units.Text(info),
             Style = (Style)FindResource("FieldLabel"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
+
+        // Regla con número de la biblioteca (0.18 #7): la que llevan, y poner otra por su número.
+        var doc = editor.Document;
+        var rule = same && first is not null ? doc.RuleOf(points[0]) : null;
+        var ruleRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var ruleBox = new TextBox { Width = 60, Text = rule?.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", Margin = new Thickness(6, 0, 6, 0) };
+        var putRule = new Button { Content = "Poner regla", Padding = new Thickness(10, 2, 10, 2) };
+        void PutRule()
+        {
+            if (!int.TryParse(ruleBox.Text.Trim(), out var number))
+            {
+                ShowMessage(doc.GradeRules.Count == 0 ? "No hay reglas guardadas. Créalas en Escalado › Reglas." : "Escribe el número de la regla.");
+                return;
+            }
+            try
+            {
+                Run(GebeCAD.Core.Commands.GradeRules.Assign(doc, gradeTargets, number));
+            }
+            catch (ArgumentException ex)
+            {
+                ShowMessage(ex.Message);
+            }
+            RefreshGradePanels(force: true);
+        }
+        putRule.Click += (_, _) => PutRule();
+        ruleBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            PutRule();
+        };
+        ruleRow.Children.Add(new TextBlock { Text = "Regla nº", VerticalAlignment = VerticalAlignment.Center });
+        ruleRow.Children.Add(ruleBox);
+        ruleRow.Children.Add(putRule);
+        if (rule is not null)
+            ruleRow.Children.Add(new TextBlock { Text = rule.Name.Length > 0 ? $"  ({rule.Name})" : "", VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(ruleRow);
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
