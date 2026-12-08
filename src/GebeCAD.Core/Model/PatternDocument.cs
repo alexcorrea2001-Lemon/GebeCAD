@@ -46,9 +46,37 @@ public sealed class PatternDocument
         Version++;
     }
 
-    /// <summary>Regla de la biblioteca que lleva el punto (la de su mismo escalado), o null.</summary>
+    private Dictionary<int, int> pointRules = [];
+
+    /// <summary>Puntos enlazados a una regla de la biblioteca (punto → número de regla).</summary>
+    public IReadOnlyDictionary<int, int> PointRules => pointRules;
+
+    internal void SetPointRule(int pointId, int? number)
+    {
+        if (number is int n) pointRules[pointId] = n;
+        else pointRules.Remove(pointId);
+        Version++;
+    }
+
+    /// <summary>Número de la regla que lleva el punto (enlazado, con escalado y la regla existe), o null.</summary>
+    public int? RuleNumberOf(int pointId) =>
+        pointRules.TryGetValue(pointId, out var n) && FindPoint(pointId)?.Grade is not null && gradeRules.Any(r => r.Number == n) ? n : null;
+
+    /// <summary>Regla de la biblioteca que lleva el punto, o null.</summary>
     public GradeRule? RuleOf(PointEntity point) =>
-        point.Grade is { } g ? gradeRules.FirstOrDefault(r => r.Steps.SequenceEqual(g)) : null;
+        RuleNumberOf(point.Id) is int n ? gradeRules.First(r => r.Number == n) : null;
+
+    /// <summary>
+    /// Tallas alteradas: en las que el punto no está donde lo pondría su regla (porque se retocó a mano). Vacío si no
+    /// lleva regla o la sigue tal cual.
+    /// </summary>
+    public IReadOnlyList<string> AlteredSizes(int pointId)
+    {
+        if (RuleOf(PointOf(pointId)) is not { } rule || rule.Steps.Count != Sizes.StepCount) return [];
+        var mine = Grading.ToTotals(PointOf(pointId).Grade!, Sizes);
+        var theirs = Grading.ToTotals(rule.Steps, Sizes);
+        return Enumerable.Range(0, Sizes.Count).Where(k => !mine[k].NearlyEquals(theirs[k], 1e-6)).Select(k => Sizes.Names[k]).ToArray();
+    }
 
     private Dimension[] dimensions = [];
 
@@ -199,6 +227,7 @@ public sealed class PatternDocument
         copy.marker = marker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
+        copy.pointRules = pointRules;
         return copy;
     }
 

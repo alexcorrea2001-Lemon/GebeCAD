@@ -89,6 +89,15 @@ public static class GbcSerializer
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteStartArray("pointRules");
+            foreach (var (point, rule) in doc.PointRules.Where(kv => doc.RuleNumberOf(kv.Key) is not null).OrderBy(kv => kv.Key))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("point", point);
+                w.WriteNumber("rule", rule);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
             w.WriteStartArray("dimensions");
             foreach (var d in doc.Dimensions)
             {
@@ -318,6 +327,12 @@ public static class GbcSerializer
             foreach (var r in rules) GebeCAD.Core.Commands.GradeRules.Validate(doc, r);
             if (rules.Select(r => r.Number).Distinct().Count() != rules.Length) throw Bad("reglas con el mismo número");
             doc.SetGradeRules(rules);
+            foreach (var link in Items(root, "pointRules"))
+            {
+                var (point, rule) = (Int(link, "point"), Int(link, "rule"));
+                if (doc.FindPoint(point) is null || rules.All(r => r.Number != rule)) throw Bad("regla de un punto que no existe");
+                doc.SetPointRule(point, rule);
+            }
             doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
         }
 

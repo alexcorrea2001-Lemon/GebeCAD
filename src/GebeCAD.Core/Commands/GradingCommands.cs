@@ -8,6 +8,7 @@ public sealed class SetGradeCommand(int pointId, IReadOnlyList<Vec2>? steps) : I
 {
     private readonly Vec2[]? newSteps = steps?.ToArray();
     private IReadOnlyList<Vec2>? before;
+    private int? ruleBefore;
 
     public string Description => "Regla de escalado";
 
@@ -16,10 +17,17 @@ public sealed class SetGradeCommand(int pointId, IReadOnlyList<Vec2>? steps) : I
         var point = doc.PointOf(pointId);
         if (PointEntity.ValidateGrade(newSteps, doc.Sizes) is { } error) throw new ArgumentException(error);
         before = point.Grade;
+        ruleBefore = doc.PointRules.TryGetValue(pointId, out var r) ? r : null;
         point.Grade = newSteps;
+        // Sin escalado ya no lleva regla; con escalado retocado sigue enlazado (con tallas alteradas).
+        if (newSteps is null) doc.SetPointRule(pointId, null);
     }
 
-    public void Undo(PatternDocument doc) => doc.PointOf(pointId).Grade = before;
+    public void Undo(PatternDocument doc)
+    {
+        doc.PointOf(pointId).Grade = before;
+        doc.SetPointRule(pointId, ruleBefore);
+    }
 }
 
 /// <summary>Pone (o quita, con null) la misma regla de escalado en varios puntos a la vez. Se deshace de una vez.</summary>
@@ -28,6 +36,7 @@ public sealed class SetGradesCommand(IReadOnlyList<int> pointIds, IReadOnlyList<
     private readonly int[] ids = pointIds.Distinct().ToArray();
     private readonly Vec2[]? newSteps = steps?.ToArray();
     private IReadOnlyList<Vec2>?[] before = [];
+    private int?[] rulesBefore = [];
 
     public string Description => ids.Length == 1 ? "Regla de escalado" : $"Regla de escalado ({ids.Length} puntos)";
 
@@ -37,12 +46,18 @@ public sealed class SetGradesCommand(IReadOnlyList<int> pointIds, IReadOnlyList<
         if (PointEntity.ValidateGrade(newSteps, doc.Sizes) is { } error) throw new ArgumentException(error);
         var points = ids.Select(doc.PointOf).ToArray();
         before = points.Select(p => p.Grade).ToArray();
+        rulesBefore = ids.Select(id => doc.PointRules.TryGetValue(id, out var r) ? r : (int?)null).ToArray();
         foreach (var p in points) p.Grade = newSteps;
+        if (newSteps is null) foreach (var id in ids) doc.SetPointRule(id, null);
     }
 
     public void Undo(PatternDocument doc)
     {
-        for (var i = 0; i < ids.Length; i++) doc.PointOf(ids[i]).Grade = before[i];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            doc.PointOf(ids[i]).Grade = before[i];
+            doc.SetPointRule(ids[i], rulesBefore[i]);
+        }
     }
 }
 

@@ -43,9 +43,9 @@ public class GradeRuleTests
         stack.Execute(new SetGradeCommand(b, Steps(1, 1)));
         stack.Execute(new SaveGradeRuleCommand(new GradeRule(3, "Costado", Steps(7, 2))));
         Assert.Equal(Steps(7, 2), doc.PointOf(a).Grade);
-        // b se cambió a mano: ya no lleva la regla 3 y no se toca.
-        Assert.Equal(Steps(1, 1), doc.PointOf(b).Grade);
-        Assert.Null(doc.RuleOf(doc.PointOf(b)));
+        // b se retocó a mano: sigue enlazado a la regla 3 y conserva su retoque (1,1 en vez de 5,0: −4, +1).
+        Assert.Equal(Steps(3, 3), doc.PointOf(b).Grade);
+        Assert.Equal(3, doc.RuleOf(doc.PointOf(b))!.Number);
         stack.Undo();
         Assert.Equal(Steps(5, 0), doc.PointOf(a).Grade);
     }
