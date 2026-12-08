@@ -96,6 +96,7 @@ public class MeasurementsTests
         Assert.Equal(300, edges.End, 6);
         var nearest = MarkerGeometry.NearestPiece(doc, marker, 0);
         Assert.Equal(1, nearest!.Value.Index);
-        Assert.Equal(180, nearest.Value.Distance, 6);
+        // Esquina con esquina: 180 en horizontal y 80 en vertical.
+        Assert.Equal(Math.Sqrt(180 * 180 + 80 * 80), nearest.Value.Distance, 6);
     }
 }
