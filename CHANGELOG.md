@@ -2,6 +2,11 @@
 
 ## [0.17.0]
 
+- **Pliegues más limpios**: el pliegue plano deja 2 líneas (doblez y colocación) y el hueco o encontrado 3 (dos dobleces y el centro), en vez de 3 y 5. El tejado del margen sale igual. Los puntos que salen solos en las líneas de pliegue y de hilván ya no llevan rótulo (P13, P42…); se ve si los eliges o pasas por encima. Los pliegues de archivos antiguos se quedan como estaban.
+- **Pliegue con vista previa**: el primer clic deja una marca grande y dice qué falta; sin profundidad avisa «Escribe la profundidad para ver el pliegue»; con ella se ven en vivo la tela que se añade y las líneas que quedarán.
+- **Ajustar pinza con «Aplicar»**: con boca, largo o «Cambiar el lado de planchado», el clic elige la pinza y enseña cómo quedará (la pata hacia la que se planchará, resaltada); se aplica con «Aplicar», Intro u otro clic en la misma pinza. Sin nada escrito, el clic sigue diciendo sus medidas.
+- **Línea con desplazamiento — recuadro de valores**: junto al cursor se ven el inicio y el fin en X/Y, ΔX y ΔY (y si van invertidos), la distancia y el ángulo.
+- **Cotas elegidas**: con Seleccionar, clic en una cota la elige (Ctrl+clic suma o quita; el rectángulo también las coge) y Supr la borra.
 - **Nueva — Curva 2 puntos** (Crear › Línea): clic en el inicio, clic en el final (o largo y ángulo) y clic para abombarla, o escribe la flecha (lo que se abomba en el centro: + a la izquierda, − a la derecha). Con todo escrito, Intro o «Aplicar». Con flecha 0 sale una recta.
 - **Nueva — Pieza a pieza** (Verificar › Medir): clic dentro de dos piezas y da la distancia más corta entre sus líneas de corte (0 si se tocan o se montan).
 - **Nueva — Entre líneas** (Verificar › Medir): clic en dos líneas o curvas y da la distancia más corta (0 si se cruzan).
