@@ -53,9 +53,12 @@ internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Act
     private LineEntity? hoverLine;
     private Vec2 hoverWorld;
 
-    public string Hint => toggle
-        ? "Esquina / curva: haz clic en un punto intermedio de una línea para cambiarlo de esquina a curva o al revés"
-        : "Quitar punto: haz clic en un punto intermedio de una línea";
+    public string Hint => LineEdits.MiddlePoints(editor.Document).Count == 0
+        ? (toggle ? "Esquina / curva" : "Quitar punto")
+            + ": ninguna línea tiene puntos en medio. Dibuja una curva o pon uno con «Añadir punto»"
+        : toggle
+            ? "Esquina / curva: haz clic en uno de los puntos marcados (los de en medio de una línea) para cambiarlo de esquina a curva o al revés"
+            : "Quitar punto: haz clic en uno de los puntos marcados (los de en medio de una línea)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -83,6 +86,9 @@ internal sealed class LinePointTool(Editor editor, Func<ViewTransform> view, Act
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
+        // Todos los puntos que valen aquí (los de en medio de las líneas), marcados antes de hacer clic.
+        foreach (var (_, id) in LineEdits.MiddlePoints(editor.Document))
+            if (editor.Document.FindPoint(id) is { } mp) dc.DrawEllipse(null, Preview.Pen, Preview.P(v.WorldToScreen(mp.Position)), 4, 4);
         // Pista: los puntos de en medio de la línea bajo el cursor (los únicos que valen aquí).
         if (hover is null && hoverLine is not null && editor.Document.FindLine(hoverLine.Id) is { } under)
         {

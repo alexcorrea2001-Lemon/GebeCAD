@@ -265,8 +265,8 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
-        // Con textos propios, el nombre automático sobra (y se montaría encima).
-        if (piece.Annotations.Count > 0) return;
+        // Con textos propios, el nombre automático sobra (y se montaría encima). La nota de un fruncido no cuenta.
+        if (!piece.ShowsAutoName) return;
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
         dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));

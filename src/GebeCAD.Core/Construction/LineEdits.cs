@@ -158,8 +158,9 @@ public static partial class LineEdits
         });
     }
 
-    /// <summary>Puntos de en medio de las líneas (stub).</summary>
-    public static IReadOnlyList<(int LineId, int PointId)> MiddlePoints(PatternDocument doc) => [];
+    /// <summary>Puntos de en medio de las líneas (los únicos que pueden ser esquina o curva, o quitarse).</summary>
+    public static IReadOnlyList<(int LineId, int PointId)> MiddlePoints(PatternDocument doc) =>
+        doc.Lines.SelectMany(l => l.PointIds.Skip(1).Take(l.PointIds.Count - 2).Select(p => (l.Id, p))).ToArray();
 
     /// <summary>Cambia un punto intermedio de esquina a curva o al revés.</summary>
     public static ApplyEditCommand ToggleCorner(PatternDocument doc, int lineId, int pointId)

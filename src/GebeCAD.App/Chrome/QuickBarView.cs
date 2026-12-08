@@ -27,7 +27,7 @@ internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked,
         foreach (var id in ids)
         {
             var command = CommandCatalog.Find(id)!;
-            var label = new TextBlock { Text = CommandCatalog.ShortName(id), Style = (Style)Application.Current.FindResource("ToolLabel") };
+            var label = new TextBlock { Text = string.Join("\n", CommandCatalog.QuickBarLines(id)), Style = (Style)Application.Current.FindResource("ToolLabel") };
             var button = new Button
             {
                 Style = (Style)Application.Current.FindResource("RailButton"),
@@ -52,7 +52,9 @@ internal sealed class QuickBarView(WrapPanel host, Func<string, bool> isChecked,
             foreach (var (_, button, label) in items)
             {
                 button.Width = value ? 48 : 66;
-                button.Height = value ? 42 : 50;
+                // Con el rótulo en dos renglones el botón crece un poco (el texto no se corta con «…»).
+                button.Height = value ? 42 : double.NaN;
+                button.MinHeight = value ? 0 : 50;
                 label.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
             }
         }

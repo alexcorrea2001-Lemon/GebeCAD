@@ -30,8 +30,29 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
         (false, 0) => Fold
             ? "Crear trazo: haz clic primero en la recta del lomo y después en las demás líneas del contorno"
             : "Crear trazo: haz clic en las líneas del contorno, en cualquier orden",
-        _ => $"Crear trazo: sigue con el contorno ({contour.Count} líneas); clic derecho para cerrarlo",
+        _ => Loose().Count switch
+        {
+            0 => $"Crear trazo: contorno cerrado ({contour.Count} líneas). Clic derecho para seguir con las líneas internas",
+            var n => $"Crear trazo: {contour.Count} líneas; faltan por unir {n} extremos (en rojo). Elige las líneas que los cierran",
+        },
     };
+
+    private static readonly Pen LoosePen = MakeLoosePen();
+
+    private static Pen MakeLoosePen()
+    {
+        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0xD6, 0x45, 0x45)), 2.5);
+        pen.Freeze();
+        return pen;
+    }
+
+    /// <summary>Extremos del contorno elegido que aún no se unen con otra línea.</summary>
+    private IReadOnlyList<int> Loose()
+    {
+        var doc = editor.Document;
+        var ids = contour.Where(id => doc.FindLine(id) is not null).ToArray();
+        return GebeCAD.Core.Commands.CreatePieceCommand.LooseEnds(doc, ids);
+    }
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -100,6 +121,10 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
             Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point, Fold && k == 0 ? "Lomo" : (k + 1).ToString());
         }
         foreach (var id in internals) Preview.Polyline(dc, v, doc.LinePolyline(doc.FindLine(id)!), Preview.Pen);
+        // Los extremos que faltan por unir, en rojo: así se ve antes del clic derecho si el contorno cierra.
+        if (!choosingInternals)
+            foreach (var id in Loose())
+                if (doc.FindPoint(id) is { } p) dc.DrawEllipse(null, LoosePen, Preview.P(v.WorldToScreen(p.Position)), 7, 7);
     }
 }
 

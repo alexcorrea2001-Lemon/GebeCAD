@@ -47,8 +47,13 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
         return (new Vec2(cx, minY + 0.2 * h), new Vec2(cx, maxY - 0.2 * h));
     }
 
-    /// <summary>Extremos sueltos de las líneas elegidas (stub).</summary>
-    public static IReadOnlyList<int> LooseEnds(PatternDocument doc, IReadOnlyList<int> lineIds) => [];
+    /// <summary>
+    /// Puntos de las líneas elegidas que todavía no se unen con otra (o que se unen con más de una): en un contorno
+    /// cerrado no hay ninguno.
+    /// </summary>
+    public static IReadOnlyList<int> LooseEnds(PatternDocument doc, IReadOnlyList<int> lineIds) =>
+        lineIds.Distinct().Select(doc.LineOf).SelectMany(l => new[] { l.StartPointId, l.EndPointId })
+            .GroupBy(id => id).Where(g => g.Count() % 2 == 1).Select(g => g.Key).ToArray();
 
     /// <summary>Por qué esas líneas no forman un contorno cerrado, o null si lo forman.</summary>
     public static string? ContourProblem(PatternDocument doc, IReadOnlyList<int> lineIds)

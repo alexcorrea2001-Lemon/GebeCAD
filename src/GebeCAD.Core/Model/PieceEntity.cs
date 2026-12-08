@@ -20,8 +20,8 @@ public readonly record struct Drill(Vec2 Position, double DiameterMm);
 /// </summary>
 public readonly record struct Annotation(Vec2 Position, string Text, double HeightMm, double AngleDeg)
 {
-    /// <summary>Nota puesta por una herramienta (stub).</summary>
-    public bool IsAutomatic => false;
+    /// <summary>Nota puesta por una herramienta (la de un fruncido), no un texto propio.</summary>
+    public bool IsAutomatic => Text.Contains("{fruncido", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Línea dibujada dentro de una pieza (cadera, centro…). <c>Fold</c>: es la línea de lomo.</summary>
@@ -184,8 +184,8 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations, Darts, Pleats, Gathers);
 
     /// <summary>Taladros y textos llevados con una transformación (mover, girar, reflejar). <paramref name="linear"/>: solo la parte lineal (para direcciones).</summary>
-    /// <summary>Se dibuja el nombre automático (stub).</summary>
-    public bool ShowsAutoName => Annotations.Count == 0;
+    /// <summary>Se dibuja el nombre automático: no hay textos propios (las notas de las herramientas no cuentan).</summary>
+    public bool ShowsAutoName => Annotations.All(a => a.IsAutomatic);
 
     public (Drill[] Drills, Annotation[] Annotations) MarksMoved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
         (Drills.Select(d => d with { Position = apply(d.Position) }).ToArray(),

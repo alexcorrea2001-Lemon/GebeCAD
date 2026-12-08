@@ -111,7 +111,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>
@@ -121,8 +121,20 @@ public static class CommandCatalog
     /// <summary>Letras como mucho por renglón del rótulo de la barra rápida.</summary>
     public const int QuickBarLineLength = 11;
 
-    /// <summary>Rótulo de la barra rápida en renglones (stub).</summary>
-    public static IReadOnlyList<string> QuickBarLines(string id) => [ShortName(id)];
+    /// <summary>
+    /// Rótulo de la barra rápida partido en renglones de <see cref="QuickBarLineLength"/> letras como mucho, para que
+    /// no se corte con «…».
+    /// </summary>
+    public static IReadOnlyList<string> QuickBarLines(string id)
+    {
+        var lines = new List<string>();
+        foreach (var word in ShortName(id).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (lines.Count > 0 && lines[^1].Length + 1 + word.Length <= QuickBarLineLength) lines[^1] += " " + word;
+            else lines.Add(word);
+        }
+        return lines;
+    }
 
     /// <summary>Barra rápida de serie: las herramientas de la antigua barra lateral, en su orden.</summary>
     public static IReadOnlyList<string> DefaultQuickBar { get; } =
