@@ -2,6 +2,7 @@ using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.IO;
 using GebeCAD.Core.Model;
+using GradeMath = GebeCAD.Core.Model.Grading;
 
 namespace GebeCAD.Core.Tests.Grading;
 
@@ -14,18 +15,18 @@ public class GradeViewsTests
     public void De_salto_a_acumulado_y_vuelta()
     {
         Vec2[] steps = [new(-1, 0), new(-2, 0), new(3, 1), new(4, 1)];
-        var totals = Grading.ToTotals(steps, Sizes);
+        var totals = GradeMath.ToTotals(steps, Sizes);
         // 36: −3 · 38: −2 · 40: 0 (base) · 42: +3 · 44: +7.
         Assert.Equal([new(-3, 0), new(-2, 0), Vec2.Zero, new(3, 1), new(7, 2)], totals);
-        Assert.Equal(steps, Grading.FromTotals(totals, Sizes));
+        Assert.Equal(steps, GradeMath.FromTotals(totals, Sizes));
     }
 
     [Fact]
     public void Repartir_por_igual_entre_los_extremos()
     {
         // La 36 lleva −4 y la 44 +6 en total: cada salto lo mismo a cada lado de la base.
-        var steps = Grading.Distribute(new Vec2(-4, -2), new Vec2(6, 2), Sizes);
-        Assert.Equal([new(-4, -2), new(-2, -1), Vec2.Zero, new(3, 1), new(6, 2)], Grading.ToTotals(steps, Sizes));
+        var steps = GradeMath.Distribute(new Vec2(-4, -2), new Vec2(6, 2), Sizes);
+        Assert.Equal([new(-4, -2), new(-2, -1), Vec2.Zero, new(3, 1), new(6, 2)], GradeMath.ToTotals(steps, Sizes));
     }
 
     private (PatternDocument Doc, UndoStack Stack, int A, int B) Setup()
