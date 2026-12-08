@@ -38,7 +38,7 @@ internal sealed class MeasurePiecesTool(Editor editor, Action<string> showResult
         }
         var (distance, onA, onB) = Measurements.PieceToPiece(editor.Document, a, piece.Id);
         var text = $"{Units.Format(distance)} {Units.Symbol}";
-        showResult($"Pieza a pieza: {text} (entre las líneas de corte de {editor.Document.PieceOf(a).Name} y {piece.Name})"
+        showResult($"Pieza a pieza: {text} (entre las líneas de corte de {editor.Document.FindPiece(a)!.Name} y {piece.Name})"
             + (distance == 0 ? ". Se tocan o se montan." : ""));
         (first, shown) = (null, (onA, onB, text));
     }
