@@ -112,53 +112,56 @@ public static class SeamOutline
     private static (IReadOnlyList<IReadOnlyList<Vec2>> Edges, List<Vec2>[] Offsets) MergeFolds(
         IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, List<Vec2>[] offsets, IReadOnlyList<SeamFold> folds, double maxSeam)
     {
-        var n = edges.Count;
-        var used = new bool[n];
-        var groups = new Dictionary<int, (int Count, List<Vec2> Cut)>(); // tramo anterior → nº de tramos del grupo y margen
+        // Se juntan de uno en uno: el tramo entre dos pinzas seguidas es el «siguiente» de una y el «anterior» de la
+        // otra, así que la segunda trabaja sobre el tramo ya juntado (con el tejado de la primera).
+        var curEdges = edges.ToList();
+        var curOffsets = offsets.ToList();
+        var curSeams = seams.ToList();
+        var map = Enumerable.Range(0, edges.Count).ToArray(); // tramo original → tramo actual (−1: dentro de un grupo)
         foreach (var f in folds)
         {
-            if (f.FirstEdgeIndex < 0 || f.FirstEdgeIndex >= n || f.LastEdgeIndex < 0 || f.LastEdgeIndex >= n || f.FoldLines.Count == 0) continue;
-            var ip = (f.FirstEdgeIndex - 1 + n) % n;
-            var inx = (f.LastEdgeIndex + 1) % n;
+            var n = curEdges.Count;
+            if (f.FirstEdgeIndex < 0 || f.FirstEdgeIndex >= map.Length || f.LastEdgeIndex < 0 || f.LastEdgeIndex >= map.Length || f.FoldLines.Count == 0) continue;
+            var first = map[f.FirstEdgeIndex];
+            var last = map[f.LastEdgeIndex];
+            if (first < 0 || last < 0) continue;
+            var ip = (first - 1 + n) % n;
+            var inx = (last + 1) % n;
             var count = (inx - ip + n) % n + 1;
             if (count < 3 || count >= n) continue;
-            var members = Enumerable.Range(0, count).Select(k => (ip + k) % n).ToArray();
-            if (members.Any(i => used[i])) continue;
-            if (seams[ip] <= 0 || seams[inx] <= 0 || offsets[ip].Count < 2 || offsets[inx].Count < 2) continue;
-            var corner = edges[f.FirstEdgeIndex][0];
-            var reach = corner.DistanceTo(edges[f.LastEdgeIndex][^1]) + 4 * maxSeam + 1;
+            if (curSeams[ip] <= 0 || curSeams[inx] <= 0 || curOffsets[ip].Count < 2 || curOffsets[inx].Count < 2) continue;
+            var corner = curEdges[first][0];
+            var reach = corner.DistanceTo(curEdges[last][^1]) + 4 * maxSeam + 1;
             var cut = f.TowardPrev
-                ? Accordion(offsets[ip], offsets[inx], corner, f.FoldLines, f.Close, reach)
-                : Reversed(Accordion(Reverse(offsets[inx]), Reverse(offsets[ip]), edges[f.LastEdgeIndex][^1],
+                ? Accordion(curOffsets[ip], curOffsets[inx], corner, f.FoldLines, f.Close, reach)
+                : Reversed(Accordion(Reverse(curOffsets[inx]), Reverse(curOffsets[ip]), curEdges[last][^1],
                     [(f.Close.Inverse().Apply(f.FoldLines[0].Inner), f.Close.Inverse().Apply(f.FoldLines[0].Outer)), .. f.FoldLines.Skip(1).Reverse()],
                     f.Close.Inverse(), reach));
             if (cut is null) continue;
-            foreach (var i in members) used[i] = true;
-            groups[ip] = (count, cut);
-        }
-        if (groups.Count == 0) return (edges, offsets);
 
-        // Empieza en un tramo que no está en medio de un grupo.
-        var interior = new HashSet<int>(groups.SelectMany(g => Enumerable.Range(1, g.Value.Count - 1).Select(k => (g.Key + k) % n)));
-        var start = Enumerable.Range(0, n).First(i => !interior.Contains(i));
-        var newEdges = new List<IReadOnlyList<Vec2>>();
-        var newOffsets = new List<List<Vec2>>();
-        for (var k = 0; k < n; k++)
-        {
-            var i = (start + k) % n;
-            if (groups.TryGetValue(i, out var g))
+            // El grupo «anterior … siguiente» pasa a ser un solo tramo, en la posición del anterior; la lista empieza en él.
+            IReadOnlyList<Vec2> merged = [.. Enumerable.Range(0, count).SelectMany(k => curEdges[(ip + k) % n])];
+            var seam = Math.Min(curSeams[ip], curSeams[inx]);
+            List<T> Rotated<T>(List<T> list) => [.. list.Skip(ip), .. list.Take(ip)];
+            curEdges = Rotated(curEdges);
+            curOffsets = Rotated(curOffsets);
+            curSeams = Rotated(curSeams);
+            curEdges.RemoveRange(1, count - 1);
+            curOffsets.RemoveRange(1, count - 1);
+            curSeams.RemoveRange(1, count - 1);
+            curEdges[0] = merged;
+            curOffsets[0] = cut;
+            curSeams[0] = seam;
+            for (var o = 0; o < map.Length; o++)
             {
-                newEdges.Add([.. Enumerable.Range(0, g.Count).SelectMany(j => edges[(i + j) % n])]);
-                newOffsets.Add(g.Cut);
-                k += g.Count - 1;
-            }
-            else
-            {
-                newEdges.Add(edges[i]);
-                newOffsets.Add(offsets[i]);
+                if (map[o] < 0) continue;
+                var r = (map[o] - ip + n) % n;
+                // El anterior y el siguiente forman el tramo juntado (pueden ser anterior o siguiente de otra pinza);
+                // lo de en medio ya no se puede usar.
+                map[o] = r == 0 || r == count - 1 ? 0 : r < count ? -1 : r - (count - 1);
             }
         }
-        return (newEdges, newOffsets.ToArray());
+        return (curEdges, curOffsets.ToArray());
     }
 
     private static List<Vec2> Reverse(List<Vec2> pts) => pts.AsEnumerable().Reverse().ToList();
