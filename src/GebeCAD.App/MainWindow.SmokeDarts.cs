@@ -72,10 +72,13 @@ public partial class MainWindow
         editor.Undo.Undo();
         tools["transferDart"].Inputs!.Values[0] = "";
 
-        // Ajustar: boca 3 cm.
+        // Ajustar: boca 3 cm. El clic elige la pinza (vista previa) y «Aplicar» la cambia (0.17 #36).
         Execute("adjustDart");
         tools["adjustDart"].Inputs!.Values[0] = "3";
+        var mouthBefore = DartGeometry.Shape(editor.Document, P(), P().Darts[0]).MouthMm;
         Click(S(225, 250));
+        if (Math.Abs(DartGeometry.Shape(editor.Document, P(), P().Darts[0]).MouthMm - mouthBefore) > 1e-6) Fail("Ajustar pinza cambió la pinza sin «Aplicar».");
+        tools["adjustDart"].Submit();
         if (Math.Abs(DartGeometry.Shape(editor.Document, P(), P().Darts[0]).MouthMm - 30) > 1e-6) Fail($"Ajustar pinza: la boca no es 3 cm. {MessageText.Text}");
         tools["adjustDart"].Inputs!.Values[0] = "";
         tools["dart"].Inputs!.Values[0] = "";

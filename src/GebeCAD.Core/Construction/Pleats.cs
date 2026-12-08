@@ -13,8 +13,11 @@ public static class Pleats
     /// <summary>Tela que añade el pliegue por cada mm de profundidad.</summary>
     public static double Factor(PleatKind kind) => kind == PleatKind.Knife ? 2 : 4;
 
-    /// <summary>Posición de cada línea del pliegue a través de la apertura (0 = lado que se queda, 1 = lado que se mueve).</summary>
-    public static double[] Fractions(PleatKind kind) => kind == PleatKind.Knife ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+    /// <summary>
+    /// Posición de cada línea del pliegue a través de la apertura (0 = lado que se queda, 1 = lado que se mueve).
+    /// Plano: doblez y colocación. Hueco y encontrado: los dos dobleces y el centro, donde se juntan.
+    /// </summary>
+    public static double[] Fractions(PleatKind kind) => kind == PleatKind.Knife ? [0, 1] : [0, 0.5, 1];
 
     /// <summary>Tela que añade el pliegue en su extremo (mm); nada si solo se marca.</summary>
     public static double AddedFabricMm(PleatKind kind, double depthMm, bool markOnly) => markOnly ? 0 : Factor(kind) * depthMm;
@@ -162,17 +165,20 @@ public static class Pleats
     /// </summary>
     public static SeamFold? Fold(PatternDocument doc, PieceEntity piece, Pleat pleat)
     {
-        if (pleat.Kind != PleatKind.Knife || pleat.LineIds.Count != 3 || pleat.Reach == PleatReach.Floating) return null;
+        // Desde 0.17 el plano lleva 2 líneas (doblez y colocación); los archivos antiguos, 3 (con la del medio).
+        if (pleat.Kind != PleatKind.Knife || pleat.LineIds.Count is not (2 or 3) || pleat.Reach == PleatReach.Floating) return null;
         var lines = pleat.LineIds.Select(doc.FindLine).ToArray();
         if (lines.Any(l => l is null || l.Kind != LineKind.Straight)) return null;
         (Vec2 Inner, Vec2 Outer) Fold(LineEntity l) => (doc.PointOf(l.EndPointId).Position, doc.PointOf(l.StartPointId).Position);
-        var (first, last) = (lines[0]!.StartPointId, lines[2]!.StartPointId);
+        var (first, last) = (lines[0]!.StartPointId, lines[^1]!.StartPointId);
         var directed = PieceOpen.Directed(doc, piece);
         var i = Array.FindIndex(directed, x => (x.From == first && x.To == last) || (x.From == last && x.To == first));
         if (i < 0) return null;
         var fixedFirst = directed[i].From == first;
-        var ordered = fixedFirst ? new[] { lines[0]!, lines[1]! } : [lines[2]!, lines[1]!];
-        var (f0, f1) = (Fold(ordered[0]), Fold(ordered[1]));
+        // El doblez de dentro va a mitad de camino entre el doblez y la colocación.
+        var (fa, fb) = (Fold(lines[0]!), Fold(lines[^1]!));
+        var middle = lines.Length == 3 ? Fold(lines[1]!) : ((fa.Inner + fb.Inner) * 0.5, (fa.Outer + fb.Outer) * 0.5);
+        var (f0, f1) = (fixedFirst ? fa : fb, middle);
         if (f0.Inner.DistanceTo(f0.Outer) < 1e-6 || f1.Inner.DistanceTo(f1.Outer) < 1e-6) return null;
         var close = Affine2.Reflection(f1.Inner, f1.Outer).Then(Affine2.Reflection(f0.Inner, f0.Outer));
         var towardPrev = fixedFirst == (pleat.Side == PleatSide.TowardFixed);

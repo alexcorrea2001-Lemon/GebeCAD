@@ -65,6 +65,18 @@ public sealed class PatternDocument
         return (s, t, broken);
     }
 
+    /// <summary>
+    /// Puntos que no se rotulan: los que solo usan las líneas de los pliegues y del hilván de los fruncidos (salen
+    /// solos y llenarían el patrón de nombres). Los del contorno y los de otras líneas sí se rotulan.
+    /// </summary>
+    public IReadOnlySet<int> QuietPointIds()
+    {
+        var marks = pieces.SelectMany(p => p.Pleats.SelectMany(pl => pl.LineIds).Concat(p.Gathers.SelectMany(g => g.BastingLineIds))).ToHashSet();
+        if (marks.Count == 0) return new HashSet<int>();
+        var others = lines.Where(l => !marks.Contains(l.Id)).SelectMany(l => l.PointIds).ToHashSet();
+        return lines.Where(l => marks.Contains(l.Id)).SelectMany(l => l.PointIds).Where(id => !others.Contains(id)).ToHashSet();
+    }
+
     /// <summary>Lo que mide la cota en una talla (por defecto la base).</summary>
     public double DimensionLength(Dimension d, int? sizeIndex = null)
     {

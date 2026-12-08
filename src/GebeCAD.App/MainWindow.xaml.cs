@@ -68,7 +68,7 @@ public partial class MainWindow : Window
             ["dart"] = new DartTool(editor, () => Surface.View, ShowMessage),
             ["transferDart"] = new TransferDartTool(editor, () => Surface.View, ShowMessage),
             ["adjustDart"] = new AdjustDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
-            ["pleat"] = new PleatTool(editor, () => Surface.View, ShowMessage),
+            ["pleat"] = new PleatTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["gather"] = new GatherTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["ease"] = new EaseTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),

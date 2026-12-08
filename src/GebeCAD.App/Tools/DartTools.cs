@@ -201,16 +201,27 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
 /// </summary>
 internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
 {
+    private readonly PreviewCache previews = new();
     private Vec2 hoverScreen;
+    private (int PieceId, int Index)? chosen;
 
     public ToolInputs Inputs { get; } = new("Ajustar pinza",
         ("Boca (cm, vacío = no cambiar)", ""),
         ("Largo (cm, vacío = no cambiar)", ""))
     {
         OptionTexts = ["Cambiar el lado de planchado", "Ver la pinza cerrada al pasar por encima"],
+        ButtonText = "Aplicar",
     };
 
-    public string Hint => "Ajustar pinza: haz clic en una pata de la pinza (con los campos vacíos te dice sus medidas)";
+    private bool Changes => !Inputs.IsEmpty(0) || !Inputs.IsEmpty(1) || Inputs.Options[0];
+
+    public string Hint => Chosen() is not null
+        ? "Ajustar pinza: mira la vista previa y pulsa «Aplicar» o Intro (o haz clic otra vez en la pinza) · Esc cancela"
+        : "Ajustar pinza: haz clic en una pata de la pinza (con los campos vacíos te dice sus medidas)";
+
+    /// <summary>La pinza elegida, si sigue existiendo.</summary>
+    private (int PieceId, int Index)? Chosen() =>
+        chosen is { } c && editor.Document.FindPiece(c.PieceId) is { } p && c.Index < p.Darts.Count ? c : null;
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -223,10 +234,9 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
         var piece = doc.FindPiece(hit.PieceId)!;
         var dart = piece.Darts[hit.Index];
         editor.SelectPiece(hit.PieceId);
-        var change = !Inputs.IsEmpty(0) || !Inputs.IsEmpty(1);
-        var flip = Inputs.Options[0];
-        if (!change && !flip)
+        if (!Changes)
         {
+            chosen = null;
             if (DartGeometry.Problem(doc, piece, dart) is { } problem)
             {
                 report(problem);
@@ -237,31 +247,87 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
                 + $"planchada hacia la {(dart.Press == DartPress.TowardA ? "primera" : "segunda")} pata");
             return;
         }
-        EditRun.Run(editor, () =>
+        // #36: primero se elige y se ve cómo queda; se aplica con «Aplicar» o con otro clic en la misma pinza.
+        if (Chosen() == (hit.PieceId, hit.Index))
         {
-            var steps = new List<Func<PatternDocument, ICommand>>();
-            if (change)
-            {
-                double? mouth = Inputs.IsEmpty(0) ? null : EditRun.Mm(Inputs, 0);
-                double? length = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
-                var adjust = Darts.Adjust(doc, hit.PieceId, hit.Index, mouth, length);
-                steps.Add(_ => adjust);
-            }
-            if (flip)
-                steps.Add(_ => new SetDartPressCommand(hit.PieceId, hit.Index, dart.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA));
-            return steps.Count == 1 ? steps[0](doc) : new SequenceCommand("Ajustar pinza", [.. steps]);
-        }, report, _ => { });
+            Apply();
+            return;
+        }
+        chosen = (hit.PieceId, hit.Index);
+        showResult("Pinza elegida: mira la vista previa y pulsa «Aplicar» (o haz clic otra vez en ella).");
+    }
+
+    public void Submit()
+    {
+        if (Chosen() is null)
+        {
+            report("Primero haz clic en la pinza que quieres ajustar.");
+            return;
+        }
+        if (!Changes)
+        {
+            report("Escribe la boca o el largo, o marca «Cambiar el lado de planchado».");
+            return;
+        }
+        Apply();
+    }
+
+    private void Apply()
+    {
+        if (Chosen() is not { } c) return;
+        if (EditRun.Run(editor, () => Make(editor.Document, c), report, _ => { })) chosen = null;
+    }
+
+    private ICommand Make(PatternDocument doc, (int PieceId, int Index) c)
+    {
+        var dart = doc.FindPiece(c.PieceId)!.Darts[c.Index];
+        var steps = new List<Func<PatternDocument, ICommand>>();
+        if (!Inputs.IsEmpty(0) || !Inputs.IsEmpty(1))
+        {
+            double? mouth = Inputs.IsEmpty(0) ? null : EditRun.Mm(Inputs, 0);
+            double? length = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
+            var adjust = Darts.Adjust(doc, c.PieceId, c.Index, mouth, length);
+            steps.Add(_ => adjust);
+        }
+        if (Inputs.Options[0])
+            steps.Add(_ => new SetDartPressCommand(c.PieceId, c.Index, dart.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA));
+        if (steps.Count == 0) throw new ArgumentException("Escribe la boca o el largo, o marca «Cambiar el lado de planchado».");
+        return steps.Count == 1 ? steps[0](doc) : new SequenceCommand("Ajustar pinza", [.. steps]);
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hoverScreen = screenPx;
 
+    public void Cancel()
+    {
+        chosen = null;
+        previews.Clear();
+    }
+
     public void Render(DrawingContext dc, ViewTransform v)
     {
+        if (Chosen() is { } c && Changes)
+        {
+            // Vista previa de lo que va a quedar: la pinza ajustada y, si cambia, la pata hacia la que se planchará.
+            var doc = editor.Document;
+            var piece = doc.FindPiece(c.PieceId)!;
+            var dart = piece.Darts[c.Index];
+            if (!Inputs.IsEmpty(0) || !Inputs.IsEmpty(1))
+                previews.Draw(dc, v, doc, $"{c.PieceId}|{c.Index}|{Inputs.Values[0]}|{Inputs.Values[1]}|{Inputs.Options[0]}", d => Make(d, c));
+            DartPick.HighlightLegs(dc, v, doc, dart);
+            if (Inputs.Options[0] && DartGeometry.Problem(doc, piece, dart) is null)
+            {
+                var shape = DartGeometry.Shape(doc, piece, dart);
+                var toward = dart.Press == DartPress.TowardA ? shape.MouthB : shape.MouthA;
+                Preview.Polyline(dc, v, [shape.Apex, toward], Preview.Highlight);
+                Preview.LabelAt(dc, v, toward, "Se planchará hacia esta pata");
+            }
+            return;
+        }
         if (DartPick.Hit(editor, hoverScreen, v) is not { } hit) return;
-        var piece = editor.Document.FindPiece(hit.PieceId)!;
-        var dart = piece.Darts[hit.Index];
-        DartPick.HighlightLegs(dc, v, editor.Document, dart);
-        if (!Inputs.Options[1] || DartPick.Closed(editor.Document, piece, dart) is not { } closed) return;
+        var hp = editor.Document.FindPiece(hit.PieceId)!;
+        var hd = hp.Darts[hit.Index];
+        DartPick.HighlightLegs(dc, v, editor.Document, hd);
+        if (!Inputs.Options[1] || DartPick.Closed(editor.Document, hp, hd) is not { } closed) return;
         Preview.Polyline(dc, v, closed.Before, Preview.Pen);
         Preview.Polyline(dc, v, closed.After, Preview.Pen);
     }

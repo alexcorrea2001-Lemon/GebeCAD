@@ -193,10 +193,13 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         var texts = new List<FormattedText>();
         var requests = new List<LabelLayout.Request>();
+        // Los puntos que salen solos de pliegues e hilvanes no se rotulan (solo si se eligen o se pasa por encima).
+        var quiet = doc.QuietPointIds();
         foreach (var (s, pts) in groups)
         {
             var important = pts.Any(p => p.Id == Editor.SelectedPointId || p.Id == hoverPointId);
             if (!showLabels && !important) continue;
+            if (!important && pts.All(p => quiet.Contains(p.Id))) continue;
             var text = pts.Count <= 3 ? string.Join(" · ", pts.Select(p => p.Name)) : $"{pts[0].Name} · {pts[1].Name} +{pts.Count - 2}";
             var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11,
                 important ? LabelStrongBrush : LabelBrush, dpi);

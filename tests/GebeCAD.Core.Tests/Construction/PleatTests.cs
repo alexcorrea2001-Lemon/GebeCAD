@@ -37,9 +37,10 @@ public class PleatTests
         stack.Execute(Make(PleatKind.Knife, PleatReach.EdgeToEdge, 10));
         Assert.Equal(60000 + 20 * 300, Area, 6);
         var pleat = Assert.Single(Piece.Pleats);
-        Assert.Equal(3, pleat.LineIds.Count);
+        // #32: doblez y colocación, nada más.
+        Assert.Equal(2, pleat.LineIds.Count);
         Assert.All(pleat.LineIds, id => Assert.True(Piece.UsesInternal(id)));
-        Assert.Equal(3, Piece.Notches.Count);
+        Assert.Equal(2, Piece.Notches.Count);
     }
 
     [Fact]
@@ -47,7 +48,8 @@ public class PleatTests
     {
         stack.Execute(Make(PleatKind.Box, PleatReach.EdgeToEdge, 10));
         Assert.Equal(60000 + 40 * 300, Area, 6);
-        Assert.Equal(5, Piece.Pleats[0].LineIds.Count);
+        // #32: dos dobleces y el centro.
+        Assert.Equal(3, Piece.Pleats[0].LineIds.Count);
     }
 
     [Fact]
@@ -90,7 +92,7 @@ public class PleatTests
         var edges = Piece.Edges.ToArray();
         stack.Execute(Make(PleatKind.Knife, PleatReach.EdgeToEdge, 10, markOnly: true));
         Assert.Equal(edges, Piece.Edges);
-        Assert.Equal(3, Piece.Pleats[0].LineIds.Count);
+        Assert.Equal(2, Piece.Pleats[0].LineIds.Count);
     }
 
     [Fact]
@@ -131,5 +133,18 @@ public class PleatTests
         stack.Undo();
         Assert.Equal(before.Item1, doc.Lines.ToArray());
         Assert.Equal(before.Item2, Piece);
+    }
+
+    [Fact]
+    public void Los_puntos_del_pliegue_no_llevan_rotulo()
+    {
+        // #32: los puntos que solo usan las líneas del pliegue no se rotulan (P13, P42…); los del contorno sí.
+        stack.Execute(Make(PleatKind.Knife, PleatReach.ToPoint, 10, to: new Vec2(100, 150)));
+        var quiet = doc.QuietPointIds();
+        var end = doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(100, 150), 1e-6));
+        Assert.Contains(end.Id, quiet);
+        Assert.DoesNotContain(doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(0, 0), 1e-6)).Id, quiet);
+        // Los de la boca del pliegue están en el contorno: se rotulan.
+        Assert.All(Piece.Edges.SelectMany(e => doc.LineOf(e.LineId).PointIds), id => Assert.DoesNotContain(id, quiet));
     }
 }

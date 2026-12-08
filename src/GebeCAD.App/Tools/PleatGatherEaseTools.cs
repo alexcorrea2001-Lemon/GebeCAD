@@ -13,7 +13,7 @@ namespace GebeCAD.App.Tools;
 /// Pliegue: clic en el borde por donde entra y clic en el borde opuesto (de borde a borde, o cosido si se escribe) o
 /// dentro de la pieza (hasta un punto). Empezando dentro de la pieza, es un pliegue flotante (solo se marca).
 /// </summary>
-internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
 {
     private (int PieceId, Vec2 At, bool OnEdge)? first;
     private Vec2 cursor;
@@ -28,7 +28,9 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
 
     public string Hint => first is null
         ? "Pliegue: haz clic en el borde por donde entra (o dentro de la pieza para un pliegue flotante)"
-        : "Pliegue: haz clic en el borde opuesto, o dentro de la pieza donde termina (Esc cancela)";
+        : Inputs.IsEmpty(0)
+            ? "Pliegue: falta la profundidad. Escríbela en el panel y haz clic en el borde opuesto (Esc cancela)"
+            : "Pliegue: haz clic en el borde opuesto, o dentro de la pieza donde termina (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -44,6 +46,10 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
                 return;
             }
             editor.SelectPiece(first.Value.PieceId);
+            // #33: que se note que el clic ha valido, y qué falta.
+            showResult(Inputs.IsEmpty(0)
+                ? "Inicio del pliegue marcado. Falta la profundidad: escríbela en el panel."
+                : "Inicio del pliegue marcado. Ahora haz clic en el borde opuesto, o dentro de la pieza donde termina.");
             return;
         }
         if (editor.Document.FindPiece(a.PieceId) is null)
@@ -79,19 +85,27 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (first is not { } a) return;
-        Preview.Marker(dc, v, a.At);
+        // #33: el inicio bien visible (anillo grande con cruz), no un punto que pase desapercibido.
+        var s = v.WorldToScreen(a.At);
+        dc.DrawEllipse(null, Preview.Highlight, Preview.P(s), 9, 9);
+        dc.DrawLine(Preview.Highlight, Preview.P(s + new Vec2(-5, 0)), Preview.P(s + new Vec2(5, 0)));
+        dc.DrawLine(Preview.Highlight, Preview.P(s + new Vec2(0, -5)), Preview.P(s + new Vec2(0, 5)));
         Preview.Polyline(dc, v, [a.At, cursor], Preview.Pen);
-        if (!Inputs.IsEmpty(0) && Inputs.TryGetMm(0, _ => { }, out var depth))
+        var axis = cursor - a.At;
+        if (axis.Length < 1) return;
+        if (Inputs.IsEmpty(0) || !Inputs.TryGetMm(0, _ => { }, out var depth))
         {
-            // La tela que se va a añadir, al lado de la línea.
-            var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
-            var axis = cursor - a.At;
-            if (axis.Length < 1) return;
-            var normal = new Vec2(-axis.Y, axis.X) * (Pleats.Factor(kind) * depth / axis.Length);
-            Preview.Polyline(dc, v, [a.At + normal, cursor + normal], Preview.Pen);
-            var fabric = Pleats.AddedFabricMm(kind, depth, Inputs.Options[2]);
-            Preview.LabelAt(dc, v, cursor, fabric > 0 ? $"+{Units.Format(fabric)} {Units.Symbol} de tela" : "Solo marcas: no añade tela");
+            Preview.LabelAt(dc, v, cursor, "Escribe la profundidad para ver el pliegue");
+            return;
         }
+        // #36: vista previa en vivo de la tela que se añade y de las líneas que quedarán (doblez, colocación, centro).
+        var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
+        var unit = new Vec2(-axis.Y, axis.X) * (1 / axis.Length);
+        var width = Pleats.Factor(kind) * depth;
+        foreach (var f in Pleats.Fractions(kind))
+            Preview.Polyline(dc, v, [a.At + unit * (width * f), cursor + unit * (width * f)], f is 0 or 1 ? Preview.Highlight : Preview.Pen);
+        var fabric = Pleats.AddedFabricMm(kind, depth, Inputs.Options[2]);
+        Preview.LabelAt(dc, v, cursor, fabric > 0 ? $"+{Units.Format(fabric)} {Units.Symbol} de tela" : "Solo marcas: no añade tela");
     }
 }
 
