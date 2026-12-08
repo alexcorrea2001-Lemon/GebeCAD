@@ -2,6 +2,9 @@
 
 ## [0.17.0]
 
+- **Nueva — Cotas que se quedan** (Verificar › Medir): al medir entre dos sitios, la medida se queda dibujada en el lienzo (casilla «Dejar la cota dibujada», marcada de serie). Si los extremos están en puntos, la cota va enlazada a ellos: al mover un punto, la medida se actualiza. Si se borra uno de sus puntos, la cota sale en rojo como «cota rota» (Ctrl+Z la arregla). Si los puntos escalan, pone de qué talla es la medida, y con «Ver todas las tallas» enseña la de cada talla. No se imprime ni sale en la marcada.
+- **Borrar cotas**: «Borrar cotas» quita todas; con Medir, Mayús+clic sobre una cota quita solo esa.
+- Formato **.gbc v10** (guarda las cotas). Los archivos antiguos se abren; los nuevos no se abren en versiones anteriores.
 - **Escalado que se mantiene**: al cortar una línea con un extremo escalado y el otro sin regla, el punto del corte ya no pierde el escalado: lleva la parte que le toca (a mitad de la línea, la mitad). Lo mismo al abrir piezas y al añadir puntos.
 - **Intersección con regla**: el punto de cruce de dos líneas escaladas lleva su propia regla, calculada para que siga en el cruce en todas las tallas. Si ninguna de las dos escala, el punto no escala.
 - **Nueva — Línea con desplazamiento** (Crear › Línea): clic sobre una línea (o en uno de sus puntos) y escribe ΔX y ΔY; Intro o «Aplicar» crea la línea del clic al punto desplazado. «Invertir X» e «Invertir Y» cambian el signo (hacia la izquierda, hacia abajo, o los dos). Un campo vacío lo decide el ratón. Si el clic cae en mitad de la línea, esta se parte ahí. Junto al cursor se ven ΔX, ΔY, la distancia y el ángulo.
