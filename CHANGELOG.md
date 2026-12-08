@@ -2,6 +2,11 @@
 
 ## [0.17.0]
 
+- **Nueva — Curva 2 puntos** (Crear › Línea): clic en el inicio, clic en el final (o largo y ángulo) y clic para abombarla, o escribe la flecha (lo que se abomba en el centro: + a la izquierda, − a la derecha). Con todo escrito, Intro o «Aplicar». Con flecha 0 sale una recta.
+- **Nueva — Pieza a pieza** (Verificar › Medir): clic dentro de dos piezas y da la distancia más corta entre sus líneas de corte (0 si se tocan o se montan).
+- **Nueva — Entre líneas** (Verificar › Medir): clic en dos líneas o curvas y da la distancia más corta (0 si se cruzan).
+- **Marcada — pieza a borde**: al elegir una pieza colocada, el panel dice a cuánto está de cada orillo, del inicio y del final de la marcada, y de la pieza más cercana.
+- **Botón «Aplicar» igual en todas las herramientas** que lo tienen (antes decía Mover, Girar, Copiar, Crear punto…).
 - **Nueva — Cotas que se quedan** (Verificar › Medir): al medir entre dos sitios, la medida se queda dibujada en el lienzo (casilla «Dejar la cota dibujada», marcada de serie). Si los extremos están en puntos, la cota va enlazada a ellos: al mover un punto, la medida se actualiza. Si se borra uno de sus puntos, la cota sale en rojo como «cota rota» (Ctrl+Z la arregla). Si los puntos escalan, pone de qué talla es la medida, y con «Ver todas las tallas» enseña la de cada talla. No se imprime ni sale en la marcada.
 - **Borrar cotas**: «Borrar cotas» quita todas; con Medir, Mayús+clic sobre una cota quita solo esa.
 - Formato **.gbc v10** (guarda las cotas). Los archivos antiguos se abren; los nuevos no se abren en versiones anteriores.
