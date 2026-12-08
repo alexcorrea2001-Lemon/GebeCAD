@@ -35,6 +35,61 @@ public sealed class PatternDocument
 
     internal void SetMarker(GebeCAD.Core.Markers.Marker m) => marker = m;
 
+    private Dimension[] dimensions = [];
+
+    /// <summary>Cotas dibujadas del proyecto (Medir con «Dejar la cota dibujada»).</summary>
+    public IReadOnlyList<Dimension> Dimensions => dimensions;
+
+    internal void SetDimensions(IReadOnlyList<Dimension> list)
+    {
+        dimensions = list.ToArray();
+        Version++;
+    }
+
+    /// <summary>
+    /// Extremos de la cota en una talla (por defecto la base). Un extremo enlazado sigue a su punto (escalado en
+    /// esa talla); si el punto ya no existe, la cota está rota y se usa el sitio guardado.
+    /// </summary>
+    public (Vec2 Start, Vec2 End, bool Broken) DimensionEnds(Dimension d, int? sizeIndex = null)
+    {
+        var size = sizeIndex ?? Sizes.BaseIndex;
+        var broken = false;
+        Vec2 At(DimensionEnd e)
+        {
+            if (e.PointId is not int id) return e.Position;
+            if (FindPoint(id) is { } p) return GradedPosition(p, size);
+            broken = true;
+            return e.Position;
+        }
+        var (s, t) = (At(d.Start), At(d.End));
+        return (s, t, broken);
+    }
+
+    /// <summary>Lo que mide la cota en una talla (por defecto la base).</summary>
+    public double DimensionLength(Dimension d, int? sizeIndex = null)
+    {
+        var (s, e, _) = DimensionEnds(d, sizeIndex);
+        return s.DistanceTo(e);
+    }
+
+    /// <summary>¿Alguno de sus puntos escala? (entonces mide distinto en cada talla).</summary>
+    public bool DimensionGraded(Dimension d) =>
+        new[] { d.Start, d.End }.Any(e => e.PointId is int id && FindPoint(id)?.Grade is not null);
+
+    /// <summary>Índice de la cota más cercana a <paramref name="worldMm"/> (a menos de <paramref name="toleranceMm"/>), o null.</summary>
+    public int? DimensionAt(Vec2 worldMm, double toleranceMm)
+    {
+        int? best = null;
+        var bestDistance = toleranceMm;
+        for (var i = 0; i < dimensions.Length; i++)
+        {
+            var (s, e, _) = DimensionEnds(dimensions[i]);
+            var distance = Polyline.Closest([s, e], worldMm).Distance;
+            if (distance <= bestDistance) (best, bestDistance) = (i, distance);
+        }
+        return best;
+    }
+
     /// <summary>Tallas del proyecto.</summary>
     public SizeTable Sizes
     {
@@ -104,6 +159,7 @@ public sealed class PatternDocument
         foreach (var piece in pieces) copy.AddPieceDirect(piece);
         copy.NextId = NextId;
         copy.marker = marker;
+        copy.dimensions = dimensions;
         return copy;
     }
 

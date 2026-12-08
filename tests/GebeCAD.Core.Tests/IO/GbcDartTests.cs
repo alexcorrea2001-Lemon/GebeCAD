@@ -34,7 +34,7 @@ public class GbcDartTests
     {
         var plain = new PatternDocument();
         new UndoStack(plain).Execute(new AddPointCommand(new Vec2(1, 2)));
-        var json = GbcSerializer.Serialize(plain).Replace("\"formatVersion\": 9", "\"formatVersion\": 8");
+        var json = GbcSerializer.Serialize(plain).Replace($"\"formatVersion\": {GbcSerializer.FormatVersion}", "\"formatVersion\": 8");
         Assert.Single(GbcSerializer.Deserialize(json).Points);
     }
 

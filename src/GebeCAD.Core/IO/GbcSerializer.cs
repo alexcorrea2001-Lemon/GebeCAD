@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 9;
+    public const int FormatVersion = 10;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -71,6 +71,21 @@ public static class GbcSerializer
             }
             w.WriteEndArray();
             WriteMarker(w, doc.Marker);
+            w.WriteStartArray("dimensions");
+            foreach (var d in doc.Dimensions)
+            {
+                w.WriteStartObject();
+                foreach (var (name, end) in new[] { ("start", d.Start), ("end", d.End) })
+                {
+                    w.WriteStartObject(name);
+                    if (end.PointId is int id) w.WriteNumber("point", id);
+                    w.WriteNumber("x", end.Position.X);
+                    w.WriteNumber("y", end.Position.Y);
+                    w.WriteEndObject();
+                }
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
             w.WriteStartArray("pieces");
             foreach (var pc in doc.Pieces)
             {
@@ -273,6 +288,16 @@ public static class GbcSerializer
             foreach (var e in Arr(root, "pieces")) doc.InsertPiece(ReadPiece(doc, e));
 
         if (version >= 5) doc.SetMarker(ReadMarker(doc, Prop(root, "marker")));
+        if (version >= 10)
+        {
+            DimensionEnd End(JsonElement e)
+            {
+                int? point = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("point", out _) ? Int(e, "point") : null;
+                if (point is <= 0) throw Bad("cota no válida");
+                return new DimensionEnd(point, new Vec2(Num(e, "x"), Num(e, "y")));
+            }
+            doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
+        }
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");

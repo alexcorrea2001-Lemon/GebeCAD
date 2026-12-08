@@ -54,7 +54,7 @@ public partial class MainWindow : Window
             ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage),
             ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
             ["offsetLine"] = new OffsetLineTool(editor, () => Surface.View, ShowMessage),
-            ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult),
+            ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult, ShowMessage),
             ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
             ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),

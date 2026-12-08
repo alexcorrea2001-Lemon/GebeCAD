@@ -51,6 +51,17 @@ public partial class MainWindow
         (offset.Values[0], offset.Values[1], offset.Options[0]) = ("", "", false);
         if (editor.Document.Lines.Count != before17) Fail("Línea con desplazamiento no se deshizo de una vez.");
 
+        // Cota dibujada (0.17 #19): medir de esquina a esquina la deja en el lienzo; «Borrar cotas» las quita.
+        Execute("measure");
+        Click(MouseButton.Left, Screen(1000, 0));
+        Click(MouseButton.Left, Screen(1200, 0));
+        if (editor.Document.Dimensions.Count != 1) Fail($"Medir no dejó la cota dibujada. {MessageText.Text}");
+        if (Math.Abs(editor.Document.DimensionLength(editor.Document.Dimensions[0]) - 200) > 1e-6) Fail("La cota no mide 20 cm.");
+        Render();
+        if (Shot("cota.png") is { } dimensionShot) SaveScreenshot(dimensionShot);
+        Execute("clearDimensions");
+        if (editor.Document.Dimensions.Count != 0) Fail("«Borrar cotas» no las quitó.");
+
         // Cortar a la mitad con el pop-up (botón Mitad).
         var lines = editor.Document.Lines.Count;
         Execute("splitLine");

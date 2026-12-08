@@ -45,6 +45,9 @@ public partial class MainWindow
                 if (CanDelete) Delete_Executed(this, null!);
                 else ShowMessage("Primero elige lo que quieres borrar: con Seleccionar, haz clic en ello o arrastra un rectángulo alrededor.");
                 break;
+            case "clearDimensions":
+                if (editor.TryExecute(new GebeCAD.Core.Commands.ClearDimensionsCommand()) is { } noDimensions) ShowMessage(noDimensions);
+                break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
             case "fit": Fit_Click(this, new RoutedEventArgs()); break;
             case "zoomIn": ZoomActive(1.25); break;

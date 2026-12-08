@@ -44,6 +44,10 @@ internal sealed class DrawingSurface : FrameworkElement
 
     private static readonly Pen InvalidDartPen = FrozenPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 2.4);
     private static readonly Pen DartPressPen = FrozenPen(Color.FromRgb(0xC2, 0x5E, 0x00), 2);
+    private static readonly Pen DimensionPen = FrozenPen(Color.FromRgb(0x2F, 0x5D, 0xA8), 1.2);
+    private static readonly Pen BrokenDimensionPen = DashPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 1.2, [4, 3]);
+    private static readonly Brush DimensionBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x2F, 0x5D, 0xA8)));
+    private static readonly Brush BrokenDimensionBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD6, 0x3B, 0x3B)));
 
     private static Pen DashDotPen(Color color, double thickness)
     {
@@ -163,6 +167,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
         foreach (var l in doc.Lines)
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
+        foreach (var d in doc.Dimensions) DrawDimension(dc, doc, d, dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
         // Puntos: primero los marcadores; después una sola etiqueta por sitio, aunque haya varios
@@ -205,6 +210,35 @@ internal sealed class DrawingSurface : FrameworkElement
         }
 
         Tool?.Render(dc, View);
+    }
+
+    /// <summary>
+    /// Cota dibujada: línea con remates y la medida en el centro (en la talla base; con «Ver todas las tallas»,
+    /// la de cada talla si sus puntos escalan). Rota (falta un punto): en rojo y discontinua.
+    /// </summary>
+    private void DrawDimension(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, GebeCAD.Core.Model.Dimension d, double dpi)
+    {
+        var (start, end, broken) = doc.DimensionEnds(d);
+        var (a, b) = (View.WorldToScreen(start), View.WorldToScreen(end));
+        var along = b - a;
+        if (along.Length < 1) return;
+        var pen = broken ? BrokenDimensionPen : DimensionPen;
+        var n = new Vec2(-along.Y, along.X) * (5 / along.Length);
+        dc.DrawLine(pen, P(a), P(b));
+        dc.DrawLine(pen, P(a - n), P(a + n));
+        dc.DrawLine(pen, P(b - n), P(b + n));
+        string text;
+        if (broken) text = "cota rota (falta un punto)";
+        else if (!doc.DimensionGraded(d)) text = $"{Units.Format(doc.DimensionLength(d))} {Units.Symbol}";
+        else if (!ShowGrading) text = $"{Units.Format(doc.DimensionLength(d))} {Units.Symbol} (talla {doc.Sizes.BaseName})";
+        else text = string.Join("\n", Enumerable.Range(0, doc.Sizes.Count)
+            .Select(k => $"{doc.Sizes.Names[k]}: {Units.Format(doc.DimensionLength(d, k))} {Units.Symbol}"));
+        var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 12,
+            broken ? BrokenDimensionBrush : DimensionBrush, dpi);
+        var mid = (a + b) * 0.5;
+        var at = new Point(mid.X - label.Width / 2, mid.Y - label.Height - 4);
+        dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(at.X - 3, at.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
+        dc.DrawText(label, at);
     }
 
     private void DrawPiece(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, bool selected, double dpi)
