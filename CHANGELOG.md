@@ -1,5 +1,14 @@
 # Historial de versiones
 
+## [0.16.3]
+
+- **Barra rápida sin nombres cortados**: los nombres largos pasan a dos renglones («Copiar / regla», «Guardar / como») en vez de cortarse con «…». Perpendicular se llama «Escuadra» en la barra.
+- **Corregido — Fruncido en abanico que daba la vuelta**: si el tramo abierto pasaba a medir más que el resto de la pieza, el fruncido y sus líneas de hilván se iban por el otro lado del contorno (por las esquinas). Ahora se quedan en el borde que se frunce.
+- **Nota del fruncido**: «Fruncir de A a B cm» va a lo largo del borde fruncido (en un costado, en vertical) y ya no quita el nombre de la pieza. La nota mide 5 mm de verdad, como las anotaciones: por eso crece y mengua con el zoom.
+- **Crear trazo guía mientras eliges**: los extremos que faltan por unir salen en rojo y el texto de ayuda dice cuántos quedan, o que el contorno ya está cerrado.
+- **Esquina / curva y Quitar punto**: marcan desde el principio los puntos donde se puede hacer clic (los de en medio de las líneas); si no hay ninguno, lo dicen al elegir la herramienta.
+- Comprobado con una prueba: al mover una pieza espejo, sus líneas internas, textos, taladros y el hilo se mueven con ella (quedó arreglado en 0.16.2).
+
 ## [0.16.2]
 
 - **Corregido — Pinzas seguidas sin tejado**: si dos pinzas compartían el tramo de borde entre ellas, la segunda no hacía tejado y el margen se metía por sus patas (se veía sobre todo en pinzas inclinadas). Ahora las dos hacen su tejado.
