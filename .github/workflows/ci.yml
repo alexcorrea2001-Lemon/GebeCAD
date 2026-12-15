@@ -46,3 +46,4 @@ jobs:
           name: capturas
           path: capturas/
           if-no-files-found: ignore
+          retention-days: 1

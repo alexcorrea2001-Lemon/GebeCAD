@@ -71,6 +71,7 @@ jobs:
           path: |
             out/*.zip
             out/GebeCAD-Setup-*.exe
+          retention-days: 3
 
       - name: Firmar paquete
         if: env.PUBLICAR == 'true'
