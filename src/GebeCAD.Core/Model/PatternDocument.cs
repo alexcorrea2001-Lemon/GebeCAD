@@ -179,12 +179,31 @@ public sealed class PatternDocument
     /// Puntos que no se rotulan: los que solo usan las líneas de los pliegues y del hilván de los fruncidos (salen
     /// solos y llenarían el patrón de nombres). Los del contorno y los de otras líneas sí se rotulan.
     /// </summary>
+    /// <summary>Puntos desde los que una curva se trata como arco (sus puntos de dentro, sin rótulo).</summary>
+    public const int ArcLabelMinPoints = 5;
+
     public IReadOnlySet<int> QuietPointIds()
     {
+        var quiet = new HashSet<int>();
         var marks = pieces.SelectMany(p => p.Pleats.SelectMany(pl => pl.LineIds).Concat(p.Gathers.SelectMany(g => g.BastingLineIds))).ToHashSet();
-        if (marks.Count == 0) return new HashSet<int>();
-        var others = lines.Where(l => !marks.Contains(l.Id)).SelectMany(l => l.PointIds).ToHashSet();
-        return lines.Where(l => marks.Contains(l.Id)).SelectMany(l => l.PointIds).Where(id => !others.Contains(id)).ToHashSet();
+        if (marks.Count > 0)
+        {
+            var others = lines.Where(l => !marks.Contains(l.Id)).SelectMany(l => l.PointIds).ToHashSet();
+            quiet.UnionWith(lines.Where(l => marks.Contains(l.Id)).SelectMany(l => l.PointIds).Where(id => !others.Contains(id)));
+        }
+        // Arcos y curvas largas (5 puntos o más): los puntos de dentro que solo usa esa curva no se rotulan.
+        var arcs = lines.Where(l => l.Kind == LineKind.Curve && l.PointIds.Count >= ArcLabelMinPoints).ToArray();
+        if (arcs.Length > 0)
+        {
+            var uses = new Dictionary<int, int>();
+            foreach (var l in lines)
+                foreach (var id in l.PointIds.Distinct())
+                    uses[id] = uses.GetValueOrDefault(id) + 1;
+            foreach (var l in arcs)
+                foreach (var id in l.PointIds.Skip(1).SkipLast(1))
+                    if (uses[id] == 1 && id != l.StartPointId && id != l.EndPointId) quiet.Add(id);
+        }
+        return quiet;
     }
 
     /// <summary>Lo que mide la cota en una talla (por defecto la base).</summary>
