@@ -89,7 +89,7 @@ public partial class MainWindow
         if (doc.Order?.Number != "OP-1" || doc.Order.QuantityOf("38") != 3) Fail("Orden: no se guardó.");
         if (doc.Marker.QuantityOf(1) != 3 || doc.Marker.QuantityOf(2) != 5) Fail("Orden: la marcada no tomó las cantidades.");
         if (doc.Marker.CopiesOf(front) != 2) Fail($"Orden: la marcada no tomó «cortar 2» del delantero ({doc.Marker.CopiesOf(front)}).");
-        var html = GebeCAD.Core.Production.OrderSheet.Html(doc, doc.Order, DateTime.Now);
+        var html = GebeCAD.Core.Production.OrderSheet.Html(doc, doc.Order!, DateTime.Now);
         if (!html.Contains("Orden OP-1", StringComparison.Ordinal)) Fail("Hoja de orden: falta el número.");
 
         Execute("select");
