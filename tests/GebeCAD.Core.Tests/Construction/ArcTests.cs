@@ -75,4 +75,18 @@ public class ArcTests
     [InlineData(-5)]
     public void Radio_no_valido(double r) =>
         Assert.Contains("radio", Assert.Throws<ArgumentException>(() => Construct.Circle(Vec2.Zero, r)).Message);
+
+    [Fact]
+    public void Los_puntos_de_dentro_del_arco_no_llevan_rotulo()
+    {
+        stack.Execute(Construct.ArcCenter(Vec2.Zero, 100, 0, 180));
+        var line = Assert.Single(doc.Lines);
+        var quiet = doc.QuietPointIds();
+        Assert.DoesNotContain(line.StartPointId, quiet);
+        Assert.DoesNotContain(line.EndPointId, quiet);
+        Assert.All(line.PointIds.Skip(1).SkipLast(1), id => Assert.Contains(id, quiet));
+        // Una curva normal de tres puntos sigue con sus rótulos.
+        stack.Execute(Construct.Curve([(null, new Vec2(0, 300)), (null, new Vec2(50, 350)), (null, new Vec2(100, 300))]));
+        Assert.DoesNotContain(doc.Lines[^1].PointIds[1], doc.QuietPointIds());
+    }
 }
