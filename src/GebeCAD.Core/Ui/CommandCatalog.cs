@@ -84,6 +84,7 @@ public static class CommandCatalog
         new("flipPiece", "Invertir pieza", "Avanzado", "Colocar", null, "IconFlipPiece", "voltear simetria espejo dar la vuelta", "Da la vuelta a una pieza: izquierda-derecha o arriba-abajo", T) { AltKey = "Mayús+F9" },
         new("placePiece", "Colocar y girar", "Avanzado", "Colocar", null, "IconPlacePiece", "encajar casar hombro coincidir", "Lleva un punto y una línea de una pieza sobre los de otra", T) { AltKey = "Mayús+F12" },
         new("matchEdges", "Casar bordes", "Avanzado", "Colocar", null, "IconMatchEdges", "casar unir borde inclinado corte juntar colocar", "Coloca una pieza con un borde sobre el de otra (por fuera, sin deformarla), para unirlas", T),
+        new("storePiece", "Enviar al menú", "Avanzado", "Colocar", null, "IconStorePiece", "guardar aparte menu quitar mesa esconder ocultar piezas", "Guarda la pieza elegida aparte, fuera de la mesa; se saca desde «Piezas aparte» en el panel derecho", A),
         new("alignGrain", "Realinear hilo", "Avanzado", "Colocar", null, "IconAlignGrain", "hilo recto vertical horizontal", "Gira la pieza para dejar el hilo vertical u horizontal", T),
 
         new("measure", "Medir distancia", "Verificar", "Medir", "D", "IconMeasure", "distancia largo recto regla cota", "Mide la distancia entre dos puntos y deja la cota dibujada", T),
@@ -124,7 +125,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

@@ -62,11 +62,18 @@ public class StoredPiecesTests
     [Fact]
     public void Lineas_compartidas_con_una_pieza_en_la_mesa_se_siguen_viendo()
     {
-        // Una pieza hecha con las mismas líneas que la otra: al guardar una, sus líneas siguen en la mesa.
-        var twin = new CreatePieceCommand(doc.PieceOf(a).Edges.Select(e => e.LineId).ToArray());
-        stack.Execute(twin);
-        stack.Execute(new StorePiecesCommand([twin.CreatedId], store: true));
-        Assert.Empty(doc.HiddenGeometry().Lines);
+        // Se corta la pieza A en dos por x = 50: las dos mitades comparten la línea del corte.
+        var cut = Construct.LineTouching((null, new Vec2(50, 0), doc.PieceOf(a).Edges.Select(e => e.LineId).First(l => doc.LinePolyline(doc.LineOf(l)).All(p => Math.Abs(p.Y) < 1e-9))),
+            (null, new Vec2(50, 100), doc.PieceOf(a).Edges.Select(e => e.LineId).First(l => doc.LinePolyline(doc.LineOf(l)).All(p => Math.Abs(p.Y - 100) < 1e-9))));
+        stack.Execute(cut);
+        var cutLine = doc.Lines.Single(l => doc.LinePolyline(l).All(p => Math.Abs(p.X - 50) < 1e-9)).Id;
+        stack.Execute(PieceEdits.Cut(doc, a, cutLine, 10));
+        var halves = doc.Pieces.Where(p => p.UsesLine(cutLine)).ToArray();
+        Assert.Equal(2, halves.Length);
+        stack.Execute(new StorePiecesCommand([halves[0].Id], store: true));
+        var (lines, _) = doc.HiddenGeometry();
+        Assert.DoesNotContain(cutLine, lines);
+        Assert.NotEmpty(lines);
     }
 
     [Fact]

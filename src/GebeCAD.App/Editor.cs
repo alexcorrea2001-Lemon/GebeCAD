@@ -134,7 +134,7 @@ internal sealed class Editor
     {
         var line = HitLine(screenPx, view, 8);
         if (line is null) return null;
-        var owners = Document.Pieces.Where(p => p.UsesLine(line.Id)).ToList();
+        var owners = Document.PiecesOnTable.Where(p => p.UsesLine(line.Id)).ToList();
         if (owners.Count == 0) return null;
         var inside = owners.FirstOrDefault(p => Polygon.Contains(Document.PieceSewLine(p), worldMm));
         return (inside ?? owners[^1], line);
@@ -187,8 +187,10 @@ internal sealed class Editor
     {
         PointEntity? best = null;
         var bestDist = radiusPx ?? SnapRadiusPx;
+        var hidden = Document.HiddenGeometry().Points;
         foreach (var p in Document.Points)
         {
+            if (hidden.Contains(p.Id)) continue;
             var d = view.WorldToScreen(p.Position).DistanceTo(screenPx);
             if (d <= bestDist)
             {
@@ -203,8 +205,10 @@ internal sealed class Editor
     {
         LineEntity? best = null;
         var bestDist = tolerancePx;
+        var hidden = Document.HiddenGeometry().Lines;
         foreach (var l in Document.Lines)
         {
+            if (hidden.Contains(l.Id)) continue;
             var screenPts = Document.LinePolyline(l).Select(view.WorldToScreen).ToArray();
             var d = Polyline.Closest(screenPts, screenPx).Distance;
             if (d <= bestDist)

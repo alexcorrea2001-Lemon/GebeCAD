@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 11;
+    public const int FormatVersion = 12;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -114,6 +114,9 @@ public static class GbcSerializer
             }
             w.WriteEndArray();
             WriteProduction(w, doc);
+            w.WriteStartArray("storedPieces");
+            foreach (var id in doc.StoredPieces.Where(id => doc.FindPiece(id) is not null).Order()) w.WriteNumberValue(id);
+            w.WriteEndArray();
             w.WriteStartArray("pieces");
             foreach (var pc in doc.Pieces)
             {
@@ -337,6 +340,12 @@ public static class GbcSerializer
             doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
         }
         if (version >= 11) ReadProduction(doc, root);
+        if (version >= 12)
+        {
+            var stored = Items(root, "storedPieces").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPiece(id) is not null
+                ? id : throw Bad("pieza guardada aparte que no existe")).ToArray();
+            doc.SetStored(stored);
+        }
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");

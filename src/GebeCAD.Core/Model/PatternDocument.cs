@@ -101,6 +101,50 @@ public sealed class PatternDocument
         Version++;
     }
 
+    private HashSet<int> storedPieces = [];
+
+    /// <summary>Piezas guardadas aparte («Enviar al menú»): fuera de la mesa, de la marcada y de la orden.</summary>
+    public IReadOnlySet<int> StoredPieces => storedPieces;
+
+    public bool IsStored(int pieceId) => storedPieces.Contains(pieceId);
+
+    internal void SetStored(IEnumerable<int> ids)
+    {
+        storedPieces = [.. ids];
+        Version++;
+    }
+
+    /// <summary>Piezas que están en la mesa (las que no se han guardado aparte).</summary>
+    public IEnumerable<PieceEntity> PiecesOnTable => pieces.Where(p => !storedPieces.Contains(p.Id));
+
+    private (int Version, IReadOnlySet<int> Lines, IReadOnlySet<int> Points)? hidden;
+
+    /// <summary>
+    /// Líneas y puntos que no se ven porque solo son de piezas guardadas aparte (las líneas que también usa una pieza de
+    /// la mesa se siguen viendo).
+    /// </summary>
+    public (IReadOnlySet<int> Lines, IReadOnlySet<int> Points) HiddenGeometry()
+    {
+        if (hidden is { } h && h.Version == Version) return (h.Lines, h.Points);
+        var lines = new HashSet<int>();
+        var points = new HashSet<int>();
+        if (storedPieces.Count > 0)
+        {
+            static IEnumerable<int> Own(PieceEntity p) => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId));
+            var visible = PiecesOnTable.SelectMany(Own).ToHashSet();
+            foreach (var p in pieces.Where(p => storedPieces.Contains(p.Id)))
+                foreach (var id in Own(p))
+                    if (!visible.Contains(id)) lines.Add(id);
+            var shown = this.lines.Where(l => !lines.Contains(l.Id)).SelectMany(l => l.PointIds).ToHashSet();
+            foreach (var id in lines)
+                if (FindLine(id) is { } l)
+                    foreach (var pid in l.PointIds)
+                        if (!shown.Contains(pid)) points.Add(pid);
+        }
+        hidden = (Version, lines, points);
+        return (lines, points);
+    }
+
     private Dimension[] dimensions = [];
 
     /// <summary>Cotas dibujadas del proyecto (Medir con «Dejar la cota dibujada»).</summary>
@@ -249,6 +293,7 @@ public sealed class PatternDocument
         copy.NextId = NextId;
         copy.model = model;
         copy.order = order;
+        copy.storedPieces = storedPieces;
         copy.marker = marker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
@@ -430,7 +475,7 @@ public sealed class PatternDocument
     public PieceEntity? PieceAt(Vec2 p)
     {
         for (var i = pieces.Count - 1; i >= 0; i--)
-            if (Polygon.Contains(PieceCutLine(pieces[i]), p)) return pieces[i];
+            if (!storedPieces.Contains(pieces[i].Id) && Polygon.Contains(PieceCutLine(pieces[i]), p)) return pieces[i];
         return null;
     }
 

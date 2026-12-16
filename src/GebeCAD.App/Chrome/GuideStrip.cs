@@ -13,6 +13,31 @@ internal sealed class GuideStrip : Border
     private readonly TextBlock tool = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
     private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
     private readonly TextBlock legend = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+    private readonly Button close = new()
+    {
+        Content = "✕",
+        Width = 22,
+        Height = 22,
+        Padding = new Thickness(0),
+        Margin = new Thickness(10, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Background = Brushes.Transparent,
+        BorderThickness = new Thickness(0),
+        Cursor = System.Windows.Input.Cursors.Hand,
+        ToolTip = "Cerrar la guía (vuelve a salir al elegir otra herramienta)",
+        Focusable = false,
+    };
+    private string shownTool = "";
+
+    /// <summary>La guía se ha cerrado con su ✕: no se ve hasta que se elija otra herramienta.</summary>
+    public bool IsClosed { get; private set; }
+
+    /// <summary>Cerrar con la ✕ (0.20): se oculta hasta que se elija otra herramienta.</summary>
+    public void CloseGuide()
+    {
+        IsClosed = true;
+        Visibility = Visibility.Collapsed;
+    }
 
     public GuideStrip()
     {
@@ -25,8 +50,17 @@ internal sealed class GuideStrip : Border
         step.Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x33));
         legend.Foreground = (Brush)Application.Current.FindResource("MutedTextBrush");
         legend.FontSize = 11.5;
+        close.Foreground = (Brush)Application.Current.FindResource("MutedTextBrush");
+        close.Click += (_, _) => CloseGuide();
+        DockPanel.SetDock(close, Dock.Right);
         DockPanel.SetDock(legend, Dock.Right);
-        Child = new DockPanel { LastChildFill = true, Children = { legend, tool, step } };
+        Child = new DockPanel { LastChildFill = true, Children = { close, legend, tool, step } };
+    }
+
+    private void Reopen()
+    {
+        IsClosed = false;
+        Visibility = Visibility.Visible;
     }
 
     /// <summary>Texto completo del paso (para la prueba de humo).</summary>
@@ -34,6 +68,9 @@ internal sealed class GuideStrip : Border
 
     public void Show(string toolName, string hint, bool finish, bool popup)
     {
+        // Cerrada con la ✕: vuelve a salir solo al cambiar de herramienta.
+        if (toolName != shownTool) Reopen();
+        shownTool = toolName;
         tool.Text = toolName;
         step.Text = Guide.StepOf(hint);
         legend.Text = Guide.Legend(finish, popup);
@@ -42,6 +79,8 @@ internal sealed class GuideStrip : Border
     /// <summary>En la marcada: su propia guía, sin leyenda de valores exactos.</summary>
     public void ShowMarker(string hint)
     {
+        if (shownTool != "Marcada") Reopen();
+        shownTool = "Marcada";
         tool.Text = "Marcada";
         step.Text = hint;
         legend.Text = "Esc: cancelar";

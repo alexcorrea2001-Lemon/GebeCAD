@@ -67,7 +67,7 @@ public static class Cutting
     {
         var defaultFabric = doc.Model.Fabrics.FirstOrDefault()?.Name;
         var rows = new List<CutRow>();
-        foreach (var piece in doc.Pieces)
+        foreach (var piece in doc.PiecesOnTable)
         {
             var cut = doc.Model.CutOf(piece.Id);
             var fabric = cut?.Fabric ?? defaultFabric ?? order.Fabric;

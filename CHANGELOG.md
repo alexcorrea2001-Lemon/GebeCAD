@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.20.0]
+
+- **Crear pinza (salida de pinza)** (Avanzado › Confección): pon dos piquetes en el borde y un taladro en el ápice, y haz clic en el taladro. Sale la pinza con la boca en los piquetes y el ápice en el taladro (las marcas de partida se cambian por las de la pinza). Con «Igualar al lado más largo» o «al más corto», las dos patas quedan iguales: la boca de la otra pata se alarga o acorta a lo largo de ella y el borde la sigue. Clic en una pata de una pinza que ya existe: la iguala.
+- **Arco** (Crear › Línea): por tres puntos (inicio, punto de paso y fin) o por centro y radio con ángulo inicial y final (antihorario desde la horizontal). Con «Circunferencia completa», centro y radio. Ratón o valor, con vista previa.
+- **Girar pieza por grados** (#1/#2): con «El ángulo es dónde queda el hilo», escribe a cuántos grados de la horizontal quieres el hilo y la pieza gira lo justo. Al girar se ven el centro de giro, el ángulo y el sentido (horario o antihorario), y al terminar lo dice (#56).
+- **Casar bordes** (#52, Avanzado › Colocar): clic en el borde de la pieza que mueves y en el borde de la otra; se coloca encima por fuera, sin deformarse, aunque esté inclinado. Con «Unir las piezas después», las une. Si los bordes no miden lo mismo, avisa de la diferencia.
+- **Enviar al menú** (Avanzado › Colocar): guarda la pieza elegida (o las que rodees con el rectángulo de selección) aparte, fuera de la mesa, de la marcada y de la orden. En el panel derecho, «Piezas aparte» las lista con «Sacar».
+- **F2 y F10**: F2 salta del dibujo al primer valor de la herramienta y vuelve; F10 cambia entre Patrón y Marcada (como Ctrl+1 / Ctrl+2).
+- **Guía del comando con ✕**: la tira de arriba del dibujo (herramienta y paso) se cierra con su ✕ y vuelve a salir al elegir otra herramienta.
+- **Taladro**: se dibuja como una cruz «+», sin nombre.
+- **Archivos**: formato 12 (guarda las piezas aparte). Los archivos de la 0.20 no se abren en versiones anteriores.
+
 ## [0.19.0]
 
 - **Nueva pestaña Producción.**

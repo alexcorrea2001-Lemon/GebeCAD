@@ -12,7 +12,7 @@ public static class MarkerGeometry
     public static IReadOnlyList<MarkerInstance> RequiredInstances(PatternDocument doc, Marker m)
     {
         var list = new List<MarkerInstance>();
-        foreach (var piece in doc.Pieces)
+        foreach (var piece in doc.PiecesOnTable)
             for (var k = 0; k < doc.Sizes.Count; k++)
                 if (GebeCAD.Core.Production.Cutting.CutsInSize(doc, piece.Id, k))
                 for (var c = 0; c < m.QuantityOf(k) * m.CopiesOf(piece.Id); c++)

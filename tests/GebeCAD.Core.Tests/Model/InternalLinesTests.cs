@@ -47,7 +47,7 @@ public class InternalLinesTests
     public void Formato_v7_guarda_y_lee_las_internas()
     {
         var json = GbcSerializer.Serialize(doc);
-        Assert.Contains("\"formatVersion\": 11", json);
+        Assert.Contains($"\"formatVersion\": {GebeCAD.Core.IO.GbcSerializer.FormatVersion}", json);
         var back = GbcSerializer.Deserialize(json);
         Assert.Equal(doc.FindPiece(pieceId), back.FindPiece(pieceId));
     }

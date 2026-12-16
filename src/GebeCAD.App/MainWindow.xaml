@@ -44,8 +44,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Background="#EEF1F4" CornerRadius="6" Padding="2" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="PatternModeButton" Style="{StaticResource ModeButton}" Content="Patrón" GroupName="mode" IsChecked="True" Checked="Mode_Checked" ToolTip="Dibujar el patrón (Ctrl+1)" />
-                                <RadioButton x:Name="MarkerModeButton" Style="{StaticResource ModeButton}" Content="Marcada" GroupName="mode" Checked="Mode_Checked" ToolTip="Colocar las piezas en la tela (Ctrl+2)" />
+                                <RadioButton x:Name="PatternModeButton" Style="{StaticResource ModeButton}" Content="Patrón" GroupName="mode" IsChecked="True" Checked="Mode_Checked" ToolTip="Dibujar el patrón (Ctrl+1 o F10)" />
+                                <RadioButton x:Name="MarkerModeButton" Style="{StaticResource ModeButton}" Content="Marcada" GroupName="mode" Checked="Mode_Checked" ToolTip="Colocar las piezas en la tela (Ctrl+2 o F10)" />
                             </StackPanel>
                         </Border>
                         <StackPanel x:Name="QuickIcons" Orientation="Horizontal">
@@ -149,6 +149,10 @@
                             <TextBlock Style="{StaticResource CardTitle}" Text="Línea seleccionada" />
                             <TextBlock x:Name="LineInfoText" TextWrapping="Wrap" LineHeight="20" />
                         </StackPanel>
+                    </Border>
+
+                    <Border x:Name="StoredBox" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel x:Name="StoredPanel" />
                     </Border>
 
                     <Border x:Name="DimensionsBox" Style="{StaticResource Card}" Visibility="Collapsed">

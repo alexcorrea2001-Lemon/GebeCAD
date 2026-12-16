@@ -52,6 +52,7 @@ public partial class MainWindow
                 new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 RefreshGradePanels(force: true);
                 break;
+            case "storePiece": StoreSelectedPieces(); break;
             case "model":
                 new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 break;

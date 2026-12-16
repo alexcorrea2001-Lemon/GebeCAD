@@ -161,12 +161,14 @@ internal sealed class DrawingSurface : FrameworkElement
         var doc = Editor.Document;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
-        foreach (var piece in doc.Pieces) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
+        var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
 
         if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } hoverLine)
             Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
-        foreach (var l in doc.Lines)
+        foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
@@ -179,6 +181,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var visible = new Rect(-40, -40, w + 80, h + 80);
         foreach (var p in doc.Points)
         {
+            if (hiddenPoints.Contains(p.Id)) continue;
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
@@ -333,8 +336,9 @@ internal sealed class DrawingSurface : FrameworkElement
             {
                 var pen = SizePens[slot];
                 var sized = doc.ForSize(k);
-                foreach (var l in sized.Lines) Preview.Polyline(dc, View, sized.LinePolyline(l), pen);
-                foreach (var piece in sized.Pieces)
+                var sizedHidden = sized.HiddenGeometry().Lines;
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, sized.LinePolyline(l), pen);
+                foreach (var piece in sized.PiecesOnTable)
                 {
                     try
                     {

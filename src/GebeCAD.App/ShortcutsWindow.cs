@@ -14,6 +14,8 @@ internal sealed class ShortcutsWindow : Window
         ("Clic derecho, Intro o doble clic", "terminar lo que estás dibujando"),
         ("Izquierdo + derecho a la vez, o Tab", "escribir valores exactos junto al cursor"),
         ("Esc", "cancelar"),
+        ("F2", "saltar del dibujo a los valores de la herramienta, y volver"),
+        ("F10 (o Ctrl+1 / Ctrl+2)", "cambiar entre Patrón y Marcada"),
         ("Rueda", "zoom"),
         ("Botón central o Espacio + arrastrar", "mover la vista"),
         ("Mayús al dibujar o arrastrar", "ángulos de 45° / solo horizontal o vertical"),

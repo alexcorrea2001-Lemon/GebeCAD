@@ -57,3 +57,25 @@ public sealed class OrderToMarkerCommand : ICommand
 
     public void Undo(PatternDocument doc) => doc.SetMarker(before!);
 }
+
+/// <summary>Envía piezas al menú (las guarda aparte, fuera de la mesa) o las vuelve a sacar.</summary>
+public sealed class StorePiecesCommand(IReadOnlyCollection<int> pieceIds, bool store) : ICommand
+{
+    private int[]? before;
+
+    public string Description => store ? "Enviar al menú" : "Sacar del menú";
+
+    public void Do(PatternDocument doc)
+    {
+        var ids = pieceIds.Where(id => doc.FindPiece(id) is not null).ToArray();
+        if (ids.Length == 0) throw new ArgumentException(store ? "Elige la pieza que quieres guardar aparte." : "Elige la pieza que quieres sacar.");
+        before = [.. doc.StoredPieces];
+        var set = doc.StoredPieces.Where(id => doc.FindPiece(id) is not null).ToHashSet();
+        foreach (var id in ids)
+            if (store) set.Add(id);
+            else set.Remove(id);
+        doc.SetStored(set);
+    }
+
+    public void Undo(PatternDocument doc) => doc.SetStored(before!);
+}

@@ -346,8 +346,9 @@ public partial class MainWindow : Window
         }
 
         RefreshDimensionsCard();
+        RefreshStoredCard();
         EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible
-            && DimensionsBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+            && DimensionsBox.Visibility != Visibility.Visible && StoredBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Corte del modelo y costuras por talla de la pieza (0.19), si los tiene.</summary>
@@ -424,9 +425,50 @@ public partial class MainWindow : Window
 
     private void SelectTool(string key) => ActivateTool(key);
 
+    /// <summary>F2: si se está escribiendo en el panel derecho, vuelve al lienzo; si no, va al primer campo del panel.</summary>
+    internal void ToggleValuesFocus()
+    {
+        var area = markerMode ? (FrameworkElement)MarkerArea : Surface;
+        var panel = markerMode ? (Panel)MarkerPanel : ToolInputsPanel;
+        if (panel.IsKeyboardFocusWithin || Keyboard.FocusedElement is TextBox)
+        {
+            area.Focus();
+            Keyboard.Focus(area);
+            return;
+        }
+        if (FirstTextBox(panel) is not { } box)
+        {
+            ShowMessage("Esta herramienta no tiene valores que escribir (F2 salta a ellos cuando los tiene).");
+            return;
+        }
+        box.Focus();
+        Keyboard.Focus(box);
+        box.SelectAll();
+    }
+
+    private static TextBox? FirstTextBox(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is TextBox { IsVisible: true, IsEnabled: true } t) return t;
+            if (FirstTextBox(child) is { } found) return found;
+        }
+        return null;
+    }
+
     /// <summary>Atajos de una tecla para las herramientas (no actúan mientras se escribe en un campo).</summary>
     private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
+        // F2: del lienzo a los valores y vuelta. F10: Patrón ↔ Marcada (0.20). Funcionan también escribiendo en un campo.
+        var plain = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.Modifiers == ModifierKeys.None && plain is Key.F2 or Key.F10)
+        {
+            if (plain == Key.F2) ToggleValuesFocus();
+            else (markerMode ? PatternModeButton : MarkerModeButton).IsChecked = true;
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2)
         {
             (e.Key == Key.D1 ? PatternModeButton : MarkerModeButton).IsChecked = true;
