@@ -30,10 +30,10 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
 
     public bool HasPopup => false;
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => start is null;
 
     public string Hint => start is null
-        ? "Medir: haz clic en una línea para ver su largo, o en dos sitios para medir la distancia (Mayús+clic en una cota la quita)"
+        ? "Medir: haz clic en una línea para ver su largo, o en dos sitios para medir la distancia (clic en una cota la elige; Supr la borra)"
         : "Medir: haz clic en el segundo sitio (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
@@ -48,6 +48,13 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
                     if (editor.TryExecute(new RemoveDimensionCommand(index)) is { } error) report(error);
                 }
                 else report("Mayús+clic sobre una cota para quitarla.");
+                return;
+            }
+            // Clic sobre una cota (lejos de los puntos): la elige; Supr la borra.
+            if (editor.HitPoint(screenPx, view()) is null && editor.Document.DimensionAt(worldMm, 6 / view().PixelsPerMm) is int chosen)
+            {
+                editor.SelectDimensions([chosen], add: Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+                showResult("Cota elegida: pulsa Supr para borrarla.");
                 return;
             }
             // Clic sobre una línea (lejos de sus puntos): su largo.

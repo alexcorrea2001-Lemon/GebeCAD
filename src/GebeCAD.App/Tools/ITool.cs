@@ -36,8 +36,14 @@ internal interface ITool
     /// </summary>
     bool ActsOnPress => false;
 
-    /// <summary>Herramienta de dos pasos: pulsar en A y soltar en B cuenta como clic en A y clic en B.</summary>
+    /// <summary>
+    /// Herramienta de dos pasos: pulsar en A y soltar en B cuenta como clic en A y clic en B.
+    /// Solo en el primer paso: en el segundo, mover un poco la mano al hacer clic no empieza otra cosa.
+    /// </summary>
     bool DragAsTwoClicks => false;
+
+    /// <summary>Inicio de lo que se está dibujando (mm), para que el recuadro de valores no lo tape.</summary>
+    Vec2? Anchor => null;
 
     /// <summary>Se termina con clic derecho, Intro o doble clic (líneas encadenadas, curvas, piezas).</summary>
     bool UsesFinish => false;

@@ -18,7 +18,7 @@ internal sealed class MoveTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public ToolInputs Inputs { get; } = new("Mover punto", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => pointId is null;
 
     private PointEntity? Point => pointId is int id ? editor.Document.FindPoint(id) : null;
 

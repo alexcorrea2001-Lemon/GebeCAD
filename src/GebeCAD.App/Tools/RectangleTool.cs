@@ -12,7 +12,9 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     private (int? Id, Vec2 Position)? first;
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => first is null;
+
+    public Vec2? Anchor => first?.Position;
 
     /// <summary>¿Se han escrito ancho y alto? Si no, el tamaño lo marca el ratón (esquina y esquina opuesta).</summary>
     private bool Sized => !Inputs.IsEmpty(0) && !Inputs.IsEmpty(1);

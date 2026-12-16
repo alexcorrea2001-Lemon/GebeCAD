@@ -151,6 +151,10 @@
                         </StackPanel>
                     </Border>
 
+                    <Border x:Name="DimensionsBox" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel x:Name="DimensionsPanel" />
+                    </Border>
+
                     <Border x:Name="PiecePropsBox" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Pieza seleccionada" />

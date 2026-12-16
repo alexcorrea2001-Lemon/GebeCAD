@@ -97,6 +97,10 @@ public sealed class AssignGradeRuleCommand(IReadOnlyList<int> pointIds, int numb
 /// <summary>Biblioteca de reglas: validar, poner una regla en puntos y exportarlas.</summary>
 public static class GradeRules
 {
+    /// <summary>El salto de la regla si es el mismo en todas las tallas (para resumirla en una línea); si no, null.</summary>
+    public static Vec2? UniformStep(GradeRule rule) =>
+        rule.Steps.Count > 0 && rule.Steps.All(s => s.NearlyEquals(rule.Steps[0], 1e-9)) ? rule.Steps[0] : null;
+
     public static void Validate(PatternDocument doc, GradeRule rule)
     {
         if (rule.Number is < 1 or > GradeRule.MaxNumber) throw new ArgumentException($"Número de regla entre 1 y {GradeRule.MaxNumber}.");

@@ -19,7 +19,7 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
 
     public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm, vacío = con el ratón)", ""));
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => lineId is null;
 
     /// <summary>Largo: el escrito o, si no hay, hasta donde llega el ratón en perpendicular.</summary>
     private double? Length(LineEntity line, Vec2 at, Action<string> onError)

@@ -134,7 +134,7 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", "")) { OptionTexts = ["Es el largo total de la línea"] };
 
-    public override bool DragAsTwoClicks => true;
+    public override bool DragAsTwoClicks => pending is null;
 
     public override string Hint => pending is not null
         ? "Cambiar largo: lleva el extremo hasta donde quieras y haz clic (Esc cancela)"
@@ -217,7 +217,7 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
 
     public ToolInputs Inputs { get; } = new("Mover paralelo", ("Distancia (cm, vacío = con el ratón)", ""));
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => lineId is null;
 
     private double DistanceTo(LineEntity line, Vec2 at) =>
         Inputs.IsEmpty(0) ? Polyline.Closest(editor.Document.LinePolyline(line), at).Distance : EditRun.Mm(Inputs, 0);
@@ -296,7 +296,7 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
 
     public ToolInputs Inputs => inputs ??= new(Name, ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => lineId is null;
 
     private string Name => copy ? "Copiar línea" : "Mover línea";
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
@@ -407,7 +407,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
 
     public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => lineId is null;
 
     private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
 

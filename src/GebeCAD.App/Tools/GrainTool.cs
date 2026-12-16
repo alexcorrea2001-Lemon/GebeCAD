@@ -15,7 +15,9 @@ internal sealed class GrainTool(Editor editor, Func<ViewTransform> view, Action<
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => start is null;
+
+    public Vec2? Anchor => start;
 
     public string Hint => start is null
         ? "Línea de hilo: haz clic dentro de la pieza, en el inicio del hilo (o arrástralo)"

@@ -25,7 +25,7 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
         return null;
     }
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => lineId is null;
 
     /// <summary>Distancia: la escrita o, si no hay, la del ratón a la línea.</summary>
     private double? Distance(LineEntity line, Vec2 at, Action<string> onError)

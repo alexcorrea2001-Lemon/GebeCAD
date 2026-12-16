@@ -99,4 +99,12 @@ public class GradeRuleTests
         Assert.Equal(doc.Sizes.StepCount, doc.GradeRules[0].Steps.Count);
         Assert.Equal(new Vec2(5, 0), doc.GradeRules[0].Steps[^1]);
     }
+
+    [Fact]
+    public void Salto_igual_en_todas_las_tallas_o_null_si_varia()
+    {
+        Assert.Equal(new Vec2(5, -2), GradeRules.UniformStep(new GradeRule(1, "", [new Vec2(5, -2), new Vec2(5, -2)])));
+        Assert.Null(GradeRules.UniformStep(new GradeRule(2, "", [new Vec2(5, 0), new Vec2(6, 0)])));
+        Assert.Null(GradeRules.UniformStep(new GradeRule(3, "", [])));
+    }
 }

@@ -340,7 +340,9 @@ public partial class MainWindow : Window
             }
         }
 
-        EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        RefreshDimensionsCard();
+        EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible
+            && DimensionsBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Medidas en todas las tallas (0.18 #11), solo si algún punto de la pieza escala.</summary>

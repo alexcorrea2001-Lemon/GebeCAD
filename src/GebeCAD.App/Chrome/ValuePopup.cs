@@ -48,10 +48,13 @@ internal sealed class ValuePopup
     }
 
     public bool IsOpen => popup.IsOpen;
+
+    /// <summary>Esquina superior izquierda del recuadro respecto al lienzo (px).</summary>
+    public Vec2 Offset => new(popup.HorizontalOffset, popup.VerticalOffset);
     public FrameworkElement? Content => popup.Child as FrameworkElement;
 
     /// <summary>Abre el pop-up. Devuelve el motivo si no se puede abrir aquí (null si se abrió).</summary>
-    public string? Show(ITool activeTool, Vec2 screenPx, Vec2 worldMm, (int? Id, Vec2 Position) snap)
+    public string? Show(ITool activeTool, Vec2 screenPx, Vec2 worldMm, (int? Id, Vec2 Position) snap, Vec2? anchorPx = null)
     {
         if (activeTool.Inputs is not { } fields) return "Esta herramienta no necesita valores: haz clic en el lienzo.";
         var lineTool = activeTool as ILineMeasureTool;
@@ -74,8 +77,13 @@ internal sealed class ValuePopup
         }
 
         popup.Child = Build(fields, lineTool);
-        popup.HorizontalOffset = screenPx.X + 16;
-        popup.VerticalOffset = screenPx.Y + 16;
+        // Junto al cursor pero separado, y del lado contrario a la línea que se dibuja: no tapa ni el punto ni la línea.
+        var child = (FrameworkElement)popup.Child;
+        child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var area = placementTarget.RenderSize;
+        var at = GebeCAD.Core.Ui.PopupPlacement.Place(screenPx, anchorPx, child.DesiredSize.Width, child.DesiredSize.Height, area.Width, area.Height);
+        popup.HorizontalOffset = at.X;
+        popup.VerticalOffset = at.Y;
         popup.IsOpen = true;
         changed();
         popup.Dispatcher.BeginInvoke(() =>

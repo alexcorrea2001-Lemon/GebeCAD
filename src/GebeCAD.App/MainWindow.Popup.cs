@@ -17,7 +17,8 @@ public partial class MainWindow
         if (markerMode) return;
         MessageText.Text = "";
         var tool = tools[currentTool];
-        if (Values.Show(tool, screenPx, worldMm, editor.Snap(screenPx, worldMm, Surface.View)) is { } why) ShowMessage(why);
+        var anchor = tool.Anchor is { } a ? Surface.View.WorldToScreen(a) : (Vec2?)null;
+        if (Values.Show(tool, screenPx, worldMm, editor.Snap(screenPx, worldMm, Surface.View), anchor) is { } why) ShowMessage(why);
     }
 
     private void OnPopupChanged()

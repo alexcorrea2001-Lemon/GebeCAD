@@ -22,7 +22,9 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
         ("Longitud (cm, vacío = con el ratón)", ""),
         ("Ángulo desde la horizontal (°, vacío = con el ratón)", ""));
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => start is null;
+
+    public Vec2? Anchor => start?.Position;
 
     public string Hint => start is null
         ? "Línea: haz clic en el inicio (sobre un punto, sobre una línea o en cualquier sitio)"

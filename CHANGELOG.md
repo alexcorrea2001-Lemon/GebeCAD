@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## [0.18.1]
+
+- **Línea sin encadenar sola**: al hacer clic en el final de una línea (o de un rectángulo, una cota, un hilo…), si la mano se movía un poco al soltar, la app cerraba la línea y empezaba otra. Ahora el segundo clic siempre termina y la herramienta espera un inicio nuevo. Arrastrar en el primer paso sigue haciendo la línea de una vez.
+- **Recuadro de valores que no tapa**: sale separado del cursor y del lado contrario a la línea que dibujas (más allá de su final); sin nada empezado, arriba a la derecha. Se puede escribir directamente, sin hacer clic dentro.
+- **Borrar cotas una a una**: con Medir, el panel derecho lista las cotas con un botón «Borrar» en cada una. Un clic en una cota (en el lienzo o en la lista) la elige y Supr la borra. Ctrl+Z la recupera.
+- **Ventana de reglas más clara**: explica qué es una regla, la lista dice «Aún no hay reglas» en vez de un cuadro gris vacío, cada regla se ve con su número, nombre, salto y puntos que la llevan, y «Guardar regla» destaca sobre los demás botones.
+
 ## [0.18.0]
 
 - **Nueva — Biblioteca de reglas** (Escalado › Reglas…): guarda reglas de escalado con número (1 a 9999) y nombre, una vez. En el panel del punto (o de varios puntos elegidos), «Regla nº» + «Poner regla» se la pone. Si cambias una regla, cambian todos los puntos que la llevan; si borras una regla, los puntos se quedan con su escalado. «Exportar CSV…» saca las reglas en una hoja (cm, separado por «;»). Al cambiar las tallas, las reglas se ajustan como los puntos.

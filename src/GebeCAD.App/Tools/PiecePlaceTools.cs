@@ -17,7 +17,7 @@ internal sealed class MovePieceTool(Editor editor, Action<string> report) : IToo
 
     public ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => Piece is null;
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
 
@@ -106,7 +106,7 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
 
     public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
 
-    public bool DragAsTwoClicks => true;
+    public bool DragAsTwoClicks => Piece is null;
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
 

@@ -39,6 +39,7 @@ public sealed class MouseChord
     private bool swallowRightUp;
     private Vec2 first;
     private bool dragStarted;
+    private bool dragTwo;
 
     /// <summary>La herramienta actúa al pulsar el izquierdo (seleccionar y arrastrar), no al soltar.</summary>
     public bool ActsOnPress { get; set; }
@@ -47,6 +48,7 @@ public sealed class MouseChord
 
     /// <summary>
     /// Herramientas de dos pasos: pulsar en A y soltar en B (lejos) cuenta como clic en A y clic en B.
+    /// Se lee al pulsar: lo que diga después la herramienta no cambia esa pulsación.
     /// </summary>
     public bool DragAsTwoClicks { get; set; }
 
@@ -63,6 +65,7 @@ public sealed class MouseChord
             return [];
         }
         first = p;
+        dragTwo = DragAsTwoClicks;
         if (clickCount >= 2)
         {
             swallowLeftUp = true;
@@ -114,7 +117,7 @@ public sealed class MouseChord
             dragStarted = false;
             return [new(MouseAction.Click, p)];
         }
-        if (DragAsTwoClicks && first.DistanceTo(p) >= DragThresholdPx)
+        if (dragTwo && first.DistanceTo(p) >= DragThresholdPx)
             return [new(MouseAction.Click, first), new(MouseAction.Click, p)];
         return [new(MouseAction.Click, first)];
     }
@@ -126,7 +129,7 @@ public sealed class MouseChord
     /// </summary>
     public IReadOnlyList<MouseEvent> Move(Vec2 p)
     {
-        if (!left || right || chord || pressSent || swallowLeftUp || dragStarted || !DragAsTwoClicks) return [];
+        if (!left || right || chord || pressSent || swallowLeftUp || dragStarted || !dragTwo) return [];
         if (first.DistanceTo(p) < DragThresholdPx) return [];
         dragStarted = true;
         return [new(MouseAction.Click, first)];
@@ -148,7 +151,7 @@ public sealed class MouseChord
     /// <summary>Captura perdida o ventana desactivada: volver a reposo sin hacer nada.</summary>
     public void Reset()
     {
-        left = right = chord = pressSent = swallowLeftUp = swallowRightUp = dragStarted = false;
+        left = right = chord = pressSent = swallowLeftUp = swallowRightUp = dragStarted = dragTwo = false;
     }
 
     private IReadOnlyList<MouseEvent> EndChord()

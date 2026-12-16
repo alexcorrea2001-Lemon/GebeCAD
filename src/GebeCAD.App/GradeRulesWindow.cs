@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
@@ -17,50 +18,122 @@ internal sealed class GradeRulesWindow : Window
 {
     private readonly Func<PatternDocument> document;
     private readonly Func<ICommand, string?> run;
-    private readonly ListBox list = new() { Height = 140, Margin = new Thickness(0, 0, 0, 10) };
-    private readonly TextBox numberBox = new() { Width = 70, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly TextBox nameBox = new() { Margin = new Thickness(0, 0, 0, 8) };
-    private readonly Grid steps = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly ListBox list = new() { MaxHeight = 190, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    private readonly Border listFrame = new();
+    private readonly TextBlock emptyList = new()
+    {
+        Text = "Aún no hay reglas. Escribe una abajo y pulsa «Guardar regla».",
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(10, 8, 10, 8),
+    };
+    private readonly TextBox numberBox = new() { Padding = new Thickness(4, 3, 4, 3) };
+    private readonly TextBox nameBox = new() { Padding = new Thickness(4, 3, 4, 3) };
+    private readonly TextBlock editTitle = new() { FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly Grid steps = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly List<(TextBox Dx, TextBox Dy)> boxes = [];
-    private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.SemiBold };
+    private readonly Button deleteButton;
+
+    private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
+
+    private static TextBlock Caption(string text) => new() { Text = text, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 3), FontSize = 12 };
 
     public GradeRulesWindow(Func<PatternDocument> document, Func<ICommand, string?> run)
     {
         this.document = document;
         this.run = run;
         Title = "Reglas de escalado";
-        Width = 460;
+        Width = 480;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("UiFont");
+        Background = Res("InspectorBackBrush");
+        FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
 
-        list.SelectionChanged += (_, _) => { if (list.SelectedItem is GradeRule r) Show(r); };
-        Button Make(string text, Action action)
+        list.SelectionChanged += (_, _) => { if (list.SelectedItem is ListBoxItem { Tag: GradeRule r }) Show(r); };
+        Button Make(string text, Action action, string tip)
         {
-            var b = new Button { Content = text, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 6) };
+            var b = new Button { Content = text, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
             b.Click += (_, _) => action();
             return b;
         }
-        var buttons = new WrapPanel();
-        buttons.Children.Add(Make("Nueva", New));
-        buttons.Children.Add(Make("Guardar regla", Save));
-        buttons.Children.Add(Make("Borrar regla", Delete));
-        buttons.Children.Add(Make("Exportar CSV…", Export));
-        var close = new Button { Content = "Cerrar", IsCancel = true, Padding = new Thickness(18, 5, 18, 5), HorizontalAlignment = HorizontalAlignment.Right };
 
-        var panel = new StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(new TextBlock { Text = "Reglas guardadas", Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(list);
-        panel.Children.Add(new TextBlock { Text = "Número de regla (1 a 9999)", Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(numberBox);
-        panel.Children.Add(new TextBlock { Text = "Nombre (opcional: «Costado», «Hombro»…)", Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(nameBox);
-        panel.Children.Add(new TextBlock { Text = $"Cuánto se mueve el punto en cada salto de talla ({Units.Symbol})", Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(steps);
-        panel.Children.Add(message);
-        panel.Children.Add(buttons);
-        panel.Children.Add(close);
+        // Cabecera: qué es una regla.
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Una regla dice cuánto se mueve un punto en cada salto de talla. Guárdala aquí con un número y ponla en los puntos con «Regla nº» en el panel del punto.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Res("MutedTextBrush"),
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+
+        // Lista de reglas guardadas (o un aviso si no hay ninguna).
+        panel.Children.Add(new TextBlock { Text = "Reglas guardadas", FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 6) });
+        listFrame.Background = Res("CardBrush");
+        listFrame.BorderBrush = Res("CardBorderBrush");
+        listFrame.BorderThickness = new Thickness(1);
+        listFrame.CornerRadius = new CornerRadius(6);
+        listFrame.Margin = new Thickness(0, 0, 0, 14);
+        panel.Children.Add(listFrame);
+
+        // Tarjeta de la regla que se edita.
+        var card = new Border
+        {
+            Background = Res("CardBrush"),
+            BorderBrush = Res("CardBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(14),
+        };
+        var edit = new StackPanel();
+        edit.Children.Add(editTitle);
+        var head = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        var numberCol = new StackPanel();
+        numberCol.Children.Add(Caption("Número (1–9999)"));
+        numberCol.Children.Add(numberBox);
+        var nameCol = new StackPanel();
+        nameCol.Children.Add(Caption("Nombre (opcional: «Costado», «Hombro»…)"));
+        nameCol.Children.Add(nameBox);
+        Grid.SetColumn(nameCol, 2);
+        head.Children.Add(numberCol);
+        head.Children.Add(nameCol);
+        edit.Children.Add(head);
+        edit.Children.Add(Caption($"Cuánto se mueve el punto en cada salto de talla ({Units.Symbol})"));
+        edit.Children.Add(steps);
+        edit.Children.Add(message);
+        card.Child = edit;
+        panel.Children.Add(card);
+
+        // Botones: a la izquierda los secundarios, a la derecha guardar y cerrar.
+        var bar = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false };
+        var save = new Button
+        {
+            Content = "Guardar regla",
+            Padding = new Thickness(16, 5, 16, 5),
+            Margin = new Thickness(0, 0, 6, 0),
+            Background = Res("TealBrush"),
+            Foreground = Brushes.White,
+            BorderBrush = Res("TealBrush"),
+            FontWeight = FontWeights.SemiBold,
+            IsDefault = true,
+            ToolTip = "Guardar la regla con este número (si ya existe, se cambia en todos los puntos que la llevan)",
+        };
+        save.Click += (_, _) => Save();
+        var close = new Button { Content = "Cerrar", IsCancel = true, Padding = new Thickness(16, 5, 16, 5) };
+        DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(save, Dock.Right);
+        bar.Children.Add(close);
+        bar.Children.Add(save);
+        bar.Children.Add(Make("Nueva", New, "Empezar una regla nueva con el siguiente número libre"));
+        deleteButton = Make("Borrar", Delete, "Borrar la regla elegida (los puntos se quedan con su escalado)");
+        deleteButton.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
+        bar.Children.Add(deleteButton);
+        bar.Children.Add(Make("Exportar CSV…", Export, "Guardar todas las reglas en un archivo para Excel"));
+        panel.Children.Add(bar);
         Content = panel;
         Refresh(null);
         New();
@@ -70,13 +143,29 @@ internal sealed class GradeRulesWindow : Window
 
     private void Refresh(int? select)
     {
-        list.ItemsSource = null;
-        list.ItemsSource = Doc.GradeRules;
-        list.DisplayMemberPath = null;
-        list.ItemTemplate = null;
-        list.Items.Refresh();
-        if (select is int n) list.SelectedItem = Doc.GradeRules.FirstOrDefault(r => r.Number == n);
-        BuildSteps(list.SelectedItem as GradeRule);
+        list.Items.Clear();
+        foreach (var rule in Doc.GradeRules.OrderBy(r => r.Number))
+            list.Items.Add(new ListBoxItem { Content = RuleRow(rule), Tag = rule, Padding = new Thickness(8, 5, 8, 5) });
+        listFrame.Child = list.Items.Count == 0 ? emptyList : list;
+        emptyList.Foreground = Res("MutedTextBrush");
+        if (select is int n) list.SelectedItem = list.Items.OfType<ListBoxItem>().FirstOrDefault(i => ((GradeRule)i.Tag).Number == n);
+        if (list.SelectedItem is null) BuildSteps(null);
+    }
+
+    /// <summary>Una regla en una línea: número, nombre, salto (si es igual en todas las tallas) y puntos que la llevan.</summary>
+    private FrameworkElement RuleRow(GradeRule rule)
+    {
+        var points = Doc.Points.Count(p => Doc.RuleOf(p)?.Number == rule.Number);
+        var step = GradeRules.UniformStep(rule) is { } s
+            ? $"ΔX {Units.Format(s.X)} · ΔY {Units.Format(s.Y)} {Units.Symbol} por salto"
+            : "salto distinto según la talla";
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = rule.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold, Width = 44 });
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = rule.Name.Length > 0 ? rule.Name : "(sin nombre)", FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = $"{step} · {points} {(points == 1 ? "punto" : "puntos")}", Foreground = Res("MutedTextBrush"), FontSize = 12 });
+        row.Children.Add(text);
+        return row;
     }
 
     private void BuildSteps(GradeRule? rule)
@@ -96,16 +185,16 @@ internal sealed class GradeRulesWindow : Window
             steps.Children.Add(e);
         }
         steps.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Cell(new TextBlock { Text = "Salto" }, 0, 0);
-        Cell(new TextBlock { Text = "ΔX", Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
-        Cell(new TextBlock { Text = "ΔY", Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
+        Cell(Caption("Salto de talla"), 0, 0);
+        Cell(new TextBlock { Text = "ΔX (horizontal)", Foreground = Res("MutedTextBrush"), FontSize = 12, Margin = new Thickness(8, 0, 0, 3) }, 0, 1);
+        Cell(new TextBlock { Text = "ΔY (vertical)", Foreground = Res("MutedTextBrush"), FontSize = 12, Margin = new Thickness(8, 0, 0, 3) }, 0, 2);
         for (var i = 0; i < sizes.StepCount; i++)
         {
             steps.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var step = rule is not null && i < rule.Steps.Count ? rule.Steps[i] : Vec2.Zero;
-            var dx = new TextBox { Text = Units.Format(step.X), Margin = new Thickness(6, 0, 0, 4) };
-            var dy = new TextBox { Text = Units.Format(step.Y), Margin = new Thickness(6, 0, 0, 4) };
-            Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center }, i + 1, 0);
+            var dx = new TextBox { Text = Units.Format(step.X), Margin = new Thickness(8, 0, 0, 5), Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Right };
+            var dy = new TextBox { Text = Units.Format(step.Y), Margin = new Thickness(8, 0, 0, 5), Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Right };
+            Cell(new TextBlock { Text = $"{sizes.Names[i]} → {sizes.Names[i + 1]}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) }, i + 1, 0);
             Cell(dx, i + 1, 1);
             Cell(dy, i + 1, 2);
             boxes.Add((dx, dy));
@@ -118,7 +207,9 @@ internal sealed class GradeRulesWindow : Window
         numberBox.Text = r.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         nameBox.Text = r.Name;
         BuildSteps(r);
-        message.Text = $"Puntos con esta regla: {Doc.Points.Count(p => Doc.RuleOf(p)?.Number == r.Number)}.";
+        editTitle.Text = $"Regla {r.Number}" + (r.Name.Length > 0 ? $" · {r.Name}" : "");
+        deleteButton.IsEnabled = true;
+        Note($"Puntos con esta regla: {Doc.Points.Count(p => Doc.RuleOf(p)?.Number == r.Number)}.");
     }
 
     private void New()
@@ -128,14 +219,24 @@ internal sealed class GradeRulesWindow : Window
         numberBox.Text = next.ToString(System.Globalization.CultureInfo.InvariantCulture);
         nameBox.Text = "";
         BuildSteps(null);
-        message.Text = "";
+        editTitle.Text = "Regla nueva";
+        deleteButton.IsEnabled = false;
+        Note("");
+    }
+
+    /// <summary>Mensaje bajo la regla: en verde lo que ha ido bien, en rojo los errores.</summary>
+    private void Note(string text, bool error = false)
+    {
+        message.Text = text;
+        message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        message.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18)) : Res("TealBrush");
     }
 
     private void Save()
     {
         if (!int.TryParse(numberBox.Text.Trim(), out var number))
         {
-            message.Text = "Escribe el número de la regla (1 a 9999).";
+            Note("Escribe el número de la regla (1 a 9999).", error: true);
             return;
         }
         var list2 = new List<Vec2>();
@@ -143,7 +244,7 @@ internal sealed class GradeRulesWindow : Window
         {
             if (!Units.TryParse(dx.Text, out var x) || !Units.TryParse(dy.Text, out var y))
             {
-                message.Text = "Hay un incremento que no es un número. Escribe, por ejemplo, 0,5";
+                Note("Hay un incremento que no es un número. Escribe, por ejemplo, 0,5", error: true);
                 return;
             }
             list2.Add(new Vec2(x, y));
@@ -151,11 +252,11 @@ internal sealed class GradeRulesWindow : Window
         var existed = Doc.GradeRules.Any(r => r.Number == number);
         if (run(new SaveGradeRuleCommand(new GradeRule(number, nameBox.Text.Trim(), list2))) is { } error)
         {
-            message.Text = error;
+            Note(error, error: true);
             return;
         }
         Refresh(number);
-        message.Text = existed ? $"Regla {number} cambiada (y los puntos que la llevaban)." : $"Regla {number} guardada.";
+        Note(existed ? $"Regla {number} cambiada (y los puntos que la llevaban)." : $"Regla {number} guardada.");
     }
 
     private void Delete()
@@ -163,24 +264,24 @@ internal sealed class GradeRulesWindow : Window
         if (!int.TryParse(numberBox.Text.Trim(), out var number)) return;
         if (run(new DeleteGradeRuleCommand(number)) is { } error)
         {
-            message.Text = error;
+            Note(error, error: true);
             return;
         }
         Refresh(null);
         New();
-        message.Text = $"Regla {number} borrada. Los puntos se quedan con su escalado.";
+        Note($"Regla {number} borrada. Los puntos se quedan con su escalado.");
     }
 
     private void Export()
     {
         if (Doc.GradeRules.Count == 0)
         {
-            message.Text = "No hay reglas que exportar.";
+            Note("No hay reglas que exportar.", error: true);
             return;
         }
         var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (punto y coma)|*.csv", FileName = "reglas.csv" };
         if (dialog.ShowDialog(this) != true) return;
         File.WriteAllText(dialog.FileName, GradeRules.ToCsv(Doc), new UTF8Encoding(true));
-        message.Text = $"Reglas exportadas a {Path.GetFileName(dialog.FileName)}.";
+        Note($"Reglas exportadas a {Path.GetFileName(dialog.FileName)}.");
     }
 }
