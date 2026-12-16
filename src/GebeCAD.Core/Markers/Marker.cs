@@ -36,7 +36,7 @@ public sealed record Marker(
     {
         if (!double.IsFinite(FabricWidthMm) || FabricWidthMm <= 0 || FabricWidthMm > MaxWidthMm) return "El ancho de la tela no es válido.";
         if (SizeQuantities.Any(q => q < 0 || q > MaxQuantity)) return $"Las cantidades por talla deben estar entre 0 y {MaxQuantity}.";
-        if (PieceCopies.Values.Any(c => c < 1 || c > MaxCopies)) return $"Las piezas por prenda deben estar entre 1 y {MaxCopies}.";
+        if (PieceCopies.Values.Any(c => c < 0 || c > MaxCopies)) return $"Las piezas por prenda deben estar entre 0 y {MaxCopies}.";
         if (Placements.Any(p => !p.Offset.IsWithinLimits || p.Instance.SizeIndex < 0 || p.Instance.Copy < 0)) return "Hay piezas colocadas en posiciones no válidas.";
         if (Placements.Select(p => p.Instance).Distinct().Count() != Placements.Count) return "Una pieza está colocada dos veces.";
         return null;

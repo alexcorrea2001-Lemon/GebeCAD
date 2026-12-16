@@ -78,6 +78,29 @@ public sealed class PatternDocument
         return Enumerable.Range(0, Sizes.Count).Where(k => !mine[k].NearlyEquals(theirs[k], 1e-6)).Select(k => Sizes.Names[k]).ToArray();
     }
 
+    private GebeCAD.Core.Production.GarmentModel model = GebeCAD.Core.Production.GarmentModel.Empty;
+
+    /// <summary>Modelo (ficha de la prenda): tejidos, cómo se corta cada pieza y costuras por talla.</summary>
+    public GebeCAD.Core.Production.GarmentModel Model => model;
+
+    internal void SetModel(GebeCAD.Core.Production.GarmentModel m)
+    {
+        model = m;
+        sizeCopies.Clear();
+        Version++;
+    }
+
+    private GebeCAD.Core.Production.ProductionOrder? order;
+
+    /// <summary>Orden de producción del proyecto, o null si aún no hay.</summary>
+    public GebeCAD.Core.Production.ProductionOrder? Order => order;
+
+    internal void SetOrder(GebeCAD.Core.Production.ProductionOrder? o)
+    {
+        order = o;
+        Version++;
+    }
+
     private Dimension[] dimensions = [];
 
     /// <summary>Cotas dibujadas del proyecto (Medir con «Dejar la cota dibujada»).</summary>
@@ -222,13 +245,30 @@ public sealed class PatternDocument
         foreach (var p in points)
             copy.AddPointDirect(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
         foreach (var l in lines) copy.AddLineDirect(l);
-        foreach (var piece in pieces) copy.AddPieceDirect(piece);
+        foreach (var piece in pieces) copy.AddPieceDirect(WithSizeSeams(piece, sizeIndex));
         copy.NextId = NextId;
+        copy.model = model;
+        copy.order = order;
         copy.marker = marker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;
         return copy;
+    }
+
+    /// <summary>La pieza con los márgenes de esa talla (las excepciones de costura del modelo); la base, tal cual.</summary>
+    private PieceEntity WithSizeSeams(PieceEntity piece, int sizeIndex)
+    {
+        if (model.SeamExceptions.Count == 0 || sizeIndex == Sizes.BaseIndex) return piece;
+        var seams = piece.SeamMm.ToArray();
+        var changed = false;
+        for (var i = 0; i < seams.Length; i++)
+            if (model.SeamFor(Sizes, piece.Id, i, sizeIndex) is double mm && mm != seams[i])
+            {
+                seams[i] = mm;
+                changed = true;
+            }
+        return changed ? piece.WithSeams(seams) : piece;
     }
 
     public event Action? Changed;
@@ -349,11 +389,12 @@ public sealed class PatternDocument
         return (outer, outer + inward.Normalized() * PieceEntity.NotchDepthMm);
     }
 
-    /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base.</summary>
+    /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base, {corte} = «Cortar 2 · Principal».</summary>
     public string AnnotationText(PieceEntity piece, Annotation annotation)
     {
         var text = annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
-            .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase);
+            .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase)
+            .Replace("{corte}", GebeCAD.Core.Production.Cutting.Label(this, piece) ?? "", StringComparison.OrdinalIgnoreCase);
         if (!text.Contains("{fruncido", StringComparison.OrdinalIgnoreCase)) return text;
         // Fruncido: el primero de la pieza (lo que mide ahora su tramo y su medida final).
         var gather = piece.Gathers.FirstOrDefault(g => GatherFits(piece, g));

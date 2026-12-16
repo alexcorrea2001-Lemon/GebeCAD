@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 10;
+    public const int FormatVersion = 11;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -113,6 +113,7 @@ public static class GbcSerializer
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            WriteProduction(w, doc);
             w.WriteStartArray("pieces");
             foreach (var pc in doc.Pieces)
             {
@@ -335,12 +336,134 @@ public static class GbcSerializer
             }
             doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
         }
+        if (version >= 11) ReadProduction(doc, root);
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");
         if (nextId <= maxId) throw Bad("contador de identificadores incoherente");
         doc.NextId = nextId;
         return doc;
+    }
+
+    // ── Modelo y orden de producción (formato 11) ───────────────────────
+
+    private static void WriteProduction(Utf8JsonWriter w, PatternDocument doc)
+    {
+        var m = GebeCAD.Core.Production.Cutting.Pruned(doc, doc.Model);
+        w.WriteStartObject("model");
+        w.WriteString("reference", m.Reference);
+        w.WriteString("description", m.Description);
+        w.WriteStartArray("fabrics");
+        foreach (var f in m.Fabrics)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", f.Name);
+            w.WriteNumber("width", f.WidthMm);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("cuts");
+        foreach (var (piece, cut) in m.Cuts.OrderBy(kv => kv.Key))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("piece", piece);
+            w.WriteString("fabric", cut.Fabric);
+            w.WriteNumber("quantity", cut.Quantity);
+            w.WriteBoolean("pairs", cut.Pairs);
+            if (cut.Sizes is { } sizes)
+            {
+                w.WriteStartArray("sizes");
+                foreach (var n in sizes) w.WriteStringValue(n);
+                w.WriteEndArray();
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("seamsBySize");
+        foreach (var e in m.SeamExceptions)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("piece", e.PieceId);
+            w.WriteNumber("edge", e.EdgeIndex);
+            w.WriteString("from", e.FromSize);
+            w.WriteString("to", e.ToSize);
+            w.WriteNumber("seam", e.SeamMm);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+
+        if (doc.Order is not { } o0) return;
+        var o = GebeCAD.Core.Production.Cutting.Pruned(doc, o0);
+        w.WriteStartObject("order");
+        w.WriteString("number", o.Number);
+        w.WriteString("fabric", o.Fabric);
+        w.WriteNumber("width", o.WidthMm);
+        if (o.LengthMm is { } l) w.WriteNumber("length", l);
+        if (o.MaxSpreadMm is { } s) w.WriteNumber("maxSpread", s);
+        if (o.MaxPlies is { } p) w.WriteNumber("maxPlies", p);
+        if (o.MinEfficiencyPct is { } ef) w.WriteNumber("minEfficiency", ef);
+        w.WriteNumber("gap", o.GapMm);
+        w.WriteString("direction", o.Direction == GebeCAD.Core.Production.FabricDirection.OneWay ? "oneWay" : "bothWays");
+        w.WriteString("match", o.Match switch { GebeCAD.Core.Production.MatchKind.Stripes => "stripes", GebeCAD.Core.Production.MatchKind.Plaid => "plaid", _ => "none" });
+        w.WriteStartArray("matchLines");
+        foreach (var ml in o.MatchLines)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("piece", ml.PieceId);
+            w.WriteNumber("line", ml.LineId);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("quantities");
+        foreach (var n in doc.Sizes.Names.Where(n => o.Quantities.ContainsKey(n)))
+        {
+            w.WriteStartObject();
+            w.WriteString("size", n);
+            w.WriteNumber("quantity", o.QuantityOf(n));
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteString("notes", o.Notes);
+        w.WriteEndObject();
+    }
+
+    private static void ReadProduction(PatternDocument doc, JsonElement root)
+    {
+        if (root.TryGetProperty("model", out var me))
+        {
+            var fabrics = Items(me, "fabrics").Select(f => new GebeCAD.Core.Production.Fabric(Str(f, "name"), Num(f, "width"))).ToArray();
+            var cuts = new Dictionary<int, GebeCAD.Core.Production.PieceCut>();
+            foreach (var c in Items(me, "cuts"))
+            {
+                IReadOnlyList<string>? sizes = c.TryGetProperty("sizes", out _)
+                    ? Items(c, "sizes").Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()! : throw Bad("talla de corte no válida")).ToArray()
+                    : null;
+                if (!cuts.TryAdd(Int(c, "piece"), new GebeCAD.Core.Production.PieceCut(Str(c, "fabric"), Int(c, "quantity"), Bool(c, "pairs"), sizes)))
+                    throw Bad("corte de pieza repetido");
+            }
+            var seams = Items(me, "seamsBySize").Select(e => new GebeCAD.Core.Production.SeamException(
+                Int(e, "piece"), Int(e, "edge"), Str(e, "from"), Str(e, "to"), Num(e, "seam"))).ToArray();
+            var model = new GebeCAD.Core.Production.GarmentModel(Str(me, "reference"), Str(me, "description"), fabrics, cuts, seams);
+            if (model.Validate(doc) is { } error) throw Bad("modelo no válido (" + error.TrimEnd('.') + ")");
+            doc.SetModel(model);
+        }
+        if (root.TryGetProperty("order", out var oe))
+        {
+            double? Opt(string name) => oe.TryGetProperty(name, out _) ? Num(oe, name) : null;
+            var quantities = new Dictionary<string, int>();
+            foreach (var q in Items(oe, "quantities"))
+                if (!quantities.TryAdd(Str(q, "size"), Int(q, "quantity"))) throw Bad("cantidad de talla repetida");
+            var order = new GebeCAD.Core.Production.ProductionOrder(
+                Str(oe, "number"), Str(oe, "fabric"), Num(oe, "width"), Opt("length"), Opt("maxSpread"),
+                oe.TryGetProperty("maxPlies", out _) ? Int(oe, "maxPlies") : null, Opt("minEfficiency"), Num(oe, "gap"),
+                Str(oe, "direction") switch { "oneWay" => GebeCAD.Core.Production.FabricDirection.OneWay, "bothWays" => GebeCAD.Core.Production.FabricDirection.BothWays, _ => throw Bad("dirección del tejido no válida") },
+                Str(oe, "match") switch { "none" => GebeCAD.Core.Production.MatchKind.None, "stripes" => GebeCAD.Core.Production.MatchKind.Stripes, "plaid" => GebeCAD.Core.Production.MatchKind.Plaid, _ => throw Bad("casado no válido") },
+                Items(oe, "matchLines").Select(m => new GebeCAD.Core.Production.MatchLine(Int(m, "piece"), Int(m, "line"))).ToArray(),
+                quantities, Str(oe, "notes"));
+            if (order.Validate(doc) is { } error) throw Bad("orden no válida (" + error.TrimEnd('.') + ")");
+            doc.SetOrder(order);
+        }
     }
 
     private static void WriteMarker(Utf8JsonWriter w, GebeCAD.Core.Markers.Marker m)
