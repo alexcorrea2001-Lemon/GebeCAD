@@ -83,6 +83,7 @@ public static class CommandCatalog
         new("rotatePiece", "Girar pieza", "Avanzado", "Colocar", null, "IconRotatePiece", "rotar angulo pieza", "Gira una pieza alrededor de su centro", T),
         new("flipPiece", "Invertir pieza", "Avanzado", "Colocar", null, "IconFlipPiece", "voltear simetria espejo dar la vuelta", "Da la vuelta a una pieza: izquierda-derecha o arriba-abajo", T) { AltKey = "Mayús+F9" },
         new("placePiece", "Colocar y girar", "Avanzado", "Colocar", null, "IconPlacePiece", "encajar casar hombro coincidir", "Lleva un punto y una línea de una pieza sobre los de otra", T) { AltKey = "Mayús+F12" },
+        new("matchEdges", "Casar bordes", "Avanzado", "Colocar", null, "IconMatchEdges", "casar unir borde inclinado corte juntar colocar", "Coloca una pieza con un borde sobre el de otra (por fuera, sin deformarla), para unirlas", T),
         new("alignGrain", "Realinear hilo", "Avanzado", "Colocar", null, "IconAlignGrain", "hilo recto vertical horizontal", "Gira la pieza para dejar el hilo vertical u horizontal", T),
 
         new("measure", "Medir distancia", "Verificar", "Medir", "D", "IconMeasure", "distancia largo recto regla cota", "Mide la distancia entre dos puntos y deja la cota dibujada", T),

@@ -40,6 +40,25 @@ public static class PieceMoves
         return Transform("Mover pieza", pieceId, _ => Affine.Translation(delta));
     }
 
+    /// <summary>
+    /// Giro (grados, positivo = antihorario) para que un hilo que está a <paramref name="grainDeg"/> de la horizontal
+    /// quede a <paramref name="targetDeg"/>. Siempre el más corto (entre −180° y 180°).
+    /// </summary>
+    public static double TurnToGrain(double grainDeg, double targetDeg)
+    {
+        var d = Math.IEEERemainder(targetDeg - grainDeg, 360);
+        if (d <= -180 + 1e-12) d += 360;
+        return Math.Abs(d) < 1e-9 ? 0 : d;
+    }
+
+    /// <summary>Giro en palabras: «15° en sentido antihorario», «30,5° en sentido horario».</summary>
+    public static string DescribeTurn(double degrees)
+    {
+        var a = Math.Abs(degrees).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-ES"));
+        if (Math.Abs(degrees) < 0.05) return "0°";
+        return $"{a}° en sentido {(degrees > 0 ? "antihorario" : "horario")}";
+    }
+
     /// <summary>Gira la pieza alrededor de <paramref name="pivot"/>; positivo = sentido antihorario.</summary>
     public static ApplyEditCommand Rotate(PatternDocument doc, int pieceId, double angleDegrees, Vec2 pivot)
     {
@@ -97,6 +116,38 @@ public static class PieceMoves
             return r with { T = r.T + (b - a) };
         });
     }
+
+    /// <summary>
+    /// Casar bordes (#52): lleva la pieza, sin deformarla, hasta que su borde <paramref name="lineId"/> quede sobre el
+    /// borde <paramref name="targetLineId"/> de otra pieza, extremo con extremo y por fuera de ella (no encima). Si los
+    /// bordes no miden lo mismo, coinciden por el primer extremo y la diferencia queda en el otro.
+    /// </summary>
+    public static ApplyEditCommand MatchEdge(PatternDocument doc, int pieceId, int lineId, int targetLineId)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (!piece.UsesLine(lineId)) throw new ArgumentException("Haz clic primero en un borde de la pieza que se mueve.");
+        if (piece.UsesLine(targetLineId) || piece.UsesInternal(targetLineId)) throw new ArgumentException("El segundo borde tiene que ser de otra pieza.");
+        var target = doc.Pieces.FirstOrDefault(p => p.UsesLine(targetLineId)) ?? throw new ArgumentException("El segundo borde tiene que ser de otra pieza.");
+        var pm = doc.LinePolyline(doc.LineOf(lineId));
+        var pt = doc.LinePolyline(doc.LineOf(targetLineId));
+        var (t0, t1) = (pt[0], pt[^1]);
+        if (pm[0].DistanceTo(pm[^1]) < 1 || t0.DistanceTo(t1) < 1) throw new ArgumentException("Elige bordes con sus dos extremos separados.");
+        var fixedSide = Side(t0, t1, Center(doc, target.Id));
+        var center = Center(doc, pieceId);
+
+        static Affine Fit(Vec2 a0, Vec2 a1, Vec2 b0, Vec2 b1)
+        {
+            var angle = Math.Atan2(b1.Y - b0.Y, b1.X - b0.X) - Math.Atan2(a1.Y - a0.Y, a1.X - a0.X);
+            var r = Affine.Rotation(angle, a0);
+            return r with { T = r.T + (b0 - a0) };
+        }
+        // Las dos formas de encarar el borde: la que deja la pieza al otro lado de la que está quieta.
+        var options = new[] { Fit(pm[0], pm[^1], t0, t1), Fit(pm[^1], pm[0], t0, t1) };
+        var chosen = options.FirstOrDefault(o => Side(t0, t1, o.Apply(center)) * fixedSide < 0, options[0]);
+        return Transform("Casar bordes", pieceId, _ => chosen);
+    }
+
+    private static double Side(Vec2 a, Vec2 b, Vec2 p) => Math.Sign((b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X));
 
     /// <summary>Dirección de la línea saliendo del punto (que tiene que ser uno de sus extremos o estar en ella).</summary>
     private static Vec2 Direction(PatternDocument doc, int pointId, int lineId)

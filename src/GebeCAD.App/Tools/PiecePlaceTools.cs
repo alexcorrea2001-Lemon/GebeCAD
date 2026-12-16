@@ -96,7 +96,7 @@ internal sealed class MovePieceTool(Editor editor, Action<string> report) : IToo
 }
 
 /// <summary>Girar pieza: clic dentro de la pieza y gira con el ratón alrededor de su centro (Mayús: de 15 en 15°); o ángulo + Intro.</summary>
-internal sealed class RotatePieceTool(Editor editor, Action<string> report) : ITool
+internal sealed class RotatePieceTool(Editor editor, Action<string> report, Action<string>? note = null) : ITool
 {
     private readonly PreviewCache previews = new();
     private int? pieceId;
@@ -104,7 +104,14 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
     private double reference;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
+    public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, + antihorario, − horario; vacío = con el ratón)", ""))
+    {
+        OptionTexts = ["El ángulo es dónde queda el hilo (desde la horizontal), no cuánto gira"],
+        ButtonText = "Aplicar",
+    };
+
+    /// <summary>Giro que pide el campo: tal cual, o el que deja el hilo a ese ángulo.</summary>
+    private double Turn(PieceEntity piece, double value) => Inputs.Option ? PieceMoves.TurnToGrain(GrainAngle(piece), value) : value;
 
     public bool DragAsTwoClicks => Piece is null;
 
@@ -112,7 +119,7 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
 
     public string Hint => Piece is null
         ? "Girar pieza: haz clic dentro de la pieza"
-        : "Girar pieza: mueve el ratón para girarla y haz clic (Mayús: de 15 en 15°), o escribe el ángulo y pulsa Intro · Esc cancela";
+        : "Girar pieza: mueve el ratón alrededor del centro marcado y haz clic (Mayús: de 15 en 15°), o escribe el ángulo y pulsa Intro · Esc cancela";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -131,7 +138,19 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
             return;
         }
         var angle = Angle(worldMm);
-        if (EditRun.Run(editor, () => PieceMoves.Rotate(editor.Document, piece.Id, angle, pivot), report, _ => { })) pieceId = null;
+        var center = pivot;
+        if (EditRun.Run(editor, () => PieceMoves.Rotate(editor.Document, piece.Id, angle, center), report, _ => { }))
+        {
+            pieceId = null;
+            Done(piece.Id, angle, center);
+        }
+    }
+
+    /// <summary>#56: dice cuánto se ha girado, en qué sentido, sobre qué centro y cómo queda el hilo.</summary>
+    private void Done(int id, double angle, Vec2 center)
+    {
+        if (editor.Document.FindPiece(id) is not { } turned) return;
+        note?.Invoke($"Girada {PieceMoves.DescribeTurn(angle)} sobre su centro (X {Units.Format(center.X)} · Y {Units.Format(center.Y)} {Units.Symbol}). Hilo a {Normalize(GrainAngle(turned)):0.#}° de la horizontal.");
     }
 
     /// <summary>Ángulo del hilo respecto a la horizontal (grados, antihorario).</summary>
@@ -168,8 +187,17 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
             return;
         }
         var center = PieceMoves.Center(editor.Document, piece.Id);
-        if (EditRun.Run(editor, () => PieceMoves.Rotate(editor.Document, piece.Id, EditRun.Number(Inputs, 0), center), report, _ => { }))
+        var turn = Turn(piece, EditRun.Number(Inputs, 0));
+        if (Inputs.Option && Math.Abs(turn) < 1e-9)
+        {
+            report($"El hilo ya está a {Normalize(GrainAngle(piece)):0.#}° de la horizontal.");
+            return;
+        }
+        if (EditRun.Run(editor, () => PieceMoves.Rotate(editor.Document, piece.Id, turn, center), report, _ => { }))
+        {
             pieceId = null;
+            Done(piece.Id, turn, center);
+        }
     }
 
     public void ApplyAt(Vec2 screenPx, Vec2 worldMm)
@@ -193,12 +221,15 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report) : IT
                 Preview.LabelAt(dc, v, cursor, $"Hilo a {Normalize(GrainAngle(under)):0.#}° de la horizontal");
             return;
         }
+        // #56: el centro de giro, marcado y con su nombre, y una línea hasta el ratón.
         Preview.Marker(dc, v, pivot);
+        Preview.LabelAt(dc, v, pivot, "Centro de giro");
+        Preview.Polyline(dc, v, [pivot, cursor], Preview.Pen);
         var (id, angle, center) = (piece.Id, Angle(cursor), pivot);
         if (Math.Abs(angle) < 0.05) return;
         previews.Draw(dc, v, editor.Document, $"{id}|{angle:0.##}", d => PieceMoves.Rotate(d, id, angle, center));
         var grain = GrainAngle(piece) + angle;
-        Preview.LabelAt(dc, v, cursor, $"Giro {angle:0.#}° · hilo a {Normalize(grain):0.#}° de la horizontal");
+        Preview.LabelAt(dc, v, cursor, $"Giro {PieceMoves.DescribeTurn(angle)} · hilo a {Normalize(grain):0.#}° de la horizontal");
     }
 }
 
@@ -351,5 +382,81 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
         if (pieceId is not int pc || fromPoint is not int fp || fromLine is not int fln || toPoint is not int tp) return;
         if (editor.HitLine(hoverScreen, view()) is not { } target || !target.Uses(tp)) return;
         previews.Draw(dc, v, doc, $"{target.Id}", d => PieceMoves.PlaceOnto(d, pc, fp, fln, tp, target.Id));
+    }
+}
+
+/// <summary>
+/// Casar bordes (#52): clic en el borde de la pieza que se mueve y clic en el borde de la otra pieza donde tiene que
+/// casar. La pieza se gira y se coloca (sin deformarse) con ese borde sobre el otro, por fuera. Con «Unir después», las
+/// une en el mismo paso.
+/// </summary>
+internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : ITool
+{
+    private readonly PreviewCache previews = new();
+    private (int PieceId, int LineId)? first;
+    private (int PieceId, int LineId)? hover;
+
+    public ToolInputs Inputs { get; } = new("Casar bordes") { OptionTexts = ["Unir las piezas después"] };
+
+    public bool HasPopup => false;
+
+    public string Hint => first is null
+        ? "Casar bordes: haz clic en el borde de la pieza que vas a mover"
+        : "Casar bordes: haz clic en el borde de la otra pieza donde tiene que casar · Esc cancela";
+
+    private (int PieceId, int LineId)? Hit(Vec2 screenPx, Vec2 worldMm) =>
+        editor.HitPieceEdge(screenPx, worldMm, view()) is { } h ? (h.Piece.Id, h.Line.Id) : null;
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        var doc = editor.Document;
+        if (Hit(screenPx, worldMm) is not { } hit)
+        {
+            report(first is null ? "Haz clic en un borde de la pieza que vas a mover." : "Haz clic en un borde de la otra pieza.");
+            return;
+        }
+        if (first is not { } a || doc.FindPiece(a.PieceId) is null)
+        {
+            first = hit;
+            editor.SelectPiece(hit.PieceId);
+            return;
+        }
+        if (hit.PieceId == a.PieceId)
+        {
+            report("El segundo borde tiene que ser de otra pieza.");
+            return;
+        }
+        double Len(int lineId) => Polyline.Length(doc.LinePolyline(doc.FindLine(lineId)!));
+        var (la, lb) = (Len(a.LineId), Len(hit.LineId));
+        if (!EditRun.Run(editor, () => PieceMoves.MatchEdge(editor.Document, a.PieceId, a.LineId, hit.LineId), report, _ => { })) return;
+        var differ = Math.Abs(la - lb) > 0.5;
+        var text = differ
+            ? $"Bordes casados por un extremo. Ojo: miden {Units.Format(la)} y {Units.Format(lb)} {Units.Symbol} (diferencia {Units.Format(Math.Abs(la - lb))} {Units.Symbol})."
+            : $"Bordes casados ({Units.Format(lb)} {Units.Symbol}).";
+        if (Inputs.Option)
+        {
+            if (differ) text += " No se unen porque no miden lo mismo.";
+            else if (EditRun.Run(editor, () => PieceEdits.Join(editor.Document, hit.PieceId, a.PieceId), report, _ => { })) text += " Piezas unidas.";
+        }
+        note(text);
+        Cancel();
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hover = Hit(screenPx, worldMm);
+
+    public void Cancel()
+    {
+        first = null;
+        previews.Clear();
+    }
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        var doc = editor.Document;
+        if (first is { } a && doc.FindLine(a.LineId) is { } fl) Preview.Polyline(dc, v, doc.LinePolyline(fl), Preview.Highlight);
+        if (hover is not { } h || doc.FindLine(h.LineId) is not { } hl) return;
+        Preview.Polyline(dc, v, doc.LinePolyline(hl), Preview.Highlight);
+        if (first is { } f && f.PieceId != h.PieceId)
+            previews.Draw(dc, v, doc, $"{f.LineId}|{h.LineId}", d => PieceMoves.MatchEdge(d, f.PieceId, f.LineId, h.LineId));
     }
 }
