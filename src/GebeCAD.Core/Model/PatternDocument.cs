@@ -175,13 +175,13 @@ public sealed class PatternDocument
         return (s, t, broken);
     }
 
-    /// <summary>
-    /// Puntos que no se rotulan: los que solo usan las líneas de los pliegues y del hilván de los fruncidos (salen
-    /// solos y llenarían el patrón de nombres). Los del contorno y los de otras líneas sí se rotulan.
-    /// </summary>
     /// <summary>Puntos desde los que una curva se trata como arco (sus puntos de dentro, sin rótulo).</summary>
     public const int ArcLabelMinPoints = 5;
 
+    /// <summary>
+    /// Puntos que no se rotulan: los que solo usan las líneas de los pliegues y del hilván de los fruncidos, y los de
+    /// dentro de los arcos (salen solos y llenarían el patrón de nombres). Los del contorno y los de otras líneas sí.
+    /// </summary>
     public IReadOnlySet<int> QuietPointIds()
     {
         var quiet = new HashSet<int>();
