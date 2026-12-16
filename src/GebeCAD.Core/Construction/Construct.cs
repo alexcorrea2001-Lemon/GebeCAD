@@ -87,6 +87,93 @@ public static class Construct
         return Curve([start, (null, BulgePoint(start.Position, end.Position, bulgeMm)), end]);
     }
 
+    /// <summary>Grados como mucho entre dos puntos de un arco: así la curva suave queda redonda (error &lt; 0,04 % del radio).</summary>
+    public const double ArcStepDeg = 15;
+
+    /// <summary>
+    /// Arco por tres puntos: empieza en <paramref name="start"/>, pasa por <paramref name="through"/> y acaba en
+    /// <paramref name="end"/>. Inicio y fin pueden ser puntos que ya existen.
+    /// </summary>
+    public static AddGeometryCommand ArcThrough((int? ExistingId, Vec2 Position) start, (int? ExistingId, Vec2 Position) through, (int? ExistingId, Vec2 Position) end)
+    {
+        var (a, b, c) = (start.Position, through.Position, end.Position);
+        if (!a.IsFinite || !b.IsFinite || !c.IsFinite || a.DistanceTo(c) <= 1e-6 || a.DistanceTo(b) <= 1e-6 || b.DistanceTo(c) <= 1e-6)
+            throw new ArgumentException("El arco necesita tres sitios distintos.");
+        var d = 2 * (a.X * (b.Y - c.Y) + b.X * (c.Y - a.Y) + c.X * (a.Y - b.Y));
+        var scale = Math.Max(a.DistanceTo(b), b.DistanceTo(c));
+        if (Math.Abs(d) < 1e-9 * scale * scale) throw new ArgumentException("Los tres puntos están en línea: no hay arco. Mueve el punto de paso.");
+        double Sq(Vec2 p) => p.X * p.X + p.Y * p.Y;
+        var center = new Vec2(
+            (Sq(a) * (b.Y - c.Y) + Sq(b) * (c.Y - a.Y) + Sq(c) * (a.Y - b.Y)) / d,
+            (Sq(a) * (c.X - b.X) + Sq(b) * (a.X - c.X) + Sq(c) * (b.X - a.X)) / d);
+        var r = center.DistanceTo(a);
+        if (r > Vec2.MaxAbsCoordinate) throw new ArgumentException("Los tres puntos están casi en línea: el arco sería enorme.");
+        double Ang(Vec2 p) => Math.Atan2(p.Y - center.Y, p.X - center.X);
+        double Ccw(double from, double to) => ((to - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+        var (a0, sweepToB, sweepToC) = (Ang(a), Ccw(Ang(a), Ang(b)), Ccw(Ang(a), Ang(c)));
+        // Antihorario si el punto de paso cae antes que el fin al girar así; si no, horario.
+        var sweep = sweepToB <= sweepToC ? sweepToC : sweepToC - 2 * Math.PI;
+        return ArcCommand(center, r, a0, sweep, start, end);
+    }
+
+    /// <summary>Arco por centro y radio, de <paramref name="startDeg"/> a <paramref name="endDeg"/> en sentido antihorario (grados desde la horizontal).</summary>
+    public static AddGeometryCommand ArcCenter(Vec2 center, double radiusMm, double startDeg, double endDeg)
+    {
+        CheckRadius(center, radiusMm);
+        if (!double.IsFinite(startDeg) || !double.IsFinite(endDeg)) throw new ArgumentException("Escribe ángulos válidos (°).");
+        var sweep = ((endDeg - startDeg) % 360 + 360) % 360;
+        if (sweep < 1e-6) return Circle(center, radiusMm);
+        var a0 = startDeg * Math.PI / 180;
+        var r = radiusMm;
+        return ArcCommand(center, r, a0, sweep * Math.PI / 180, (null, center + new Vec2(Math.Cos(a0), Math.Sin(a0)) * r), (null, center + Dir(endDeg) * r));
+    }
+
+    /// <summary>Circunferencia completa: dos medias vueltas que comparten sus extremos (empieza a 0°).</summary>
+    public static AddGeometryCommand Circle(Vec2 center, double radiusMm)
+    {
+        CheckRadius(center, radiusMm);
+        var half = ArcPoints(center, radiusMm, 0, Math.PI);
+        var other = ArcPoints(center, radiusMm, Math.PI, Math.PI);
+        // Puntos nuevos: la primera mitad entera y el interior de la segunda; la segunda acaba en el primero.
+        var points = half.Concat(other.Skip(1).SkipLast(1)).ToList();
+        var first = Enumerable.Range(0, half.Count).Select(VertexRef.New).ToArray();
+        var second = new[] { VertexRef.New(half.Count - 1) }
+            .Concat(Enumerable.Range(half.Count, other.Count - 2).Select(VertexRef.New))
+            .Append(VertexRef.New(0)).ToArray();
+        return new AddGeometryCommand(points, [Line(LineKind.Curve, first), Line(LineKind.Curve, second)], "Circunferencia");
+    }
+
+    private static Vec2 Dir(double deg) => new(Math.Cos(deg * Math.PI / 180), Math.Sin(deg * Math.PI / 180));
+
+    private static void CheckRadius(Vec2 center, double radiusMm)
+    {
+        if (!center.IsFinite) throw new ArgumentException("Haz clic en el centro.");
+        if (!double.IsFinite(radiusMm) || radiusMm <= 0.5) throw new ArgumentException("Escribe un radio mayor que 0 (cm).");
+        if (radiusMm > Vec2.MaxAbsCoordinate / 2) throw new ArgumentException("El radio es demasiado grande.");
+    }
+
+    /// <summary>Puntos del arco (incluidos los extremos), uno cada <see cref="ArcStepDeg"/> como mucho.</summary>
+    private static List<Vec2> ArcPoints(Vec2 center, double r, double a0, double sweep)
+    {
+        var n = Math.Max(2, (int)Math.Ceiling(Math.Abs(sweep) * 180 / Math.PI / ArcStepDeg));
+        return Enumerable.Range(0, n + 1).Select(i =>
+        {
+            var t = a0 + sweep * i / n;
+            return center + new Vec2(Math.Cos(t), Math.Sin(t)) * r;
+        }).ToList();
+    }
+
+    private static AddGeometryCommand ArcCommand(Vec2 center, double r, double a0, double sweep,
+        (int? ExistingId, Vec2 Position) start, (int? ExistingId, Vec2 Position) end)
+    {
+        var pts = ArcPoints(center, r, a0, sweep);
+        pts[0] = start.Position;
+        pts[^1] = end.Position;
+        var clicks = pts.Select((p, i) => i == 0 ? start : i == pts.Count - 1 ? end : ((int?)null, p)).ToArray();
+        var cmd = Curve(clicks);
+        return cmd;
+    }
+
     /// <summary>Distancia (mm) y ángulo desde la horizontal (grados, de −180 a 180) del inicio al final.</summary>
     public static (double DistanceMm, double AngleDeg) OffsetMeasure(Vec2 start, Vec2 end)
     {
