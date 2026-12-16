@@ -333,6 +333,7 @@ public partial class MainWindow : Window
                         .Select(g => editor.Document.GatherWarning(piece, g)).OfType<string>().Select(m => "\n⚠ " + m))
                     + $"\nHilo: {Tools.RotatePieceTool.Normalize(Tools.RotatePieceTool.GrainAngle(piece)):0.#}° respecto a la horizontal"
                     + (piece.Internals.Count > 0 ? $" · Internas: {piece.Internals.Count}" + (piece.Internals.Any(i => i.Fold) ? " (con lomo)" : "") : "")
+                    + ProductionInfo(piece)
                     + MeasuresBySize(piece);
             }
             catch (ArgumentException e)
@@ -344,6 +345,16 @@ public partial class MainWindow : Window
         RefreshDimensionsCard();
         EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible
             && DimensionsBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Corte del modelo y costuras por talla de la pieza (0.19), si los tiene.</summary>
+    private string ProductionInfo(PieceEntity piece)
+    {
+        var doc = editor.Document;
+        var text = GebeCAD.Core.Production.Cutting.Label(doc, piece) is { } cut ? "\n" + cut : "";
+        foreach (var e in doc.Model.SeamExceptions.Where(e => e.PieceId == piece.Id))
+            text += $"\nMargen tramo {e.EdgeIndex + 1}, {(e.FromSize == e.ToSize ? "talla " + e.FromSize : $"tallas {e.FromSize}–{e.ToSize}")}: {Units.Format(e.SeamMm)} {Units.Symbol}";
+        return text;
     }
 
     /// <summary>Medidas en todas las tallas (0.18 #11), solo si algún punto de la pieza escala.</summary>
