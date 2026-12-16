@@ -43,7 +43,7 @@ internal sealed class GradeRulesWindow : Window
         this.document = document;
         this.run = run;
         Title = "Reglas de escalado";
-        Width = 480;
+        Width = 530;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
