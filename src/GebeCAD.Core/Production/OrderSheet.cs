@@ -39,7 +39,7 @@ public static class OrderSheet
         Row("Tejido", order.Fabric);
         Row("Ancho", Cm(order.WidthMm));
         Row("Largo disponible", order.LengthMm is { } l ? Cm(l) : "—");
-        Row("Largo máximo de tendido", order.MaxSpreadMm is { } s ? Cm(s) : "—");
+        Row("Largo máximo de tendido", order.MaxSpreadMm is { } spread ? Cm(spread) : "—");
         Row("Capas máximas", order.MaxPlies?.ToString(Es) ?? "—");
         Row("Aprovechamiento mínimo", order.MinEfficiencyPct is { } e ? e.ToString("0.#", Es) + " %" : "—");
         Row("Separación entre piezas", Cm(order.GapMm));
