@@ -46,7 +46,10 @@ public partial class MainWindow
         OnPopupRequested(e, Surface.View.ScreenToWorld(e));
         if (!Values.IsOpen) Fail("Línea: el recuadro de valores no se abrió.");
         var box = Values.Offset;
-        if (box.X < e.X || box.Y < e.Y) Fail($"Línea: el recuadro ({box}) tapa el final o la línea ({e}).");
+        var size = Values.Content!.RenderSize;
+        bool Inside(Vec2 p) => p.X >= box.X && p.X <= box.X + size.Width && p.Y >= box.Y && p.Y <= box.Y + size.Height;
+        for (var t = 0.0; t <= 1.0001; t += 0.05)
+            if (Inside(d + (e - d) * t)) Fail($"Línea: el recuadro ({box}, {size.Width:0}×{size.Height:0}) tapa la línea o su final ({e}).");
         Values.Close();
         tools["line"].Cancel();
 
