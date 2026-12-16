@@ -52,6 +52,12 @@ public partial class MainWindow
                 new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 RefreshGradePanels(force: true);
                 break;
+            case "model":
+                new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
+                break;
+            case "productionOrder":
+                new OrderWindow(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell) { Owner = this }.ShowDialog();
+                break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
             case "fit": Fit_Click(this, new RoutedEventArgs()); break;
             case "zoomIn": ZoomActive(1.25); break;

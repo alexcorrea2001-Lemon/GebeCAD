@@ -13,7 +13,7 @@ public class CommandCatalogTests
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
-        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2",
+        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine",
     ];
 
     [Fact]
@@ -105,7 +105,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Avanzado", "Verificar", "Escalado", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Avanzado", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()

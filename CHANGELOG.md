@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## [0.19.0]
+
+- **Nueva pestaña Producción.**
+- **Modelo** (Producción › Modelo…): la ficha de la prenda. Referencia y descripción, tejidos con su ancho (lista con 90, 140, 145, 150 y 160 cm, o escrito a mano) y, para cada pieza, de qué tejido es, cuántas se cortan, si van por pares (izquierda y derecha) y en qué tallas («38-42, 46»; vacío = todas). Debajo del nombre de la pieza sale solo «Cortar 2 (par) · Principal». En los textos de pieza, `{corte}` pone lo mismo.
+- **Costura distinta por talla**: en «Margen», el campo «Solo tallas» (p. ej. 44-48) pone ese margen solo en esas tallas; la talla base sigue con el margen general. Se ven y se quitan en el Modelo.
+- **Orden de producción** (Producción › Orden de producción…): número, tejido con ancho y largo disponible, límites del tendido (largo máximo, capas máximas, aprovechamiento mínimo, separación entre piezas), dirección del tejido (un sentido o dos), casado de cuadro o raya y cantidad por talla con su total.
+- **Línea de casado** (Producción): clic en una línea de una pieza para marcar dónde tiene que casar el cuadro o la raya (otro clic la quita). Se dibuja en violeta.
+- **Hoja de orden**: se guarda como página y se abre en el navegador para imprimirla o guardarla en PDF. Lleva los datos de la orden, las cantidades por talla, las piezas a cortar de ese tejido con su total, las de otros tejidos y las líneas de casado.
+- **Pasar a la marcada**: la marcada toma el ancho de la orden, la cantidad por talla y, de cada pieza, cuántas se cortan (0 si es de otro tejido; solo en sus tallas).
+- **Archivos**: formato 11 (guarda el modelo y la orden). Los archivos de la 0.19 no se abren en versiones anteriores.
+
 ## [0.18.1]
 
 - **Línea sin encadenar sola**: al hacer clic en el final de una línea (o de un rectángulo, una cota, un hilo…), si la mano se movía un poco al soltar, la app cerraba la línea y empezaba otra. Ahora el segundo clic siempre termina y la herramienta espera un inicio nuevo. Arrastrar en el primer paso sigue haciendo la línea de una vez.

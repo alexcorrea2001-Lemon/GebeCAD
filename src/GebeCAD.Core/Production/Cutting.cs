@@ -98,5 +98,55 @@ public static class Cutting
     public static bool CutsInSize(PatternDocument doc, int pieceId, int sizeIndex) =>
         doc.Model.CutOf(pieceId) is not { } cut || cut.InSize(doc.Sizes.Names[sizeIndex]);
 
+    /// <summary>
+    /// Tallas escritas a mano: vacío o «todas» = todas (null); «38-42, 46» = esas. Devuelve el motivo si alguna no
+    /// está en la tabla. El resultado va en el orden de la tabla.
+    /// </summary>
+    public static (IReadOnlyList<string>? Sizes, string? Error) ParseSizes(SizeTable sizes, string text)
+    {
+        var t = text.Trim();
+        if (t.Length == 0 || t.Equals("todas", StringComparison.OrdinalIgnoreCase)) return (null, null);
+        var chosen = new SortedSet<int>();
+        foreach (var part in t.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var ends = part.Split(['-', '–', '—'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (ends.Length is < 1 or > 2) return (null, $"No entiendo «{part}». Escribe, por ejemplo, 38-42, 46");
+            var idx = ends.Select(n => GarmentModel.IndexOf(sizes, n)).ToArray();
+            for (var i = 0; i < idx.Length; i++)
+                if (idx[i] < 0) return (null, $"La talla {ends[i]} no está en la tabla de tallas ({string.Join(", ", sizes.Names)}).");
+            for (var k = idx.Min(); k <= idx.Max(); k++) chosen.Add(k);
+        }
+        return (chosen.Select(k => sizes.Names[k]).ToArray(), null);
+    }
+
+    /// <summary>
+    /// El modelo con otro margen en esos tramos y tallas (la talla base se ignora: usa el margen general). Las tallas
+    /// seguidas van en una sola excepción; las excepciones anteriores de esas mismas tallas y tramos se quitan.
+    /// </summary>
+    public static GarmentModel WithSeamBySize(PatternDocument doc, GarmentModel model, int pieceId, IReadOnlyList<int> edges, IReadOnlyList<string> sizeNames, double seamMm)
+    {
+        var sizes = doc.Sizes;
+        var idx = sizeNames.Select(n => GarmentModel.IndexOf(sizes, n)).Where(k => k >= 0 && k != sizes.BaseIndex).Distinct().OrderBy(k => k).ToArray();
+        var runs = new List<(int From, int To)>();
+        for (var i = 0; i < idx.Length;)
+        {
+            var j = i;
+            while (j + 1 < idx.Length && idx[j + 1] == idx[j] + 1) j++;
+            runs.Add((idx[i], idx[j]));
+            i = j + 1;
+        }
+        var list = model.SeamExceptions.Where(e =>
+        {
+            if (e.PieceId != pieceId || !edges.Contains(e.EdgeIndex)) return true;
+            var (a, b) = (GarmentModel.IndexOf(sizes, e.FromSize), GarmentModel.IndexOf(sizes, e.ToSize));
+            // Se quita si todas sus tallas quedan cubiertas por la nueva.
+            return Enumerable.Range(Math.Min(a, b), Math.Abs(b - a) + 1).Any(k => !idx.Contains(k));
+        }).ToList();
+        foreach (var edge in edges)
+            foreach (var (from, to) in runs)
+                list.Add(new SeamException(pieceId, edge, sizes.Names[from], sizes.Names[to], seamMm));
+        return model with { SeamExceptions = list };
+    }
+
     internal static string Cm(double mm) => (mm / 10).ToString("0.##", Es);
 }

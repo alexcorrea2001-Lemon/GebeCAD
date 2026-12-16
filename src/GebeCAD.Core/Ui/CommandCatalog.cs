@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Ui;
 public static class CommandCatalog
 {
     public static IReadOnlyList<string> Tabs { get; } =
-        ["Archivo", "Crear", "Editar", "Modificar", "Avanzado", "Verificar", "Escalado", "Ver"];
+        ["Archivo", "Crear", "Editar", "Modificar", "Avanzado", "Verificar", "Escalado", "Producción", "Ver"];
 
     private const UiCommandKind T = UiCommandKind.Tool;
     private const UiCommandKind A = UiCommandKind.Action;
@@ -93,6 +93,10 @@ public static class CommandCatalog
         new("gradeRules", "Reglas…", "Escalado", "Reglas", null, "IconGradeRules", "reglas numero biblioteca tabla escalado exportar", "Biblioteca de reglas de escalado con número: guárdalas una vez y ponlas en los puntos", A),
         new("copyGrade", "Copiar regla", "Escalado", "Reglas", "G", "IconCopyGrade", "escalado regla copiar", "Copia la regla de escalado de un punto a otros", T),
 
+        new("model", "Modelo…", "Producción", "Modelo", null, "IconModel", "ficha prenda tejido forro entretela cortar piezas par", "Ficha de la prenda: tejidos y cómo se corta cada pieza (tejido, cantidad, par y tallas)", A),
+        new("productionOrder", "Orden de producción…", "Producción", "Orden", null, "IconOrder", "orden fabrica cantidades tallas tendido capas hoja imprimir marcada", "Orden de la fábrica: número, tejido, límites, casado y cantidad por talla; hoja imprimible y paso a la marcada", A),
+        new("matchLine", "Línea de casado", "Producción", "Orden", null, "IconMatchLine", "cuadro raya casar casado", "Marca en una pieza la línea donde tiene que casar el cuadro o la raya (clic otra vez para quitarla)", T),
+
         new("fit", "Ver todo", "Ver", "Vista", "0", "", "encuadrar ajustar zoom", "Encuadra todo el patrón", A),
         new("zoomIn", "Acercar", "Ver", "Vista", "+", "", "zoom ampliar", "Acerca la vista", A),
         new("zoomOut", "Alejar", "Ver", "Vista", "−", "", "zoom reducir", "Aleja la vista", A),
@@ -117,7 +121,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

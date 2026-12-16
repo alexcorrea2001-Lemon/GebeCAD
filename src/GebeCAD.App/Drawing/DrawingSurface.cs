@@ -32,6 +32,7 @@ internal sealed class DrawingSurface : FrameworkElement
 
     /// <summary>Línea central de una pinza, y patas de una pinza que no es válida.</summary>
     private static readonly Pen DartAxisPen = DashDotPen(Color.FromRgb(0x7A, 0x86, 0x92), 1);
+    private static readonly Pen MatchPen = DashPen(Color.FromRgb(0x7B, 0x3F, 0xB5), 3, [3, 2]);
     private static readonly Pen PleatPen = DashPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1, [4, 3]);
     private static readonly Pen GatherPen = DashPen(Color.FromRgb(0xC0, 0x6A, 0x2B), 2.6, [1.5, 1.5]);
 
@@ -300,13 +301,22 @@ internal sealed class DrawingSurface : FrameworkElement
             DrawDartPress(dc, View.WorldToScreen(shape.Apex), View.WorldToScreen(shape.MouthCenter),
                 View.WorldToScreen(dart.Press == GebeCAD.Core.Model.DartPress.TowardA ? shape.MouthA : shape.MouthB));
         }
+        // Líneas de casado de la orden (0.19): violeta, gruesas, para que corte las vea.
+        if (doc.Order is { } order)
+            foreach (var m in order.MatchLines.Where(m => m.PieceId == piece.Id))
+                if (doc.FindLine(m.LineId) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), MatchPen);
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
         // Con textos propios, el nombre automático sobra (y se montaría encima). La nota de un fruncido no cuenta.
         if (!piece.ShowsAutoName) return;
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
-        dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, c.Y - label.Height / 2));
+        // Con modelo, debajo del nombre: «Cortar 2 (par) · Principal» (0.19).
+        var cutText = GebeCAD.Core.Production.Cutting.Label(doc, piece);
+        var cutLabel = cutText is null ? null : new FormattedText(cutText, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, PieceLabelBrush, dpi);
+        var top = c.Y - (label.Height + (cutLabel?.Height ?? 0)) / 2;
+        dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, top));
+        if (cutLabel is not null) dc.DrawText(cutLabel, new Point(c.X - cutLabel.Width / 2 + 14, top + label.Height));
     }
 
     private void DrawGradingNest(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, double dpi)

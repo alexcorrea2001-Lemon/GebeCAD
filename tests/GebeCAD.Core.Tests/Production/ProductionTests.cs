@@ -184,4 +184,41 @@ public class ProductionTests
         Assert.Contains("Forro delantero", html);                // en «otras piezas»
         Assert.Contains("16 de diciembre de 2026", html);
     }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("todas", null)]
+    [InlineData("38-42, 44", "38,40,42,44")]
+    [InlineData("44 36", "36,44")]
+    [InlineData("42–38", "38,40,42")]
+    public void Tallas_escritas_a_mano(string text, string? expected)
+    {
+        var (sizes, error) = Cutting.ParseSizes(doc.Sizes, text);
+        Assert.Null(error);
+        Assert.Equal(expected, sizes is null ? null : string.Join(",", sizes));
+    }
+
+    [Fact]
+    public void Talla_que_no_existe_da_aviso()
+    {
+        var (sizes, error) = Cutting.ParseSizes(doc.Sizes, "38, 50");
+        Assert.Null(sizes);
+        Assert.Contains("50", error);
+    }
+
+    [Fact]
+    public void Margen_por_talla_se_suma_al_modelo_en_tramos_seguidos()
+    {
+        var m = Cutting.WithSeamBySize(doc, doc.Model, front, [0, 1], ["36", "42", "44"], 25);
+        Assert.Equal(4, m.SeamExceptions.Count);
+        stack.Execute(new SetModelCommand(m));
+        Assert.Equal(25, doc.ForSize(0).FindPiece(front)!.SeamMm[0]);
+        Assert.Equal(10, doc.ForSize(1).FindPiece(front)!.SeamMm[0]);
+        Assert.Equal(25, doc.ForSize(3).FindPiece(front)!.SeamMm[1]);
+        // Otra vez en la misma talla: manda la última, sin repetir excepciones.
+        m = Cutting.WithSeamBySize(doc, doc.Model, front, [0], ["36"], 15);
+        stack.Execute(new SetModelCommand(m));
+        Assert.Equal(15, doc.ForSize(0).FindPiece(front)!.SeamMm[0]);
+        Assert.Equal(4, doc.Model.SeamExceptions.Count);
+    }
 }
