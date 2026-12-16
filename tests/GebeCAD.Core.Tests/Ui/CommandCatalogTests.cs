@@ -13,7 +13,7 @@ public class CommandCatalogTests
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
-        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine",
+        "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks",
     ];
 
     [Fact]
@@ -24,6 +24,7 @@ public class CommandCatalogTests
     [InlineData("dart")]
     [InlineData("transferDart")]
     [InlineData("adjustDart")]
+    [InlineData("dartFromMarks")]
     [InlineData("pleat")]
     [InlineData("gather")]
     [InlineData("ease")]
