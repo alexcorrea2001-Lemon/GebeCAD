@@ -55,6 +55,7 @@ public partial class MainWindow : Window
             ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
             ["offsetLine"] = new OffsetLineTool(editor, () => Surface.View, ShowMessage),
             ["curve2"] = new Curve2PointsTool(editor, () => Surface.View, ShowMessage),
+            ["dartFromMarks"] = new DartFromMarksTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["matchLine"] = new MatchLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult, ShowMessage),
             ["measurePieces"] = new MeasurePiecesTool(editor, ShowResult, ShowMessage),

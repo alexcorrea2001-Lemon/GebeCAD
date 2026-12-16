@@ -332,3 +332,89 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
         Preview.Polyline(dc, v, closed.After, Preview.Pen);
     }
 }
+
+/// <summary>
+/// Crear pinza (0.20, salida de pinza): con dos piquetes en el borde y un taladro en el ápice, clic en el taladro hace
+/// la pinza. Con «Igualar…», las patas quedan del mismo largo (la boca de la otra pata se alarga o se acorta a lo largo
+/// de ella). Clic en una pata de una pinza que ya existe: la iguala.
+/// </summary>
+internal sealed class DartFromMarksTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
+{
+    private readonly PreviewCache previews = new();
+    private Vec2 cursor;
+    private Vec2 hoverScreen;
+
+    public ToolInputs Inputs { get; } = new("Crear pinza") { OptionTexts = ["Igualar al lado más largo", "Igualar al lado más corto"] };
+
+    public bool HasPopup => false;
+
+    public string Hint => "Crear pinza: con dos piquetes en el borde y un taladro en el ápice, haz clic en el taladro (en una pata de una pinza: la iguala)";
+
+    private bool TryMode(out DartEqualize mode)
+    {
+        mode = (Inputs.Options[0], Inputs.Options[1]) switch
+        {
+            (true, false) => DartEqualize.Longer,
+            (false, true) => DartEqualize.Shorter,
+            _ => DartEqualize.None,
+        };
+        return !(Inputs.Options[0] && Inputs.Options[1]);
+    }
+
+    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (!TryMode(out var mode))
+        {
+            report("Marca solo una: igualar al lado más largo o al más corto.");
+            return;
+        }
+        var doc = editor.Document;
+        if (DartPick.Hit(editor, screenPx, view()) is { } dart)
+        {
+            if (mode == DartEqualize.None)
+            {
+                report("Para igualar esta pinza, marca a la derecha «Igualar al lado más largo» o «al más corto».");
+                return;
+            }
+            if (EditRun.Run(editor, () => Darts.Equalize(doc, dart.PieceId, dart.Index, mode), report, _ => { }))
+                showResult(Legs(dart.PieceId, dart.Index));
+            return;
+        }
+        if (doc.PieceAt(worldMm) is not { } piece)
+        {
+            report("Haz clic en el taladro del ápice, dentro de la pieza.");
+            return;
+        }
+        if (EditRun.Run(editor, () => Darts.FromMarks(doc, piece.Id, worldMm, mode, DartPress.TowardA), report, _ => { }))
+        {
+            editor.SelectPiece(piece.Id);
+            showResult(Legs(piece.Id, editor.Document.FindPiece(piece.Id)!.Darts.Count - 1));
+        }
+    }
+
+    private string Legs(int pieceId, int index)
+    {
+        var doc = editor.Document;
+        var piece = doc.FindPiece(pieceId)!;
+        var s = DartGeometry.Shape(doc, piece, piece.Darts[index]);
+        return $"Pinza: boca {Units.Format(s.MouthMm)} {Units.Symbol} · patas {Units.Format(s.Apex.DistanceTo(s.MouthA))} y {Units.Format(s.Apex.DistanceTo(s.MouthB))} {Units.Symbol}";
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    {
+        cursor = worldMm;
+        hoverScreen = screenPx;
+    }
+
+    public void Cancel() => previews.Clear();
+
+    public void Render(DrawingContext dc, ViewTransform v)
+    {
+        // Vista previa de la pinza que saldría (si hay marcas para ella).
+        if (!TryMode(out var mode) || DartPick.Hit(editor, hoverScreen, v) is not null) return;
+        if (editor.Document.PieceAt(cursor) is not { } piece || piece.Drills.Count == 0) return;
+        var (id, at) = (piece.Id, cursor);
+        var drill = piece.Drills.MinBy(d => d.Position.DistanceTo(at)).Position;
+        previews.Draw(dc, v, editor.Document, $"{id}|{drill}|{mode}", d => Darts.FromMarks(d, id, drill, mode, DartPress.TowardA));
+    }
+}

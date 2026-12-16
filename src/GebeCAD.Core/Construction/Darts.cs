@@ -4,6 +4,14 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Construction;
 
+/// <summary>Salida de pinza: igualar las patas al lado más largo, al más corto, o no tocarlas.</summary>
+public enum DartEqualize
+{
+    None,
+    Longer,
+    Shorter,
+}
+
 /// <summary>Pinzas: crear, trasladar y ajustar. Cada operación es un comando deshacible.</summary>
 public static class Darts
 {
@@ -53,6 +61,91 @@ public static class Darts
             d => second = LineEdits.Split(d, Middle(), true, s2 - s1),
             d => new ApplyEditCommand("Pinza", dd => Open(dd, pieceId, Middle(), apex, press, marks)),
             d => new CheckDart(pieceId));
+    }
+
+    /// <summary>
+    /// Crear pinza desde sus marcas (0.20): el taladro más cercano a <paramref name="near"/> es el ápice y los dos piquetes
+    /// del mismo tramo del borde más cercanos a él son la boca. Las marcas se gastan (la pinza pone las suyas) y, si se
+    /// pide, las patas se igualan (salida de pinza).
+    /// </summary>
+    public static ICommand FromMarks(PatternDocument doc, int pieceId, Vec2 near, DartEqualize equalize, DartPress press)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (piece.Drills.Count == 0) throw new ArgumentException("Pon primero un taladro en el ápice de la pinza (herramienta Taladro).");
+        var drillIndex = Enumerable.Range(0, piece.Drills.Count).MinBy(i => piece.Drills[i].Position.DistanceTo(near));
+        var apex = piece.Drills[drillIndex].Position;
+        var legs = piece.Darts.SelectMany(x => new[] { x.LegALineId, x.LegBLineId }).ToHashSet();
+        (int A, int B, int Line, double Score)? best = null;
+        for (var i = 0; i < piece.Notches.Count; i++)
+            for (var j = i + 1; j < piece.Notches.Count; j++)
+            {
+                var (n1, n2) = (piece.Notches[i], piece.Notches[j]);
+                if (n1.LineId != n2.LineId || n1.Bisector || n2.Bisector || !piece.UsesLine(n1.LineId) || legs.Contains(n1.LineId)) continue;
+                if (Math.Abs(n1.AlongMm - n2.AlongMm) < 1) continue;
+                var poly = doc.LinePolyline(doc.LineOf(n1.LineId));
+                var score = Polyline.AtDistance(poly, n1.AlongMm).Point.DistanceTo(apex) + Polyline.AtDistance(poly, n2.AlongMm).Point.DistanceTo(apex);
+                if (best is null || score < best.Value.Score) best = (i, j, n1.LineId, score);
+            }
+        if (best is not { } pair) throw new ArgumentException("Pon dos piquetes en el mismo tramo del borde, uno a cada lado de la boca de la pinza.");
+        var lineId = pair.Line;
+        if (doc.Pieces.Any(p => p.Id != pieceId && (p.UsesLine(lineId) || p.UsesInternal(lineId))))
+            throw new ArgumentException("Ese borde es de dos piezas: sepáralas antes de poner la pinza.");
+        var (s1, s2) = (Math.Min(piece.Notches[pair.A].AlongMm, piece.Notches[pair.B].AlongMm), Math.Max(piece.Notches[pair.A].AlongMm, piece.Notches[pair.B].AlongMm));
+        var length = Polyline.Length(doc.LinePolyline(doc.LineOf(lineId)));
+        if (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm) throw new ArgumentException("Los piquetes están en la esquina: la boca no cabe en ese tramo.");
+
+        ICommand? first = null;
+        int Middle() => ((ApplyEditCommand)first!).Batch!.AddedLines[0].Id;
+        var steps = new List<Func<PatternDocument, ICommand>>
+        {
+            // Las marcas de partida se quitan antes de partir el borde (luego la pinza pone las suyas).
+            d => new ApplyEditCommand("Crear pinza", dd =>
+            {
+                var pc = dd.PieceOf(pieceId);
+                var batch = new EditBatch();
+                batch.ReplacedPieces.Add(pc.WithNotches(pc.Notches.Where((_, k) => k != pair.A && k != pair.B).ToArray())
+                    .WithDrills(pc.Drills.Where((_, k) => k != drillIndex).ToArray()));
+                return batch;
+            }),
+            d => first = LineEdits.Split(d, lineId, true, s1),
+            d => LineEdits.Split(d, Middle(), true, s2 - s1),
+            d => new ApplyEditCommand("Crear pinza", dd => Open(dd, pieceId, Middle(), apex, press, marks: true)),
+        };
+        if (equalize != DartEqualize.None)
+            steps.Add(d => new ApplyEditCommand("Igualar pinza", dd => EqualizeBatch(dd, pieceId, dd.PieceOf(pieceId).Darts.Count - 1, equalize)));
+        steps.Add(d => new CheckDart(pieceId));
+        return new SequenceCommand("Crear pinza", [.. steps]);
+    }
+
+    /// <summary>Salida de pinza en una pinza que ya existe: iguala sus patas al lado largo o al corto.</summary>
+    public static ICommand Equalize(PatternDocument doc, int pieceId, int dartIndex, DartEqualize mode)
+    {
+        if (mode == DartEqualize.None) throw new ArgumentException("Elige si se iguala al lado largo o al corto.");
+        var piece = doc.PieceOf(pieceId);
+        if (dartIndex < 0 || dartIndex >= piece.Darts.Count) throw new ArgumentException("Elige una pinza de la pieza.");
+        if (DartGeometry.Problem(doc, piece, piece.Darts[dartIndex]) is { } problem) throw new ArgumentException(problem);
+        return new SequenceCommand("Igualar pinza",
+            d => new ApplyEditCommand("Igualar pinza", dd => EqualizeBatch(dd, pieceId, dartIndex, mode)),
+            d => new CheckDart(pieceId));
+    }
+
+    /// <summary>
+    /// Mueve el extremo de boca de una pata, a lo largo de ella, para que mida lo mismo que la otra. El borde que llega a
+    /// ese punto lo sigue (es la salida de la pinza).
+    /// </summary>
+    private static EditBatch EqualizeBatch(PatternDocument d, int pieceId, int dartIndex, DartEqualize mode)
+    {
+        var piece = d.PieceOf(pieceId);
+        var dart = piece.Darts[dartIndex];
+        var s = DartGeometry.Shape(d, piece, dart);
+        var (la, lb) = (s.Apex.DistanceTo(s.MouthA), s.Apex.DistanceTo(s.MouthB));
+        var target = mode == DartEqualize.Longer ? Math.Max(la, lb) : Math.Min(la, lb);
+        var batch = new EditBatch();
+        if (Math.Abs(la - lb) < 1e-9) return batch;
+        var (moveA, len, mouth) = Math.Abs(la - target) > Math.Abs(lb - target) ? (true, la, s.MouthA) : (false, lb, s.MouthB);
+        var id = d.LineOf(moveA ? dart.LegALineId : dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
+        batch.MovedPoints[id] = s.Apex + (mouth - s.Apex) * (target / len);
+        return batch;
     }
 
     private const string OutsideDart = "Elige otro sitio del borde, fuera de la pinza.";

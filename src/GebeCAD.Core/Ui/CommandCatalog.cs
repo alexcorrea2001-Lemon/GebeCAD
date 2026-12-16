@@ -76,6 +76,7 @@ public static class CommandCatalog
         new("gather", "Fruncido", "Avanzado", "Confección", null, "IconGather", "fruncido frunce recoger vuelo cinturilla canesu", "Añade la tela que falta para fruncir un tramo hasta su medida final", T),
         new("ease", "Holgura", "Avanzado", "Confección", null, "IconEase", "holgura amplitud ensanchar contorno pecho cadera costado", "Reparte una holgura total entre piezas desplazando sus costados", T),
         new("adjustDart", "Ajustar pinza", "Avanzado", "Confección", null, "IconAdjustDart", "pinza boca largo profundidad planchado cerrada", "Cambia la boca o el largo de una pinza, su planchado, o la ves cerrada", T),
+        new("dartFromMarks", "Crear pinza", "Avanzado", "Confección", null, "IconDartFromMarks", "salida pinza igualar patas piquetes taladro", "Hace la pinza con dos piquetes del borde y el taladro del ápice, e iguala sus patas (salida de pinza)", T),
 
         new("movePiece", "Mover pieza", "Avanzado", "Colocar", null, "IconMovePiece", "trasladar desplazar colocar pieza", "Mueve una pieza; si comparte el trazo, se separa de él", T),
         new("rotatePiece", "Girar pieza", "Avanzado", "Colocar", null, "IconRotatePiece", "rotar angulo pieza", "Gira una pieza alrededor de su centro", T),

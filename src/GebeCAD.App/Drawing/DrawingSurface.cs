@@ -358,10 +358,10 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Taladro: círculo del diámetro real (mínimo visible) con una cruz.</summary>
     internal static void DrawDrill(DrawingContext dc, ViewTransform view, Vec2 at, double diameterMm, Pen pen)
     {
+        // Taladro: siempre una cruz «+» (como en el taller), sin nombre. Crece con el zoom pero nunca baja de 6 px.
         var c = P(view.WorldToScreen(at));
         var r = Math.Max(diameterMm / 2 * view.PixelsPerMm, 3);
-        var arm = Math.Max(r * 1.6, 6);
-        dc.DrawEllipse(null, pen, c, r, r);
+        var arm = Math.Max(r * 2, 6);
         dc.DrawLine(pen, new Point(c.X - arm, c.Y), new Point(c.X + arm, c.Y));
         dc.DrawLine(pen, new Point(c.X, c.Y - arm), new Point(c.X, c.Y + arm));
     }
