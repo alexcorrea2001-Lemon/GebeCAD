@@ -170,4 +170,28 @@ public class MouseChordTests
         Assert.Empty(m.Move(new Vec2(80, 40)));
         Assert.Empty(new MouseChord { DragAsTwoClicks = true }.Move(new Vec2(80, 40)));
     }
+
+    [Fact]
+    public void El_arrastre_de_dos_pasos_se_decide_al_pulsar_y_no_cambia_a_mitad()
+    {
+        // Segundo clic de una línea: la herramienta ya no admite arrastre. Si al pulsar se mueve un poco la mano,
+        // sigue siendo un solo clic (antes cerraba la línea y empezaba otra al soltar).
+        var m = new MouseChord { DragAsTwoClicks = false };
+        m.LeftDown(A, 1);
+        m.DragAsTwoClicks = true;
+        Assert.Empty(m.Move(new Vec2(40, 40)));
+        var up = m.LeftUp(new Vec2(40, 40));
+        Assert.Equal([MouseAction.Click], Actions(up));
+        Assert.Equal(A, up[0].Position);
+    }
+
+    [Fact]
+    public void Arrastre_empezado_termina_aunque_la_herramienta_cambie_de_paso()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.Move(new Vec2(40, 40))));
+        m.DragAsTwoClicks = false;
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(new Vec2(80, 40))));
+    }
 }
