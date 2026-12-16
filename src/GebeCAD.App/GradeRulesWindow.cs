@@ -59,7 +59,7 @@ internal sealed class GradeRulesWindow : Window
         }
 
         // Cabecera: qué es una regla.
-        var panel = new StackPanel { Margin = new Thickness(18) };
+        var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
             Text = "Una regla dice cuánto se mueve un punto en cada salto de talla. Guárdala aquí con un número y ponla en los puntos con «Regla nº» en el panel del punto.",
@@ -134,7 +134,7 @@ internal sealed class GradeRulesWindow : Window
         bar.Children.Add(deleteButton);
         bar.Children.Add(Make("Exportar CSV…", Export, "Guardar todas las reglas en un archivo para Excel"));
         panel.Children.Add(bar);
-        Content = panel;
+        Content = new Border { Padding = new Thickness(18), Background = Res("InspectorBackBrush"), Child = panel };
         Refresh(null);
         New();
     }
