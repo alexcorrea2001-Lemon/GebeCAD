@@ -150,7 +150,8 @@ public class DartBookTests
             var foot = shape.Apex + axis * ((mid - shape.Apex).Dot(axis) / axis.Dot(axis));
             var one = foot + (foot - mid);
             var dir = one - shape.Apex;
-            Vec2 a = new(0, 0), b = new(230, 40);
+            // El trozo de cintura del lado de planchado (recto): de la boca al costado o del centro a la boca.
+            var (a, b) = pressedSide.X > 115 ? (pressedSide, new Vec2(230, 40)) : (new Vec2(0, 0), pressedSide);
             var t = (a - shape.Apex).Cross(b - a) / dir.Cross(b - a);
             var hit = shape.Apex + dir * t;
             Assert.Equal(shape.Apex.DistanceTo(hit), shape.Apex.DistanceTo(peak), 6);
