@@ -160,6 +160,18 @@ public static class PieceClipboard
         }
     }
 
+    /// <summary>Rectángulo que ocupan las piezas copiadas (con sus márgenes), para pegarlas donde no tapen nada.</summary>
+    public static (Vec2 Min, Vec2 Max) Extent(string text)
+    {
+        if (!IsPieces(text)) throw new ArgumentException("En el portapapeles no hay piezas de GEBECAD.");
+        using var json = JsonDocument.Parse(text);
+        var source = GbcSerializer.Deserialize(json.RootElement.GetProperty("proyecto").GetString() ?? "");
+        var pts = json.RootElement.GetProperty("piezas").EnumerateArray().Select(v => source.FindPiece(v.GetInt32())).OfType<PieceEntity>()
+            .SelectMany(p => source.PieceCutLine(p)).ToArray();
+        if (pts.Length == 0) throw new ArgumentException("Las piezas copiadas ya no están.");
+        return (new Vec2(pts.Min(p => p.X), pts.Min(p => p.Y)), new Vec2(pts.Max(p => p.X), pts.Max(p => p.Y)));
+    }
+
     /// <summary>Pega las piezas copiadas movidas <paramref name="offset"/> (mm), con identificadores nuevos.</summary>
     public static ApplyEditCommand Paste(PatternDocument doc, string text, Vec2 offset)
     {

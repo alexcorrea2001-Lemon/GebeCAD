@@ -53,6 +53,10 @@ public partial class MainWindow
                 RefreshGradePanels(force: true);
                 break;
             case "storePiece": StoreSelectedPieces(); break;
+            case "finished": ReviewPieces(); break;
+            case "cleanup": CleanUp(); break;
+            case "copyPiece": CopyPieces(); break;
+            case "pastePiece": PastePieces(); break;
             case "importDxf": ImportDxf(); break;
             case "exportDxf": ExportDxf(); break;
             case "exportPlt": ExportPlt(); break;

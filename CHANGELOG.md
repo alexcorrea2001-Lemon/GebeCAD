@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## [0.23.0]
+
+Pestaña **Verificar**, grupos «Contorno» y «Revisar»; y copiar y pegar piezas.
+
+- **Casar puntos**: dos clics en una pieza (principio y final de la costura) y dos en la otra. Dice el largo de cada costura, si casan o la diferencia, y a qué distancia del principio caen los piquetes de cada una.
+- **Caminar pieza**: clic en la salida de la pieza quieta y en la de la que camina; al mover el ratón por el contorno de la quieta (o escribiendo el recorrido), la otra rueda por él, puesta por fuera como al coserlas, y se ve si el siguiente piquete de cada una casa o por cuánto no. Opción para recorrer la otra en el mismo sentido.
+- **Perímetro**: lo que mide el contorno de una pieza, de costura y de corte.
+- **Perímetro 2 puntos**: lo que hay por el contorno entre dos sitios, por el lado corto y por el largo.
+- **Entre piquetes**: la distancia por el contorno de cada piquete al siguiente, con los piquetes numerados en la pieza.
+- **Terminado**: revisa todas las piezas y dice qué le pasa a cada una: repetida, otra con el mismo nombre, sin nombre propio, sin margen, sin hilo o con el hilo fuera, contorno que se cruza o que no cierra con sus márgenes, piquete fuera del contorno o pinza mal hecha.
+- **Limpiar**: quita los puntos sueltos (sin línea, cota ni regla) y las líneas sin largo. Ctrl+Z lo deshace.
+- **Copiar y pegar piezas** (Editar, Ctrl+C / Ctrl+V): con sus líneas, puntos, escalado, piquetes, taladros, textos, pinzas, pliegues y fruncidos. Se pega al lado de lo que ya hay, también en otro proyecto. Los datos del modelo (tejido, cortar…) y las reglas numeradas no viajan con la pieza.
+
 ## [0.22.0]
 
 - **Exportar DXF** (Archivo): AAMA o ASTM D6673, solo la talla base o todas las tallas (nido escalado: un bloque por talla). Cada pieza lleva el corte, la costura, los puntos de esquina y de curva, los piquetes, el hilo, las líneas internas (y el lomo), los taladros, los textos y sus datos (nombre, talla, cantidad —en ASTM como derechas,izquierdas— y tejido). Unidades en mm («Units: METRIC»). **Sin comprobar en AccuMark**: está hecho con la descripción pública del formato.

@@ -45,6 +45,8 @@ public static class CommandCatalog
 
         new("select", "Seleccionar", "Editar", "Selección", "V", "IconSelect", "elegir arrastrar", "Selecciona puntos, líneas y piezas; arrastra puntos para moverlos", T),
         new("delete", "Borrar", "Editar", "Selección", "Supr", "", "eliminar quitar suprimir", "Borra lo seleccionado", A),
+        new("copyPiece", "Copiar pieza", "Editar", "Portapapeles", "Ctrl+C", "IconCopyPiece", "copiar portapapeles duplicar pieza", "Copia la pieza elegida (o las del rectángulo) para pegarla aquí o en otro proyecto", A),
+        new("pastePiece", "Pegar pieza", "Editar", "Portapapeles", "Ctrl+V", "IconPastePiece", "pegar portapapeles pieza", "Pega las piezas copiadas, al lado de lo que ya hay", A),
         new("undo", "Deshacer", "Editar", "Historial", "Ctrl+Z", "", "atras", "Deshace el último cambio", A),
         new("redo", "Rehacer", "Editar", "Historial", "Ctrl+Y", "", "repetir", "Vuelve a hacer lo deshecho", A),
 
@@ -95,6 +97,13 @@ public static class CommandCatalog
         new("measurePieces", "Pieza a pieza", "Verificar", "Medir", null, "IconMeasurePieces", "distancia piezas separacion hueco", "Distancia más corta entre las líneas de corte de dos piezas", T),
         new("measureLines", "Entre líneas", "Verificar", "Medir", null, "IconMeasureLines", "distancia dos lineas separacion paralelas", "Distancia más corta entre dos líneas o curvas", T),
         new("clearDimensions", "Borrar cotas", "Verificar", "Medir", null, "IconClearDimensions", "cotas medidas borrar quitar limpiar", "Borra todas las cotas dibujadas (con Medir, Mayús+clic quita una)", A),
+        new("perimeter", "Perímetro", "Verificar", "Contorno", null, "IconPerimeter", "perimetro contorno largo total costura corte", "Lo que mide el contorno de una pieza, de costura y de corte", T),
+        new("perimeter2", "Perímetro 2 puntos", "Verificar", "Contorno", null, "IconPerimeter2", "perimetro dos puntos tramo contorno largo", "Lo que mide el contorno entre dos sitios, por un lado y por el otro", T),
+        new("notchGaps", "Entre piquetes", "Verificar", "Contorno", null, "IconNotchGaps", "piquetes distancia entre contorno", "Distancia por el contorno de cada piquete al siguiente", T),
+        new("compareSeams", "Casar puntos", "Verificar", "Contorno", null, "IconCompareSeams", "casar costuras unidas largo diferencia comparar piquetes", "Compara el largo de dos costuras que se cosen juntas y dónde caen sus piquetes", T),
+        new("walk", "Caminar pieza", "Verificar", "Contorno", null, "IconWalk", "caminar rodar costura piquetes comprobar", "Hace rodar una pieza por el contorno de otra para ver si casan los piquetes", T),
+        new("finished", "Terminado", "Verificar", "Revisar", null, "IconFinished", "revisar comprobar errores piezas repetidas margen hilo terminado", "Revisa todas las piezas: repetidas, sin margen, hilo fuera, pinzas mal hechas…", A),
+        new("cleanup", "Limpiar", "Verificar", "Revisar", null, "IconCleanup", "limpiar puntos sueltos basura borrar sobrantes", "Quita los puntos sueltos y las líneas sin largo", A),
 
         new("sizes", "Tabla de tallas…", "Escalado", "Tallas", null, "", "tallas base sistema", "Tallas del proyecto y talla base", A),
         new("showGrading", "Ver todas las tallas", "Escalado", "Tallas", "T", "", "nido escalado superpuesto", "Muestra todas las tallas superpuestas", S),
@@ -129,7 +138,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter",
+        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

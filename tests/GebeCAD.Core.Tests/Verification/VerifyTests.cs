@@ -117,6 +117,9 @@ public class VerifyTests
     {
         var text = PieceClipboard.Copy(doc, [a]);
         Assert.True(PieceClipboard.IsPieces(text));
+        var (min, max) = PieceClipboard.Extent(text);
+        Assert.Equal(new Vec2(-10, -10), min);
+        Assert.Equal(new Vec2(210, 310), max);
         var lines = doc.Lines.Count;
         stack.Execute(PieceClipboard.Paste(doc, text, new Vec2(0, 500)));
         Assert.Equal(3, doc.Pieces.Count);
