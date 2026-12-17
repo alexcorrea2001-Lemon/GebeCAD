@@ -89,10 +89,11 @@ public class DartBookTests
         var p = doc.PieceOf(piece);
         var s = DartGeometry.Shape(doc, p, p.Darts[0]);
         var (a, b) = s.MouthA.X < s.MouthB.X ? (s.MouthA, s.MouthB) : (s.MouthB, s.MouthA);
-        // A (lado corto, hacia el centro) no se mueve; B queda escuadrado con A, sobre su pata.
+        // A (lado corto, hacia el centro) no se mueve; B queda escuadrado con A, sobre su pata. La app iguala las patas
+        // exactamente; el escuadrado del libro da el mismo punto con una diferencia de centésimas de milímetro.
         Assert.True(a.NearlyEquals(new Vec2(105, 105 * 15 / 230.0), 1e-6), a.ToString());
-        Assert.Equal(a.Y, b.Y, 6);
-        Assert.Equal(115 + 10 * (a.Y + 92.5) / (125 * 15 / 230.0 + 92.5), b.X, 6);
+        Assert.Equal(a.Y, b.Y, 0.05);
+        Assert.Equal(115 + 10 * (a.Y + 92.5) / (125 * 15 / 230.0 + 92.5), b.X, 0.05);
         Assert.Equal(s.Apex.DistanceTo(a), s.Apex.DistanceTo(b), 6);
     }
 
@@ -138,7 +139,7 @@ public class DartBookTests
             st.Execute(Darts.Cap(d, create.CreatedId, 0));
             var p = d.PieceOf(create.CreatedId);
             var peak = p.Internals.Select(i => d.LinePolyline(d.LineOf(i.LineId))).SelectMany(l => l)
-                .Single(q => !q.NearlyEquals(shape.MouthA, 1e-6) && !q.NearlyEquals(shape.MouthB, 1e-6));
+                .First(q => !q.NearlyEquals(shape.MouthA, 1e-6) && !q.NearlyEquals(shape.MouthB, 1e-6)); // está en las dos líneas
             // 4' está en la bisectriz.
             var bis = (shape.MouthA - shape.Apex) * (1 / shape.MouthA.DistanceTo(shape.Apex)) + (shape.MouthB - shape.Apex) * (1 / shape.MouthB.DistanceTo(shape.Apex));
             Assert.Equal(0, bis.Cross(peak - shape.Apex), 6);
