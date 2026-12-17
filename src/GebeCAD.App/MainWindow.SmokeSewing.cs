@@ -60,9 +60,10 @@ public partial class MainWindow
         // Holgura: 4 cm en total en la única pieza → 2 cm en su costado derecho, a la altura de la línea de y = 200.
         Execute("ease");
         tools["ease"].Inputs!.Values[0] = "4";
-        Click(S(50, 200));
-        // El pliegue y el fruncido han movido partes de la pieza: el costado derecho está donde quede ahora.
+        // El pliegue y el fruncido han movido partes de la pieza: el costado derecho está donde quede ahora. La
+        // referencia se elige cerca de él, lejos de las líneas del pliegue (que pueden quedar a un lado o al otro).
         var side = editor.Document.PieceSewLine(P()).Max(p => p.X);
+        Click(S(side - 30, 200));
         Click(S(side, 300));
         tools["ease"].Submit();
         if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(side + 20, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text} · lado {side} · zoom {Surface.View.PixelsPerMm:0.###} · "
