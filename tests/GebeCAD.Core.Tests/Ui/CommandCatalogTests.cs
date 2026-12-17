@@ -14,6 +14,7 @@ public class CommandCatalogTests
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
         "seamSpan", "biasGrain", "drill", "annotation",
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
+        "dartCap", "removeDart", "diamondDart", "dartSeries",
     ];
 
     [Fact]
@@ -25,6 +26,10 @@ public class CommandCatalogTests
     [InlineData("transferDart")]
     [InlineData("adjustDart")]
     [InlineData("dartFromMarks")]
+    [InlineData("dartCap")]
+    [InlineData("removeDart")]
+    [InlineData("diamondDart")]
+    [InlineData("dartSeries")]
     [InlineData("pleat")]
     [InlineData("gather")]
     [InlineData("ease")]

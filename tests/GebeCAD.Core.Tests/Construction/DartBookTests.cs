@@ -222,4 +222,24 @@ public class DartBookTests
         stack.Undo();
         Assert.Empty(doc.PieceOf(piece).Darts);
     }
+
+    [Fact]
+    public void La_salida_se_quita_al_cambiar_o_anular_la_pinza()
+    {
+        // La salida depende de la boca: si la pinza cambia, se borra (se vuelve a hacer con «Salida de pinza»).
+        var (piece, lines) = Shape(new(0, 0), new(200, 0), new(200, 100), new(0, 100));
+        stack.Execute(Darts.Create(doc, piece, lines[2], new Vec2(100, 100), new Vec2(100, 0), 20, 80, 0, DartPress.TowardA, false, DartAxis.Grain));
+        var pointsBefore = doc.Points.Count;
+        stack.Execute(Darts.Cap(doc, piece, 0));
+        stack.Execute(Darts.Adjust(doc, piece, 0, 30, null));
+        Assert.Empty(doc.PieceOf(piece).Internals);
+        Assert.Equal(pointsBefore, doc.Points.Count);
+        stack.Execute(Darts.Cap(doc, piece, 0));
+        stack.Execute(Darts.Cap(doc, piece, 0)); // repetirla no la duplica
+        Assert.Equal(2, doc.PieceOf(piece).Internals.Count);
+        var corner = doc.Points.Single(q => q.Position.NearlyEquals(new Vec2(200, 100))).Id;
+        stack.Execute(Darts.Remove(doc, piece, 0, corner));
+        Assert.Empty(doc.PieceOf(piece).Internals);
+        Assert.DoesNotContain(doc.Points, q => q.Position.Y > 100.5);
+    }
 }
