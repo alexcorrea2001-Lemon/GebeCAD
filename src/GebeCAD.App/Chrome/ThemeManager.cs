@@ -21,6 +21,11 @@ internal static class ThemeManager
     public static event Action? Changed;
 
     private static bool listening;
+    private static readonly Dictionary<string, SolidColorBrush> brushes = [];
+
+    /// <summary>Pinceles que alguien congeló o cambió (no deberían; para la prueba de humo).</summary>
+    public static HashSet<string> FrozenKeys { get; } = [];
+    public static HashSet<string> ReplacedKeys { get; } = [];
 
     public static void Apply(AppTheme theme)
     {
@@ -30,8 +35,17 @@ internal static class ThemeManager
         foreach (var (key, argb) in ThemePalette.Ui(dark))
         {
             var color = ToColor(argb);
-            if (app.Resources[key] is SolidColorBrush brush && !brush.IsFrozen) brush.Color = color;
-            else app.Resources[key] = new SolidColorBrush(color);
+            if (brushes.TryGetValue(key, out var brush) && !brush.IsFrozen) brush.Color = color;
+            else
+            {
+                if (brush is not null) FrozenKeys.Add(key);
+                brushes[key] = brush = new SolidColorBrush(color);
+            }
+            if (!ReferenceEquals(app.Resources[key], brush))
+            {
+                if (app.Resources[key] is not null && Version > 0) ReplacedKeys.Add(key);
+                app.Resources[key] = brush;
+            }
         }
         if (dark != IsDark || Version == 0) app.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
         IsDark = dark;
