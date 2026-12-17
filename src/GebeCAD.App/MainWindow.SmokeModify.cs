@@ -239,8 +239,8 @@ public partial class MainWindow
         RunProductionSmokeTest(name => Shot(name));
         RunWorkAreaSmokeTest(name => Shot(name));
         RunOutputSmokeTest();
-        RunVerifySmokeTest(name => Shot(name));
         RunSewingSmokeTest(name => Shot(name));
+        RunVerifySmokeTest(name => Shot(name));
 
         // Avisos con el diseño de la app (0.12.1).
         const string notes = """
