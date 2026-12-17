@@ -46,7 +46,13 @@ public partial class MainWindow
 
     private void BuildQuickBar()
     {
-        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute, CustomizeQuickBar);
+        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute, CustomizeQuickBar,
+            section => settings.CollapsedSections.Contains(section),
+            (section, folded) =>
+            {
+                settings.CollapsedSections = folded ? [.. settings.CollapsedSections.Append(section).Distinct()] : settings.CollapsedSections.Where(x => x != section).ToArray();
+                if (!smokeTest) settings.Save();
+            });
         quickBar.SetCommands(QuickBar.Normalize(settings.QuickBar));
         quickBar.Changed += ids =>
         {

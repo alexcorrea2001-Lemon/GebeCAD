@@ -150,7 +150,7 @@ public partial class MainWindow
                 LineHeight = 20, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
             });
             if (MarkerGeometry.Issues(doc, marker).TryGetValue(sel, out var why))
-                selected.Children.Add(new TextBlock { Text = "Ojo: " + why + ".", Foreground = Brushes.Firebrick, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+                selected.Children.Add(new TextBlock { Text = "Ojo: " + why + ".", Foreground = DialogParts.Res("ErrorBrush"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
             var actions = new WrapPanel();
             actions.Children.Add(ActionButton("Girar 180° (R)", MarkerArea.RotateSelectedOrHeld));
             actions.Children.Add(ActionButton("Voltear (F)", MarkerArea.FlipSelectedOrHeld));
@@ -178,7 +178,7 @@ public partial class MainWindow
             + $"Piezas colocadas: {placed} de {required}";
         result.Children.Add(new TextBlock { Text = text, LineHeight = 20, TextWrapping = TextWrapping.Wrap });
         foreach (var w in stats.Warnings)
-            result.Children.Add(new TextBlock { Text = w, Foreground = Brushes.DarkGoldenrod, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            result.Children.Add(new TextBlock { Text = w, Foreground = DialogParts.Res("WarnBrush"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
         if (issues.Count > 0)
         {
             var list = string.Join("\n", issues.OrderBy(kv => kv.Key).Take(6).Select(kv =>
@@ -190,7 +190,7 @@ public partial class MainWindow
             result.Children.Add(new TextBlock
             {
                 Text = $"{issues.Count} pieza{(issues.Count == 1 ? " con problema" : "s con problemas")} (en rojo):\n{list}",
-                Foreground = Brushes.Firebrick, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
+                Foreground = DialogParts.Res("ErrorBrush"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
             });
         }
         var bump = new CheckBox

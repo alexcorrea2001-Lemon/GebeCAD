@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using GebeCAD.App.Chrome;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
@@ -20,60 +21,76 @@ internal sealed class DrawingSurface : FrameworkElement
     private const double ViewMargin = 60;
     private const double MinPixelsPerMmForLabels = 0.6;
 
-    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xFC, 0xFC, 0xFB)));
-    private static readonly Pen MinorPen = FrozenPen(Color.FromRgb(0xF0, 0xF1, 0xF2), 1);
-    private static readonly Pen MajorPen = FrozenPen(Color.FromRgb(0xDD, 0xE1, 0xE5), 1);
-    private static readonly Pen MetrePen = FrozenPen(Color.FromRgb(0xBF, 0xC6, 0xCD), 1);
-    private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0x9A, 0xA6, 0xB2), 1);
-    private static readonly Pen LinePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
+    // Colores del lienzo (0.25): salen de la paleta clara u oscura y se rehacen al cambiar de modo.
+    private int paletteVersion = -1;
+    private Brush Background = null!;
+    private Pen MinorPen = null!, MajorPen = null!, MetrePen = null!, AxisPen = null!, LinePen = null!;
 
     /// <summary>Línea de lomo: punto y raya, como en los patrones en papel.</summary>
-    private static readonly Pen FoldPen = DashDotPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4);
+    private Pen FoldPen = null!;
 
     /// <summary>Línea central de una pinza, y patas de una pinza que no es válida.</summary>
-    private static readonly Pen DartAxisPen = DashDotPen(Color.FromRgb(0x7A, 0x86, 0x92), 1);
-    private static readonly Pen MatchPen = DashPen(Color.FromRgb(0x7B, 0x3F, 0xB5), 3, [3, 2]);
-    private static readonly Pen PleatPen = DashPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1, [4, 3]);
-    private static readonly Pen GatherPen = DashPen(Color.FromRgb(0xC0, 0x6A, 0x2B), 2.6, [1.5, 1.5]);
-
-    private static Pen DashPen(Color color, double thickness, double[] dashes)
-    {
-        var pen = new Pen(new SolidColorBrush(color), thickness) { DashStyle = new DashStyle(dashes, 0) };
-        pen.Freeze();
-        return pen;
-    }
-
-    private static readonly Pen InvalidDartPen = FrozenPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 2.4);
-    private static readonly Pen DartPressPen = FrozenPen(Color.FromRgb(0xC2, 0x5E, 0x00), 2);
-    private static readonly Pen DimensionPen = FrozenPen(Color.FromRgb(0x2F, 0x5D, 0xA8), 1.2);
-    private static readonly Pen BrokenDimensionPen = DashPen(Color.FromRgb(0xD6, 0x3B, 0x3B), 1.2, [4, 3]);
-    private static readonly Brush DimensionBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x2F, 0x5D, 0xA8)));
-    private static readonly Brush BrokenDimensionBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD6, 0x3B, 0x3B)));
-
-    private static Pen DashDotPen(Color color, double thickness)
-    {
-        var pen = new Pen(new SolidColorBrush(color), thickness) { DashStyle = new DashStyle([8, 3, 1.5, 3], 0) };
-        pen.Freeze();
-        return pen;
-    }
-    private static readonly Pen PointPen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.3);
-    private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
-    private static readonly Brush PointFill = Frozen(new SolidColorBrush(Colors.White));
-    private static readonly Pen HoverPen = FrozenPen(Color.FromArgb(0x90, 0x1F, 0xA3, 0x9A), 5);
-    private static readonly Pen HoverRingPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.6);
-    private static readonly Brush SelectedPointFill = Frozen(new SolidColorBrush(Color.FromRgb(0x1F, 0xA3, 0x9A)));
-    private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x5F, 0x6B, 0x78)));
-    private static readonly Brush LabelStrongBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)));
-    private static readonly Brush LabelBackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD8, 0xFC, 0xFC, 0xFB)));
+    private Pen DartAxisPen = null!;
+    private Pen MatchPen = null!, PleatPen = null!, GatherPen = null!;
+    private Pen InvalidDartPen = null!, DartPressPen = null!, DimensionPen = null!, BrokenDimensionPen = null!;
+    private Brush DimensionBrush = null!, BrokenDimensionBrush = null!;
+    private Pen PointPen = null!, SelectedPen = null!, HoverPen = null!, HoverRingPen = null!;
+    private Brush PointFill = null!, SelectedPointFill = null!, LabelBrush = null!, LabelStrongBrush = null!, LabelBackBrush = null!;
     private static readonly Typeface LabelFont = new("Segoe UI");
-    private static readonly Brush PieceFill = Frozen(new SolidColorBrush(Color.FromArgb(0x22, 0x2A, 0x9D, 0x8F)));
-    private static readonly Brush PieceFillSelected = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0x1F, 0xA3, 0x9A)));
-    private static readonly Pen CutPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 2);
-    private static readonly Pen CutPenSelected = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
-    private static readonly Pen SewPen = DashedPen(Color.FromRgb(0x40, 0x60, 0x70), 1);
-    private static readonly Pen NotchPen = FrozenPen(Color.FromRgb(0x10, 0x30, 0x40), 1.5);
-    private static readonly Pen GrainPen = FrozenPen(Color.FromRgb(0x80, 0x30, 0x10), 1.5);
-    private static readonly Brush PieceLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x30, 0x40)));
+    private Brush? PieceFill, PieceFillSelected;
+    private Pen CutPen = null!, CutPenSelected = null!, SewPen = null!, NotchPen = null!, GrainPen = null!;
+    private Brush PieceLabelBrush = null!, GrainBrush = null!;
+    private Color BaseSizeColor;
+    private Brush BaseSizeBrush = null!;
+
+    private void EnsurePalette()
+    {
+        if (paletteVersion == ThemeManager.Version) return;
+        paletteVersion = ThemeManager.Version;
+        var c = ThemeManager.Canvas;
+        Pen P(uint argb, double t, double[]? dash = null) => ThemeManager.Pen(argb, t, dash);
+        Brush B(uint argb) => ThemeManager.Brush(argb);
+        double[] dashDot = [8, 3, 1.5, 3];
+        Background = B(c.Background);
+        MinorPen = P(c.GridMinor, 1);
+        MajorPen = P(c.GridMajor, 1);
+        MetrePen = P(c.GridMetre, 1);
+        AxisPen = P(c.Axis, 1);
+        LinePen = P(c.Line, 1.4);
+        FoldPen = P(c.Line, 1.4, dashDot);
+        DartAxisPen = P(c.DartAxis, 1, dashDot);
+        MatchPen = P(c.Match, 3, [3, 2]);
+        PleatPen = P(c.Line, 1, [4, 3]);
+        GatherPen = P(c.Gather, 2.6, [1.5, 1.5]);
+        InvalidDartPen = P(c.Error, 2.4);
+        DartPressPen = P(c.DartPress, 2);
+        DimensionPen = P(c.Dimension, 1);
+        BrokenDimensionPen = P(c.Error, 1.2, [4, 3]);
+        DimensionBrush = B(c.Dimension);
+        BrokenDimensionBrush = B(c.Error);
+        // Puntos como en el rediseño: bolitas rellenas del color de las líneas.
+        PointPen = P(c.Point, 1.3);
+        PointFill = B(c.Point);
+        SelectedPen = P(c.Selected, 2.2);
+        HoverPen = P((c.Hover & 0x00FFFFFF) | 0xB0000000, 4);
+        HoverRingPen = P(c.Selected, 1.6);
+        SelectedPointFill = B(c.Background);
+        LabelBrush = B(c.Label);
+        LabelStrongBrush = B(c.LabelStrong);
+        LabelBackBrush = B(c.LabelBack);
+        // Sin relleno de pieza (como en la imagen); la elegida, apenas marcada.
+        PieceFill = null;
+        PieceFillSelected = B(c.SelectedFill);
+        CutPen = P(c.Cut, 2);
+        CutPenSelected = P(c.Cut, 2.6);
+        SewPen = P(c.Sew, 1.1, [6, 4]);
+        NotchPen = P(c.Notch, 1.5);
+        GrainPen = P(c.Grain, 1.5);
+        GrainBrush = B(c.Grain);
+        PieceLabelBrush = B(c.PieceLabel);
+        BaseSizeColor = ThemeManager.ToColor(c.Line);
+        BaseSizeBrush = B(c.Line);
+    }
 
     private int? hoverPointId;
     private int? hoverLineId;
@@ -106,10 +123,8 @@ internal sealed class DrawingSurface : FrameworkElement
         Color.FromRgb(0xD9, 0xA4, 0x1E), Color.FromRgb(0xC8, 0x3E, 0x8C), Color.FromRgb(0x4B, 0xA8, 0x4F),
     ];
 
-    private static readonly Color BaseSizeColor = Color.FromRgb(0x2B, 0x33, 0x3D);
     private static readonly Pen[] SizePens = SizeColors.Select(c => FrozenPen(c, 1.1)).ToArray();
     private static readonly Brush[] SizeBrushes = SizeColors.Select(c => Frozen(new SolidColorBrush(c))).ToArray();
-    private static readonly Brush BaseSizeBrush = Frozen(new SolidColorBrush(BaseSizeColor));
 
     public event Action<Vec2>? CursorMoved;
     public event Action? ViewChanged;
@@ -152,6 +167,7 @@ internal sealed class DrawingSurface : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
+        EnsurePalette();
         var w = ActualWidth;
         var h = ActualHeight;
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
@@ -168,8 +184,12 @@ internal sealed class DrawingSurface : FrameworkElement
         if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } hoverLine)
             Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
+        // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
+        var contour = doc.PiecesOnTable.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
+        var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
         foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
-            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen : folds.Contains(l.Id) ? FoldPen : LinePen);
+            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
+                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
@@ -269,8 +289,8 @@ internal sealed class DrawingSurface : FrameworkElement
             for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(View.WorldToScreen(cut[i])), true, false);
         }
         g.Freeze();
-        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, selected ? CutPenSelected : CutPen, g);
-        Preview.Polyline(dc, View, [.. sew, sew[0]], SewPen);
+        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
+        if (selected) DrawSeamCallout(dc, piece, sew, dpi);
 
         foreach (var notch in piece.Notches)
         {
@@ -278,7 +298,7 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawLine(NotchPen, P(View.WorldToScreen(outer)), P(View.WorldToScreen(inner)));
         }
 
-        DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
+        DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), dpi);
 
         foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
         // Pliegues: sus líneas de raya corta. Fruncidos: el tramo, marcado.
@@ -399,7 +419,7 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawLine(DartPressPen, P(tip), P(tip - n * 8 + u * (5 * side)));
     }
 
-    private static void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b)
+    private void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b, double dpi)
     {
         var d = b - a;
         var len = d.Length;
@@ -414,6 +434,69 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawLine(GrainPen, P(tip), P(back + n * (head / 2)));
             dc.DrawLine(GrainPen, P(tip), P(back - n * (head / 2)));
         }
+        // «HILO» a lo largo de la línea, al lado, leyéndose de abajo arriba.
+        if (len < 50) return;
+        var label = new FormattedText("HILO", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, GrainBrush, dpi);
+        var angle = Math.Atan2(d.Y, d.X) * 180 / Math.PI;
+        if (angle > 90) angle -= 180;
+        else if (angle < -90) angle += 180;
+        var mid = (a + b) * 0.5;
+        var side = n.X >= 0 ? n : n * -1;
+        var at = mid + side * 12;
+        dc.PushTransform(new RotateTransform(angle, at.X, at.Y));
+        dc.DrawText(label, new Point(at.X - label.Width / 2, at.Y - label.Height / 2));
+        dc.Pop();
+    }
+
+    /// <summary>
+    /// Pieza elegida: rótulo «Margen: 1,00 cm» con su flecha en el tramo de más a la derecha (rediseño 0.25).
+    /// </summary>
+    private void DrawSeamCallout(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, IReadOnlyList<Vec2> sew, double dpi)
+    {
+        var doc = Editor!.Document;
+        IReadOnlyList<IReadOnlyList<Vec2>> polys;
+        try
+        {
+            polys = doc.PieceEdgePolylines(piece);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+        var best = -1;
+        var bestX = double.MinValue;
+        for (var i = 0; i < polys.Count; i++)
+        {
+            if (piece.SeamMm[i] <= 0 || polys[i].Count < 2) continue;
+            var m = Polyline.AtDistance(polys[i], Polyline.Length(polys[i]) / 2).Point;
+            if (m.X > bestX)
+            {
+                bestX = m.X;
+                best = i;
+            }
+        }
+        if (best < 0) return;
+        var (mid, tangent) = Polyline.AtDistance(polys[best], Polyline.Length(polys[best]) / 2);
+        var t = tangent.Normalized();
+        var normal = new Vec2(-t.Y, t.X);
+        if (normal.Dot(mid - Polygon.Centroid(sew)) < 0) normal = normal * -1;
+        var inner = View.WorldToScreen(mid);
+        var outer = View.WorldToScreen(mid + normal * piece.SeamMm[best]);
+        var dir = outer - inner;
+        if (dir.Length < 0.5) return;
+        var u = dir * (1 / dir.Length);
+        var labelAt = outer + u * 26;
+        // Flecha del rótulo al corte y la medida entre costura y corte.
+        dc.DrawLine(DimensionPen, P(labelAt), P(outer));
+        var nn = new Vec2(-u.Y, u.X);
+        dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 + nn * 3));
+        dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 - nn * 3));
+        var text = new FormattedText($"Margen: {Units.Format(piece.SeamMm[best])} {Units.Symbol}", CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight, LabelFont, 12, DimensionBrush, dpi);
+        var x = u.X >= 0 ? labelAt.X + 4 : labelAt.X - text.Width - 4;
+        var y = labelAt.Y - text.Height / 2;
+        dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 3, 3);
+        dc.DrawText(text, new Point(x, y));
     }
 
     private void DrawGrid(DrawingContext dc, double w, double h)
@@ -689,13 +772,6 @@ internal sealed class DrawingSurface : FrameworkElement
     {
         b.Freeze();
         return b;
-    }
-
-    private static Pen DashedPen(Color c, double thickness)
-    {
-        var pen = new Pen(new SolidColorBrush(c), thickness) { DashStyle = new DashStyle([6, 4], 0) };
-        pen.Freeze();
-        return pen;
     }
 
     private static Pen FrozenPen(Color c, double thickness)

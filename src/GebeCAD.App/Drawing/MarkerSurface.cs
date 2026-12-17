@@ -17,9 +17,22 @@ namespace GebeCAD.App.Drawing;
 /// </summary>
 internal sealed class MarkerSurface : FrameworkElement
 {
-    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF4)));
-    private static readonly Brush FabricBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFD, 0xFC, 0xF8)));
-    private static readonly Pen SelvedgePen = FrozenPen(Color.FromRgb(0x17, 0x2C, 0x45), 2);
+    // Fondo, tela y orillo: claros u oscuros según el modo (0.25). Las piezas siguen con sus colores suaves.
+    private int paletteVersion = -1;
+    private Brush Background = null!, FabricBrush = null!;
+    private Pen SelvedgePen = null!;
+
+    private void EnsurePalette()
+    {
+        if (paletteVersion == GebeCAD.App.Chrome.ThemeManager.Version) return;
+        paletteVersion = GebeCAD.App.Chrome.ThemeManager.Version;
+        var dark = GebeCAD.App.Chrome.ThemeManager.IsDark;
+        var c = GebeCAD.App.Chrome.ThemeManager.Canvas;
+        Background = GebeCAD.App.Chrome.ThemeManager.Brush(dark ? c.Background : 0xFFEEF1F4);
+        FabricBrush = GebeCAD.App.Chrome.ThemeManager.Brush(dark ? 0xFF1A2740u : 0xFFFDFCF8u);
+        SelvedgePen = GebeCAD.App.Chrome.ThemeManager.Pen(c.PieceLabel, 2);
+    }
+
     private static readonly Pen GuardPen = DashedPen(Color.FromRgb(0xC2, 0x7C, 0x0E), 1.2);
     private static readonly Pen LengthPen = DashedPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.5);
     private static readonly Pen PiecePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.2);
@@ -218,6 +231,7 @@ internal sealed class MarkerSurface : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
+        EnsurePalette();
         dc.DrawRectangle(Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
         if (Editor is null) return;
         var doc = Editor.Document;

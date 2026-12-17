@@ -10,7 +10,8 @@ namespace GebeCAD.App.Chrome;
 /// </summary>
 internal sealed class GuideStrip : Border
 {
-    private readonly TextBlock tool = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly TextBlock tool = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock dot = new() { Text = " · ", VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
     private readonly TextBlock legend = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
     private readonly Button close = new()
@@ -41,20 +42,24 @@ internal sealed class GuideStrip : Border
 
     public GuideStrip()
     {
-        MinHeight = 30;
-        Padding = new Thickness(12, 0, 12, 0);
-        Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF6, 0xF5));
+        // Rediseño 0.25: tarjeta flotante sobre el lienzo, con esquinas redondas y sombra.
+        MinHeight = 34;
+        Padding = new Thickness(12, 2, 8, 2);
+        CornerRadius = new CornerRadius(8);
+        Background = DialogParts.Res("GuideBackBrush");
         BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush");
-        BorderThickness = new Thickness(0, 0, 0, 1);
-        tool.Foreground = (Brush)Application.Current.FindResource("NavyBrush");
-        step.Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x33));
+        BorderThickness = new Thickness(1);
+        Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Direction = 270, Opacity = 0.12 };
+        dot.Foreground = DialogParts.Res("MutedTextBrush");
+        tool.Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        step.Foreground = DialogParts.Res("TextBrush");
         legend.Foreground = (Brush)Application.Current.FindResource("MutedTextBrush");
         legend.FontSize = 11.5;
         close.Foreground = (Brush)Application.Current.FindResource("MutedTextBrush");
         close.Click += (_, _) => CloseGuide();
         DockPanel.SetDock(close, Dock.Right);
         DockPanel.SetDock(legend, Dock.Right);
-        Child = new DockPanel { LastChildFill = true, Children = { close, legend, tool, step } };
+        Child = new DockPanel { LastChildFill = true, Children = { close, legend, tool, dot, step } };
     }
 
     private void Reopen()

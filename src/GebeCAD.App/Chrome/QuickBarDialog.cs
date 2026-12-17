@@ -31,7 +31,7 @@ internal sealed class QuickBarDialog : Window
         MinHeight = 420;
         WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Background = Brushes.White;
+        Background = DialogParts.Res("InspectorBackBrush");
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 13;
 
@@ -46,7 +46,7 @@ internal sealed class QuickBarDialog : Window
         var intro = new TextBlock
         {
             Text = "Marca las herramientas que quieres tener a mano en la barra de la izquierda. Ordénalas a la derecha.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), Foreground = new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), Foreground = DialogParts.Res("NavyBrush"),
         };
         Grid.SetColumnSpan(intro, 3);
         root.Children.Add(intro);
@@ -192,9 +192,9 @@ internal sealed class QuickBarDialog : Window
     private static Button Big(string text, bool primary) => new()
     {
         Content = text, MinWidth = 96, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0),
-        Background = primary ? new SolidColorBrush(Color.FromRgb(0x1F, 0xA3, 0x9A)) : Brushes.White,
-        Foreground = primary ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)),
-        BorderBrush = new SolidColorBrush(primary ? Color.FromRgb(0x1F, 0xA3, 0x9A) : Color.FromRgb(0xE3, 0xE7, 0xEB)),
+        Background = primary ? DialogParts.Res("AccentBrush") : DialogParts.Res("CardBrush"),
+        Foreground = primary ? DialogParts.Res("OnAccentBrush") : DialogParts.Res("NavyBrush"),
+        BorderBrush = primary ? DialogParts.Res("AccentBrush") : DialogParts.Res("CardBorderBrush"),
         Cursor = System.Windows.Input.Cursors.Hand,
     };
 

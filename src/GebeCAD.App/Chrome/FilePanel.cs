@@ -86,8 +86,8 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
 
         return new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xDB, 0xE1)),
+            Background = DialogParts.Res("PopupBackBrush"),
+            BorderBrush = DialogParts.Res("PopupBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(0, 2, 12, 12),

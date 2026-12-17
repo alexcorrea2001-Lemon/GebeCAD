@@ -9,7 +9,7 @@ internal static class DialogParts
 {
     public static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
 
-    public static readonly Brush ErrorBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18)));
+    public static readonly Brush ErrorBrush = Frozen(DialogParts.Res("ErrorBrush"));
 
     private static Brush Frozen(Brush b)
     {
@@ -32,7 +32,7 @@ internal static class DialogParts
         new() { Text = text, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 3), FontSize = 12, TextWrapping = TextWrapping.Wrap };
 
     public static TextBlock Heading(string text) =>
-        new() { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+        new() { Text = text, Foreground = Res("TextBrush"), FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
 
     public static TextBlock Hint(string text) =>
         new() { Text = text, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), FontSize = 12 };
@@ -61,9 +61,9 @@ internal static class DialogParts
     public static Button PrimaryBtn(string text, Action action, string? tip = null)
     {
         var b = Btn(text, action, tip);
-        b.Background = Res("TealBrush");
-        b.Foreground = Brushes.White;
-        b.BorderBrush = Res("TealBrush");
+        b.Background = Res("AccentBrush");
+        b.Foreground = Res("OnAccentBrush");
+        b.BorderBrush = Res("AccentBrush");
         b.FontWeight = FontWeights.SemiBold;
         b.IsDefault = true;
         return b;

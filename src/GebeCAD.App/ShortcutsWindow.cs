@@ -59,7 +59,7 @@ internal sealed class ShortcutsWindow : Window
             var name = new TextBlock { Text = what, Margin = new Thickness(0, 2, 12, 2), TextWrapping = TextWrapping.Wrap };
             var keyText = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF4)), CornerRadius = new CornerRadius(4),
+                Background = DialogParts.Res("SegmentBackBrush"), CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(0, 2, 0, 2), HorizontalAlignment = HorizontalAlignment.Right,
                 MinWidth = 28, Child = new TextBlock { Text = key, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
             };

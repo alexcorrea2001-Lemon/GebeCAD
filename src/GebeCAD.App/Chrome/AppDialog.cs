@@ -22,13 +22,13 @@ internal enum DialogKind
 /// </summary>
 internal sealed class AppDialog : Window
 {
-    private static readonly SolidColorBrush Navy = Frozen(Color.FromRgb(0x17, 0x2C, 0x45));
-    private static readonly SolidColorBrush Muted = Frozen(Color.FromRgb(0x5F, 0x6B, 0x78));
-    private static readonly SolidColorBrush Teal = Frozen(Color.FromRgb(0x1F, 0xA3, 0x9A));
-    private static readonly SolidColorBrush TealHover = Frozen(Color.FromRgb(0x18, 0x8A, 0x82));
-    private static readonly SolidColorBrush TealPressed = Frozen(Color.FromRgb(0x14, 0x75, 0x6F));
-    private static readonly SolidColorBrush Soft = Frozen(Color.FromRgb(0xF4, 0xF6, 0xF8));
-    private static readonly SolidColorBrush Line = Frozen(Color.FromRgb(0xE3, 0xE7, 0xEB));
+    private static Brush Navy => DialogParts.Res("NavyBrush");
+    private static Brush Muted => DialogParts.Res("MutedTextBrush");
+    private static Brush Teal => DialogParts.Res("AccentBrush");
+    private static Brush TealHover => DialogParts.Res("AccentHoverBrush");
+    private static Brush TealPressed => DialogParts.Res("AccentHoverBrush");
+    private static Brush Soft => DialogParts.Res("InspectorBackBrush");
+    private static Brush Line => DialogParts.Res("CardBorderBrush");
 
     private readonly int cancel;
 
@@ -45,7 +45,7 @@ internal sealed class AppDialog : Window
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = owner is null;
-        Background = Brushes.White;
+        Background = DialogParts.Res("CardBrush");
         if (Application.Current?.TryFindResource("UiFont") is FontFamily font) FontFamily = font;
         if (owner is not null && owner.IsLoaded)
         {
@@ -95,7 +95,7 @@ internal sealed class AppDialog : Window
                 button.Resources["AccentControlElevationBorderBrush"] = Teal;
                 button.Background = Teal;
                 button.BorderBrush = Teal;
-                button.Foreground = Brushes.White;
+                button.Foreground = DialogParts.Res("OnAccentBrush");
             }
             button.Click += (_, _) =>
             {

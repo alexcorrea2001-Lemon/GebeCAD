@@ -13,6 +13,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Colores antes de abrir ninguna ventana (las ventanas toman los pinceles al cargarse).
+        Chrome.ThemeManager.Apply(e.Args.Contains(SmokeTestArg) ? GebeCAD.Core.Ui.AppTheme.Light : UiSettings.Load().Theme);
         AddCompactStyles();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => ErrorLog.Write(a.ExceptionObject as Exception);

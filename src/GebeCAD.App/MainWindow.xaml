@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:drawing="clr-namespace:GebeCAD.App.Drawing"
         xmlns:local="clr-namespace:GebeCAD.App"
-        Title="GEBECAD Professional" Width="1360" Height="860" MinWidth="980" MinHeight="620"
+        Title="GEBECAD Professional" Width="1360" Background="{DynamicResource InspectorBackBrush}" Height="860" MinWidth="980" MinHeight="620"
         Icon="pack://application:,,,/Assets/gebecad.ico"
         FontFamily="{StaticResource UiFont}"
         WindowStartupLocation="CenterScreen"
@@ -38,11 +38,11 @@
         </Grid.ColumnDefinitions>
 
         <!-- Cinta por tareas: pestañas (con el selector de modo y los iconos rápidos a la derecha) y franja de grupos -->
-        <Border x:Name="RibbonBorder" Grid.ColumnSpan="3" Background="White" Padding="4,1,4,0" SizeChanged="RibbonBorder_SizeChanged">
+        <Border x:Name="RibbonBorder" Grid.ColumnSpan="3" Background="{DynamicResource ChromeBackBrush}" Padding="4,1,4,0" SizeChanged="RibbonBorder_SizeChanged">
             <StackPanel>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#EEF1F4" CornerRadius="6" Padding="2" Margin="0,0,10,0">
+                        <Border Background="{DynamicResource SegmentBackBrush}" CornerRadius="7" Padding="2" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="PatternModeButton" Style="{StaticResource ModeButton}" Content="Patrón" GroupName="mode" IsChecked="True" Checked="Mode_Checked" ToolTip="Dibujar el patrón (Ctrl+1 o F10)" />
                                 <RadioButton x:Name="MarkerModeButton" Style="{StaticResource ModeButton}" Content="Marcada" GroupName="mode" Checked="Mode_Checked" ToolTip="Colocar las piezas en la tela (Ctrl+2 o F10)" />
@@ -52,14 +52,14 @@
                         <Button Style="{StaticResource IconCommand}" Command="ApplicationCommands.New" ToolTip="Nuevo proyecto (Ctrl+N)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE7C3;" /></Button>
                         <Button Style="{StaticResource IconCommand}" Command="ApplicationCommands.Open" ToolTip="Abrir proyecto (Ctrl+O)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE8E5;" /></Button>
                         <Button Style="{StaticResource IconCommand}" Command="ApplicationCommands.Save" ToolTip="Guardar (Ctrl+S)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE74E;" /></Button>
-                        <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
+                        <Rectangle Width="1" Height="18" Fill="{DynamicResource CardBorderBrush}" Margin="6,0" />
                         <Button Style="{StaticResource IconCommand}" Command="ApplicationCommands.Undo" ToolTip="Deshacer (Ctrl+Z)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE7A7;" /></Button>
                         <Button Style="{StaticResource IconCommand}" Command="ApplicationCommands.Redo" ToolTip="Rehacer (Ctrl+Y)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE7A6;" /></Button>
-                        <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
-                        <Button Style="{StaticResource IconCommand}" Click="ZoomOut_Click" ToolTip="Alejar (−)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE71F;" /></Button>
+                        <Rectangle Width="1" Height="18" Fill="{DynamicResource CardBorderBrush}" Margin="6,0" />
                         <Button Style="{StaticResource IconCommand}" Click="ZoomIn_Click" ToolTip="Acercar (+)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE8A3;" /></Button>
+                        <Button Style="{StaticResource IconCommand}" Click="ZoomOut_Click" ToolTip="Alejar (−)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE71F;" /></Button>
                         <Button Style="{StaticResource IconCommand}" Click="Fit_Click" ToolTip="Ver todo el patrón (0)"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE740;" /></Button>
-                        <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
+                        <Rectangle Width="1" Height="18" Fill="{DynamicResource CardBorderBrush}" Margin="6,0" />
                         <ToggleButton x:Name="GradingToggle" Style="{StaticResource CompactToggle}" ToolTip="Ver todas las tallas superpuestas (T)"
                                       Checked="GradingToggle_Changed" Unchecked="GradingToggle_Changed">
                             <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE81E;" />
@@ -67,7 +67,7 @@
                         <Button x:Name="SizesButton" Style="{StaticResource IconCommand}" Click="Sizes_Click" ToolTip="Tallas del proyecto y talla base">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE8FD;" /><TextBlock x:Name="SizesButtonText" Text="Tallas" Visibility="Collapsed" /></StackPanel>
                         </Button>
-                        <Rectangle Width="1" Height="18" Fill="{StaticResource CardBorderBrush}" Margin="6,0" />
+                        <Rectangle Width="1" Height="18" Fill="{DynamicResource CardBorderBrush}" Margin="6,0" />
                         </StackPanel>
                         <Button Style="{StaticResource IconCommand}" Click="Settings_Click" ToolTip="Ajustes (Ctrl+,)" Margin="1,0,4,0"><TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE713;" /></Button>
                     </StackPanel>
@@ -77,37 +77,51 @@
             </StackPanel>
         </Border>
 
-        <!-- Barra lateral de herramientas -->
-        <Border x:Name="RailBorder" Grid.Row="1" Background="{StaticResource NavyBrush}" Width="152">
-            <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                <StackPanel x:Name="ToolPalette" Margin="4,0,4,12">
-                    <Button x:Name="RailToggle" Click="RailToggle_Click" ToolTip="Encoger o ampliar la barra rápida" HorizontalAlignment="Left"
-                            Margin="6,8,0,0" Padding="8,4" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RailTextBrush}" Cursor="Hand">
-                        <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE700;" />
-                    </Button>
-                    <WrapPanel x:Name="QuickBarPanel" Margin="0,6,0,0" />
-                    <Button x:Name="CustomizeRail" Click="CustomizeRail_Click" ToolTip="Elegir qué herramientas salen en esta barra y en qué orden"
-                            Margin="6,10,0,0" Padding="8,4" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RailTextBrush}" Cursor="Hand" HorizontalAlignment="Left">
+        <!-- Barra lateral de herramientas (rediseño 0.25): secciones plegables y, abajo, Salir y Personalizar -->
+        <Border x:Name="RailBorder" Grid.Row="1" Background="{DynamicResource RailBackBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0" Width="132">
+            <Border.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Encoger o ampliar la barra" Click="RailToggle_Click" />
+                    <MenuItem Header="Personalizar barra…" Click="CustomizeRail_Click" />
+                </ContextMenu>
+            </Border.ContextMenu>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,4,0,8">
+                    <Rectangle Height="1" Fill="{DynamicResource CardBorderBrush}" Margin="8,0,8,6" />
+                    <Button x:Name="ExitRail" Style="{StaticResource RailFooterButton}" Click="ExitRail_Click" ToolTip="Cerrar GEBECAD (Alt+F4)">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE70F;" />
+                            <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE7E8;" />
+                            <TextBlock x:Name="ExitRailLabel" Text="  Salir" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CustomizeRail" Style="{StaticResource RailFooterButton}" Click="CustomizeRail_Click" ToolTip="Elegir qué herramientas salen en esta barra y en qué orden">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource GlyphOnly}" Text="&#xE713;" />
                             <TextBlock x:Name="CustomizeRailLabel" Text="  Personalizar…" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
-            </ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                    <StackPanel x:Name="ToolPalette" Margin="3,0,3,8">
+                        <Button x:Name="RailToggle" Click="RailToggle_Click" Visibility="Collapsed" />
+                        <StackPanel x:Name="QuickBarPanel" Margin="0,2,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
 
         <!-- Lienzo -->
         <DockPanel x:Name="CanvasArea" Grid.Row="1" Grid.Column="1">
-        <ContentControl x:Name="GuideHost" DockPanel.Dock="Top" Focusable="False" />
         <Grid>
             <drawing:DrawingSurface x:Name="Surface" />
             <drawing:MarkerSurface x:Name="MarkerArea" Visibility="Collapsed" />
+            <!-- Ayuda de la herramienta: tarjeta flotante arriba del lienzo -->
+            <ContentControl x:Name="GuideHost" VerticalAlignment="Top" Margin="10,8,10,0" Focusable="False" />
             <Border x:Name="EmptyCanvasHint" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#E6FFFFFF" CornerRadius="12" Padding="28,22" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+                    Background="{DynamicResource CardBrush}" CornerRadius="12" Padding="28,22" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
                 <StackPanel>
-                    <TextBlock Text="Empieza tu patrón" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}" HorizontalAlignment="Center" />
-                    <TextBlock Margin="0,10,0,0" Foreground="{StaticResource MutedTextBrush}" TextAlignment="Center" LineHeight="22"
+                    <TextBlock Text="Empieza tu patrón" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource NavyBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextAlignment="Center" LineHeight="22"
                                Text="Pulsa M para un rectángulo, L para una línea o C para una curva. Ctrl+K: buscar cualquier herramienta.&#10;Rueda del ratón: zoom · Espacio + arrastrar: mover la vista" />
                 </StackPanel>
             </Border>
@@ -115,7 +129,7 @@
         </DockPanel>
 
         <!-- Panel derecho -->
-        <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource InspectorBackBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1,0,0,0">
+        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource InspectorBackBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1,0,0,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12,12,12,0">
                     <StackPanel x:Name="MarkerPanel" Visibility="Collapsed" />
@@ -135,7 +149,7 @@
                             <TextBox x:Name="PointX" Margin="0,0,0,8" Tag="props" KeyDown="NumberBox_KeyDown" />
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Y (cm)" />
                             <TextBox x:Name="PointY" Margin="0,0,0,10" Tag="props" KeyDown="NumberBox_KeyDown" />
-                            <Button Content="Aplicar" HorizontalAlignment="Right" Padding="14,4" Click="ApplyPoint_Click" />
+                            <Button Content="Aplicar" HorizontalAlignment="Right" Padding="16,5" Click="ApplyPoint_Click" Style="{DynamicResource AccentButtonStyle}" />
                             <StackPanel x:Name="GradePanel" Margin="0,14,0,0" />
                         </StackPanel>
                     </Border>
@@ -161,27 +175,28 @@
 
                     <Border x:Name="PiecePropsBox" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="Pieza seleccionada" />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Ficha Técnica de Pieza" />
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Nombre" />
                             <TextBox x:Name="PieceName" Margin="0,0,0,8" KeyDown="PieceName_KeyDown" />
                             <Button Content="Cambiar nombre" HorizontalAlignment="Right" Padding="14,4" Margin="0,0,0,10" Click="RenamePiece_Click" />
-                            <TextBlock x:Name="PieceInfoText" TextWrapping="Wrap" LineHeight="20" />
+                            <TextBlock x:Name="PieceInfoText" Visibility="Collapsed" />
+                            <StackPanel x:Name="PieceInfoRows" />
                         </StackPanel>
                     </Border>
 
-                    <TextBlock x:Name="EmptyHint" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="4,0,4,12"
+                    <TextBlock x:Name="EmptyHint" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" Margin="4,0,4,12"
                                Text="Selecciona un punto, una línea o una pieza para ver sus datos." />
                 </StackPanel>
             </ScrollViewer>
         </Border>
 
         <!-- Barra de estado -->
-        <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{StaticResource StatusBackBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="12,5">
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{DynamicResource StatusBackBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="12,5">
             <DockPanel>
-                <TextBlock x:Name="FileNameText" DockPanel.Dock="Right" Foreground="{StaticResource MutedTextBrush}" Margin="12,0,0,0" />
-                <TextBlock x:Name="CursorText" Width="190" Text="X 0,00  Y 0,00 cm" Foreground="{StaticResource MutedTextBrush}" />
-                <TextBlock x:Name="ZoomText" Width="100" Text="Zoom 100 %" Foreground="{StaticResource MutedTextBrush}" />
-                <TextBlock x:Name="MessageText" FontWeight="SemiBold" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="FileNameText" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}" Margin="12,0,0,0" />
+                <TextBlock x:Name="CursorText" Width="190" Text="X: 0,00  Y: 0,00 cm" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock x:Name="ZoomText" Width="100" Text="Zoom: 100 %" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock x:Name="MessageText" FontWeight="SemiBold" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}" />
             </DockPanel>
         </Border>
     </Grid>

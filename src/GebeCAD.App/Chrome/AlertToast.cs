@@ -12,10 +12,10 @@ namespace GebeCAD.App.Chrome;
 /// </summary>
 internal sealed class AlertToast : Border
 {
-    private static readonly SolidColorBrush ErrorBack = Frozen(Color.FromRgb(0xFD, 0xEC, 0xEE));
-    private static readonly SolidColorBrush ErrorText = Frozen(Color.FromRgb(0xB0, 0x00, 0x20));
-    private static readonly SolidColorBrush OkBack = Frozen(Color.FromRgb(0xE6, 0xF5, 0xF3));
-    private static readonly SolidColorBrush OkText = Frozen(Color.FromRgb(0x14, 0x75, 0x6F));
+    private static Brush ErrorBack => DialogParts.Res("ErrorBackBrush");
+    private static Brush ErrorText => DialogParts.Res("ErrorBrush");
+    private static Brush OkBack => DialogParts.Res("OkBackBrush");
+    private static Brush OkText => DialogParts.Res("OkTextBrush");
 
     private readonly TextBlock text = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, FontSize = 13 };
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(7) };

@@ -129,7 +129,7 @@ internal sealed class ValuePopup
             if (valid) box.ClearValue(Control.BorderBrushProperty);
             else
             {
-                box.BorderBrush = Brushes.Red;
+                box.BorderBrush = DialogParts.Res("ErrorBrush");
                 if (ok)
                 {
                     box.Focus();
@@ -267,8 +267,8 @@ internal sealed class ValuePopup
 
         return new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xDB, 0xE1)),
+            Background = DialogParts.Res("PopupBackBrush"),
+            BorderBrush = DialogParts.Res("PopupBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(0, 0, 12, 12),
@@ -303,6 +303,6 @@ internal sealed class ValuePopup
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var i in items) row.Children.Add(i);
-        return new Border { Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF4)), CornerRadius = new CornerRadius(6), Padding = new Thickness(2), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
+        return new Border { Background = DialogParts.Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
     }
 }

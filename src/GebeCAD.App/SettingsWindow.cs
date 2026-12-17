@@ -11,6 +11,7 @@ internal sealed class SettingsWindow : Window
 {
     private readonly UiSettings working;
     private readonly ComboBox unitBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox themeBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox gridBox = Check("Mostrar la rejilla");
     private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
     private readonly CheckBox snapBox = Check("Imán a los puntos (al hacer clic cerca de un punto, se usa ese punto)");
@@ -22,7 +23,7 @@ internal sealed class SettingsWindow : Window
     private readonly CheckBox updatesBox = Check("Buscar actualizaciones al abrir GEBECAD (se conecta a GitHub solo para eso)");
     private readonly CheckBox railBox = Check("Barra rápida compacta (solo iconos)");
     private readonly Button resetQuickBar = new() { Content = "Restablecer barra rápida", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly TextBlock errorText = new() { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8) };
+    private readonly TextBlock errorText = new() { Foreground = DialogParts.Res("ErrorBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8) };
     private LengthUnit seamUnit;
 
     private static readonly int[] AutosaveChoices = [0, 1, 2, 5, 10, 15, 30];
@@ -43,6 +44,17 @@ internal sealed class SettingsWindow : Window
         unitBox.Items.Add(new ComboBoxItem { Content = "Centímetros (cm)", Tag = "cm" });
         unitBox.Items.Add(new ComboBoxItem { Content = "Milímetros (mm)", Tag = "mm" });
         unitBox.SelectedIndex = working.Unit == "mm" ? 1 : 0;
+        // Apariencia (0.25): como Windows, clara u oscura. Se ve al momento; «Cancelar» la deja como estaba.
+        themeBox.Items.Add(new ComboBoxItem { Content = "Como Windows", Tag = GebeCAD.Core.Ui.AppTheme.System });
+        themeBox.Items.Add(new ComboBoxItem { Content = "Claro", Tag = GebeCAD.Core.Ui.AppTheme.Light });
+        themeBox.Items.Add(new ComboBoxItem { Content = "Oscuro", Tag = GebeCAD.Core.Ui.AppTheme.Dark });
+        themeBox.SelectedIndex = (int)working.Theme;
+        var themeAtStart = working.Theme;
+        themeBox.SelectionChanged += (_, _) => Chrome.ThemeManager.Apply(SelectedTheme);
+        Closed += (_, _) =>
+        {
+            if (DialogResult != true && Chrome.ThemeManager.Choice != themeAtStart) Chrome.ThemeManager.Apply(themeAtStart);
+        };
         unitBox.SelectionChanged += (_, _) => ConvertSeamToSelectedUnit();
 
         gridBox.IsChecked = working.ShowGrid;
@@ -60,6 +72,8 @@ internal sealed class SettingsWindow : Window
         railBox.IsChecked = working.RailCollapsed;
 
         var panel = new StackPanel { Margin = new Thickness(16, 16, 16, 8) };
+        panel.Children.Add(Card("Apariencia", Label("Modo de color"), themeBox,
+            Hint("«Como Windows» cambia solo cuando cambias el modo claro u oscuro de Windows.")));
         panel.Children.Add(Card("Medidas", Label("Unidad para escribir y ver las medidas"), unitBox));
         panel.Children.Add(Card("Dibujo", gridBox, namesBox, snapBox));
         panel.Children.Add(Card("Proyectos nuevos", seamLabel, seamBox, Spacer(),
@@ -120,6 +134,8 @@ internal sealed class SettingsWindow : Window
         return new Border { Style = (Style)Application.Current.FindResource("Card"), Child = stack };
     }
 
+    private GebeCAD.Core.Ui.AppTheme SelectedTheme => (themeBox.SelectedItem as ComboBoxItem)?.Tag is GebeCAD.Core.Ui.AppTheme t ? t : GebeCAD.Core.Ui.AppTheme.System;
+
     private string SelectedUnitCode => (unitBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "cm";
 
     private void ConvertSeamToSelectedUnit()
@@ -143,6 +159,7 @@ internal sealed class SettingsWindow : Window
     {
         var d = new UiSettings();
         unitBox.SelectedIndex = 0;
+        themeBox.SelectedIndex = (int)d.Theme;
         gridBox.IsChecked = d.ShowGrid;
         namesBox.IsChecked = d.ShowPointNames;
         snapBox.IsChecked = d.SnapToPoints;
@@ -172,6 +189,7 @@ internal sealed class SettingsWindow : Window
             return;
         }
         working.Unit = SelectedUnitCode;
+        working.Theme = SelectedTheme;
         working.ShowGrid = gridBox.IsChecked == true;
         working.ShowPointNames = namesBox.IsChecked == true;
         working.SnapToPoints = snapBox.IsChecked == true;

@@ -9,7 +9,7 @@ internal sealed class SizeTableWindow : Window
 {
     private readonly TextBox namesBox = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly ComboBox baseBox = new() { Margin = new Thickness(0, 0, 0, 8), MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock errorText = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock errorText = new() { Foreground = DialogParts.Res("ErrorBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
 
     public SizeTableWindow(SizeTable current)
     {
@@ -39,7 +39,7 @@ internal sealed class SizeTableWindow : Window
         panel.Children.Add(new TextBlock
         {
             Text = "Si cambias el número de tallas, las reglas de los puntos se ajustan: se conservan los incrementos que ya había y los saltos nuevos repiten el último.",
-            TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 4, 0, 8),
+            TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(0, 4, 0, 8),
         });
         panel.Children.Add(errorText);
         panel.Children.Add(buttons);

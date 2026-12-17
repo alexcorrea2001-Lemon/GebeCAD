@@ -91,7 +91,7 @@ internal sealed class Ribbon
         strip.Children.Add(right);
         Body = new Border
         {
-            Background = Brushes.White,
+            Background = DialogParts.Res("PopupBackBrush"),
             BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush"),
             BorderThickness = new Thickness(0, 1, 0, 1),
             Child = strip,
@@ -104,7 +104,7 @@ internal sealed class Ribbon
         var button = new RepeatButton
         {
             Content = glyph, ToolTip = tip, Width = 20, FontSize = 16, Padding = new Thickness(0), Focusable = false,
-            Visibility = Visibility.Collapsed, Background = Brushes.White, BorderThickness = new Thickness(0),
+            Visibility = Visibility.Collapsed, Background = DialogParts.Res("PopupBackBrush"), BorderThickness = new Thickness(0),
             Delay = 300, Interval = 60,
         };
         button.Click += (_, _) => scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset + direction * 80);

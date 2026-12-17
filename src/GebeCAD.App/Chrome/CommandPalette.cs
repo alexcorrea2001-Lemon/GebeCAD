@@ -33,8 +33,8 @@ internal sealed class CommandPalette
         Content = new Border
         {
             Width = 420,
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xDB, 0xE1)),
+            Background = DialogParts.Res("PopupBackBrush"),
+            BorderBrush = DialogParts.Res("PopupBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(12, 0, 12, 12),
@@ -134,7 +134,7 @@ internal sealed class CommandPalette
             {
                 Style = (Style)Application.Current.FindResource("PanelRowButton"),
                 Foreground = (Brush)Application.Current.FindResource("NavyBrush"),
-                Content = new DockPanel { Children = { key, where, icon, new TextBlock { Text = command.Name, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x33)) } } },
+                Content = new DockPanel { Children = { key, where, icon, new TextBlock { Text = command.Name, VerticalAlignment = VerticalAlignment.Center, Foreground = DialogParts.Res("TextBrush") } } },
             };
             var id = command.Id;
             row.Click += (_, _) =>

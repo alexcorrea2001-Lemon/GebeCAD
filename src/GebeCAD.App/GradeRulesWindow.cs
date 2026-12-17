@@ -116,7 +116,7 @@ internal sealed class GradeRulesWindow : Window
             Padding = new Thickness(16, 5, 16, 5),
             Margin = new Thickness(0, 0, 6, 0),
             Background = Res("TealBrush"),
-            Foreground = Brushes.White,
+            Foreground = Res("OnAccentBrush"),
             BorderBrush = Res("TealBrush"),
             FontWeight = FontWeights.SemiBold,
             IsDefault = true,
@@ -130,7 +130,7 @@ internal sealed class GradeRulesWindow : Window
         bar.Children.Add(save);
         bar.Children.Add(Make("Nueva", New, "Empezar una regla nueva con el siguiente número libre"));
         deleteButton = Make("Borrar", Delete, "Borrar la regla elegida (los puntos se quedan con su escalado)");
-        deleteButton.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
+        deleteButton.Foreground = DialogParts.Res("ErrorBrush");
         bar.Children.Add(deleteButton);
         bar.Children.Add(Make("Exportar CSV…", Export, "Guardar todas las reglas en un archivo para Excel"));
         panel.Children.Add(bar);
@@ -229,7 +229,7 @@ internal sealed class GradeRulesWindow : Window
     {
         message.Text = text;
         message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        message.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18)) : Res("TealBrush");
+        message.Foreground = error ? Res("ErrorBrush") : Res("OkTextBrush");
     }
 
     private void Save()

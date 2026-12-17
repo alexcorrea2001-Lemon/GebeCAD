@@ -9,10 +9,68 @@ namespace GebeCAD.App.Tools;
 /// <summary>Dibujo de vistas previas de las herramientas.</summary>
 internal static class Preview
 {
-    public static readonly Pen Pen = Create(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.2, dashed: true);
-    public static readonly Pen Highlight = Create(Color.FromRgb(0x1F, 0xA3, 0x9A), 3, dashed: false);
-    private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)));
-    private static readonly Brush TextBack = Freeze(new SolidColorBrush(Color.FromArgb(0xDD, 0xFF, 0xFF, 0xFF)));
+    // Colores de la paleta clara u oscura (0.25); se rehacen al cambiar de modo.
+    private static int version = -1;
+    private static Pen pen = null!, highlight = null!, arrowPen = null!;
+    private static Brush textBrush = null!, textBack = null!;
+
+    private static void Ensure()
+    {
+        if (version == GebeCAD.App.Chrome.ThemeManager.Version) return;
+        version = GebeCAD.App.Chrome.ThemeManager.Version;
+        var c = GebeCAD.App.Chrome.ThemeManager.Canvas;
+        var color = GebeCAD.App.Chrome.ThemeManager.ToColor(c.Preview);
+        pen = Create(color, 2.2, dashed: true);
+        highlight = Create(color, 3, dashed: false);
+        arrowPen = Create(GebeCAD.App.Chrome.ThemeManager.ToColor(c.Arrow), 2.4, dashed: false);
+        textBrush = GebeCAD.App.Chrome.ThemeManager.Brush(c.PreviewText);
+        textBack = GebeCAD.App.Chrome.ThemeManager.Brush(c.PreviewBack);
+    }
+
+    public static Pen Pen
+    {
+        get
+        {
+            Ensure();
+            return pen;
+        }
+    }
+
+    public static Pen Highlight
+    {
+        get
+        {
+            Ensure();
+            return highlight;
+        }
+    }
+
+    private static Pen ArrowPen
+    {
+        get
+        {
+            Ensure();
+            return arrowPen;
+        }
+    }
+
+    private static Brush TextBrush
+    {
+        get
+        {
+            Ensure();
+            return textBrush;
+        }
+    }
+
+    private static Brush TextBack
+    {
+        get
+        {
+            Ensure();
+            return textBack;
+        }
+    }
     private static readonly Typeface Font = new("Segoe UI");
 
     public static void Polyline(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> worldPts, Pen pen)
@@ -42,7 +100,6 @@ internal static class Preview
         dc.DrawText(ft, origin);
     }
 
-    private static readonly Pen ArrowPen = Create(Color.FromRgb(0xE0, 0x6C, 0x3C), 2.4, dashed: false);
 
     /// <summary>
     /// Flecha de dirección sobre una línea: sale del extremo elegido (inicio o fin) y avanza en el sentido

@@ -20,6 +20,15 @@ internal sealed class UiSettings
     // Interfaz
     public bool RailCollapsed { get; set; }
 
+    /// <summary>Apariencia: como Windows, clara u oscura (0.25).</summary>
+    public GebeCAD.Core.Ui.AppTheme Theme { get; set; } = GebeCAD.Core.Ui.AppTheme.System;
+
+    /// <summary>Secciones plegadas de la barra izquierda (0.25).</summary>
+    public string[] CollapsedSections { get; set; } = [];
+
+    /// <summary>Versión del diseño con la que se guardaron estos ajustes (0.25: sin nombres de punto de serie).</summary>
+    public int DesignVersion { get; set; }
+
     /// <summary>Identificadores de la barra rápida; null = la de serie.</summary>
     public string[]? QuickBar { get; set; }
 
@@ -37,7 +46,7 @@ internal sealed class UiSettings
 
     /// <summary>Escalado del punto: ver el total de cada talla desde la base en vez de salto a salto.</summary>
     public bool GradeTotals { get; set; }
-    public bool ShowPointNames { get; set; } = true;
+    public bool ShowPointNames { get; set; }
     public bool SnapToPoints { get; set; } = true;
 
     // Proyectos nuevos
@@ -67,7 +76,7 @@ internal sealed class UiSettings
         try
         {
             var info = new FileInfo(FilePath);
-            if (!info.Exists || info.Length > 64 * 1024) return new UiSettings();
+            if (!info.Exists || info.Length > 64 * 1024) return new UiSettings().Normalized();
             return (JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings()).Normalized();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -88,6 +97,15 @@ internal sealed class UiSettings
             DefaultBaseIndex = SizeTable.Default.BaseIndex;
         }
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
+        if (!Enum.IsDefined(Theme)) Theme = GebeCAD.Core.Ui.AppTheme.System;
+        CollapsedSections ??= [];
+        if (DesignVersion < 25)
+        {
+            // Rediseño 0.25: como en la imagen, los puntos sin su nombre (se encienden en Ver).
+            ShowPointNames = false;
+            RailCollapsed = false;
+            DesignVersion = 25;
+        }
         if (QuickBar is not null) QuickBar = GebeCAD.Core.Ui.QuickBar.Normalize(QuickBar);
         if (RibbonTab is not null && (RibbonTab == "Archivo" || !GebeCAD.Core.Ui.CommandCatalog.Tabs.Contains(RibbonTab))) RibbonTab = null;
         RecentFiles = GebeCAD.Core.Ui.RecentFiles.Remove(RecentFiles, "").Take(GebeCAD.Core.Ui.RecentFiles.Max).ToArray();

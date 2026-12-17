@@ -124,8 +124,11 @@ public partial class MainWindow : Window
             BuildMarkerPanel();
             UpdateHint();
         };
-        MarkerArea.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
-        Surface.CursorMoved += w => CursorText.Text = $"X {Units.Format(w.X)}  Y {Units.Format(w.Y)} {Units.Symbol}";
+        MarkerArea.CursorMoved += w => CursorText.Text = $"X: {Units.Format(w.X)}  Y: {Units.Format(w.Y)} {Units.Symbol}";
+        Surface.CursorMoved += w => CursorText.Text = $"X: {Units.Format(w.X)}  Y: {Units.Format(w.Y)} {Units.Symbol}";
+        // Modo claro u oscuro: el lienzo y la marcada se vuelven a dibujar con sus colores.
+        Chrome.ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => Chrome.ThemeManager.Changed -= OnThemeChanged;
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
         Surface.ActionStarting += toast.Hide;
@@ -217,6 +220,7 @@ public partial class MainWindow : Window
         ApplyUnitLabels(this);
         BuildToolInputs(tools[currentTool].Inputs);
 
+        if (!smokeTest && Chrome.ThemeManager.Choice != s.Theme) Chrome.ThemeManager.Apply(s.Theme);
         Surface.ShowGrid = s.ShowGrid;
         Surface.ShowPointNames = s.ShowPointNames;
         editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
@@ -232,7 +236,7 @@ public partial class MainWindow : Window
         else recovery.Clear();
 
         OnEditorChanged();
-        CursorText.Text = $"X {Units.Format(0)}  Y {Units.Format(0)} {Units.Symbol}";
+        CursorText.Text = $"X: {Units.Format(0)}  Y: {Units.Format(0)} {Units.Symbol}";
         CommandStateChanged?.Invoke();
     }
 
@@ -352,6 +356,7 @@ public partial class MainWindow : Window
             {
                 PieceInfoText.Text = e.Message;
             }
+            FillPieceInfoRows(PieceInfoText.Text);
         }
 
         RefreshDimensionsCard();
@@ -397,7 +402,57 @@ public partial class MainWindow : Window
         guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup);
     }
 
-    private void UpdateZoomText() => ZoomText.Text = $"Zoom {Surface.View.ZoomPercent:0} %";
+    private void UpdateZoomText() => ZoomText.Text = $"Zoom: {Surface.View.ZoomPercent:0} %";
+
+    private void OnThemeChanged()
+    {
+        Surface.InvalidateVisual();
+        MarkerArea.InvalidateVisual();
+        UpdatePanels();
+    }
+
+    /// <summary>
+    /// Ficha técnica de la pieza (rediseño 0.25): cada dato en su renglón con su icono; un separador antes de los
+    /// recuentos. Los avisos (⚠) en rojo.
+    /// </summary>
+    private void FillPieceInfoRows(string text)
+    {
+        PieceInfoRows.Children.Clear();
+        foreach (var line in text.Split('\n'))
+        {
+            var (icon, separator) = line switch
+            {
+                _ when line.StartsWith("Perímetro de costura", StringComparison.Ordinal) => ("IconPerimeter", false),
+                _ when line.StartsWith("Perímetro de corte", StringComparison.Ordinal) => ("IconPerimeter2", false),
+                _ when line.StartsWith("Área", StringComparison.Ordinal) => ("IconRectangle", false),
+                _ when line.StartsWith("Margen", StringComparison.Ordinal) => ("IconSeam", false),
+                _ when line.StartsWith("Tramos", StringComparison.Ordinal) => ("IconLine", true),
+                _ when line.StartsWith("Taladros", StringComparison.Ordinal) => ("IconDrill", false),
+                _ when line.StartsWith("Pinzas", StringComparison.Ordinal) => ("IconDart", false),
+                _ when line.StartsWith("Pliegues", StringComparison.Ordinal) => ("IconPleat", false),
+                _ when line.StartsWith("Hilo", StringComparison.Ordinal) => ("IconGrain", false),
+                _ => ((string?)null, false),
+            };
+            if (separator) PieceInfoRows.Children.Add(new System.Windows.Shapes.Rectangle { Height = 1, Fill = DialogParts.Res("CardBorderBrush"), Margin = new Thickness(0, 4, 0, 6) });
+            var warning = line.StartsWith('⚠');
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+            FrameworkElement mark = icon is not null
+                ? new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource(icon), Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.4,
+                    Stroke = DialogParts.Res("MutedTextBrush"), StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 8, 0),
+                }
+                : new FrameworkElement { Width = 14, Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(mark, Dock.Left);
+            row.Children.Add(mark);
+            row.Children.Add(new TextBlock
+            {
+                Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
+                Foreground = DialogParts.Res(warning ? "ErrorBrush" : "TextBrush"),
+            });
+            PieceInfoRows.Children.Add(row);
+        }
+    }
 
     /// <summary>Errores mostrados desde que se abrió la ventana (el pop-up lo usa para saber si se rechazaron sus valores).</summary>
     private int messagesShown;
@@ -417,8 +472,8 @@ public partial class MainWindow : Window
         toast.Show(message, error: false);
     }
 
-    private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x00, 0x20));
-    private static readonly Brush ResultBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x5A, 0xA0));
+    private static Brush ErrorBrush => DialogParts.Res("ErrorBrush");
+    private static Brush ResultBrush => DialogParts.Res("ResultBrush");
 
     /// <summary>Aviso de un problema: la primera frase hace de título y el resto de detalle.</summary>
     private void ShowError(string message)
@@ -575,7 +630,9 @@ public partial class MainWindow : Window
         }
         if (inputs.ButtonText is { } text)
         {
-            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(14, 4, 14, 4) };
+            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 4, 0, 0) };
+            // Rediseño 0.25: el botón de aplicar, azul.
+            if (TryFindResource("AccentButtonStyle") is Style accent) button.Style = accent;
             button.Click += (_, _) => RunToolAction(() => tools[currentTool].Submit());
             ToolInputsPanel.Children.Add(button);
         }
@@ -598,7 +655,7 @@ public partial class MainWindow : Window
             ClearError(box);
             return true;
         }
-        box.BorderBrush = Brushes.Red;
+        box.BorderBrush = DialogParts.Res("ErrorBrush");
         ShowMessage("Medida no válida: escribe un número en cm, por ejemplo 12,5");
         box.Focus();
         box.SelectAll();
@@ -661,10 +718,13 @@ public partial class MainWindow : Window
     private void SetRailCollapsed(bool collapsed)
     {
         settings.RailCollapsed = collapsed;
-        RailBorder.Width = collapsed ? 60 : 152;
+        RailBorder.Width = collapsed ? 60 : 132;
         quickBar.Collapsed = collapsed;
         CustomizeRailLabel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        ExitRailLabel.Visibility = CustomizeRailLabel.Visibility;
     }
+
+    private void ExitRail_Click(object? sender, RoutedEventArgs e) => Close();
 
     private void ZoomIn_Click(object? sender, RoutedEventArgs e) => ZoomActive(1.25);
 
@@ -1285,7 +1345,7 @@ public partial class MainWindow : Window
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(DialogParts.Res("InspectorBackBrush"), null, new Rect(0, 0, width, height));
             dc.DrawRectangle(new VisualBrush(content) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, width, height), Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
                 null, new Rect(0, 0, width, height));
         }
