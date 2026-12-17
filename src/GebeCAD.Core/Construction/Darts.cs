@@ -12,6 +12,17 @@ public enum DartEqualize
     Shorter,
 }
 
+/// <summary>
+/// Eje de una pinza nueva. Libro (p. 69, 76): el eje va escuadrado, paralelo al hilo (al centro), y la profundidad se
+/// reparte mitad a cada lado. También perpendicular al borde, o libre (hacia el clic).
+/// </summary>
+public enum DartAxis
+{
+    Free,
+    Grain,
+    Square,
+}
+
 /// <summary>Pinzas: crear, trasladar y ajustar. Cada operación es un comando deshacible.</summary>
 public static class Darts
 {
@@ -28,7 +39,7 @@ public static class Darts
     /// la boca (o hasta el clic) menos el retroceso. El tramo de borde de la boca sale del contorno.
     /// </summary>
     public static ICommand Create(PatternDocument doc, int pieceId, int lineId, Vec2 mouthClick, Vec2 apexClick,
-        double mouthMm, double? lengthMm, double backoffMm, DartPress press, bool marks)
+        double mouthMm, double? lengthMm, double backoffMm, DartPress press, bool marks, DartAxis axis = DartAxis.Free)
     {
         var piece = doc.PieceOf(pieceId);
         if (!(mouthMm > 0) || !double.IsFinite(mouthMm)) throw new ArgumentException("Escribe la boca de la pinza (cm).");
@@ -359,6 +370,16 @@ public static class Darts
             piece.Internals, drills, piece.Annotations, [.. piece.Darts, new Dart(apexId, legA.Id, legB.Id, press)], piece.Pleats, piece.Gathers));
         return batch;
     }
+
+    public static ICommand Cap(PatternDocument doc, int pieceId, int dartIndex) => throw new NotImplementedException();
+
+    public static ICommand Remove(PatternDocument doc, int pieceId, int dartIndex, int cornerPointId) => throw new NotImplementedException();
+
+    public static ICommand Diamond(PatternDocument doc, int pieceId, Vec2 center, double depthMm, double upMm, double downMm, bool marks) =>
+        throw new NotImplementedException();
+
+    public static ICommand Series(PatternDocument doc, int pieceId, int lineId, int count, double depthMm, double lengthMm, DartAxis axis, bool marks) =>
+        throw new NotImplementedException();
 
     /// <summary>Comprueba que las pinzas de la pieza son válidas; si no, falla y la operación se deshace.</summary>
     private sealed class CheckDart(int pieceId) : ICommand

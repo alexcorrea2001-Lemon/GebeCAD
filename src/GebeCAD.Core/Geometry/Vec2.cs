@@ -20,6 +20,12 @@ public readonly record struct Vec2(double X, double Y)
 
     public double DistanceTo(Vec2 other) => (other - this).Length;
 
+    /// <summary>Producto escalar.</summary>
+    public double Dot(Vec2 o) => X * o.X + Y * o.Y;
+
+    /// <summary>Producto vectorial (z): positivo si <paramref name="o"/> gira a la izquierda.</summary>
+    public double Cross(Vec2 o) => X * o.Y - Y * o.X;
+
     public bool NearlyEquals(Vec2 other, double tolerance = Tolerance) =>
         Math.Abs(X - other.X) <= tolerance && Math.Abs(Y - other.Y) <= tolerance;
 

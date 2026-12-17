@@ -63,7 +63,7 @@ public class DartCreateTests
         Assert.Contains(notchPoints, q => q.NearlyEquals(new Vec2(90, 100), 1e-6));
         Assert.Contains(notchPoints, q => q.NearlyEquals(new Vec2(110, 100), 1e-6));
         var drill = Assert.Single(p.Drills);
-        Assert.True(drill.Position.NearlyEquals(new Vec2(100, 30), 1e-6), drill.Position.ToString());
+        Assert.True(drill.Position.NearlyEquals(new Vec2(100, 20), 1e-6), drill.Position.ToString()); // p. 76: taladro en el vértice
     }
 
     [Fact]
