@@ -58,7 +58,7 @@ public partial class MainWindow : Window
             ["dartFromMarks"] = new DartFromMarksTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["dartCap"] = new DartCapTool(editor, () => Surface.View, ShowMessage),
             ["removeDart"] = new RemoveDartTool(editor, () => Surface.View, ShowMessage),
-            ["diamondDart"] = new DiamondDartTool(editor, () => Surface.View, ShowMessage),
+            ["diamondDart"] = new DiamondDartTool(editor, ShowMessage),
             ["dartSeries"] = new DartSeriesTool(editor, () => Surface.View, ShowMessage),
             ["perimeter"] = new PerimeterTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["perimeter2"] = new Perimeter2Tool(editor, () => Surface.View, ShowMessage, ShowResult),

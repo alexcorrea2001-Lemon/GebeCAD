@@ -113,7 +113,7 @@ internal sealed class RemoveDartTool(Editor editor, Func<ViewTransform> view, Ac
 /// Pinza de doble punta (libro p. 171–175): clic en el centro (en la cintura) dentro de la pieza. El largo hacia arriba
 /// y hacia abajo se escriben o, vacíos, los dan los clics siguientes.
 /// </summary>
-internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+internal sealed class DiamondDartTool(Editor editor, Action<string> report) : ITool
 {
     private readonly List<Vec2> clicks = [];
     private int? pieceId;

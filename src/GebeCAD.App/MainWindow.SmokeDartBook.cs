@@ -54,7 +54,7 @@ public partial class MainWindow
         Execute("dartCap");
         Click(S(145, 350));
         if (P().Internals.Count != 2) Fail($"Salida de pinza: no se dibujó. {MessageText.Text}");
-        if (!P().Internals.SelectMany(i => editor.Document.LinePolyline(editor.Document.LineOf(i.LineId))).Any(q => q.Y > 400.5))
+        if (!P().Internals.SelectMany(i => editor.Document.LinePolyline(editor.Document.FindLine(i.LineId)!)).Any(q => q.Y > 400.5))
             Fail("Salida de pinza: no hay pico por encima de la cintura.");
         if (shot("pinza-salida.png") is { } capShot) SaveScreenshot(capShot);
 
