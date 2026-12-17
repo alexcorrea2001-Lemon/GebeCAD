@@ -131,7 +131,18 @@ public static class PieceClipboard
     {
         var ids = pieceIds.Where(id => doc.FindPiece(id) is not null).ToArray();
         if (ids.Length == 0) throw new ArgumentException("Elige la pieza que quieres copiar.");
-        return JsonSerializer.Serialize(new Dictionary<string, object> { ["tipo"] = Tag, ["piezas"] = ids, ["proyecto"] = GbcSerializer.Serialize(doc) });
+        using var stream = new MemoryStream();
+        using (var w = new Utf8JsonWriter(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("tipo", Tag);
+            w.WriteStartArray("piezas");
+            foreach (var id in ids) w.WriteNumberValue(id);
+            w.WriteEndArray();
+            w.WriteString("proyecto", GbcSerializer.Serialize(doc));
+            w.WriteEndObject();
+        }
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>¿Es un texto copiado con <see cref="Copy"/>?</summary>
