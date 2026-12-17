@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## [0.21.0]
+
+- **Hilo a lo largo de la tela**: cada pieza entra en la marcada girada para que su hilo vaya paralelo al orillo. Antes entraba tal como está dibujada (con el hilo vertical quedaba atravesada). **Las marcadas guardadas con versiones anteriores cambian de forma**: revísalas (lo que choque sale en rojo).
+- **Voltear** refleja la pieza de arriba abajo, así el hilo sigue en el mismo sentido (lo que pide la otra pieza de un par). En las piezas con «Par» en el Modelo, la segunda copia sale ya volteada de la bandeja.
+- **Ajustes de la marcada** (panel derecho): código (con «Sugerir»: referencia, tejido, ancho, tallas y fecha), separación entre piezas, resguardo al orillo (línea discontinua en la tela), tejido tubular (bloque sin fin: los bordes son dobleces, sin resguardo), si se puede girar 180° y si se puede voltear.
+- **Límites de tendido por categoría**: categoría con capas máximas y largo máximo de tendido. «Guardar categoría» la recuerda en este equipo para elegirla después.
+- **Hilo respetado**: con una tela de un sentido no deja girar 180° (avisa de dónde cambiarlo); si la tela no se voltea, tampoco deja voltear.
+- **Avisos con su motivo**: cada pieza en rojo dice qué le pasa (se sale de la tela, entra en el resguardo del orillo, se solapa, está más cerca que la separación, girada contra el sentido de la tela o volteada sin poder). «Arrimar» deja la separación.
+- **Datos de la marcada**: largo usado, aprovechamiento, prendas, consumo por prenda y, con orden de producción, capas necesarias y tela total; avisa si pasa de las capas o del largo máximos, si no llega al aprovechamiento mínimo o si falta alguna talla de la orden.
+- **Bandeja más limpia**: una entrada por pieza y talla con cuántas faltan («Delantero · 40 ×3»); las ya colocadas no salen.
+- **Pasar a la marcada** (orden) lleva también la separación, los límites del tendido y si se puede girar 180° (tela de dos sentidos).
+- **Archivos**: formato 13 (guarda los ajustes de la marcada). Los archivos de la 0.21 no se abren en versiones anteriores.
+
 ## [0.20.0]
 
 - **Crear pinza (salida de pinza)** (Avanzado › Confección): pon dos piquetes en el borde y un taladro en el ápice, y haz clic en el taladro. Sale la pinza con la boca en los piquetes y el ápice en el taladro (las marcas de partida se cambian por las de la pinza). Con «Igualar al lado más largo» o «al más corto», las dos patas quedan iguales: la boca de la otra pata se alarga o acorta a lo largo de ella y el borde la sigue. Clic en una pata de una pinza que ya existe: la iguala.

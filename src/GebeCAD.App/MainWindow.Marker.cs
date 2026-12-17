@@ -88,7 +88,9 @@ public partial class MainWindow
         order.Children.Add(apply);
         MarkerPanel.Children.Add(Card(order));
 
-        // Bandeja
+        MarkerPanel.Children.Add(Card(BuildMarkerSettings(marker)));
+
+        // Bandeja (las piezas ya colocadas no salen aquí)
         var pending = MarkerGeometry.Unplaced(doc, marker);
         var tray = new StackPanel();
         tray.Children.Add(CardHeading(pending.Count == 0 ? "Bandeja" : $"Bandeja · {pending.Count} pendiente{(pending.Count == 1 ? "" : "s")}"));
@@ -105,20 +107,24 @@ public partial class MainWindow
         else
         {
             tray.Children.Add(new TextBlock { Text = "Haz clic en una pieza y después en la tela.", Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap });
+            // Una entrada por pieza y talla, con cuántas faltan (se coge la siguiente).
             var wrap = new WrapPanel();
-            foreach (var inst in pending.Take(80))
+            var groups = pending.GroupBy(i => (i.PieceId, i.SizeIndex)).ToArray();
+            foreach (var g in groups.Take(80))
             {
-                var name = doc.FindPiece(inst.PieceId)!.Name;
-                var button = new Button { Content = $"{name} · {doc.Sizes.Names[inst.SizeIndex]}", Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 3, 10, 3) };
+                var name = doc.FindPiece(g.Key.PieceId)!.Name;
+                var count = g.Count();
+                var button = new Button { Content = $"{name} · {doc.Sizes.Names[g.Key.SizeIndex]}" + (count > 1 ? $"  ×{count}" : ""), Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 3, 10, 3), Tag = "bandeja" };
+                var first = g.First();
                 button.Click += (_, _) =>
                 {
-                    MarkerArea.Hold(inst);
+                    MarkerArea.Hold(first);
                     UpdateHint();
                 };
                 wrap.Children.Add(button);
             }
             tray.Children.Add(wrap);
-            if (pending.Count > 80) tray.Children.Add(new TextBlock { Text = $"… y {pending.Count - 80} más.", Foreground = (Brush)FindResource("MutedTextBrush") });
+            if (groups.Length > 80) tray.Children.Add(new TextBlock { Text = $"… y {groups.Length - 80} más.", Foreground = (Brush)FindResource("MutedTextBrush") });
         }
         MarkerPanel.Children.Add(Card(tray));
 
@@ -143,6 +149,8 @@ public partial class MainWindow
                     + (near is { } n ? $"\nA la pieza más cercana: {Cm(n.Distance)} ({doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} · {doc.Sizes.Names[marker.Placements[n.Index].Instance.SizeIndex]})" : ""),
                 LineHeight = 20, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
             });
+            if (MarkerGeometry.Issues(doc, marker).TryGetValue(sel, out var why))
+                selected.Children.Add(new TextBlock { Text = "Ojo: " + why + ".", Foreground = Brushes.Firebrick, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
             var actions = new WrapPanel();
             actions.Children.Add(ActionButton("Girar 180° (R)", MarkerArea.RotateSelectedOrHeld));
             actions.Children.Add(ActionButton("Voltear (F)", MarkerArea.FlipSelectedOrHeld));
@@ -152,28 +160,39 @@ public partial class MainWindow
             MarkerPanel.Children.Add(Card(selected));
         }
 
-        // Resultado
-        var length = MarkerGeometry.Length(doc, marker);
-        var efficiency = MarkerGeometry.EfficiencyPercent(doc, marker);
+        // Resultado (0.21: datos de la marcada y avisos con su motivo)
+        var stats = MarkerGeometry.Stats(doc, marker);
         var placed = MarkerGeometry.ValidPlacements(doc, marker).Count;
         var required = MarkerGeometry.RequiredInstances(doc, marker).Count;
-        var problems = MarkerGeometry.Problems(doc, marker).Count;
+        var issues = MarkerGeometry.Issues(doc, marker);
+        string M(double mm) => (mm / 1000).ToString("0.000", Spanish) + " m";
         var result = new StackPanel();
-        result.Children.Add(CardHeading("Resultado"));
-        result.Children.Add(new TextBlock
+        result.Children.Add(CardHeading("Datos de la marcada"));
+        var text = (marker.Options.Code.Length > 0 ? $"Código: {marker.Options.Code}\n" : "")
+            + $"Largo usado: {M(stats.LengthMm)}\n"
+            + $"Ancho: {Units.Format(marker.FabricWidthMm)} {Units.Symbol}" + (marker.Options.Tubular ? " (tubular, ancho plano)" : "") + "\n"
+            + $"Aprovechamiento: {stats.EfficiencyPct.ToString("0.0", Spanish)} %\n"
+            + $"Prendas en la marcada: {stats.Garments}\n"
+            + (stats.Garments > 0 ? $"Consumo por prenda: {M(stats.PerGarmentMm)}\n" : "")
+            + (stats.Plies is int plies ? $"Capas para la orden: {plies}\nTela total: {M(stats.TotalFabricMm!.Value)}\n" : "")
+            + $"Piezas colocadas: {placed} de {required}";
+        result.Children.Add(new TextBlock { Text = text, LineHeight = 20, TextWrapping = TextWrapping.Wrap });
+        foreach (var w in stats.Warnings)
+            result.Children.Add(new TextBlock { Text = w, Foreground = Brushes.DarkGoldenrod, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+        if (issues.Count > 0)
         {
-            Text = $"Largo: {Units.Format(length)} {Units.Symbol}\n" +
-                   $"Ancho: {Units.Format(marker.FabricWidthMm)} {Units.Symbol}\n" +
-                   $"Aprovechamiento: {efficiency.ToString("0.0", Spanish)} %\n" +
-                   $"Piezas colocadas: {placed} de {required}",
-            LineHeight = 20,
-        });
-        if (problems > 0)
+            var list = string.Join("\n", issues.OrderBy(kv => kv.Key).Take(6).Select(kv =>
+            {
+                var pl = marker.Placements[kv.Key];
+                return $"• {doc.FindPiece(pl.Instance.PieceId)?.Name} · {doc.Sizes.Names[pl.Instance.SizeIndex]}: {kv.Value}";
+            }));
+            if (issues.Count > 6) list += $"\n… y {issues.Count - 6} más.";
             result.Children.Add(new TextBlock
             {
-                Text = $"{problems} pieza{(problems == 1 ? " se solapa o se sale" : "s se solapan o se salen")} de la tela (en rojo).",
+                Text = $"{issues.Count} pieza{(issues.Count == 1 ? " con problema" : "s con problemas")} (en rojo):\n{list}",
                 Foreground = Brushes.Firebrick, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
             });
+        }
         var bump = new CheckBox
         {
             Content = new TextBlock { Text = "Arrimar a la izquierda al dejar una pieza", TextWrapping = TextWrapping.Wrap },
@@ -183,6 +202,109 @@ public partial class MainWindow
         bump.Unchecked += (_, _) => MarkerArea.AutoBump = false;
         result.Children.Add(bump);
         MarkerPanel.Children.Add(Card(result));
+    }
+
+    /// <summary>Ajustes de la marcada (0.21): código, separaciones, tubular, giros y límites del tendido.</summary>
+    private StackPanel BuildMarkerSettings(Marker marker)
+    {
+        var o = marker.Options;
+        var panel = new StackPanel { Tag = "ajustes" };
+        panel.Children.Add(CardHeading("Ajustes de la marcada"));
+        TextBox Box(string text) => new() { Text = text, Margin = new Thickness(8, 0, 0, 4), Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(Field("Código"));
+        var codeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var code = new TextBox { Text = o.Code };
+        var suggest = ActionButton("Sugerir", () => code.Text = MarkerGeometry.SuggestCode(editor.Document, editor.Document.Marker, DateTime.Now));
+        suggest.Margin = new Thickness(6, 0, 0, 0);
+        suggest.ToolTip = "Referencia, tejido, ancho, tallas y fecha";
+        DockPanel.SetDock(suggest, Dock.Right);
+        codeRow.Children.Add(suggest);
+        codeRow.Children.Add(code);
+        panel.Children.Add(codeRow);
+
+        var grid = TwoColumnGrid();
+        var gap = Box(Units.Format(o.GapMm));
+        var selvedge = Box(Units.Format(o.SelvedgeMm));
+        AddRow(grid, $"Separación entre piezas ({Units.Symbol})", gap);
+        AddRow(grid, $"Resguardo al orillo ({Units.Symbol})", selvedge);
+        panel.Children.Add(grid);
+        CheckBox Check(string text, bool value, string tip) => new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = value, Margin = new Thickness(0, 4, 0, 0), ToolTip = tip };
+        var tubular = Check("Tejido tubular (bloque sin fin: los bordes son dobleces)", o.Tubular, "El ancho es el del tubo plano; no hay orillos, así que no se deja resguardo");
+        var rotate = Check("Se puede girar 180° (tela de dos sentidos)", o.Rotate180Allowed, "Sin dibujo, pelo ni brillo con dirección");
+        var flip = Check("Se puede voltear (igual por las dos caras)", o.FlipAllowed, "Para cortar el par (izquierda y derecha) volteando la pieza");
+        panel.Children.Add(tubular);
+        panel.Children.Add(rotate);
+        panel.Children.Add(flip);
+
+        panel.Children.Add(Field("Categoría de tendido", top: 10));
+        var category = new ComboBox { IsEditable = true, Text = o.Category, Margin = new Thickness(0, 0, 0, 6) };
+        foreach (var c in settings.MarkerCategories) category.Items.Add(c.Name);
+        category.Text = o.Category;
+        var limits = TwoColumnGrid();
+        var plies = Box(o.MaxPlies?.ToString(Spanish) ?? "");
+        var spread = Box(o.MaxSpreadMm is { } ms ? Units.Format(ms) : "");
+        AddRow(limits, "Capas máximas", plies);
+        AddRow(limits, $"Largo máx. de tendido ({Units.Symbol})", spread);
+        category.SelectionChanged += (_, _) =>
+        {
+            if (category.SelectedItem is string n && settings.MarkerCategories.FirstOrDefault(c => c.Name == n) is { } cat)
+            {
+                plies.Text = cat.MaxPlies?.ToString(Spanish) ?? "";
+                spread.Text = cat.MaxSpreadMm is { } l ? Units.Format(l) : "";
+            }
+        };
+        panel.Children.Add(category);
+        panel.Children.Add(limits);
+
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        bool Read(out MarkerSettings result)
+        {
+            result = o;
+            if (!TryRead(gap, out var g) || !TryRead(selvedge, out var sv)) return false;
+            int? p = null;
+            if (plies.Text.Trim().Length > 0)
+            {
+                if (!int.TryParse(plies.Text.Trim(), NumberStyles.Integer, Spanish, out var pv))
+                {
+                    ShowMessage("Las capas máximas tienen que ser un número entero.");
+                    return false;
+                }
+                p = pv;
+            }
+            double? l = null;
+            if (spread.Text.Trim().Length > 0)
+            {
+                if (!TryRead(spread, out var lv)) return false;
+                l = lv;
+            }
+            result = new MarkerSettings(code.Text.Trim(), g, sv, tubular.IsChecked == true, rotate.IsChecked == true, flip.IsChecked == true, category.Text.Trim(), p, l);
+            return true;
+        }
+        var saveCategory = ActionButton("Guardar categoría", () =>
+        {
+            if (!Read(out var r)) return;
+            if (r.Category.Length == 0)
+            {
+                ShowMessage("Escribe el nombre de la categoría (p. ej. «Punto fino» o «Vaquero»).");
+                return;
+            }
+            settings.MarkerCategories = [.. settings.MarkerCategories.Where(c => c.Name != r.Category), new MarkerCategory { Name = r.Category, MaxPlies = r.MaxPlies, MaxSpreadMm = r.MaxSpreadMm }];
+            settings.Save();
+            ShowResult($"Categoría «{r.Category}» guardada en este equipo.");
+            BuildMarkerPanel();
+        });
+        saveCategory.ToolTip = "Recordar estas capas y este largo para la categoría (en este ordenador)";
+        var apply = ActionButton("Aplicar ajustes", () =>
+        {
+            if (!Read(out var r)) return;
+            MarkerArea.Focus();
+            Run(new SetMarkerCommand(editor.Document.Marker with { Settings = r }, "Ajustes de la marcada"));
+            BuildMarkerPanel();
+        });
+        buttons.Children.Add(saveCategory);
+        buttons.Children.Add(apply);
+        panel.Children.Add(buttons);
+        return panel;
     }
 
     private void ApplyMarkerOrder(TextBox widthBox, List<TextBox> sizeBoxes, List<(int PieceId, TextBox Box)> copyBoxes)
@@ -270,6 +392,16 @@ public partial class MainWindow
         MarkerArea.RotateSelectedOrHeld();
         if (MarkerGeometry.Unplaced(doc, doc.Marker).Count != 0) throw new InvalidOperationException("Quedaron piezas sin colocar.");
         if (MarkerGeometry.EfficiencyPercent(doc, doc.Marker) <= 0) throw new InvalidOperationException("El aprovechamiento no se calculó.");
+
+        // 0.21: con una tela de un sentido no se puede girar 180° (se avisa y no se gira).
+        if (editor.TryExecute(new SetMarkerCommand(doc.Marker with { Settings = doc.Marker.Options with { Rotate180Allowed = false, GapMm = 5, Code = "PRUEBA" } }, "Ajustes")) is { } settingsError)
+            throw new InvalidOperationException(settingsError);
+        var sel = MarkerArea.SelectedIndex ?? throw new InvalidOperationException("Marcada: no quedó ninguna pieza elegida.");
+        if (doc.Marker.Placements[sel].Rotated180) MarkerArea.RotateSelectedOrHeld();
+        MarkerArea.RotateSelectedOrHeld();
+        if (doc.Marker.Placements[sel].Rotated180) throw new InvalidOperationException("Marcada: se giró 180° una pieza en una tela de un sentido.");
+        if (MarkerGeometry.Stats(doc, doc.Marker).Garments <= 0) throw new InvalidOperationException("Marcada: no salen las prendas.");
+        BuildMarkerPanel();
         MarkerArea.FitToFabric();
         UpdateLayout();
     }

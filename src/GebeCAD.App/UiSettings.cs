@@ -6,6 +6,14 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.App;
 
+/// <summary>Categoría de tendido: capas y largo máximos para un tipo de tejido.</summary>
+internal sealed class MarkerCategory
+{
+    public string Name { get; set; } = "";
+    public int? MaxPlies { get; set; }
+    public double? MaxSpreadMm { get; set; }
+}
+
 /// <summary>Ajustes de GEBECAD que se recuerdan entre sesiones (solo en este ordenador).</summary>
 internal sealed class UiSettings
 {
@@ -41,6 +49,9 @@ internal sealed class UiSettings
     /// <summary>Minutos entre copias de recuperación; 0 = desactivado.</summary>
     public int AutosaveMinutes { get; set; } = 5;
 
+    /// <summary>Categorías de tendido de la marcada (0.21): nombre, capas máximas y largo máximo (mm). Las pone el taller.</summary>
+    public MarkerCategory[] MarkerCategories { get; set; } = [];
+
     // Actualizaciones (desactivado por defecto: nunca se conecta sin que el usuario lo pida)
     public bool CheckUpdatesOnStart { get; set; }
 
@@ -69,6 +80,7 @@ internal sealed class UiSettings
     public UiSettings Normalized()
     {
         if (Unit is not ("cm" or "mm")) Unit = "cm";
+        MarkerCategories = (MarkerCategories ?? []).Where(c => c is not null && c.Name.Length > 0).ToArray();
         if (PieceEntity.ValidateSeam(DefaultSeamMm) is not null) DefaultSeamMm = PieceEntity.DefaultSeamMm;
         if (DefaultSizes is null || SizeTable.Validate(DefaultSizes, DefaultBaseIndex) is not null)
         {

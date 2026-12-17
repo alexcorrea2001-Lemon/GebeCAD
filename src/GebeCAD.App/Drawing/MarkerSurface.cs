@@ -20,6 +20,7 @@ internal sealed class MarkerSurface : FrameworkElement
     private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF4)));
     private static readonly Brush FabricBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFD, 0xFC, 0xF8)));
     private static readonly Pen SelvedgePen = FrozenPen(Color.FromRgb(0x17, 0x2C, 0x45), 2);
+    private static readonly Pen GuardPen = DashedPen(Color.FromRgb(0xC2, 0x7C, 0x0E), 1.2);
     private static readonly Pen LengthPen = DashedPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.5);
     private static readonly Pen PiecePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.2);
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
@@ -75,7 +76,8 @@ internal sealed class MarkerSurface : FrameworkElement
     /// <summary>Coge una pieza de la bandeja.</summary>
     public void Hold(MarkerInstance instance)
     {
-        held = (instance, false, false, null);
+        // La segunda pieza de un par sale ya volteada.
+        held = (instance, false, Editor is not null && MarkerGeometry.StartsFlipped(Editor.Document, Marker, instance), null);
         SelectedIndex = null;
         Focus();
         Changed();
@@ -135,6 +137,20 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private void Transform(bool rotate)
     {
+        // Lo que la tela no permite no se hace (se avisa de dónde cambiarlo).
+        var o = Marker.Options;
+        var turningOn = held is { } hh ? (rotate ? !hh.Rotated : !hh.Flipped)
+            : SelectedIndex is int si && si < Marker.Placements.Count && (rotate ? !Marker.Placements[si].Rotated180 : !Marker.Placements[si].Flipped);
+        if (turningOn && rotate && !o.Rotate180Allowed)
+        {
+            Report?.Invoke("Esta tela va en un sentido: girarla 180° deja el hilo al revés. Si tiene dos sentidos, márcalo en «Ajustes de la marcada».");
+            return;
+        }
+        if (turningOn && !rotate && !o.FlipAllowed)
+        {
+            Report?.Invoke("Esta tela no se puede voltear. Si es igual por las dos caras, márcalo en «Ajustes de la marcada».");
+            return;
+        }
         if (held is { } h)
         {
             held = rotate ? h with { Rotated = !h.Rotated } : h with { Flipped = !h.Flipped };
@@ -216,6 +232,18 @@ internal sealed class MarkerSurface : FrameworkElement
         dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, 0))), P(View.WorldToScreen(new Vec2(fabricEnd, 0))));
         dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, marker.FabricWidthMm))), P(View.WorldToScreen(new Vec2(fabricEnd, marker.FabricWidthMm))));
         dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, 0))), P(View.WorldToScreen(new Vec2(0, marker.FabricWidthMm))));
+        // Resguardo del orillo (discontinuo) o, en tubular, los dobleces.
+        var guard = marker.Options.EffectiveSelvedgeMm;
+        if (guard > 0)
+            foreach (var y in new[] { guard, marker.FabricWidthMm - guard })
+                dc.DrawLine(GuardPen, P(View.WorldToScreen(new Vec2(0, y))), P(View.WorldToScreen(new Vec2(fabricEnd, y))));
+        var edgeName = marker.Options.Tubular ? "Doblez" : "Orillo";
+        foreach (var y in new[] { 0.0, marker.FabricWidthMm })
+        {
+            var t = new FormattedText(edgeName, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, LabelBrush, dpi);
+            var at0 = View.WorldToScreen(new Vec2(0, y));
+            dc.DrawText(t, new Point(at0.X - t.Width - 6, at0.Y - t.Height / 2));
+        }
 
         var problems = MarkerGeometry.Problems(doc, marker).ToHashSet();
         for (var i = 0; i < marker.Placements.Count; i++)
