@@ -65,7 +65,8 @@ public partial class MainWindow
         var side = editor.Document.PieceSewLine(P()).Max(p => p.X);
         Click(S(side, 300));
         tools["ease"].Submit();
-        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(side + 20, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text}");
+        if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(side + 20, 200), 1e-3))) Fail($"Holgura: el costado no salió 2 cm a la altura de la referencia. {MessageText.Text} · lado {side} · zoom {Surface.View.PixelsPerMm:0.###} · "
+            + string.Join(" | ", editor.Document.Lines.Select(l => string.Join(";", editor.Document.LinePolyline(l).Select(p => $"{p.X:0},{p.Y:0}")))));
         tools["ease"].Inputs!.Values[0] = "";
         if (shot("holgura.png") is { } easeShot) SaveScreenshot(easeShot);
         Execute("select");
