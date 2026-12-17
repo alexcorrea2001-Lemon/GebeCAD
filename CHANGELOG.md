@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.24.0]
+
+Pinzas como en el libro «Patronaje industrial textil». Cada cambio tiene su prueba con un ejemplo del libro.
+
+- **Pinza** (p. 69, 76): das el punto de la pinza en el borde, la profundidad (se reparte mitad a cada lado del eje) y el largo. El eje va **paralelo al hilo**, como en el libro; opción para ponerlo perpendicular al borde o libre (hacia el clic, como antes). Sin largo escrito, el ratón da el largo sobre el eje, no la dirección. Vista previa de la pinza antes del segundo clic.
+- **Taladro en el vértice** (p. 76): las marcas de pinza ponen el taladro en el ápice (antes, 1 cm antes).
+- **Salida de pinza** (p. 75): clic en una pata. Iguala las patas al lado corto (p. 74) y dibuja el pico 4' en la bisectriz, cargado hacia el lado de planchado. Si la pinza cambia (ajustar, trasladar, igualar o anular), la salida se borra y se vuelve a hacer.
+- **Anular pinza** (p. 91): clic en la pinza y en la esquina costado-cintura. Su ancho se quita en esa esquina, su largo baja por el costado y el costado se traza recto entre los dos puntos.
+- **Pinza de doble punta** (p. 171–175): rombo dentro de la pieza, con vértice arriba y abajo y el vaciado repartido a cada lado del eje (hilo). Taladro en cada vértice.
+- **Pinzas de refrenado** (p. 217–219): varias pinzas pequeñas iguales repartidas a partes iguales por un borde (escote).
+- **Igualar** (p. 74): ya hacía lo mismo que el libro (escuadrar desde el lado corto); ahora tiene su prueba con el ejemplo del libro. En «Crear pinza» ya no se llama «salida de pinza».
+
 ## [0.23.0]
 
 Pestaña **Verificar**, grupos «Contorno» y «Revisar»; y copiar y pegar piezas.
