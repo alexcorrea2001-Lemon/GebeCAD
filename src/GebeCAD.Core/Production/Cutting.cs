@@ -89,7 +89,15 @@ public static class Cutting
         var rows = PiecesToCut(doc, order).ToDictionary(r => r.Piece.Id);
         var copies = doc.Pieces.ToDictionary(p => p.Id, p => rows.TryGetValue(p.Id, out var r) ? r.PerGarment : 0);
         var quantities = doc.Sizes.Names.Select(order.QuantityOf).ToArray();
-        var draft = new Marker(order.WidthMm, quantities, copies, []);
+        // La orden pone la separación, los límites del tendido y si se puede girar 180° (tela de dos sentidos).
+        var settings = current.Options with
+        {
+            GapMm = order.GapMm,
+            MaxPlies = order.MaxPlies,
+            MaxSpreadMm = order.MaxSpreadMm,
+            Rotate180Allowed = order.Direction == FabricDirection.BothWays,
+        };
+        var draft = new Marker(order.WidthMm, quantities, copies, [], settings);
         var needed = MarkerGeometry.RequiredInstances(doc, draft).ToHashSet();
         return draft with { Placements = current.Placements.Where(p => needed.Contains(p.Instance)).ToArray() };
     }

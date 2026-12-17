@@ -6,19 +6,61 @@ namespace GebeCAD.Core.Markers;
 /// <summary>Una pieza concreta a cortar: pieza, talla y número de copia.</summary>
 public readonly record struct MarkerInstance(int PieceId, int SizeIndex, int Copy);
 
-/// <summary>Pieza colocada en la tela: posición de su esquina inferior izquierda, giro de 180° y volteo.</summary>
+/// <summary>
+/// Pieza colocada en la tela: posición de su esquina inferior izquierda, giro de 180° (el hilo queda al revés) y volteo
+/// (reflejada de arriba abajo: el hilo sigue en el mismo sentido, como la otra pieza de un par).
+/// </summary>
 public readonly record struct Placement(MarkerInstance Instance, Vec2 Offset, bool Rotated180, bool Flipped);
 
 /// <summary>
-/// Marcada: ancho de tela, orden (cantidad por talla y piezas por prenda) y piezas colocadas.
+/// Ajustes de la marcada (0.21): código, separación entre piezas, resguardo a los orillos, tejido tubular (los bordes
+/// son dobleces: sin resguardo), giros permitidos y límites del tendido (categoría, capas y largo máximos).
+/// </summary>
+public sealed record MarkerSettings(
+    string Code,
+    double GapMm,
+    double SelvedgeMm,
+    bool Tubular,
+    bool Rotate180Allowed,
+    bool FlipAllowed,
+    string Category,
+    int? MaxPlies,
+    double? MaxSpreadMm)
+{
+    public const double MaxGapMm = 500;
+    public const double MaxSelvedgeMm = 500;
+
+    public static readonly MarkerSettings Default = new("", 0, 0, false, true, true, "", null, null);
+
+    /// <summary>Resguardo que de verdad se aplica: en tubular no hay orillos.</summary>
+    public double EffectiveSelvedgeMm => Tubular ? 0 : SelvedgeMm;
+
+    public string? Validate(double fabricWidthMm)
+    {
+        if (Code.Length > 120 || Category.Length > 60) return "El código o la categoría de la marcada son demasiado largos.";
+        if (!double.IsFinite(GapMm) || GapMm < 0 || GapMm > MaxGapMm) return "La separación entre piezas debe estar entre 0 y 50 cm.";
+        if (!double.IsFinite(SelvedgeMm) || SelvedgeMm < 0 || SelvedgeMm > MaxSelvedgeMm) return "El resguardo al orillo debe estar entre 0 y 50 cm.";
+        if (EffectiveSelvedgeMm * 2 >= fabricWidthMm) return "Con ese resguardo no queda tela útil.";
+        if (MaxPlies is { } p && (p < 1 || p > 1000)) return "Las capas máximas deben estar entre 1 y 1000.";
+        if (MaxSpreadMm is { } l && (!double.IsFinite(l) || l <= 0 || l > 1_000_000)) return "El largo máximo de tendido no es válido.";
+        return null;
+    }
+}
+
+/// <summary>
+/// Marcada: ancho de tela, orden (cantidad por talla y piezas por prenda), piezas colocadas y ajustes.
 /// Inmutable: cada cambio crea una marcada nueva (así se deshace fácilmente).
 /// </summary>
 public sealed record Marker(
     double FabricWidthMm,
     IReadOnlyList<int> SizeQuantities,
     IReadOnlyDictionary<int, int> PieceCopies,
-    IReadOnlyList<Placement> Placements)
+    IReadOnlyList<Placement> Placements,
+    MarkerSettings? Settings = null)
 {
+    /// <summary>Los ajustes, o los de siempre si la marcada no tiene.</summary>
+    public MarkerSettings Options => Settings ?? MarkerSettings.Default;
+
     public const double DefaultWidthMm = 1500;
     public const double MaxWidthMm = 100_000;
     public const int MaxQuantity = 1000;
@@ -39,13 +81,13 @@ public sealed record Marker(
         if (PieceCopies.Values.Any(c => c < 0 || c > MaxCopies)) return $"Las piezas por prenda deben estar entre 0 y {MaxCopies}.";
         if (Placements.Any(p => !p.Offset.IsWithinLimits || p.Instance.SizeIndex < 0 || p.Instance.Copy < 0)) return "Hay piezas colocadas en posiciones no válidas.";
         if (Placements.Select(p => p.Instance).Distinct().Count() != Placements.Count) return "Una pieza está colocada dos veces.";
-        return null;
+        return Options.Validate(FabricWidthMm);
     }
 
     public bool Equals(Marker? o) =>
         o is not null && FabricWidthMm == o.FabricWidthMm && SizeQuantities.SequenceEqual(o.SizeQuantities)
         && PieceCopies.Count == o.PieceCopies.Count && PieceCopies.All(kv => o.PieceCopies.TryGetValue(kv.Key, out var v) && v == kv.Value)
-        && Placements.SequenceEqual(o.Placements);
+        && Placements.SequenceEqual(o.Placements) && Options == o.Options;
 
     public override int GetHashCode() => HashCode.Combine(FabricWidthMm, SizeQuantities.Count, Placements.Count);
 }

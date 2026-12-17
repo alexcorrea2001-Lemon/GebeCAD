@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 12;
+    public const int FormatVersion = 13;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -505,6 +505,20 @@ public static class GbcSerializer
             w.WriteEndObject();
         }
         w.WriteEndArray();
+        if (m.Settings is { } o)
+        {
+            w.WriteStartObject("settings");
+            w.WriteString("code", o.Code);
+            w.WriteNumber("gap", o.GapMm);
+            w.WriteNumber("selvedge", o.SelvedgeMm);
+            w.WriteBoolean("tubular", o.Tubular);
+            w.WriteBoolean("rotate180", o.Rotate180Allowed);
+            w.WriteBoolean("flip", o.FlipAllowed);
+            w.WriteString("category", o.Category);
+            if (o.MaxPlies is { } pl) w.WriteNumber("maxPlies", pl);
+            if (o.MaxSpreadMm is { } sp) w.WriteNumber("maxSpread", sp);
+            w.WriteEndObject();
+        }
         w.WriteEndObject();
     }
 
@@ -517,8 +531,13 @@ public static class GbcSerializer
         var placements = Items(e, "placements").Select(p => new GebeCAD.Core.Markers.Placement(
             new GebeCAD.Core.Markers.MarkerInstance(Int(p, "piece"), Int(p, "size"), Int(p, "copy")),
             new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"))).ToArray();
-        var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements);
-        if (marker.Validate() is not null) throw Bad("marcada no válida");
+        GebeCAD.Core.Markers.MarkerSettings? settings = null;
+        if (e.TryGetProperty("settings", out var s))
+            settings = new GebeCAD.Core.Markers.MarkerSettings(Str(s, "code"), Num(s, "gap"), Num(s, "selvedge"), Bool(s, "tubular"),
+                Bool(s, "rotate180"), Bool(s, "flip"), Str(s, "category"),
+                s.TryGetProperty("maxPlies", out _) ? Int(s, "maxPlies") : null, s.TryGetProperty("maxSpread", out _) ? Num(s, "maxSpread") : null);
+        var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings);
+        if (marker.Validate() is { } why) throw Bad("marcada no válida (" + why.TrimEnd('.') + ")");
         return marker;
     }
 

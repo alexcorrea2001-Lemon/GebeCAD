@@ -3,6 +3,9 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Markers;
 
+/// <summary>Datos de la marcada (0.21). Capas y tela total solo con orden de producción.</summary>
+public sealed record MarkerStats(double LengthMm, double EfficiencyPct, int Garments, double PerGarmentMm, int? Plies, double? TotalFabricMm, IReadOnlyList<string> Warnings);
+
 /// <summary>Cálculos de la marcada: piezas pedidas, formas colocadas, solapes, largo, aprovechamiento y arrimado.</summary>
 public static class MarkerGeometry
 {
@@ -31,14 +34,24 @@ public static class MarkerGeometry
     public static IReadOnlyList<Placement> ValidPlacements(PatternDocument doc, Marker m) =>
         m.Placements.Where(p => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.Sizes.Count).ToArray();
 
-    /// <summary>Línea de corte de la pieza en su talla, con la esquina inferior izquierda en (0, 0).</summary>
+    /// <summary>
+    /// Línea de corte de la pieza en su talla, girada para que su hilo vaya a lo largo de la tela (hacia +X) y con la
+    /// esquina inferior izquierda en (0, 0).
+    /// </summary>
     public static IReadOnlyList<Vec2> InstanceShape(PatternDocument doc, MarkerInstance instance)
     {
         var sized = doc.ForSize(instance.SizeIndex);
-        var cut = sized.PieceCutLine(sized.FindPiece(instance.PieceId) ?? throw new ArgumentException("La pieza ya no existe."));
-        var min = new Vec2(cut.Min(p => p.X), cut.Min(p => p.Y));
-        return cut.Select(p => p - min).ToArray();
+        var piece = sized.FindPiece(instance.PieceId) ?? throw new ArgumentException("La pieza ya no existe.");
+        var cut = sized.PieceCutLine(piece);
+        var g = piece.GrainEnd - piece.GrainStart;
+        var angle = g.Length > 1e-9 ? -Math.Atan2(g.Y, g.X) : 0;
+        var turned = Math.Abs(angle) < 1e-12 ? cut : cut.Select(Affine2.Rotation(Vec2.Zero, angle).Apply).ToArray();
+        var min = new Vec2(turned.Min(p => p.X), turned.Min(p => p.Y));
+        return turned.Select(p => p - min).ToArray();
     }
+
+    /// <summary>Sentido del hilo de la pieza colocada (grados): 0 = a lo largo, 180 = al revés (girada).</summary>
+    public static double GrainAngle(PatternDocument doc, Placement p) => p.Rotated180 ? 180 : 0;
 
     public static IReadOnlyList<Vec2> PlacedShape(PatternDocument doc, Placement p) => Place(InstanceShape(doc, p.Instance), p);
 
@@ -48,7 +61,7 @@ public static class MarkerGeometry
         var h = shape.Max(v => v.Y);
         return shape.Select(v =>
         {
-            if (p.Flipped) v = new Vec2(w - v.X, v.Y);
+            if (p.Flipped) v = new Vec2(v.X, h - v.Y);
             if (p.Rotated180) v = new Vec2(w - v.X, h - v.Y);
             return v + p.Offset;
         }).ToArray();
@@ -79,6 +92,10 @@ public static class MarkerGeometry
         return best;
     }
 
+    /// <summary>¿La pieza sale ya volteada al cogerla de la bandeja? Sí, la segunda de cada par (si la tela se puede voltear).</summary>
+    public static bool StartsFlipped(PatternDocument doc, Marker m, MarkerInstance instance) =>
+        m.Options.FlipAllowed && doc.Model.CutOf(instance.PieceId) is { Pairs: true } && instance.Copy % 2 == 1;
+
     /// <summary>Largo de la marcada: hasta el final de la pieza más alejada.</summary>
     public static double Length(PatternDocument doc, Marker m)
     {
@@ -95,9 +112,16 @@ public static class MarkerGeometry
         return area / (length * m.FabricWidthMm) * 100;
     }
 
-    /// <summary>Índices (en <see cref="Marker.Placements"/>) de las piezas que se solapan o se salen de la tela.</summary>
-    public static IReadOnlyList<int> Problems(PatternDocument doc, Marker m)
+    /// <summary>Índices (en <see cref="Marker.Placements"/>) de las piezas con algún problema (ver <see cref="Issues"/>).</summary>
+    public static IReadOnlyList<int> Problems(PatternDocument doc, Marker m) => Issues(doc, m).Keys.Order().ToArray();
+
+    /// <summary>
+    /// Problemas de cada pieza colocada, con el motivo: se sale de la tela o del resguardo del orillo, se solapa, está más
+    /// cerca de otra que la separación, va girada 180° en una tela de un sentido, o volteada en una tela que no se voltea.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> Issues(PatternDocument doc, Marker m)
     {
+        var o = m.Options;
         var shapes = new List<(int Index, Vec2[] Shape)>();
         for (var i = 0; i < m.Placements.Count; i++)
         {
@@ -105,17 +129,95 @@ public static class MarkerGeometry
             if (doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.Sizes.Count) continue;
             shapes.Add((i, Place(InstanceShape(doc, p.Instance), p)));
         }
-        var bad = new HashSet<int>();
-        foreach (var (i, s) in shapes)
-            if (!InsideFabric(s, m.FabricWidthMm)) bad.Add(i);
+        var issues = new Dictionary<int, string>();
+        void Add(int i, string why) => issues.TryAdd(i, why);
+        foreach (var (i, sh) in shapes)
+        {
+            if (!InsideFabric(sh, m.FabricWidthMm, 0)) Add(i, "se sale de la tela");
+            else if (!InsideFabric(sh, m.FabricWidthMm, o.EffectiveSelvedgeMm)) Add(i, $"entra en el resguardo del orillo ({Cm(o.EffectiveSelvedgeMm)})");
+            if (m.Placements[i].Rotated180 && !o.Rotate180Allowed) Add(i, "girada 180°: la tela va en un sentido y el hilo queda al revés");
+            if (m.Placements[i].Flipped && !o.FlipAllowed) Add(i, "volteada: esta tela no se puede voltear");
+        }
         for (var a = 0; a < shapes.Count; a++)
             for (var b = a + 1; b < shapes.Count; b++)
-                if (Overlaps(shapes[a].Shape, shapes[b].Shape))
+            {
+                var (sa, sb) = (shapes[a].Shape, shapes[b].Shape);
+                if (Overlaps(sa, sb))
                 {
-                    bad.Add(shapes[a].Index);
-                    bad.Add(shapes[b].Index);
+                    Add(shapes[a].Index, "se solapa con otra pieza");
+                    Add(shapes[b].Index, "se solapa con otra pieza");
                 }
-        return bad.Order().ToArray();
+                else if (o.GapMm > 0 && TooClose(sa, sb, o.GapMm))
+                {
+                    var why = $"demasiado cerca de otra pieza (separación {Cm(o.GapMm)})";
+                    Add(shapes[a].Index, why);
+                    Add(shapes[b].Index, why);
+                }
+            }
+        return issues;
+    }
+
+    private static string Cm(double mm) => (mm / 10).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " cm";
+
+    /// <summary>¿Más cerca que <paramref name="gap"/>? (primero se descarta por la caja).</summary>
+    private static bool TooClose(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap)
+    {
+        if (a.Max(v => v.X) + gap <= b.Min(v => v.X) || b.Max(v => v.X) + gap <= a.Min(v => v.X) ||
+            a.Max(v => v.Y) + gap <= b.Min(v => v.Y) || b.Max(v => v.Y) + gap <= a.Min(v => v.Y))
+            return false;
+        return GebeCAD.Core.Construction.Measurements.Closest(a, true, b, true).Distance < gap - Tol;
+    }
+
+    /// <summary>Datos de la marcada: largo, aprovechamiento, prendas, consumo y, con la orden, capas y tela total; y avisos.</summary>
+    public static MarkerStats Stats(PatternDocument doc, Marker m)
+    {
+        var length = Length(doc, m);
+        var garments = m.SizeQuantities.Sum();
+        var warnings = new List<string>();
+        int? plies = null;
+        double? total = null;
+        if (doc.Order is { } order && order.TotalGarments(doc.Sizes) > 0)
+        {
+            var need = 0;
+            for (var k = 0; k < doc.Sizes.Count; k++)
+            {
+                var wanted = order.QuantityOf(doc.Sizes.Names[k]);
+                if (wanted == 0) continue;
+                if (m.QuantityOf(k) == 0)
+                {
+                    warnings.Add($"La orden pide la talla {doc.Sizes.Names[k]} y la marcada no la lleva.");
+                    continue;
+                }
+                need = Math.Max(need, (wanted + m.QuantityOf(k) - 1) / m.QuantityOf(k));
+            }
+            if (need > 0)
+            {
+                plies = need;
+                total = length * need;
+            }
+            if (order.MinEfficiencyPct is { } min && length > 0 && EfficiencyPercent(doc, m) < min)
+                warnings.Add($"El aprovechamiento no llega al mínimo de la orden ({min:0.#} %).");
+        }
+        var o = m.Options;
+        if (plies is int pl && o.MaxPlies is int max && pl > max) warnings.Add($"Hacen falta {pl} capas y el máximo es {max}: parte el tendido.");
+        if (o.MaxSpreadMm is double ml && length > ml) warnings.Add($"La marcada mide más que el largo máximo de tendido ({Cm(ml)}).");
+        return new MarkerStats(length, EfficiencyPercent(doc, m), garments, garments > 0 ? length / garments : 0, plies, total, warnings);
+    }
+
+    /// <summary>
+    /// Código sugerido: referencia del modelo, tejido de la orden, ancho (cm), tallas con su cantidad y fecha (aammdd).
+    /// Ej.: «CH-12 Principal 150 38x3 40x5 261217».
+    /// </summary>
+    public static string SuggestCode(PatternDocument doc, Marker m, DateTime date)
+    {
+        var parts = new List<string>();
+        if (doc.Model.Reference.Length > 0) parts.Add(doc.Model.Reference);
+        if (doc.Order is { } order && order.Fabric.Length > 0) parts.Add(order.Fabric);
+        parts.Add((m.FabricWidthMm / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
+        for (var k = 0; k < doc.Sizes.Count; k++)
+            if (m.QuantityOf(k) > 0) parts.Add($"{doc.Sizes.Names[k]}x{m.QuantityOf(k)}");
+        parts.Add(date.ToString("yyMMdd", System.Globalization.CultureInfo.InvariantCulture));
+        return string.Join(" ", parts);
     }
 
     /// <summary>
@@ -127,10 +229,11 @@ public static class MarkerGeometry
         var shape = Place(InstanceShape(doc, candidate.Instance), candidate with { Offset = Vec2.Zero });
         var others = ValidPlacements(doc, m).Where(p => p.Instance != candidate.Instance)
             .Select(p => PlacedShape(doc, p).ToArray()).ToList();
+        var gap = m.Options.GapMm;
         bool Free(double x)
         {
             var moved = shape.Select(v => v + new Vec2(x, candidate.Offset.Y)).ToArray();
-            return others.All(o => !Overlaps(moved, o));
+            return others.All(o => !Overlaps(moved, o) && (gap <= 0 || !TooClose(moved, o, gap)));
         }
         var x0 = candidate.Offset.X;
         if (x0 <= 0 || !Free(x0)) return candidate;
@@ -162,8 +265,8 @@ public static class MarkerGeometry
         return candidate with { Offset = new Vec2(free, candidate.Offset.Y) };
     }
 
-    private static bool InsideFabric(Vec2[] s, double width) =>
-        s.All(v => v.X >= -Tol && v.Y >= -Tol && v.Y <= width + Tol);
+    private static bool InsideFabric(Vec2[] s, double width, double selvedge) =>
+        s.All(v => v.X >= -Tol && v.Y >= selvedge - Tol && v.Y <= width - selvedge + Tol);
 
     /// <summary>Dos contornos se solapan si se cruzan o uno tiene un vértice claramente dentro del otro. Tocarse no cuenta.</summary>
     public static bool Overlaps(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
