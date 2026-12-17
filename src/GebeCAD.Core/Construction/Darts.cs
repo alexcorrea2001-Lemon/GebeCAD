@@ -205,6 +205,8 @@ public static class Darts
         var target = mode == DartEqualize.Longer ? Math.Max(la, lb) : Math.Min(la, lb);
         var batch = new EditBatch();
         if (Math.Abs(la - lb) < 1e-9) return batch;
+        var cleaned = DropCap(batch, d, piece, dart);
+        if (!ReferenceEquals(cleaned, piece)) batch.ReplacedPieces.Add(cleaned);
         var (moveA, len, mouth) = Math.Abs(la - target) > Math.Abs(lb - target) ? (true, la, s.MouthA) : (false, lb, s.MouthB);
         var id = d.LineOf(moveA ? dart.LegALineId : dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
         batch.MovedPoints[id] = s.Apex + (mouth - s.Apex) * (target / len);
@@ -289,6 +291,7 @@ public static class Darts
         var movingMouth = forward ? EndOf(ib) : StartOf(ia);
         var fixedMouth = forward ? StartOf(ia) : EndOf(ib);
         var batch = new EditBatch();
+        var internals = DropCap(batch, d, piece, dart).Internals;
 
         // Punto del traslado: el fijo se queda; nace su copia girada al final del tramo que gira.
         var z = d.PointOf(zId);
@@ -350,7 +353,7 @@ public static class Darts
         }
         darts.Add(new Dart(dart.ApexPointId, newA.Id, newB.Id, dart.Press));
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
-            notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, darts, piece.Pleats, piece.Gathers));
+            notches, piece.GrainStart, piece.GrainEnd, internals, piece.Drills, piece.Annotations, darts, piece.Pleats, piece.Gathers));
         return batch;
     }
 
@@ -374,9 +377,12 @@ public static class Darts
         var mouthA = doc.LineOf(dart.LegALineId).PointIds.Single(q => q != dart.ApexPointId);
         var mouthB = doc.LineOf(dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
         return new SequenceCommand("Ajustar pinza",
-            d => new ApplyEditCommand("Ajustar pinza", _ =>
+            d => new ApplyEditCommand("Ajustar pinza", dd =>
             {
                 var batch = new EditBatch();
+                var pc = dd.PieceOf(pieceId);
+                var cleaned = DropCap(batch, dd, pc, dart);
+                if (!ReferenceEquals(cleaned, pc)) batch.ReplacedPieces.Add(cleaned);
                 batch.MovedPoints[mouthA] = s.MouthCenter - chord * half;
                 batch.MovedPoints[mouthB] = s.MouthCenter + chord * half;
                 batch.MovedPoints[dart.ApexPointId] = s.MouthCenter + axis * (lengthMm ?? s.LengthMm);
@@ -435,10 +441,11 @@ public static class Darts
         CapPeak(doc, pieceId, dartIndex);
         return new ApplyEditCommand("Salida de pinza", d =>
         {
-            var (piece, dart, peak) = CapPeak(d, pieceId, dartIndex);
+            var (old, dart, peak) = CapPeak(d, pieceId, dartIndex);
+            var batch = new EditBatch();
+            var piece = DropCap(batch, d, old, dart);
             var mouthA = d.LineOf(dart.LegALineId).PointIds.Single(q => q != dart.ApexPointId);
             var mouthB = d.LineOf(dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
-            var batch = new EditBatch();
             var peakId = batch.NewId(d);
             batch.AddedPoints.Add((peakId, peak, AverageGrade(d.PointOf(mouthA).Grade, d.PointOf(mouthB).Grade)));
             var toA = new LineEntity(batch.NewId(d), [mouthA, peakId], LineKind.Straight, null);
@@ -484,6 +491,22 @@ public static class Darts
         var reach = dir.Length * th;
         var bisector = ((s.MouthA - o).Normalized() + (s.MouthB - o).Normalized()).Normalized();
         return (piece, dart, o + bisector * reach);
+    }
+
+    /// <summary>
+    /// Quita la salida de la pinza (las líneas interiores que salen de sus bocas y su pico): si la pinza cambia, la
+    /// salida ya no vale. Devuelve la pieza sin esas líneas.
+    /// </summary>
+    private static PieceEntity DropCap(EditBatch batch, PatternDocument d, PieceEntity piece, Dart dart)
+    {
+        if (d.FindLine(dart.LegALineId) is not { } la || d.FindLine(dart.LegBLineId) is not { } lb) return piece;
+        var mouths = new[] { la.PointIds.First(q => q != dart.ApexPointId), lb.PointIds.First(q => q != dart.ApexPointId) };
+        var capLines = piece.Internals.Select(i => i.LineId).Where(id => d.FindLine(id) is { } l && l.PointIds.Count == 2 && l.PointIds.Any(mouths.Contains)).ToArray();
+        if (capLines.Length == 0) return piece;
+        foreach (var id in capLines) batch.RemovedLines.Add(id);
+        foreach (var peak in capLines.SelectMany(id => d.LineOf(id).PointIds).Where(q => !mouths.Contains(q)).Distinct())
+            if (!d.Lines.Any(l => !capLines.Contains(l.Id) && l.Uses(peak))) batch.RemovedPoints.Add(peak);
+        return piece.WithInternals(piece.Internals.Where(i => !capLines.Contains(i.LineId)).ToArray());
     }
 
     private static IReadOnlyList<Vec2>? AverageGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b) =>
@@ -555,6 +578,7 @@ public static class Darts
         var mouthA = d.LineOf(dart.LegALineId).PointIds.Single(q => q != dart.ApexPointId);
         var mouthB = d.LineOf(dart.LegBLineId).PointIds.Single(q => q != dart.ApexPointId);
         var batch = new EditBatch();
+        var internals = DropCap(batch, d, piece, dart).Internals;
         var bridge = new LineEntity(batch.NewId(d), [mouthA, mouthB], LineKind.Straight, null);
         batch.AddedLines.Add(bridge);
         batch.RemovedLines.Add(dart.LegALineId);
@@ -569,7 +593,7 @@ public static class Darts
         var legs = new[] { dart.LegALineId, dart.LegBLineId };
         var drills = piece.Drills.Where(x => x.Position.DistanceTo(shape.Apex) > 10 + 1e-6).ToArray();
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges, seams, piece.Notches.Where(x => !legs.Contains(x.LineId)).ToArray(),
-            piece.GrainStart, piece.GrainEnd, piece.Internals, drills, piece.Annotations, piece.Darts.Where(x => x != dart).ToArray(), piece.Pleats, piece.Gathers));
+            piece.GrainStart, piece.GrainEnd, internals, drills, piece.Annotations, piece.Darts.Where(x => x != dart).ToArray(), piece.Pleats, piece.Gathers));
         return batch;
     }
 

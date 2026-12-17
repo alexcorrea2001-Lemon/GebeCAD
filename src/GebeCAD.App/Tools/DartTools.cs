@@ -76,19 +76,29 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
     private static ToolInputs MakeInputs()
     {
         var inputs = new ToolInputs("Pinza",
-            ("Boca (cm)", ""),
-            ("Largo (cm, vacío = hasta el clic)", ""),
+            ("Profundidad / boca (cm)", ""),
+            ("Largo (cm, vacío = con el ratón)", ""),
             ("Retroceso del ápice (cm, vacío = 0)", ""))
         {
-            OptionTexts = ["Marcas de pinza (piquetes en la boca y taladro junto al ápice)", "Planchar hacia la otra pata"],
+            OptionTexts =
+            [
+                "Marcas de pinza (piquetes en la boca y taladro en el vértice)",
+                "Planchar hacia la otra pata",
+                "Eje perpendicular al borde (sin marcar: paralelo al hilo, como el libro)",
+                "Eje libre, hacia el clic",
+            ],
         };
         inputs.Options[0] = true;
         return inputs;
     }
 
+    private DartAxis Axis => Inputs.Options[3] ? DartAxis.Free : Inputs.Options[2] ? DartAxis.Square : DartAxis.Grain;
+
     public string Hint => first is null
-        ? "Pinza: escribe la boca y haz clic en el borde de una pieza, donde va el centro de la boca"
-        : "Pinza: haz clic en el ápice, el punto de más volumen (Esc cancela)";
+        ? "Pinza: escribe la profundidad y haz clic en el borde, en el punto de la pinza (la mitad a cada lado del eje)"
+        : Axis == DartAxis.Free
+            ? "Pinza: haz clic en el ápice, el punto de más volumen (Esc cancela)"
+            : "Pinza: haz clic hacia dentro de la pieza; el ratón da el largo sobre el eje (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -121,18 +131,39 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
         string? error = null;
         if (!Inputs.TryGetOptionalMm(1, m => error = m, out var length) || !Inputs.TryGetOptionalMm(2, m => error = m, out var backoff))
             throw new ArgumentException(error);
-        return Darts.Create(editor.Document, a.PieceId, a.LineId, a.Mouth, apex, mouth, length, backoff ?? 0,
-            Inputs.Options[1] ? DartPress.TowardB : DartPress.TowardA, Inputs.Options[0]);
+        return Make(editor.Document, a, apex, mouth, length, backoff ?? 0);
     }
+
+    private ICommand Make(PatternDocument doc, (int PieceId, int LineId, Vec2 Mouth) a, Vec2 apex, double mouth, double? length, double backoff) =>
+        Darts.Create(doc, a.PieceId, a.LineId, a.Mouth, apex, mouth, length, backoff,
+            Inputs.Options[1] ? DartPress.TowardB : DartPress.TowardA, Inputs.Options[0], Axis);
+
+    private readonly PreviewCache previews = new();
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
 
-    public void Cancel() => first = null;
+    public void Cancel()
+    {
+        first = null;
+        previews.Clear();
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (first is not { } a) return;
         Preview.Marker(dc, v, a.Mouth);
+        if (Axis != DartAxis.Free && !Inputs.IsEmpty(0) && editor.Document.FindLine(a.LineId) is not null)
+        {
+            // Vista previa de la pinza que va a salir (eje escuadrado, la boca repartida a cada lado).
+            if (Inputs.TryGetMm(0, _ => { }, out var mouthMm) && Inputs.TryGetOptionalMm(1, _ => { }, out var length)
+                && Inputs.TryGetOptionalMm(2, _ => { }, out var backoff))
+            {
+                var at = cursor;
+                previews.Draw(dc, v, editor.Document, $"{a}|{at}|{Inputs.Values[0]}|{Inputs.Values[1]}|{Inputs.Values[2]}|{Axis}",
+                    d => Make(d, a, at, mouthMm, length, backoff ?? 0));
+                return;
+            }
+        }
         Preview.Polyline(dc, v, [a.Mouth, cursor], Preview.Pen);
         Preview.LabelAt(dc, v, cursor, $"Largo {Units.Format(a.Mouth.DistanceTo(cursor))} {Units.Symbol}");
     }

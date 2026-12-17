@@ -235,6 +235,7 @@ public partial class MainWindow
         RunToolsSmokeTest(name => Shot(name));
         RunFinishSmokeTest(name => Shot(name));
         RunDartsSmokeTest(name => Shot(name));
+        RunDartBookSmokeTest(name => Shot(name));
         RunLineChainSmokeTest(name => Shot(name));
         RunProductionSmokeTest(name => Shot(name));
         RunWorkAreaSmokeTest(name => Shot(name));
