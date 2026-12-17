@@ -62,7 +62,7 @@ public partial class MainWindow
         var name = Box(editor.Document.Model.Reference.Length > 0 ? editor.Document.Model.Reference : Path.GetFileNameWithoutExtension(filePath ?? "Modelo"));
         var ok = false;
         var panel = new StackPanel { Margin = new Thickness(18) };
-        panel.Children.Add(Field("Nombre del modelo (Style Name)", name));
+        panel.Children.Add(DialogParts.Field("Nombre del modelo (Style Name)", name));
         panel.Children.Add(Caption("Formato"));
         panel.Children.Add(aama);
         panel.Children.Add(astm);
