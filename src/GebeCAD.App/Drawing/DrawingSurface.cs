@@ -403,7 +403,7 @@ internal sealed class DrawingSurface : FrameworkElement
     }
 
     /// <summary>Flecha naranja en la pinza, hacia el lado donde se plancha (junto a la pata elegida).</summary>
-    private static void DrawDartPress(DrawingContext dc, Vec2 apex, Vec2 mouthCenter, Vec2 pressedMouth)
+    private void DrawDartPress(DrawingContext dc, Vec2 apex, Vec2 mouthCenter, Vec2 pressedMouth)
     {
         var axis = mouthCenter - apex;
         if (axis.Length < 30) return;
