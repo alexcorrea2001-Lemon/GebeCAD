@@ -520,7 +520,6 @@ public static class Darts
     private static (int Waist, int Side, bool WaistFromStart, bool SideFromStart) CornerEdges(PatternDocument doc, PieceEntity piece, Dart dart, int corner)
     {
         var n = piece.Edges.Count;
-        int StartOf(int i) => piece.Edges[i].Reversed ? doc.LineOf(piece.Edges[i].LineId).EndPointId : doc.LineOf(piece.Edges[i].LineId).StartPointId;
         int EndOf(int i) => piece.Edges[i].Reversed ? doc.LineOf(piece.Edges[i].LineId).StartPointId : doc.LineOf(piece.Edges[i].LineId).EndPointId;
         var into = Enumerable.Range(0, n).Where(i => EndOf(i) == corner).ToArray();
         if (into.Length != 1 || doc.LineOf(piece.Edges[into[0]].LineId).PointIds.Count(q => q == corner) != 1)
