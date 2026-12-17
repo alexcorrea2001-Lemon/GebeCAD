@@ -539,32 +539,28 @@ public static class AamaDxf
         i++;
         var e = new Entity { Type = type };
         double? x = null, x2 = null, y2 = null;
-        void Props()
+        while (i < pairs.Count && pairs[i].Code != 0)
         {
-            while (i < pairs.Count && pairs[i].Code != 0)
+            var (c, v) = pairs[i];
+            switch (c)
             {
-                var (c, v) = pairs[i];
-                switch (c)
-                {
-                    case 8: e.Layer = v; break;
-                    case 1: e.Text = v; break;
-                    case 2: e.Name = v; break;
-                    case 70: e.Closed = (int.TryParse(v, out var f) ? f : 0) % 2 == 1; break;
-                    case 41: e.Scale = e.Scale with { X = D(v) }; break;
-                    case 42: e.Scale = e.Scale with { Y = D(v) }; break;
-                    case 50: e.Rotation = D(v); break;
-                    case 10: x = D(v); break;
-                    case 20 when x is double px:
-                        e.Points.Add(new Vec2(px, D(v)));
-                        x = null;
-                        break;
-                    case 11: x2 = D(v); break;
-                    case 21: y2 = D(v); break;
-                }
-                i++;
+                case 8: e.Layer = v; break;
+                case 1: e.Text = v; break;
+                case 2: e.Name = v; break;
+                case 70: e.Closed = (int.TryParse(v, out var f) ? f : 0) % 2 == 1; break;
+                case 41: e.Scale = e.Scale with { X = D(v) }; break;
+                case 42: e.Scale = e.Scale with { Y = D(v) }; break;
+                case 50: e.Rotation = D(v); break;
+                case 10: x = D(v); break;
+                case 20 when x is double px:
+                    e.Points.Add(new Vec2(px, D(v)));
+                    x = null;
+                    break;
+                case 11: x2 = D(v); break;
+                case 21: y2 = D(v); break;
             }
+            i++;
         }
-        Props();
         switch (type)
         {
             case "LINE" when x2 is double ex && y2 is double ey:
