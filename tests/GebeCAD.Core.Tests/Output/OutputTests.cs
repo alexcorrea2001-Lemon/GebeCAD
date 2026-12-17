@@ -40,6 +40,13 @@ public class OutputTests
 
     private static readonly DateTime When = new(2026, 12, 17, 10, 30, 0);
 
+    private static int Count(string text, string part)
+    {
+        var n = 0;
+        for (var i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal)) n++;
+        return n;
+    }
+
     // ── DXF ─────────────────────────────────────────────────────────────
 
     [Fact]
