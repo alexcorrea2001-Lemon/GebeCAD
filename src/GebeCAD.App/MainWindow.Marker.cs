@@ -224,9 +224,11 @@ public partial class MainWindow
 
         var grid = TwoColumnGrid();
         var gap = Box(Units.Format(o.GapMm));
+        gap.ToolTip = "Separación mínima entre piezas";
         var selvedge = Box(Units.Format(o.SelvedgeMm));
-        AddRow(grid, $"Separación entre piezas ({Units.Symbol})", gap);
-        AddRow(grid, $"Resguardo al orillo ({Units.Symbol})", selvedge);
+        selvedge.ToolTip = "Tela que se deja sin usar junto a cada orillo";
+        AddRow(grid, $"Separación ({Units.Symbol})", gap);
+        AddRow(grid, $"Resguardo orillo ({Units.Symbol})", selvedge);
         panel.Children.Add(grid);
         CheckBox Check(string text, bool value, string tip) => new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = value, Margin = new Thickness(0, 4, 0, 0), ToolTip = tip };
         var tubular = Check("Tejido tubular (bloque sin fin: los bordes son dobleces)", o.Tubular, "El ancho es el del tubo plano; no hay orillos, así que no se deja resguardo");
@@ -243,8 +245,9 @@ public partial class MainWindow
         var limits = TwoColumnGrid();
         var plies = Box(o.MaxPlies?.ToString(Spanish) ?? "");
         var spread = Box(o.MaxSpreadMm is { } ms ? Units.Format(ms) : "");
+        spread.ToolTip = "Largo máximo de tendido (lo que cabe en la mesa de corte)";
         AddRow(limits, "Capas máximas", plies);
-        AddRow(limits, $"Largo máx. de tendido ({Units.Symbol})", spread);
+        AddRow(limits, $"Largo máx. ({Units.Symbol})", spread);
         category.SelectionChanged += (_, _) =>
         {
             if (category.SelectedItem is string n && settings.MarkerCategories.FirstOrDefault(c => c.Name == n) is { } cat)
