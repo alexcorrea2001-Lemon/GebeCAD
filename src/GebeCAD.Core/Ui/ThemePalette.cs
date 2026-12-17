@@ -46,12 +46,12 @@ public static class ThemePalette
         ["RailTextBrush"] = (0xFF2A3A4E, 0xFFC9D6E3),
         ["RailSectionBrush"] = (0xFF7A8796, 0xFF7F97B0),
         // Acento (azul) y selector Patrón | Marcada
-        ["AccentBrush"] = (0xFF1F6FE0, 0xFF2F74E8),
+        ["AccentBrush"] = (0xFF1F6FE0, 0xFF2563D9),
         ["AccentHoverBrush"] = (0xFF185BC0, 0xFF4A88F0),
         ["AccentSoftBrush"] = (0xFFE4EEFE, 0xFF1D3557),
         ["AccentTextBrush"] = (0xFF1A5BC8, 0xFF7FB0FF),
         ["OnAccentBrush"] = (0xFFFFFFFF, 0xFFFFFFFF),
-        ["ModeOnBackBrush"] = (0xFFDCE8FD, 0xFF2F74E8),
+        ["ModeOnBackBrush"] = (0xFFDCE8FD, 0xFF2563D9),
         ["ModeOnTextBrush"] = (0xFF1A55BB, 0xFFFFFFFF),
         ["IconBrush"] = (0xFF24364F, 0xFFC9D6E3),
         // Avisos
