@@ -53,6 +53,10 @@ public partial class MainWindow
                 RefreshGradePanels(force: true);
                 break;
             case "storePiece": StoreSelectedPieces(); break;
+            case "importDxf": ImportDxf(); break;
+            case "exportDxf": ExportDxf(); break;
+            case "exportPlt": ExportPlt(); break;
+            case "printScale": PrintScale(); break;
             case "model":
                 new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 break;

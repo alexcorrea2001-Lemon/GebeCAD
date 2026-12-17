@@ -238,6 +238,7 @@ public partial class MainWindow
         RunLineChainSmokeTest(name => Shot(name));
         RunProductionSmokeTest(name => Shot(name));
         RunWorkAreaSmokeTest(name => Shot(name));
+        RunOutputSmokeTest();
         RunSewingSmokeTest(name => Shot(name));
 
         // Avisos con el diseño de la app (0.12.1).

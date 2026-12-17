@@ -19,6 +19,10 @@ public static class CommandCatalog
         new("open", "Abrir…", "Archivo", "", "Ctrl+O", "", "cargar proyecto archivo", "Abre un proyecto .gbc", A),
         new("save", "Guardar", "Archivo", "", "Ctrl+S", "", "grabar", "Guarda el proyecto", A),
         new("saveAs", "Guardar como…", "Archivo", "", "Ctrl+Mayús+S", "", "grabar copia nombre", "Guarda el proyecto con otro nombre", A),
+        new("importDxf", "Importar DXF…", "Archivo", "", null, "", "dxf aama astm abrir importar accumark lectra optitex", "Abre un patrón en DXF AAMA o ASTM (talla base)", A),
+        new("exportDxf", "Exportar DXF…", "Archivo", "", null, "", "dxf aama astm guardar exportar accumark lectra optitex", "Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas", A),
+        new("printScale", "Imprimir a escala real…", "Archivo", "", "Ctrl+P", "", "imprimir escala real 1:1 hojas pegar plotter pdf", "Imprime el patrón o la marcada a tamaño real, en hojas que se pegan, con un cuadro para comprobar la escala", A),
+        new("exportPlt", "Exportar para plotter (PLT)…", "Archivo", "", null, "", "plotter hpgl plt trazador", "Guarda el patrón o la marcada en HP-GL (.plt) a escala real para el plotter", A),
         new("settings", "Ajustes…", "Archivo", "", "Ctrl+,", "", "preferencias opciones configuracion unidades", "Unidades, rejilla, tallas por defecto, guardado automático", A),
         new("exit", "Salir", "Archivo", "", null, "", "cerrar", "Cierra GEBECAD", A),
 

@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## [0.22.0]
+
+- **Exportar DXF** (Archivo): AAMA o ASTM D6673, solo la talla base o todas las tallas (nido escalado: un bloque por talla). Cada pieza lleva el corte, la costura, los puntos de esquina y de curva, los piquetes, el hilo, las líneas internas (y el lomo), los taladros, los textos y sus datos (nombre, talla, cantidad —en ASTM como derechas,izquierdas— y tejido). Unidades en mm («Units: METRIC»). **Sin comprobar en AccuMark**: está hecho con la descripción pública del formato.
+- **Importar DXF** (Archivo): abre un DXF AAMA o ASTM (también en pulgadas, con polilíneas ligeras y bloques colocados). De cada pieza toma la talla base: contorno (de la costura si la trae, con su margen), esquinas y curvas, piquetes, hilo, taladros, líneas internas y nombre, y la tabla de tallas del archivo. Las demás tallas no se convierten en escalado.
+- **Imprimir a escala real** (Archivo, Ctrl+P): el patrón (talla base) o, en Marcada, la marcada, a tamaño real 1:1. Si no cabe, se parte en hojas con 1 cm de solape; cada hoja lleva su fila y columna, la línea de pegado y un cuadro de 10 × 10 cm para comprobar con una regla que la impresora no ha escalado. Sirve también para un plotter o para «Microsoft Print to PDF».
+- **Exportar para plotter (PLT)** (Archivo): HP-GL a escala real (40 unidades por mm) con el patrón o la marcada.
+
 ## [0.21.0]
 
 - **Hilo a lo largo de la tela**: cada pieza entra en la marcada girada para que su hilo vaya paralelo al orillo. Antes entraba tal como está dibujada (con el hilo vertical quedaba atravesada). **Las marcadas guardadas con versiones anteriores cambian de forma**: revísalas (lo que choque sale en rojo).
