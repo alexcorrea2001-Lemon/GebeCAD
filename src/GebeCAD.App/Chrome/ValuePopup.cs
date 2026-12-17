@@ -262,7 +262,7 @@ internal sealed class ValuePopup
         {
             Text = "Intro: aceptar · Esc: cancelar · admite operaciones (12,5+3)",
             FontSize = 10.5, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+            Foreground = DialogParts.Res("MutedTextBrush"),
         });
 
         return new Border
@@ -289,7 +289,7 @@ internal sealed class ValuePopup
     private static TextBlock Caption(string text) => new()
     {
         Text = text, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 3), TextWrapping = TextWrapping.Wrap,
-        Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+        Foreground = DialogParts.Res("MutedTextBrush"),
     };
 
     private static ToggleButton Toggle(string text, string tip, Action onClick)

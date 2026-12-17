@@ -44,9 +44,10 @@ public partial class MainWindow
 
         Chrome.ThemeManager.Apply(AppTheme.Dark);
         UpdateLayout();
-        if (Chrome.ThemeManager.FrozenKeys.Count + Chrome.ThemeManager.ReplacedKeys.Count > 0)
-            Fail($"Modo oscuro: pinceles congelados ({string.Join(", ", Chrome.ThemeManager.FrozenKeys)}) o cambiados ({string.Join(", ", Chrome.ThemeManager.ReplacedKeys)}).");
+        if (Chrome.ThemeManager.FrozenKeys.Count > 0)
+            Fail($"Modo oscuro: pinceles congelados ({string.Join(", ", Chrome.ThemeManager.FrozenKeys)}).");
         if (((SolidColorBrush)guide.Background).Color != ((SolidColorBrush)FindResource("GuideBackBrush")).Color) Fail("Modo oscuro: la ayuda flotante sigue clara.");
+        if (((SolidColorBrush)ribbon.Body.Background).Color != ((SolidColorBrush)FindResource("ChromeBackBrush")).Color) Fail("Modo oscuro: la cinta sigue clara.");
         var card = ((SolidColorBrush)FindResource("CardBrush")).Color;
         if (card.R + card.G + card.B > 3 * 80) Fail($"Modo oscuro: las tarjetas siguen claras ({card}).");
         if (Application.Current.ThemeMode != ThemeMode.Dark) Fail("Modo oscuro: los controles de Windows siguen en claro.");

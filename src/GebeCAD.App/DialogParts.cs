@@ -7,7 +7,8 @@ namespace GebeCAD.App;
 /// <summary>Piezas comunes de las ventanas de Producción: tarjetas, rótulos, botón principal y mensaje.</summary>
 internal static class DialogParts
 {
-    public static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
+    /// <summary>Pincel del tema para el código: cambia de color al pasar a claro u oscuro.</summary>
+    public static Brush Res(string key) => Chrome.ThemeManager.Ui(key);
 
     public static readonly Brush ErrorBrush = Frozen(DialogParts.Res("ErrorBrush"));
 

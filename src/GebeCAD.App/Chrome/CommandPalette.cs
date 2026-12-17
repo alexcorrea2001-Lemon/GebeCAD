@@ -28,7 +28,7 @@ internal sealed class CommandPalette
     public CommandPalette(UIElement placementTarget, Action<string> execute)
     {
         this.execute = execute;
-        empty.Foreground = (Brush)Application.Current.FindResource("MutedTextBrush");
+        empty.Foreground = DialogParts.Res("MutedTextBrush");
         var panel = new StackPanel { Children = { box, list } };
         Content = new Border
         {
@@ -119,12 +119,12 @@ internal sealed class CommandPalette
         if (results.Count == 0) list.Children.Add(empty);
         foreach (var command in results)
         {
-            var key = new TextBlock { Text = command.Key ?? "", FontSize = 11, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var key = new TextBlock { Text = command.Key ?? "", FontSize = 11, Foreground = DialogParts.Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(key, Dock.Right);
             var where = new TextBlock
             {
                 Text = command.Group.Length == 0 ? command.Tab : $"{command.Tab} › {command.Group}",
-                FontSize = 11, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+                FontSize = 11, Foreground = DialogParts.Res("MutedTextBrush"),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
             };
             DockPanel.SetDock(where, Dock.Right);
@@ -133,7 +133,7 @@ internal sealed class CommandPalette
             var row = new Button
             {
                 Style = (Style)Application.Current.FindResource("PanelRowButton"),
-                Foreground = (Brush)Application.Current.FindResource("NavyBrush"),
+                Foreground = DialogParts.Res("NavyBrush"),
                 Content = new DockPanel { Children = { key, where, icon, new TextBlock { Text = command.Name, VerticalAlignment = VerticalAlignment.Center, Foreground = DialogParts.Res("TextBrush") } } },
             };
             var id = command.Id;

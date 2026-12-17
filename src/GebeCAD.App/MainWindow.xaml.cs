@@ -849,7 +849,7 @@ public partial class MainWindow : Window
             alteredRow.Children.Add(new TextBlock
             {
                 Text = $"Tallas alteradas (retocadas a mano): {string.Join(", ", altered)}. Si cambias la regla, el retoque se conserva.",
-                TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TealBrush"), Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("TealBrush"), Margin = new Thickness(0, 0, 0, 4),
             });
             var back = new Button { Content = "Volver a la regla", Padding = new Thickness(10, 2, 10, 2) };
             var number = doc.RuleOf(points[0])?.Number;

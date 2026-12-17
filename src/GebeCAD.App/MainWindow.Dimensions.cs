@@ -24,7 +24,7 @@ public partial class MainWindow
         {
             Text = "Haz clic en una para elegirla y pulsa Supr, o usa «Borrar».",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush"),
+            Foreground = DialogParts.Res("MutedTextBrush"),
             Margin = new Thickness(0, 0, 0, 6),
         });
         for (var i = 0; i < doc.Dimensions.Count; i++)

@@ -91,8 +91,8 @@ internal sealed class Ribbon
         strip.Children.Add(right);
         Body = new Border
         {
-            Background = DialogParts.Res("PopupBackBrush"),
-            BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush"),
+            Background = DialogParts.Res("ChromeBackBrush"),
+            BorderBrush = DialogParts.Res("CardBorderBrush"),
             BorderThickness = new Thickness(0, 1, 0, 1),
             Child = strip,
         };
@@ -104,7 +104,7 @@ internal sealed class Ribbon
         var button = new RepeatButton
         {
             Content = glyph, ToolTip = tip, Width = 20, FontSize = 16, Padding = new Thickness(0), Focusable = false,
-            Visibility = Visibility.Collapsed, Background = DialogParts.Res("PopupBackBrush"), BorderThickness = new Thickness(0),
+            Visibility = Visibility.Collapsed, Background = DialogParts.Res("ChromeBackBrush"), BorderThickness = new Thickness(0),
             Delay = 300, Interval = 60,
         };
         button.Click += (_, _) => scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset + direction * 80);
@@ -167,7 +167,7 @@ internal sealed class Ribbon
             {
                 Text = groups[g],
                 FontSize = 10,
-                Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+                Foreground = DialogParts.Res("MutedTextBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
             Grid.SetRow(label, 1);
@@ -175,7 +175,7 @@ internal sealed class Ribbon
             group.Children.Add(label);
             row.Children.Add(group);
             if (g < groups.Count - 1)
-                row.Children.Add(new Rectangle { Width = 1, Margin = new Thickness(2, 8, 2, 8), Fill = (Brush)Application.Current.FindResource("CardBorderBrush") });
+                row.Children.Add(new Rectangle { Width = 1, Margin = new Thickness(2, 8, 2, 8), Fill = DialogParts.Res("CardBorderBrush") });
         }
         return row;
     }

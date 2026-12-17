@@ -494,6 +494,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var text = new FormattedText($"Margen: {Units.Format(piece.SeamMm[best])} {Units.Symbol}", CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight, LabelFont, 12, DimensionBrush, dpi);
         var x = u.X >= 0 ? labelAt.X + 4 : labelAt.X - text.Width - 4;
+        x = Math.Clamp(x, 4, Math.Max(4, ActualWidth - text.Width - 8)); // que no se salga del lienzo
         var y = labelAt.Y - text.Height / 2;
         dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 3, 3);
         dc.DrawText(text, new Point(x, y));

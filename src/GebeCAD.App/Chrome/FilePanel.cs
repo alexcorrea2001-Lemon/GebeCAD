@@ -56,7 +56,7 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
             {
                 Text = "Todavía no hay archivos recientes. Los proyectos que abras o guardes aparecerán aquí.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 0, 10, 0),
-                Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+                Foreground = DialogParts.Res("MutedTextBrush"),
             });
         for (var i = 0; i < list.Count; i++)
         {
@@ -69,7 +69,7 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
                     new TextBlock
                     {
                         Text = Path.GetDirectoryName(path) ?? "", FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis,
-                        Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"),
+                        Foreground = DialogParts.Res("MutedTextBrush"),
                     },
                 },
             };
@@ -81,7 +81,7 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
         grid.Children.Add(new Border
         {
             Width = 1, HorizontalAlignment = HorizontalAlignment.Right,
-            Background = (Brush)Application.Current.FindResource("CardBorderBrush"), Margin = new Thickness(0, 8, 0, 8),
+            Background = DialogParts.Res("CardBorderBrush"), Margin = new Thickness(0, 8, 0, 8),
         });
 
         return new Border
@@ -101,7 +101,7 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
         var dock = new DockPanel { LastChildFill = true };
         if (key is not null)
         {
-            var k = new TextBlock { Text = key, FontSize = 11, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var k = new TextBlock { Text = key, FontSize = 11, Foreground = DialogParts.Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(k, Dock.Right);
             dock.Children.Add(k);
         }

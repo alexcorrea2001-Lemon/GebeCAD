@@ -25,7 +25,6 @@ internal static class ThemeManager
 
     /// <summary>Pinceles que alguien congeló o cambió (no deberían; para la prueba de humo).</summary>
     public static HashSet<string> FrozenKeys { get; } = [];
-    public static HashSet<string> ReplacedKeys { get; } = [];
 
     public static void Apply(AppTheme theme)
     {
@@ -35,17 +34,15 @@ internal static class ThemeManager
         foreach (var (key, argb) in ThemePalette.Ui(dark))
         {
             var color = ToColor(argb);
+            // Los pinceles del código (Res) son nuestros y se cambian de color; WPF congela los de los recursos de la
+            // aplicación, así que allí va uno nuevo en cada cambio (los DynamicResource lo recogen).
             if (brushes.TryGetValue(key, out var brush) && !brush.IsFrozen) brush.Color = color;
             else
             {
                 if (brush is not null) FrozenKeys.Add(key);
-                brushes[key] = brush = new SolidColorBrush(color);
+                brushes[key] = new SolidColorBrush(color);
             }
-            if (!ReferenceEquals(app.Resources[key], brush))
-            {
-                if (app.Resources[key] is not null && Version > 0) ReplacedKeys.Add(key);
-                app.Resources[key] = brush;
-            }
+            app.Resources[key] = new SolidColorBrush(color);
         }
         if (dark != IsDark || Version == 0) app.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
         IsDark = dark;
@@ -95,6 +92,6 @@ internal static class ThemeManager
         return p;
     }
 
-    /// <summary>Pincel de la app (cambia solo con el modo).</summary>
-    public static Brush Ui(string key) => (Brush)Application.Current.FindResource(key);
+    /// <summary>Pincel de la app para el código: siempre el mismo objeto, cambia de color con el modo.</summary>
+    public static Brush Ui(string key) => brushes.TryGetValue(key, out var b) ? b : (Brush)Application.Current.FindResource(key);
 }

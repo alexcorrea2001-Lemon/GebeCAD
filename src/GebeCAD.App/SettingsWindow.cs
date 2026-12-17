@@ -39,7 +39,7 @@ internal sealed class SettingsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.CanResize;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
-        Background = (Brush)Application.Current.FindResource("InspectorBackBrush");
+        Background = DialogParts.Res("InspectorBackBrush");
 
         unitBox.Items.Add(new ComboBoxItem { Content = "Centímetros (cm)", Tag = "cm" });
         unitBox.Items.Add(new ComboBoxItem { Content = "Milímetros (mm)", Tag = "mm" });
@@ -119,10 +119,10 @@ internal sealed class SettingsWindow : Window
         new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 2, 0, 8) };
 
     private static TextBlock Label(string text) =>
-        new() { Text = text, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
+        new() { Text = text, Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
 
     private static TextBlock Hint(string text) =>
-        new() { Text = text, Foreground = (Brush)Application.Current.FindResource("MutedTextBrush"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+        new() { Text = text, Foreground = DialogParts.Res("MutedTextBrush"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
 
     private static FrameworkElement Spacer() => new Border { Height = 10 };
 

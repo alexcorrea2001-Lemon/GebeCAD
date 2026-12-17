@@ -101,12 +101,12 @@ public partial class MainWindow
                 Text = MarkerGeometry.RequiredInstances(doc, marker).Count == 0
                     ? "La orden no pide ninguna pieza. Pon cantidades por talla y pulsa «Aplicar orden»."
                     : "Todas las piezas están colocadas.",
-                TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("MutedTextBrush"),
+                TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"),
             });
         }
         else
         {
-            tray.Children.Add(new TextBlock { Text = "Haz clic en una pieza y después en la tela.", Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap });
+            tray.Children.Add(new TextBlock { Text = "Haz clic en una pieza y después en la tela.", Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap });
             // Una entrada por pieza y talla, con cuántas faltan (se coge la siguiente).
             var wrap = new WrapPanel();
             var groups = pending.GroupBy(i => (i.PieceId, i.SizeIndex)).ToArray();
@@ -124,7 +124,7 @@ public partial class MainWindow
                 wrap.Children.Add(button);
             }
             tray.Children.Add(wrap);
-            if (groups.Length > 80) tray.Children.Add(new TextBlock { Text = $"… y {groups.Length - 80} más.", Foreground = (Brush)FindResource("MutedTextBrush") });
+            if (groups.Length > 80) tray.Children.Add(new TextBlock { Text = $"… y {groups.Length - 80} más.", Foreground = DialogParts.Res("MutedTextBrush") });
         }
         MarkerPanel.Children.Add(Card(tray));
 
@@ -137,7 +137,7 @@ public partial class MainWindow
             selected.Children.Add(new TextBlock
             {
                 Text = $"{selPiece.Name} · talla {doc.Sizes.Names[p.Instance.SizeIndex]}" + (p.Rotated180 ? " · girada 180°" : "") + (p.Flipped ? " · volteada" : ""),
-                FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TealBrush"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
+                FontWeight = FontWeights.SemiBold, Foreground = DialogParts.Res("TealBrush"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap,
             });
             // Pieza a borde y pieza a pieza (lo más corto, entre líneas de corte).
             var (bottom, top, start, end) = MarkerGeometry.EdgeDistances(doc, marker, sel);
