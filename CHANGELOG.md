@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## [0.25.0]
+
+Rediseño según las imágenes, y modo oscuro.
+
+- **Modo oscuro**: Ajustes → Apariencia: «Como Windows» (de serie), «Claro» u «Oscuro». Se ve al momento; «Cancelar» lo deja como estaba. En oscuro, todo cambia: cinta, barra izquierda, panel derecho, ventanas, avisos, lienzo (fondo azul marino, contorno cian, costura cian discontinua, lo que está bajo el ratón en naranja) y la marcada.
+- **Barra izquierda clara**, con secciones plegables **BÁSICO**, **GEOMETRÍA** y **PATRONAJE** (se recuerda cuáles están plegadas) y, abajo, **Salir** y **Personalizar…**. Encogerla está en su clic derecho.
+- **Herramienta activa en azul**, en la barra izquierda y en la cinta. Pestaña elegida en azul y subrayada; «Archivo» es una pestaña más. Patrón | Marcada con el elegido en azul.
+- **Ayuda flotante**: la guía del paso es una tarjeta sobre el lienzo («Punto · Clic donde…», atajos y ✕).
+- **Lienzo**: fondo blanco, cuadrícula más suave, contorno de las piezas en azul y más grueso, puntos como bolitas azules, línea de corte discontinua verde azulado, sin relleno de pieza. El hilo lleva el rótulo «HILO». La pieza elegida muestra «Margen: 1,00 cm» con su flecha.
+- **Sin nombres de punto de serie** (como en la imagen): se encienden en Ver o en Ajustes.
+- **Panel derecho**: «Coordenadas del Punto» y «Ficha Técnica de Pieza», cada dato con su icono, y el botón Aplicar en azul.
+- Barra de estado: «X: … Y: … cm» y «Zoom: … %».
+
 ## [0.24.0]
 
 Pinzas como en el libro «Patronaje industrial textil». Cada cambio tiene su prueba con un ejemplo del libro.

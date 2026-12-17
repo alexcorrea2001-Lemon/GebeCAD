@@ -80,7 +80,7 @@ internal sealed class DrawingSurface : FrameworkElement
         LabelBackBrush = B(c.LabelBack);
         // Sin relleno de pieza (como en la imagen); la elegida, apenas marcada.
         PieceFill = null;
-        PieceFillSelected = B(c.SelectedFill);
+        PieceFillSelected = null;
         CutPen = P(c.Cut, 2);
         CutPenSelected = P(c.Cut, 2.6);
         SewPen = P(c.Sew, 1.1, [6, 4]);
