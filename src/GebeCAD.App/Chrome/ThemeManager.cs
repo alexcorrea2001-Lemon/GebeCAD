@@ -38,7 +38,8 @@ internal static class ThemeManager
         Accent = ThemePalette.AccentNames.Contains(accent) ? accent : ThemePalette.DefaultAccent;
         var dark = ThemePalette.IsDark(theme, SystemIsDark());
         var app = Application.Current;
-        foreach (var (key, argb) in ThemePalette.Ui(dark, Accent, Accent == ThemePalette.SystemAccent ? SystemAccentColor() : null))
+        var palette = ThemePalette.Ui(dark, Accent, Accent == ThemePalette.SystemAccent ? SystemAccentColor() : null);
+        foreach (var (key, argb) in palette)
         {
             var color = ToColor(argb);
             // Los pinceles del código (Res) son nuestros y se cambian de color; WPF congela los de los recursos de la
@@ -52,6 +53,7 @@ internal static class ThemeManager
             app.Resources[key] = new SolidColorBrush(color);
         }
         if (dark != IsDark || Version == 0) app.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
+        UseAccentInWindowsControls(app, palette);
         IsDark = dark;
         Canvas = ThemePalette.Canvas(dark);
         Version++;
@@ -67,6 +69,26 @@ internal static class ThemeManager
             };
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// 0.26: los controles con el aspecto de Windows (botón «Aplicar», casillas, botones de opción, la raya del campo
+    /// activo) toman el acento de GEBECAD y no el de Windows. Los recursos propios de la aplicación tapan los del tema.
+    /// </summary>
+    private static void UseAccentInWindowsControls(Application app, IReadOnlyDictionary<string, uint> palette)
+    {
+        var (accent, hover, on, text) = (ToColor(palette["AccentBrush"]), ToColor(palette["AccentHoverBrush"]),
+            ToColor(palette["OnAccentBrush"]), ToColor(palette["AccentTextBrush"]));
+        foreach (var key in new[] { "SystemAccentColor", "SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3",
+                     "SystemAccentColorDark1", "SystemAccentColorDark2", "SystemAccentColorDark3" })
+            app.Resources[key] = accent;
+        app.Resources["AccentFillColorDefaultBrush"] = new SolidColorBrush(accent);
+        app.Resources["AccentFillColorSecondaryBrush"] = new SolidColorBrush(hover);
+        app.Resources["AccentFillColorTertiaryBrush"] = new SolidColorBrush(hover);
+        app.Resources["TextOnAccentFillColorPrimaryBrush"] = new SolidColorBrush(on);
+        app.Resources["TextOnAccentFillColorSecondaryBrush"] = new SolidColorBrush(on);
+        foreach (var key in new[] { "AccentTextFillColorPrimaryBrush", "AccentTextFillColorSecondaryBrush", "AccentTextFillColorTertiaryBrush" })
+            app.Resources[key] = new SolidColorBrush(text);
     }
 
     /// <summary>¿Windows está en modo oscuro para las aplicaciones?</summary>
