@@ -63,7 +63,7 @@ public partial class MainWindow
         var green = Chrome.ThemeManager.ToColor(ThemePalette.Ui(false, "Verde")["AccentBrush"]);
         if (((SolidColorBrush)FindResource("AccentBrush")).Color != green) Fail("Acento: la app no tomó el verde.");
         if (((SolidColorBrush)DialogParts.Res("AccentBrush")).Color != green) Fail("Acento: los pinceles del código no tomaron el verde.");
-        if (((SolidColorBrush)FindResource("AccentFillColorDefaultBrush")).Color != green) Fail("Acento: los controles de Windows («Aplicar», casillas) siguen con el azul de Windows.");
+        if (((SolidColorBrush)FindResource("AccentButtonBackground")).Color != green) Fail("Acento: los controles de Windows («Aplicar», casillas) siguen con el azul de Windows.");
         if (shot("acento-verde.png") is { } accentShot) SaveScreenshot(accentShot);
         SaveDialogScreenshot(new SettingsWindow(settings) { Owner = this }, shot("ajustes-verde.png"));
         Chrome.ThemeManager.Apply(AppTheme.Dark, "Naranja");

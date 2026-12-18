@@ -53,7 +53,7 @@ internal static class ThemeManager
             app.Resources[key] = new SolidColorBrush(color);
         }
         if (dark != IsDark || Version == 0) app.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
-        UseAccentInWindowsControls(app, palette);
+        UseAccentInWindowsControls(app, palette, dark);
         IsDark = dark;
         Canvas = ThemePalette.Canvas(dark);
         Version++;
@@ -71,24 +71,74 @@ internal static class ThemeManager
         Changed?.Invoke();
     }
 
+    // Claves del tema de Windows (WPF Fluent) que llevan el color de acento de Windows. Cada control tiene las suyas y
+    // las fija al cargar el tema, así que hay que taparlas una a una. «Texto»: el acento usado como texto.
+    private static readonly (string Key, double Opacity)[] AccentFills =
+    [
+        ("AccentFillColorDefaultBrush", 1), ("AccentFillColorSecondaryBrush", 0.9), ("AccentFillColorTertiaryBrush", 0.8),
+        ("AccentFillColorSelectedTextBackgroundBrush", 1), ("SystemFillColorAttentionBrush", 1),
+        ("AccentButtonBackground", 1), ("AccentButtonBackgroundPointerOver", 0.9), ("AccentButtonBackgroundPressed", 0.8),
+        ("CalendarViewSelectedBackground", 1), ("CalendarViewSelectedBorderBrush", 1), ("CalendarViewTodayBackground", 1),
+        ("CheckBoxCheckBackgroundFillIndeterminate", 1), ("CheckBoxCheckBackgroundFillIndeterminatePointerOver", 0.9), ("CheckBoxCheckBackgroundFillIndeterminatePressed", 0.8),
+        ("CheckBoxCheckBackgroundFillChecked", 1), ("CheckBoxCheckBackgroundFillCheckedPointerOver", 0.9), ("CheckBoxCheckBackgroundFillCheckedPressed", 0.8),
+        ("CheckBoxCheckBackgroundStrokeIndeterminate", 1), ("CheckBoxCheckBackgroundStrokeIndeterminatePointerOver", 0.9), ("CheckBoxCheckBackgroundStrokeIndeterminatePressed", 0.8),
+        ("CheckBoxCheckBackgroundStrokeChecked", 1), ("CheckBoxCheckBackgroundStrokeCheckedPointerOver", 0.9), ("CheckBoxCheckBackgroundStrokeCheckedPressed", 0.8),
+        ("ComboBoxBorderBrushFocused", 1), ("ComboBoxItemPillFillBrush", 1), ("DataGridRowSelectedBackgroundThemeBrush", 1),
+        ("DatePickerBorderBrushFocused", 1), ("DatePickerFocusedBorderBrush", 1), ("InfoBarInformationalSeverityIconBackground", 1),
+        ("ListBoxItemSelectedBackgroundThemeBrush", 0.4), ("ListBoxItemSelectedBackgroundPointerOverThemeBrush", 0.6),
+        ("ListBoxItemSelectedBackgroundPressedThemeBrush", 0.7), ("ListBoxItemBackgroundSelectedPressedThemeBrush", 0.7),
+        ("ListViewItemPillFillBrush", 1), ("NavigationViewSelectionIndicatorForeground", 1), ("ProgressBarForeground", 1),
+        ("ProgressRingForegroundThemeBrush", 1), ("RadioButtonOuterEllipseCheckedStroke", 1), ("RadioButtonOuterEllipseCheckedStrokePointerOver", 0.9),
+        ("RadioButtonCheckOuterEllipseCheckedStrokePressed", 0.8), ("RadioButtonCheckOuterEllipseCheckedFillPointerOver", 0.9),
+        ("RadioButtonCheckOuterEllipseCheckedFillPressed", 0.8), ("RadioButtonOuterEllipseCheckedFill", 1), ("RatingControlSelectedForeground", 1),
+        ("SliderThumbBackground", 1), ("SliderThumbBackgroundPointerOver", 0.9), ("TextControlSelectionHighlightColor", 1),
+        ("TextControlFocusedBorderBrush", 1), ("ThumbRateForeground", 1), ("ToggleButtonBackgroundChecked", 1),
+        ("ToggleButtonBackgroundCheckedPointerOver", 0.9), ("ToggleButtonBackgroundCheckedPressed", 0.8), ("ToggleSwitchStrokeOn", 1),
+        ("ToggleSwitchStrokeOnPointerOver", 1), ("ToggleSwitchFillOn", 1), ("ToggleSwitchFillOnPointerOver", 0.9),
+        ("TreeViewItemSelectionIndicatorForeground", 1),
+    ];
+
+    private static readonly (string Key, double Opacity)[] AccentTexts =
+    [
+        ("AccentTextFillColorPrimaryBrush", 1), ("AccentTextFillColorSecondaryBrush", 1), ("AccentTextFillColorTertiaryBrush", 1),
+        ("HyperlinkForeground", 1), ("HyperlinkForegroundPointerOver", 1), ("HyperlinkButtonForeground", 1),
+        ("HyperlinkButtonForegroundPointerOver", 0.9), ("HyperlinkButtonForegroundPressed", 0.8),
+    ];
+
+    private static readonly (string Key, double Opacity)[] OnAccents =
+    [
+        ("TextOnAccentFillColorSelectedTextBrush", 1), ("TextOnAccentFillColorPrimaryBrush", 1), ("TextOnAccentFillColorSecondaryBrush", 0.7),
+        ("AccentButtonForeground", 1), ("AccentButtonForegroundPointerOver", 1), ("AccentButtonForegroundPressed", 0.7),
+        ("CalendarViewTodayForeground", 1), ("CheckBoxCheckGlyphForeground", 1), ("CheckBoxCheckGlyphForegroundPressed", 0.7),
+        ("DataGridRowSelectedForegroundThemeBrush", 1), ("RadioButtonCheckGlyphFill", 1), ("ToggleButtonForegroundChecked", 1),
+        ("ToggleButtonForegroundCheckedPressed", 0.7), ("ToggleSwitchKnobFillOn", 1), ("ToggleSwitchKnobFillOnPointerOver", 1),
+        ("ToggleSwitchKnobFillOnPressed", 1),
+    ];
+
     /// <summary>
     /// 0.26: los controles con el aspecto de Windows (botón «Aplicar», casillas, botones de opción, la raya del campo
     /// activo) toman el acento de GEBECAD y no el de Windows. Los recursos propios de la aplicación tapan los del tema.
     /// </summary>
-    private static void UseAccentInWindowsControls(Application app, IReadOnlyDictionary<string, uint> palette)
+    private static void UseAccentInWindowsControls(Application app, IReadOnlyDictionary<string, uint> palette, bool dark)
     {
-        var (accent, hover, on, text) = (ToColor(palette["AccentBrush"]), ToColor(palette["AccentHoverBrush"]),
-            ToColor(palette["OnAccentBrush"]), ToColor(palette["AccentTextBrush"]));
+        var (accent, on, text) = (ToColor(palette["AccentBrush"]), ToColor(palette["OnAccentBrush"]), ToColor(palette["AccentTextBrush"]));
         foreach (var key in new[] { "SystemAccentColor", "SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3",
                      "SystemAccentColorDark1", "SystemAccentColorDark2", "SystemAccentColorDark3" })
             app.Resources[key] = accent;
-        app.Resources["AccentFillColorDefaultBrush"] = new SolidColorBrush(accent);
-        app.Resources["AccentFillColorSecondaryBrush"] = new SolidColorBrush(hover);
-        app.Resources["AccentFillColorTertiaryBrush"] = new SolidColorBrush(hover);
-        app.Resources["TextOnAccentFillColorPrimaryBrush"] = new SolidColorBrush(on);
-        app.Resources["TextOnAccentFillColorSecondaryBrush"] = new SolidColorBrush(on);
-        foreach (var key in new[] { "AccentTextFillColorPrimaryBrush", "AccentTextFillColorSecondaryBrush", "AccentTextFillColorTertiaryBrush" })
-            app.Resources[key] = new SolidColorBrush(text);
+        foreach (var (list, color) in new[] { (AccentFills, accent), (AccentTexts, text), (OnAccents, on) })
+            foreach (var (key, opacity) in list)
+                app.Resources[key] = new SolidColorBrush(color) { Opacity = opacity };
+        // Raya de abajo del campo que tiene el cursor: acento abajo, borde normal arriba.
+        foreach (var key in new[] { "TextControlElevationBorderFocusedBrush", "TextControlBorderBrushFocused" })
+        {
+            var stroke = dark ? Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0F, 0, 0, 0);
+            app.Resources[key] = new LinearGradientBrush
+            {
+                MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(0, 2),
+                RelativeTransform = new ScaleTransform(1, -1, 0.5, 0.5),
+                GradientStops = { new GradientStop(accent, 1.0), new GradientStop(stroke, 1.0) },
+            };
+        }
     }
 
     /// <summary>¿Windows está en modo oscuro para las aplicaciones?</summary>
