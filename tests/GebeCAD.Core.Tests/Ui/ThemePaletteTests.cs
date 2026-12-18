@@ -113,4 +113,78 @@ public class ThemePaletteTests
         Assert.Equal(["select", "move", "point", "pointOnLine"], grouped[0].Ids);
         Assert.Equal(CommandCatalog.DefaultQuickBar.Count, grouped.Sum(g => g.Ids.Count));
     }
+
+    /// <summary>0.26 nota 2: el modo oscuro es gris carbón neutro, no azul marino.</summary>
+    [Fact]
+    public void Modo_oscuro_sin_azul_marino()
+    {
+        var c = ThemePalette.Ui(true);
+        static int Tint(uint argb)
+        {
+            var (r, g, b) = ((int)(argb >> 16) & 0xFF, (int)(argb >> 8) & 0xFF, (int)argb & 0xFF);
+            return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b));
+        }
+        foreach (var key in new[] { "ChromeBackBrush", "StatusBackBrush", "RailBackBrush", "InspectorBackBrush", "CardBrush", "CardBorderBrush",
+                     "PopupBackBrush", "PopupBorderBrush", "GuideBackBrush", "SegmentBackBrush", "HoverBrush", "PressedBrush", "TextBrush", "MutedTextBrush" })
+            Assert.True(Tint(c[key]) <= 6, $"{key} tiene tono ({c[key]:X8})");
+        var canvas = ThemePalette.Canvas(true);
+        foreach (var (name, color) in new[] { ("fondo", canvas.Background), ("rejilla", canvas.GridMinor), ("rejilla gruesa", canvas.GridMajor), ("metro", canvas.GridMetre) })
+            Assert.True(Tint(color) <= 6, $"Lienzo {name} tiene tono ({color:X8})");
+    }
+
+    public static TheoryData<string, bool> Acentos()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var name in ThemePalette.AccentNames)
+            foreach (var dark in new[] { false, true })
+                data.Add(name, dark);
+        return data;
+    }
+
+    /// <summary>0.26 nota 9: color de acento a elegir. Con cualquiera, el texto sobre el acento y el acento como texto se leen.</summary>
+    [Theory]
+    [MemberData(nameof(Acentos))]
+    public void Acento_legible(string accent, bool dark)
+    {
+        var c = ThemePalette.Ui(dark, accent);
+        void Readable(string text, string back) =>
+            Assert.True(ThemePalette.Contrast(c[text], c[back]) >= 4.5, $"{accent}: {text} sobre {back}: {ThemePalette.Contrast(c[text], c[back]):0.00}");
+        Readable("OnAccentBrush", "AccentBrush");
+        Readable("OnAccentBrush", "AccentHoverBrush");
+        Readable("ModeOnTextBrush", "ModeOnBackBrush");
+        Readable("AccentTextBrush", "ChromeBackBrush");
+        Readable("AccentTextBrush", "CardBrush");
+        Readable("TextBrush", "AccentSoftBrush");
+    }
+
+    [Fact]
+    public void Seis_acentos_y_como_Windows()
+    {
+        Assert.Equal(["Como Windows", "Azul", "Verde azulado", "Verde", "Morado", "Naranja", "Grafito"], ThemePalette.AccentNames);
+        // Cada uno es distinto, y un nombre desconocido se queda en azul.
+        var colors = ThemePalette.AccentNames.Skip(1).Select(n => ThemePalette.Ui(false, n)["AccentBrush"]).ToArray();
+        Assert.Equal(colors.Length, colors.Distinct().Count());
+        Assert.Equal(ThemePalette.Ui(false, "Azul")["AccentBrush"], ThemePalette.Ui(false, "Rosa fucsia")["AccentBrush"]);
+        Assert.Equal(ThemePalette.Ui(false)["AccentBrush"], ThemePalette.Ui(false, "Azul")["AccentBrush"]);
+    }
+
+    [Theory]
+    [InlineData(0xFFFFD700u)] // amarillo
+    [InlineData(0xFFF5F5F5u)] // casi blanco
+    [InlineData(0xFF050505u)] // casi negro
+    [InlineData(0xFF0078D4u)] // azul de Windows
+    [InlineData(0xFF00CC6Au)] // verde claro
+    public void Como_Windows_con_cualquier_color_se_lee(uint system)
+    {
+        foreach (var dark in new[] { false, true })
+        {
+            var c = ThemePalette.Ui(dark, "Como Windows", system);
+            Assert.True(ThemePalette.Contrast(c["OnAccentBrush"], c["AccentBrush"]) >= 4.5, $"{system:X8} {dark}: texto sobre el acento");
+            Assert.True(ThemePalette.Contrast(c["OnAccentBrush"], c["AccentHoverBrush"]) >= 4.5, $"{system:X8} {dark}: al pasar el ratón");
+            Assert.True(ThemePalette.Contrast(c["AccentTextBrush"], c["CardBrush"]) >= 4.5, $"{system:X8} {dark}: acento como texto");
+            Assert.True(ThemePalette.Contrast(c["ModeOnTextBrush"], c["ModeOnBackBrush"]) >= 4.5, $"{system:X8} {dark}: Patrón | Marcada");
+        }
+        // Sin color de Windows (no se pudo leer): azul.
+        Assert.Equal(ThemePalette.Ui(false, "Azul")["AccentBrush"], ThemePalette.Ui(false, "Como Windows", null)["AccentBrush"]);
+    }
 }

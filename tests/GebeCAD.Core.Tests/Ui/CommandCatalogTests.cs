@@ -18,25 +18,45 @@ public class CommandCatalogTests
     ];
 
     [Fact]
-    public void Avanzado_tiene_costuras_hilo_marcas_pieza_confeccion_y_colocar() =>
-        Assert.Equal(["Costuras", "Hilo", "Marcas", "Pieza", "Confección", "Colocar"], CommandCatalog.GroupsOf("Avanzado"));
+    public void Pieza_tiene_costuras_hilo_marcas_pieza_y_colocar() =>
+        Assert.Equal(["Costuras", "Hilo", "Marcas", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Pieza"));
+
+    [Fact]
+    public void Confeccion_tiene_pinzas_y_pliegues() =>
+        Assert.Equal(["Pinzas", "Pliegues y holgura"], CommandCatalog.GroupsOf("Confección"));
+
+    [Fact]
+    public void Ninguna_pestana_esta_abarrotada()
+    {
+        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 17 ni ningún grupo de 8.
+        foreach (var tab in CommandCatalog.Tabs)
+        {
+            Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 17, $"{tab}: demasiados botones");
+            foreach (var g in CommandCatalog.GroupsOf(tab))
+                Assert.True(CommandCatalog.All.Count(c => c.Tab == tab && c.Group == g) <= 8, $"{tab} › {g}: demasiados botones");
+        }
+    }
+
+    [Fact]
+    public void Todos_los_comandos_tienen_icono() =>
+        Assert.All(CommandCatalog.All, c => Assert.False(string.IsNullOrWhiteSpace(c.Icon), c.Id));
 
     [Theory]
-    [InlineData("dart")]
-    [InlineData("transferDart")]
-    [InlineData("adjustDart")]
-    [InlineData("dartFromMarks")]
-    [InlineData("dartCap")]
-    [InlineData("removeDart")]
-    [InlineData("diamondDart")]
-    [InlineData("dartSeries")]
-    [InlineData("pleat")]
-    [InlineData("gather")]
-    [InlineData("ease")]
-    public void Pinzas_en_confeccion(string id)
+    [InlineData("dart", "Pinzas")]
+    [InlineData("transferDart", "Pinzas")]
+    [InlineData("adjustDart", "Pinzas")]
+    [InlineData("dartFromMarks", "Pinzas")]
+    [InlineData("dartCap", "Pinzas")]
+    [InlineData("removeDart", "Pinzas")]
+    [InlineData("diamondDart", "Pinzas")]
+    [InlineData("dartSeries", "Pinzas")]
+    [InlineData("pleat", "Pliegues y holgura")]
+    [InlineData("gather", "Pliegues y holgura")]
+    [InlineData("ease", "Pliegues y holgura")]
+    public void Pinzas_en_confeccion(string id, string group)
     {
         var c = CommandCatalog.Find(id)!;
-        Assert.Equal(("Avanzado", "Confección", UiCommandKind.Tool), (c.Tab, c.Group, c.Kind));
+        Assert.Equal(("Confección", group, UiCommandKind.Tool), (c.Tab, c.Group, c.Kind));
         Assert.False(string.IsNullOrWhiteSpace(c.Description));
     }
 
@@ -111,7 +131,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Avanzado", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()

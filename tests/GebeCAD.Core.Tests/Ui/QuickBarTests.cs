@@ -36,4 +36,25 @@ public class QuickBarTests
         Assert.Equal(["a", "c", "b"], QuickBar.Move(bar, "b", 1));
         Assert.Equal(["a", "b", "c"], QuickBar.Move(bar, "z", 1));
     }
+
+    /// <summary>0.26 nota 1: el buscador de «Personalizar» ignora tildes y mayúsculas y busca también por palabras clave.</summary>
+    [Fact]
+    public void Filtrar_sin_tildes_y_por_palabra_clave()
+    {
+        Assert.Contains(QuickBar.Filter("linea"), c => c.Id == "line");
+        Assert.Contains(QuickBar.Filter("LÍNEA"), c => c.Id == "line");
+        Assert.Contains(QuickBar.Filter("costura"), c => c.Id == "seam");
+        Assert.All(["dart", "adjustDart", "dartFromMarks", "dartCap"], id => Assert.Contains(QuickBar.Filter("pinza"), c => c.Id == id));
+        Assert.Equal(CommandCatalog.All.Count, QuickBar.Filter("  ").Count);
+        Assert.Empty(QuickBar.Filter("zzzz"));
+    }
+
+    [Fact]
+    public void Lo_que_se_puede_anadir_no_esta_ya_en_la_barra()
+    {
+        var available = QuickBar.Available(["select", "line"], "");
+        Assert.DoesNotContain(available, c => c.Id is "select" or "line");
+        Assert.Equal(CommandCatalog.All.Count - 2, available.Count);
+        Assert.Equal(["curve"], QuickBar.Available(["select"], "curva sisa").Select(c => c.Id).Take(1));
+    }
 }
