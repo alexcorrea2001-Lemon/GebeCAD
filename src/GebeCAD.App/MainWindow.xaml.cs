@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         ApplyUnitLabels(this);
         BuildToolInputs(tools[currentTool].Inputs);
 
-        if (!smokeTest && Chrome.ThemeManager.Choice != s.Theme) Chrome.ThemeManager.Apply(s.Theme);
+        if (!smokeTest && (Chrome.ThemeManager.Choice != s.Theme || Chrome.ThemeManager.Accent != s.Accent)) Chrome.ThemeManager.Apply(s.Theme, s.Accent);
         Surface.ShowGrid = s.ShowGrid;
         Surface.ShowPointNames = s.ShowPointNames;
         editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
@@ -445,11 +445,11 @@ public partial class MainWindow : Window
                 : new FrameworkElement { Width = 14, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(mark, Dock.Left);
             row.Children.Add(mark);
-            row.Children.Add(new TextBlock
-            {
-                Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
-                Foreground = DialogParts.Res(warning ? "ErrorBrush" : "TextBrush"),
-            });
+            // 0.26: el valor de cada dato en negrita; el nombre del dato, normal.
+            var block = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = DialogParts.Res(warning ? "ErrorBrush" : "TextBrush") };
+            foreach (var run in GebeCAD.Core.Ui.InfoRuns.Parse(line))
+                block.Inlines.Add(new System.Windows.Documents.Run(run.Text) { FontWeight = run.Bold ? FontWeights.SemiBold : FontWeights.Normal });
+            row.Children.Add(block);
             PieceInfoRows.Children.Add(row);
         }
     }
@@ -619,13 +619,27 @@ public partial class MainWindow : Window
         for (var i = 0; i < inputs.OptionTexts.Length; i++)
         {
             var index = i;
-            var check = new CheckBox
+            // Opciones excluyentes (0.26, Arco): botones de opción, siempre una elegida. Cambiar de modo empieza de nuevo.
+            System.Windows.Controls.Primitives.ToggleButton check = inputs.ExclusiveOptions
+                ? new RadioButton { GroupName = "opciones-" + inputs.Title }
+                : new CheckBox();
+            check.Content = new TextBlock { Text = inputs.OptionTexts[i], TextWrapping = TextWrapping.Wrap };
+            check.IsChecked = inputs.Options[i];
+            check.Margin = new Thickness(0, 0, 0, 8);
+            check.Checked += (_, _) =>
             {
-                Content = new TextBlock { Text = inputs.OptionTexts[i], TextWrapping = TextWrapping.Wrap },
-                IsChecked = inputs.Options[i], Margin = new Thickness(0, 0, 0, 8),
+                if (inputs.ExclusiveOptions && !inputs.Options[index]) tools[currentTool].Cancel();
+                inputs.SelectOption(index);
+                UpdateHint();
+                Surface.InvalidateVisual();
             };
-            check.Checked += (_, _) => { inputs.Options[index] = true; UpdateHint(); Surface.InvalidateVisual(); };
-            check.Unchecked += (_, _) => { inputs.Options[index] = false; UpdateHint(); Surface.InvalidateVisual(); };
+            check.Unchecked += (_, _) =>
+            {
+                if (inputs.ExclusiveOptions) return;
+                inputs.Options[index] = false;
+                UpdateHint();
+                Surface.InvalidateVisual();
+            };
             ToolInputsPanel.Children.Add(check);
         }
         if (inputs.ButtonText is { } text)

@@ -14,7 +14,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
         // Colores antes de abrir ninguna ventana (las ventanas toman los pinceles al cargarse).
-        Chrome.ThemeManager.Apply(e.Args.Contains(SmokeTestArg) ? GebeCAD.Core.Ui.AppTheme.Light : UiSettings.Load().Theme);
+        var startSettings = e.Args.Contains(SmokeTestArg) ? new UiSettings() : UiSettings.Load();
+        Chrome.ThemeManager.Apply(e.Args.Contains(SmokeTestArg) ? GebeCAD.Core.Ui.AppTheme.Light : startSettings.Theme, startSettings.Accent);
         AddCompactStyles();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => ErrorLog.Write(a.ExceptionObject as Exception);

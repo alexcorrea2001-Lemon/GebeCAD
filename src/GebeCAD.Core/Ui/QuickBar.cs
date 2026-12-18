@@ -25,6 +25,30 @@ public static class QuickBar
         return [.. list];
     }
 
+    /// <summary>
+    /// Buscador de «Personalizar barra» (0.26): sin tildes ni mayúsculas; cada palabra escrita tiene que estar al
+    /// principio de una palabra del nombre o de las palabras clave. Vacío: todos, en el orden del catálogo.
+    /// </summary>
+    public static IReadOnlyList<UiCommand> Filter(string? query)
+    {
+        var words = CommandSearch.Normalize(query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return CommandCatalog.All;
+        return CommandCatalog.All.Where(c =>
+        {
+            var name = CommandSearch.Normalize(c.Name);
+            var all = name.Split([' ', '-', '…', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries)
+                .Concat(CommandSearch.Normalize(c.Keywords).Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            return words.All(w => name.Contains(w, StringComparison.Ordinal) || all.Any(x => x.StartsWith(w, StringComparison.Ordinal)));
+        }).ToArray();
+    }
+
+    /// <summary>Lo que se puede añadir a la barra: lo que coincide con la búsqueda y aún no está en ella.</summary>
+    public static IReadOnlyList<UiCommand> Available(IEnumerable<string> bar, string? query)
+    {
+        var inBar = bar.ToHashSet();
+        return Filter(query).Where(c => !inBar.Contains(c.Id)).ToArray();
+    }
+
     /// <summary>Secciones de la barra izquierda (0.25), en orden.</summary>
     public static IReadOnlyList<string> Sections { get; } = ["Básico", "Geometría", "Patronaje"];
 

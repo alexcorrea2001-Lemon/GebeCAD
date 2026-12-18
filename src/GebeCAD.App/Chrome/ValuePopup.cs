@@ -246,9 +246,19 @@ internal sealed class ValuePopup
             for (var i = 0; i < fields.OptionTexts.Length; i++)
             {
                 var index = i;
-                var check = new CheckBox { Content = new TextBlock { Text = fields.OptionTexts[i], TextWrapping = TextWrapping.Wrap }, IsChecked = fields.Options[i], Margin = new Thickness(0, 0, 0, 8) };
-                check.Checked += (_, _) => { fields.Options[index] = true; changed(); };
-                check.Unchecked += (_, _) => { fields.Options[index] = false; changed(); };
+                System.Windows.Controls.Primitives.ToggleButton check = fields.ExclusiveOptions
+                    ? new RadioButton { GroupName = "popup-" + fields.Title }
+                    : new CheckBox();
+                check.Content = new TextBlock { Text = fields.OptionTexts[i], TextWrapping = TextWrapping.Wrap };
+                check.IsChecked = fields.Options[i];
+                check.Margin = new Thickness(0, 0, 0, 8);
+                check.Checked += (_, _) => { fields.SelectOption(index); changed(); };
+                check.Unchecked += (_, _) =>
+                {
+                    if (fields.ExclusiveOptions) return;
+                    fields.Options[index] = false;
+                    changed();
+                };
                 stack.Children.Add(check);
             }
         }

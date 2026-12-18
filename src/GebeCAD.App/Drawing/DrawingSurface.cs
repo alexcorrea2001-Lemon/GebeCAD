@@ -337,9 +337,13 @@ internal sealed class DrawingSurface : FrameworkElement
         // Con modelo, debajo del nombre: «Cortar 2 (par) · Principal» (0.19).
         var cutText = GebeCAD.Core.Production.Cutting.Label(doc, piece);
         var cutLabel = cutText is null ? null : new FormattedText(cutText, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, PieceLabelBrush, dpi);
-        var top = c.Y - (label.Height + (cutLabel?.Height ?? 0)) / 2;
-        dc.DrawText(label, new Point(c.X - label.Width / 2 + 14, top));
-        if (cutLabel is not null) dc.DrawText(cutLabel, new Point(c.X - cutLabel.Width / 2 + 14, top + label.Height));
+        // 0.26: el nombre se aparta de la línea de hilo (antes se montaba sobre la flecha y «HILO»).
+        var width = Math.Max(label.Width, cutLabel?.Width ?? 0);
+        var height = label.Height + (cutLabel?.Height ?? 0);
+        var at = GebeCAD.Core.View.PieceLabel.Place(c, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), width, height);
+        var mid = at.X + width / 2;
+        dc.DrawText(label, new Point(mid - label.Width / 2, at.Y));
+        if (cutLabel is not null) dc.DrawText(cutLabel, new Point(mid - cutLabel.Width / 2, at.Y + label.Height));
     }
 
     private void DrawGradingNest(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, double dpi)
@@ -441,7 +445,7 @@ internal sealed class DrawingSurface : FrameworkElement
         if (angle > 90) angle -= 180;
         else if (angle < -90) angle += 180;
         var mid = (a + b) * 0.5;
-        var side = n.X >= 0 ? n : n * -1;
+        var side = GebeCAD.Core.View.PieceLabel.GrainTextSide(a, b);
         var at = mid + side * 12;
         dc.PushTransform(new RotateTransform(angle, at.X, at.Y));
         dc.DrawText(label, new Point(at.X - label.Width / 2, at.Y - label.Height / 2));

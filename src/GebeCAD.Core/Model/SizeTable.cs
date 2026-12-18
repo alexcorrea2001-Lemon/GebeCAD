@@ -15,6 +15,48 @@ public sealed class SizeTable : IEquatable<SizeTable>
 
     public static SizeTable Default { get; } = new(["36", "38", "40", "42", "44"], 2);
 
+    /// <summary>Tabla para empezar (0.26): nombre y tallas.</summary>
+    public sealed record Preset(string Name, SizeTable Table);
+
+    /// <summary>Tablas habituales para empezar; la primera es la de serie.</summary>
+    public static IReadOnlyList<Preset> Presets { get; } =
+    [
+        new("36 a 44 (base 40)", Default),
+        new("34 a 48 (base 40)", new(["34", "36", "38", "40", "42", "44", "46", "48"], 3)),
+        new("S a XL (base M)", new(["S", "M", "L", "XL"], 1)),
+        new("XS a XXL (base M)", new(["XS", "S", "M", "L", "XL", "XXL"], 2)),
+        new("Infantil 2 a 16 (base 8)", new(["2", "4", "6", "8", "10", "12", "14", "16"], 3)),
+    ];
+
+    private static readonly string[] LetterSizes = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"];
+
+    /// <summary>
+    /// Talla que sigue a las que hay (para «Añadir talla»): 36, 38, 40 → 42; S, M, L → XL. Vacío si no se adivina.
+    /// Nunca devuelve una que ya está.
+    /// </summary>
+    public static string SuggestNext(IReadOnlyList<string> names)
+    {
+        var clean = names.Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
+        if (clean.Length == 0) return "";
+        var upper = clean.Select(n => n.ToUpperInvariant()).ToArray();
+        if (upper.All(n => LetterSizes.Contains(n)))
+        {
+            var last = upper.Max(n => Array.IndexOf(LetterSizes, n));
+            return last + 1 < LetterSizes.Length ? LetterSizes[last + 1] : "";
+        }
+        var numbers = new List<int>();
+        foreach (var n in clean)
+        {
+            if (!int.TryParse(n, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v)) return "";
+            numbers.Add(v);
+        }
+        numbers.Sort();
+        var step = numbers.Count >= 2 && numbers[^1] - numbers[^2] > 0 ? numbers[^1] - numbers[^2] : 2;
+        var next = numbers[^1] + step;
+        while (numbers.Contains(next)) next += step;
+        return next.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public IReadOnlyList<string> Names { get; }
     public int BaseIndex { get; }
     public int Count => Names.Count;

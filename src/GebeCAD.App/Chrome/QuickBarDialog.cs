@@ -1,22 +1,29 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Ui;
 
 namespace GebeCAD.App.Chrome;
 
 /// <summary>
-/// «Personalizar barra rápida»: a la izquierda todos los comandos por pestaña (marcar = está en la barra),
-/// a la derecha la barra tal como queda, con Subir/Bajar/Quitar. Aceptar devuelve la lista nueva.
+/// «Personalizar barra rápida» (rediseño 0.26). A la izquierda, las herramientas que aún no están en la barra, por
+/// pestaña y con buscador; «+» (o doble clic) las añade. A la derecha, la barra tal como se verá, por secciones (BÁSICO,
+/// GEOMETRÍA, PATRONAJE), con flechas para ordenar y ✕ para quitar en cada fila. Aceptar devuelve la lista nueva.
 /// </summary>
 internal sealed class QuickBarDialog : Window
 {
     private readonly List<string> bar;
-    private readonly Dictionary<string, CheckBox> checks = [];
-    private readonly ListBox barList = new() { BorderThickness = new Thickness(1), MinHeight = 300 };
-    private readonly TextBox filter = new() { Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBox filter = new() { Padding = new Thickness(8, 5, 8, 5), VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly TextBlock placeholder = new()
+    {
+        Text = "Buscar: línea, pinza, costura…", IsHitTestVisible = false, Margin = new Thickness(11, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center, Foreground = DialogParts.Res("MutedTextBrush"),
+    };
     private readonly StackPanel catalog = new();
-    private bool syncing;
+    private readonly StackPanel barPanel = new();
+    private readonly TextBlock barTitle = new() { FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+    private string? selected;
 
     public string[]? Result { get; private set; }
 
@@ -25,82 +32,81 @@ internal sealed class QuickBarDialog : Window
         bar = [.. current];
         Owner = owner;
         Title = "Personalizar barra rápida";
-        Width = 760;
-        Height = 600;
-        MinWidth = 600;
-        MinHeight = 420;
+        Width = 820;
+        Height = 640;
+        MinWidth = 640;
+        MinHeight = 440;
         WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         Background = DialogParts.Res("InspectorBackBrush");
-        FontFamily = new FontFamily("Segoe UI");
+        FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         FontSize = 13;
+        Foreground = DialogParts.Res("TextBrush");
 
-        var root = new Grid { Margin = new Thickness(18) };
+        var root = new Grid { Margin = new Thickness(20, 16, 20, 16) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition());
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.ColumnDefinitions.Add(new ColumnDefinition());
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
 
-        var intro = new TextBlock
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        header.Children.Add(new TextBlock { Text = "Personalizar barra rápida", FontSize = 18, FontWeight = FontWeights.SemiBold });
+        header.Children.Add(new TextBlock
         {
-            Text = "Marca las herramientas que quieres tener a mano en la barra de la izquierda. Ordénalas a la derecha.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), Foreground = DialogParts.Res("NavyBrush"),
-        };
-        Grid.SetColumnSpan(intro, 3);
-        root.Children.Add(intro);
+            Text = "Pulsa «+» (o haz doble clic) para poner una herramienta en la barra de la izquierda. En «Tu barra», las flechas la cambian de sitio y ✕ la quita.",
+            TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(0, 4, 0, 0),
+        });
+        Grid.SetColumnSpan(header, 3);
+        root.Children.Add(header);
 
+        // Izquierda: herramientas que se pueden añadir.
         var left = new DockPanel();
-        filter.ToolTip = "Buscar una herramienta";
-        filter.TextChanged += (_, _) => ApplyFilter();
-        DockPanel.SetDock(filter, Dock.Top);
-        left.Children.Add(filter);
-        left.Children.Add(new ScrollViewer { Content = catalog, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        Grid.SetRow(left, 1);
-        root.Children.Add(left);
-
-        foreach (var tab in CommandCatalog.Tabs)
+        var search = new Grid { Margin = new Thickness(0, 0, 0, 10), Children = { filter, placeholder } };
+        filter.TextChanged += (_, _) =>
         {
-            var commands = CommandCatalog.All.Where(c => c.Tab == tab).ToList();
-            if (commands.Count == 0) continue;
-            catalog.Children.Add(new TextBlock { Text = tab, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4), Tag = tab });
-            foreach (var c in commands)
-            {
-                var check = new CheckBox
-                {
-                    Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { Ribbon.Icon(c, 18), new TextBlock { Text = $"  {c.Name}", VerticalAlignment = VerticalAlignment.Center } } },
-                    Margin = new Thickness(8, 2, 0, 2), Tag = c, VerticalContentAlignment = VerticalAlignment.Center,
-                    IsChecked = bar.Contains(c.Id), ToolTip = c.Description,
-                };
-                check.Checked += (_, _) => { if (!syncing) { bar.Add(c.Id); RefreshBar(c.Id); } };
-                check.Unchecked += (_, _) => { if (!syncing) { bar.Remove(c.Id); RefreshBar(null); } };
-                checks[c.Id] = check;
-                catalog.Children.Add(check);
-            }
-        }
+            placeholder.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            RefreshCatalog();
+        };
+        DockPanel.SetDock(search, Dock.Top);
+        left.Children.Add(search);
+        var leftTitle = new TextBlock { Text = "Herramientas", FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(leftTitle, Dock.Top);
+        left.Children.Insert(0, leftTitle);
+        left.Children.Add(new ScrollViewer { Content = catalog, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 4, 0) });
+        var leftCard = Card(left);
+        Grid.SetRow(leftCard, 1);
+        root.Children.Add(leftCard);
 
+        // Derecha: la barra tal como queda.
         var right = new DockPanel();
-        var header = new TextBlock { Text = "Tu barra", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
-        DockPanel.SetDock(header, Dock.Top);
-        right.Children.Add(header);
-        var moves = new UniformGrid3(
-            Small("Subir", () => Move(-1)), Small("Bajar", () => Move(1)), Small("Quitar", Remove));
-        DockPanel.SetDock(moves, Dock.Bottom);
-        right.Children.Add(moves);
-        right.Children.Add(barList);
-        Grid.SetRow(right, 1);
-        Grid.SetColumn(right, 2);
-        root.Children.Add(right);
+        DockPanel.SetDock(barTitle, Dock.Top);
+        right.Children.Add(barTitle);
+        right.Children.Add(new ScrollViewer { Content = barPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 4, 0) });
+        var rightCard = Card(right);
+        Grid.SetRow(rightCard, 1);
+        Grid.SetColumn(rightCard, 2);
+        root.Children.Add(rightCard);
 
         var buttons = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false };
-        var reset = Small("Restaurar la de serie", () => { bar.Clear(); bar.AddRange(CommandCatalog.DefaultQuickBar); SyncChecks(); RefreshBar(null); });
+        var reset = DialogParts.Btn("Restaurar la de serie", () =>
+        {
+            bar.Clear();
+            bar.AddRange(CommandCatalog.DefaultQuickBar);
+            Refresh();
+        }, "Vuelve a la barra con la que viene GEBECAD");
         DockPanel.SetDock(reset, Dock.Left);
         buttons.Children.Add(reset);
-        var ok = Big("Aceptar", primary: true);
-        ok.IsDefault = true;
-        ok.Click += (_, _) => { Result = [.. bar]; DialogResult = true; };
-        var cancel = Big("Cancelar", primary: false);
+        var ok = DialogParts.PrimaryBtn("Aceptar", () =>
+        {
+            Result = [.. bar];
+            DialogResult = true;
+        });
+        ok.MinWidth = 96;
+        ok.Margin = new Thickness(8, 0, 0, 0);
+        var cancel = DialogParts.Btn("Cancelar", () => DialogResult = false);
+        cancel.MinWidth = 96;
         cancel.IsCancel = true;
         DockPanel.SetDock(ok, Dock.Right);
         DockPanel.SetDock(cancel, Dock.Right);
@@ -111,100 +117,185 @@ internal sealed class QuickBarDialog : Window
         root.Children.Add(buttons);
 
         Content = root;
-        RefreshBar(null);
+        Refresh();
+        Loaded += (_, _) => filter.Focus();
     }
 
-    /// <summary>Ids de la lista de la derecha, en orden (para la prueba de humo).</summary>
+    /// <summary>Ids de la barra, en orden (para la prueba de humo).</summary>
     internal IReadOnlyList<string> Bar => bar;
 
-    /// <summary>Marca o desmarca un comando como si el usuario pulsara su casilla.</summary>
-    internal void Toggle(string id) { if (checks.TryGetValue(id, out var c)) c.IsChecked = c.IsChecked != true; }
+    /// <summary>Pone o quita un comando, como «+» o ✕ (prueba de humo).</summary>
+    internal void Toggle(string id)
+    {
+        if (bar.Contains(id)) Remove(id);
+        else Add(id);
+    }
 
-    internal void Select(string id) => barList.SelectedIndex = bar.IndexOf(id);
+    internal void Select(string id)
+    {
+        selected = id;
+        RefreshBar();
+    }
 
+    /// <summary>Sube (−1) o baja (+1) la herramienta elegida dentro de su sección (que es como se ve en la barra).</summary>
     internal void Move(int delta)
     {
-        if (barList.SelectedIndex < 0) return;
-        var id = bar[barList.SelectedIndex];
-        var next = QuickBar.Move([.. bar], id, delta);
-        bar.Clear();
-        bar.AddRange(next);
-        RefreshBar(id);
+        if (selected is null) return;
+        Move(selected, delta);
     }
 
-    private void Remove()
+    private void Move(string id, int delta)
     {
-        if (barList.SelectedIndex < 0) return;
-        var index = barList.SelectedIndex;
-        bar.RemoveAt(index);
-        SyncChecks();
-        RefreshBar(index < bar.Count ? bar[index] : bar.LastOrDefault());
-    }
-
-    private void SyncChecks()
-    {
-        syncing = true;
-        foreach (var (id, check) in checks) check.IsChecked = bar.Contains(id);
-        syncing = false;
-    }
-
-    private void RefreshBar(string? select)
-    {
-        barList.Items.Clear();
-        foreach (var id in bar)
+        var i = bar.IndexOf(id);
+        if (i < 0) return;
+        var section = QuickBar.SectionOf(id);
+        for (var j = i + delta; j >= 0 && j < bar.Count; j += delta)
         {
-            var c = CommandCatalog.Find(id)!;
-            barList.Items.Add(new StackPanel
+            if (QuickBar.SectionOf(bar[j]) != section) continue;
+            (bar[i], bar[j]) = (bar[j], bar[i]);
+            break;
+        }
+        selected = id;
+        RefreshBar();
+    }
+
+    private void Add(string id)
+    {
+        if (bar.Contains(id) || CommandCatalog.Find(id) is null) return;
+        bar.Add(id);
+        selected = id;
+        Refresh();
+    }
+
+    private void Remove(string id)
+    {
+        bar.Remove(id);
+        if (selected == id) selected = null;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        RefreshCatalog();
+        RefreshBar();
+    }
+
+    private void RefreshCatalog()
+    {
+        catalog.Children.Clear();
+        var available = QuickBar.Available(bar, filter.Text);
+        if (available.Count == 0)
+        {
+            catalog.Children.Add(new TextBlock
             {
-                Orientation = Orientation.Horizontal, Margin = new Thickness(2),
-                Children = { Ribbon.Icon(c, 18), new TextBlock { Text = $"  {c.Name}", VerticalAlignment = VerticalAlignment.Center } },
+                Text = filter.Text.Trim().Length == 0 ? "Ya están todas en tu barra." : $"No hay ninguna herramienta con «{filter.Text.Trim()}» que no esté ya en tu barra.",
+                TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(4, 8, 4, 0),
             });
+            return;
         }
-        if (select is not null) barList.SelectedIndex = bar.IndexOf(select);
-    }
-
-    private void ApplyFilter()
-    {
-        var text = filter.Text.Trim();
-        foreach (var (_, check) in checks)
+        foreach (var tab in CommandCatalog.Tabs)
         {
-            var c = (UiCommand)check.Tag;
-            var match = text.Length == 0
-                || c.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-                || c.Keywords.Contains(text, StringComparison.CurrentCultureIgnoreCase);
-            check.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
-        }
-        foreach (var header in catalog.Children.OfType<TextBlock>())
-        {
-            var tab = (string)header.Tag;
-            header.Visibility = checks.Values.Any(c => ((UiCommand)c.Tag).Tab == tab && c.Visibility == Visibility.Visible)
-                ? Visibility.Visible : Visibility.Collapsed;
+            var commands = available.Where(c => c.Tab == tab).ToList();
+            if (commands.Count == 0) continue;
+            catalog.Children.Add(SectionHeader(tab));
+            foreach (var c in commands)
+            {
+                var add = SmallGlyph("\uE710", $"Poner «{c.Name}» en la barra", () => Add(c.Id));
+                var row = Row(c, false, add);
+                row.MouseLeftButtonDown += (_, e) =>
+                {
+                    if (e.ClickCount == 2) Add(c.Id);
+                };
+                catalog.Children.Add(row);
+            }
         }
     }
 
-    private static Button Small(string text, Action click)
+    private void RefreshBar()
     {
-        var b = new Button { Content = text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 6, 6, 0), Cursor = System.Windows.Input.Cursors.Hand };
+        barPanel.Children.Clear();
+        barTitle.Text = bar.Count == 1 ? "Tu barra (1 herramienta)" : $"Tu barra ({bar.Count} herramientas)";
+        if (bar.Count == 0)
+        {
+            barPanel.Children.Add(new TextBlock
+            {
+                Text = "La barra está vacía. Pulsa «+» en las herramientas de la izquierda.",
+                TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"), Margin = new Thickness(4, 8, 4, 0),
+            });
+            return;
+        }
+        foreach (var (section, ids) in QuickBar.Grouped(bar))
+        {
+            barPanel.Children.Add(SectionHeader(section.ToUpperInvariant()));
+            for (var k = 0; k < ids.Count; k++)
+            {
+                var id = ids[k];
+                var c = CommandCatalog.Find(id)!;
+                var up = SmallGlyph("\uE70E", "Subir", () => Move(id, -1));
+                var down = SmallGlyph("\uE70D", "Bajar", () => Move(id, 1));
+                var remove = SmallGlyph("\uE711", $"Quitar «{c.Name}» de la barra", () => Remove(id));
+                up.IsEnabled = k > 0;
+                down.IsEnabled = k < ids.Count - 1;
+                var row = Row(c, id == selected, remove, down, up);
+                row.MouseLeftButtonDown += (_, _) => Select(id);
+                barPanel.Children.Add(row);
+            }
+        }
+    }
+
+    private static TextBlock SectionHeader(string text) => new()
+    {
+        Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = DialogParts.Res("RailSectionBrush"),
+        Margin = new Thickness(4, 12, 0, 4),
+    };
+
+    /// <summary>Fila con el icono, el nombre (y la descripción en gris) y los botones de la derecha.</summary>
+    private static Border Row(UiCommand c, bool selected, params Button[] actions)
+    {
+        var dock = new DockPanel { LastChildFill = true };
+        foreach (var a in actions)
+        {
+            DockPanel.SetDock(a, Dock.Right);
+            dock.Children.Add(a);
+        }
+        var icon = new ContentControl { Content = Ribbon.Icon(c, 18), Width = 22, Margin = new Thickness(0, 0, 10, 0), Foreground = DialogParts.Res("IconBrush"), VerticalAlignment = VerticalAlignment.Center, Focusable = false };
+        DockPanel.SetDock(icon, Dock.Left);
+        dock.Children.Add(icon);
+        dock.Children.Add(new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock { Text = c.Name.TrimEnd('…'), TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = c.Description, FontSize = 11.5, Foreground = DialogParts.Res("MutedTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis },
+            },
+        });
+        var normal = selected ? DialogParts.Res("AccentSoftBrush") : Brushes.Transparent;
+        var border = new Border { Child = dock, Padding = new Thickness(6, 4, 4, 4), CornerRadius = new CornerRadius(6), Background = normal, ToolTip = c.Description, Cursor = Cursors.Hand };
+        border.MouseEnter += (_, _) => border.Background = DialogParts.Res("HoverBrush");
+        border.MouseLeave += (_, _) => border.Background = normal;
+        return border;
+    }
+
+    private static Button SmallGlyph(string glyph, string tip, Action click)
+    {
+        var b = new Button
+        {
+            Style = (Style)Application.Current.FindResource("IconCommand"),
+            Content = new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("GlyphFont"), FontSize = 12 },
+            ToolTip = tip, Width = 30, Height = 28, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
+        };
         b.Click += (_, _) => click();
         return b;
     }
 
-    private static Button Big(string text, bool primary) => new()
+    private static Border Card(UIElement child) => new()
     {
-        Content = text, MinWidth = 96, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0),
-        Background = primary ? DialogParts.Res("AccentBrush") : DialogParts.Res("CardBrush"),
-        Foreground = primary ? DialogParts.Res("OnAccentBrush") : DialogParts.Res("NavyBrush"),
-        BorderBrush = primary ? DialogParts.Res("AccentBrush") : DialogParts.Res("CardBorderBrush"),
-        Cursor = System.Windows.Input.Cursors.Hand,
+        Background = DialogParts.Res("CardBrush"),
+        BorderBrush = DialogParts.Res("CardBorderBrush"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(10),
+        Padding = new Thickness(12),
+        Child = child,
     };
-
-    /// <summary>Tres botones en fila.</summary>
-    private sealed class UniformGrid3 : System.Windows.Controls.Primitives.UniformGrid
-    {
-        public UniformGrid3(params UIElement[] children)
-        {
-            Columns = children.Length;
-            foreach (var c in children) Children.Add(c);
-        }
-    }
 }

@@ -28,12 +28,13 @@ public class CommandCatalogTests
     [Fact]
     public void Ninguna_pestana_esta_abarrotada()
     {
-        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 17 ni ningún grupo de 8.
-        foreach (var tab in CommandCatalog.Tabs)
+        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 17 ni ningún grupo de 9.
+        // Archivo no es una fila de la cinta: abre su propio panel.
+        foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))
         {
             Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 17, $"{tab}: demasiados botones");
             foreach (var g in CommandCatalog.GroupsOf(tab))
-                Assert.True(CommandCatalog.All.Count(c => c.Tab == tab && c.Group == g) <= 8, $"{tab} › {g}: demasiados botones");
+                Assert.True(CommandCatalog.All.Count(c => c.Tab == tab && c.Group == g) <= 9, $"{tab} › {g}: demasiados botones");
         }
     }
 

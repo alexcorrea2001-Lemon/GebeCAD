@@ -12,6 +12,7 @@ internal sealed class SettingsWindow : Window
     private readonly UiSettings working;
     private readonly ComboBox unitBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox themeBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox accentBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox gridBox = Check("Mostrar la rejilla");
     private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
     private readonly CheckBox snapBox = Check("Imán a los puntos (al hacer clic cerca de un punto, se usa ese punto)");
@@ -49,11 +50,32 @@ internal sealed class SettingsWindow : Window
         themeBox.Items.Add(new ComboBoxItem { Content = "Claro", Tag = GebeCAD.Core.Ui.AppTheme.Light });
         themeBox.Items.Add(new ComboBoxItem { Content = "Oscuro", Tag = GebeCAD.Core.Ui.AppTheme.Dark });
         themeBox.SelectedIndex = (int)working.Theme;
-        var themeAtStart = working.Theme;
-        themeBox.SelectionChanged += (_, _) => Chrome.ThemeManager.Apply(SelectedTheme);
+        // Color de acento (0.26): una muestra de cada color; «Como Windows» toma el de Windows.
+        foreach (var name in GebeCAD.Core.Ui.ThemePalette.AccentNames)
+        {
+            var sample = GebeCAD.Core.Ui.ThemePalette.Ui(false, name, Chrome.ThemeManager.SystemAccentColor())["AccentBrush"];
+            accentBox.Items.Add(new ComboBoxItem
+            {
+                Tag = name,
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Chrome.ThemeManager.Brush(sample), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+            });
+        }
+        accentBox.SelectedIndex = Math.Max(0, GebeCAD.Core.Ui.ThemePalette.AccentNames.ToList().IndexOf(working.Accent));
+        var (themeAtStart, accentAtStart) = (working.Theme, working.Accent);
+        themeBox.SelectionChanged += (_, _) => Chrome.ThemeManager.Apply(SelectedTheme, SelectedAccent);
+        accentBox.SelectionChanged += (_, _) => Chrome.ThemeManager.Apply(SelectedTheme, SelectedAccent);
         Closed += (_, _) =>
         {
-            if (DialogResult != true && Chrome.ThemeManager.Choice != themeAtStart) Chrome.ThemeManager.Apply(themeAtStart);
+            if (DialogResult != true && (Chrome.ThemeManager.Choice != themeAtStart || Chrome.ThemeManager.Accent != accentAtStart))
+                Chrome.ThemeManager.Apply(themeAtStart, accentAtStart);
         };
         unitBox.SelectionChanged += (_, _) => ConvertSeamToSelectedUnit();
 
@@ -72,8 +94,8 @@ internal sealed class SettingsWindow : Window
         railBox.IsChecked = working.RailCollapsed;
 
         var panel = new StackPanel { Margin = new Thickness(16, 16, 16, 8) };
-        panel.Children.Add(Card("Apariencia", Label("Modo de color"), themeBox,
-            Hint("«Como Windows» cambia solo cuando cambias el modo claro u oscuro de Windows.")));
+        panel.Children.Add(Card("Apariencia", Label("Modo de color"), themeBox, Spacer(), Label("Color de acento (herramienta elegida, botones principales)"), accentBox,
+            Hint("«Como Windows» sigue el modo claro u oscuro y el color de acento que tengas en Windows. Se ve al momento; «Cancelar» lo deja como estaba.")));
         panel.Children.Add(Card("Medidas", Label("Unidad para escribir y ver las medidas"), unitBox));
         panel.Children.Add(Card("Dibujo", gridBox, namesBox, snapBox));
         panel.Children.Add(Card("Proyectos nuevos", seamLabel, seamBox, Spacer(),
@@ -136,6 +158,8 @@ internal sealed class SettingsWindow : Window
 
     private GebeCAD.Core.Ui.AppTheme SelectedTheme => (themeBox.SelectedItem as ComboBoxItem)?.Tag is GebeCAD.Core.Ui.AppTheme t ? t : GebeCAD.Core.Ui.AppTheme.System;
 
+    private string SelectedAccent => (accentBox.SelectedItem as ComboBoxItem)?.Tag as string ?? GebeCAD.Core.Ui.ThemePalette.DefaultAccent;
+
     private string SelectedUnitCode => (unitBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "cm";
 
     private void ConvertSeamToSelectedUnit()
@@ -160,6 +184,7 @@ internal sealed class SettingsWindow : Window
         var d = new UiSettings();
         unitBox.SelectedIndex = 0;
         themeBox.SelectedIndex = (int)d.Theme;
+        accentBox.SelectedIndex = GebeCAD.Core.Ui.ThemePalette.AccentNames.ToList().IndexOf(d.Accent);
         gridBox.IsChecked = d.ShowGrid;
         namesBox.IsChecked = d.ShowPointNames;
         snapBox.IsChecked = d.SnapToPoints;
@@ -190,6 +215,7 @@ internal sealed class SettingsWindow : Window
         }
         working.Unit = SelectedUnitCode;
         working.Theme = SelectedTheme;
+        working.Accent = SelectedAccent;
         working.ShowGrid = gridBox.IsChecked == true;
         working.ShowPointNames = namesBox.IsChecked == true;
         working.SnapToPoints = snapBox.IsChecked == true;

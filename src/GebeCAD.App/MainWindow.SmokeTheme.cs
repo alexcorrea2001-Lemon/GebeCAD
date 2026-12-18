@@ -54,7 +54,21 @@ public partial class MainWindow
         if (((SolidColorBrush)RailBorder.Background).Color != ((SolidColorBrush)FindResource("RailBackBrush")).Color) Fail("Modo oscuro: la barra izquierda no cambió.");
         if (shot("rediseno-oscuro.png") is { } dark) SaveScreenshot(dark);
 
-        Chrome.ThemeManager.Apply(AppTheme.Light);
+        // 0.26 nota 2: el oscuro es gris neutro (sin el tono azul marino).
+        if (Math.Max(card.R, Math.Max(card.G, card.B)) - Math.Min(card.R, Math.Min(card.G, card.B)) > 6) Fail($"Modo oscuro: las tarjetas tienen tono ({card}).");
+
+        // 0.26 nota 9: el color de acento cambia la herramienta elegida y los botones principales.
+        Chrome.ThemeManager.Apply(AppTheme.Light, "Verde");
+        UpdateLayout();
+        var green = Chrome.ThemeManager.ToColor(ThemePalette.Ui(false, "Verde")["AccentBrush"]);
+        if (((SolidColorBrush)FindResource("AccentBrush")).Color != green) Fail("Acento: la app no tomó el verde.");
+        if (((SolidColorBrush)DialogParts.Res("AccentBrush")).Color != green) Fail("Acento: los pinceles del código no tomaron el verde.");
+        if (shot("acento-verde.png") is { } accentShot) SaveScreenshot(accentShot);
+        Chrome.ThemeManager.Apply(AppTheme.Dark, "Naranja");
+        UpdateLayout();
+        if (shot("acento-naranja-oscuro.png") is { } accentDark) SaveScreenshot(accentDark);
+
+        Chrome.ThemeManager.Apply(AppTheme.Light, ThemePalette.DefaultAccent);
         UpdateLayout();
         card = ((SolidColorBrush)FindResource("CardBrush")).Color;
         if (card != Colors.White) Fail($"Modo claro: las tarjetas no volvieron a blanco ({card}).");

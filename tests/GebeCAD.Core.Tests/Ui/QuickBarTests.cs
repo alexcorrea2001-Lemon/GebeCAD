@@ -44,7 +44,7 @@ public class QuickBarTests
         Assert.Contains(QuickBar.Filter("linea"), c => c.Id == "line");
         Assert.Contains(QuickBar.Filter("LÍNEA"), c => c.Id == "line");
         Assert.Contains(QuickBar.Filter("costura"), c => c.Id == "seam");
-        Assert.All(["dart", "adjustDart", "dartFromMarks", "dartCap"], id => Assert.Contains(QuickBar.Filter("pinza"), c => c.Id == id));
+        Assert.All(new[] { "dart", "adjustDart", "dartFromMarks", "dartCap" }, id => Assert.Contains(QuickBar.Filter("pinza"), c => c.Id == id));
         Assert.Equal(CommandCatalog.All.Count, QuickBar.Filter("  ").Count);
         Assert.Empty(QuickBar.Filter("zzzz"));
     }

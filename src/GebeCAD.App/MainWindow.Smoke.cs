@@ -21,6 +21,13 @@ public partial class MainWindow
             throw new InvalidOperationException("La tecla R no debe tener herramienta en el patrón.");
 
         SaveDialogScreenshot(new ShortcutsWindow { Owner = this }, Shot("atajos.png"));
+        // 0.26 nota 8: tabla de tallas con «Añadir talla», que propone la siguiente.
+        var sizesWindow = new SizeTableWindow(new GebeCAD.Core.Model.SizeTable(["36", "38", "40", "42", "44"], 2)) { Owner = this };
+        sizesWindow.Show();
+        sizesWindow.AddSize();
+        if (sizesWindow.CurrentNames[^1] != "46") throw new InvalidOperationException($"Tallas: «Añadir talla» propuso «{sizesWindow.CurrentNames[^1]}» en vez de 46.");
+        sizesWindow.Close();
+        SaveDialogScreenshot(new SizeTableWindow(editor.Document.Sizes) { Owner = this }, Shot("tallas.png"));
         Execute("select");
 
         // Ratón: el clic actúa al soltar; los dos botones a la vez piden los valores exactos sin crear nada.

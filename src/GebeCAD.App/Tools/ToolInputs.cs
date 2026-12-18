@@ -27,6 +27,20 @@ internal sealed class ToolInputs
     /// <summary>Estado de cada casilla, en el mismo orden que <see cref="OptionTexts"/>.</summary>
     public bool[] Options => options ??= new bool[OptionTexts.Length];
 
+    /// <summary>Las opciones se excluyen entre sí (se ven como botones de opción y siempre hay una elegida).</summary>
+    public bool ExclusiveOptions { get; init; }
+
+    /// <summary>Elige la opción <paramref name="index"/> (con opciones excluyentes, quita las demás).</summary>
+    public void SelectOption(int index)
+    {
+        if (ExclusiveOptions)
+            for (var i = 0; i < Options.Length; i++) Options[i] = i == index;
+        else Options[index] = true;
+    }
+
+    /// <summary>Opción elegida (con opciones excluyentes), o -1.</summary>
+    public int SelectedOption => Array.IndexOf(Options, true);
+
     /// <summary>Estado de la primera casilla.</summary>
     public bool Option => Options.Length > 0 && Options[0];
 

@@ -128,6 +128,21 @@ public static class Construct
         return ArcCommand(center, r, a0, sweep * Math.PI / 180, (null, center + new Vec2(Math.Cos(a0), Math.Sin(a0)) * r), (null, center + Dir(endDeg) * r));
     }
 
+    /// <summary>
+    /// Arco por centro y radio que empieza en <paramref name="startDeg"/> y gira <paramref name="sweepDeg"/> grados
+    /// (positivo = antihorario, negativo = horario). Una vuelta entera es la circunferencia.
+    /// </summary>
+    public static AddGeometryCommand ArcSweepFrom(Vec2 center, double radiusMm, double startDeg, double sweepDeg)
+    {
+        CheckRadius(center, radiusMm);
+        if (!double.IsFinite(startDeg) || !double.IsFinite(sweepDeg)) throw new ArgumentException("Escribe ángulos válidos (°).");
+        if (Math.Abs(sweepDeg) < 0.5) throw new ArgumentException("El arco no tiene largo: mueve el ratón alrededor del centro.");
+        if (Math.Abs(sweepDeg) >= 360 - 1e-6) return Circle(center, radiusMm);
+        var a0 = startDeg * Math.PI / 180;
+        return ArcCommand(center, radiusMm, a0, sweepDeg * Math.PI / 180,
+            (null, center + Dir(startDeg) * radiusMm), (null, center + Dir(startDeg + sweepDeg) * radiusMm));
+    }
+
     /// <summary>Circunferencia completa: dos medias vueltas que comparten sus extremos (empieza a 0°).</summary>
     public static AddGeometryCommand Circle(Vec2 center, double radiusMm)
     {

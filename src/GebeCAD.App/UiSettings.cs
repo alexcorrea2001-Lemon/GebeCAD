@@ -23,6 +23,9 @@ internal sealed class UiSettings
     /// <summary>Apariencia: como Windows, clara u oscura (0.25).</summary>
     public GebeCAD.Core.Ui.AppTheme Theme { get; set; } = GebeCAD.Core.Ui.AppTheme.System;
 
+    /// <summary>Color de acento (0.26): «Azul», «Verde»… o «Como Windows».</summary>
+    public string Accent { get; set; } = GebeCAD.Core.Ui.ThemePalette.DefaultAccent;
+
     /// <summary>Secciones plegadas de la barra izquierda (0.25).</summary>
     public string[] CollapsedSections { get; set; } = [];
 
@@ -98,6 +101,7 @@ internal sealed class UiSettings
         }
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         if (!Enum.IsDefined(Theme)) Theme = GebeCAD.Core.Ui.AppTheme.System;
+        if (Accent is null || !GebeCAD.Core.Ui.ThemePalette.AccentNames.Contains(Accent)) Accent = GebeCAD.Core.Ui.ThemePalette.DefaultAccent;
         CollapsedSections ??= [];
         if (DesignVersion < 25)
         {

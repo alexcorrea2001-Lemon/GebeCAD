@@ -12,6 +12,9 @@ namespace GebeCAD.App.Chrome;
 internal static class ThemeManager
 {
     public static AppTheme Choice { get; private set; } = AppTheme.Light;
+
+    /// <summary>Color de acento elegido (0.26): uno de <see cref="ThemePalette.AccentNames"/>.</summary>
+    public static string Accent { get; private set; } = ThemePalette.DefaultAccent;
     public static bool IsDark { get; private set; }
     public static CanvasColors Canvas { get; private set; } = ThemePalette.Canvas(false);
 
@@ -26,12 +29,16 @@ internal static class ThemeManager
     /// <summary>Pinceles que alguien congeló o cambió (no deberían; para la prueba de humo).</summary>
     public static HashSet<string> FrozenKeys { get; } = [];
 
-    public static void Apply(AppTheme theme)
+    /// <summary>Cambia claro u oscuro y deja el acento como está.</summary>
+    public static void Apply(AppTheme theme) => Apply(theme, Accent);
+
+    public static void Apply(AppTheme theme, string accent)
     {
         Choice = theme;
+        Accent = ThemePalette.AccentNames.Contains(accent) ? accent : ThemePalette.DefaultAccent;
         var dark = ThemePalette.IsDark(theme, SystemIsDark());
         var app = Application.Current;
-        foreach (var (key, argb) in ThemePalette.Ui(dark))
+        foreach (var (key, argb) in ThemePalette.Ui(dark, Accent, Accent == ThemePalette.SystemAccent ? SystemAccentColor() : null))
         {
             var color = ToColor(argb);
             // Los pinceles del código (Res) son nuestros y se cambian de color; WPF congela los de los recursos de la
@@ -53,8 +60,10 @@ internal static class ThemeManager
             listening = true;
             SystemEvents.UserPreferenceChanged += (_, e) =>
             {
-                if (e.Category == UserPreferenceCategory.General && Choice == AppTheme.System)
-                    app.Dispatcher.BeginInvoke(() => Apply(AppTheme.System));
+                // Cambió el modo de Windows o su color de acento: se vuelve a aplicar si se sigue a Windows.
+                if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle
+                    && (Choice == AppTheme.System || Accent == ThemePalette.SystemAccent))
+                    app.Dispatcher.BeginInvoke(() => Apply(Choice, Accent));
             };
         }
         Changed?.Invoke();
@@ -71,6 +80,24 @@ internal static class ThemeManager
         {
             return false;
         }
+    }
+
+    /// <summary>Color de acento de Windows (ARGB), o null si no se puede leer.</summary>
+    public static uint? SystemAccentColor()
+    {
+        try
+        {
+            // Windows lo guarda como 0xAABBGGRR.
+            if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM", "AccentColor", null) is int abgr)
+            {
+                var v = unchecked((uint)abgr);
+                return 0xFF000000 | ((v & 0xFF) << 16) | (v & 0xFF00) | ((v >> 16) & 0xFF);
+            }
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or System.IO.IOException or UnauthorizedAccessException)
+        {
+        }
+        return null;
     }
 
     public static Color ToColor(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
