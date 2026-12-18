@@ -1,5 +1,21 @@
 # Historial de versiones
 
+## [0.26.0]
+
+Las notas del 17 de diciembre: colores, cinta, ventanas, arco e iconos.
+
+- **Modo oscuro gris carbón**, sin el azul marino: fondos, paneles, ventanas y lienzo en grises neutros.
+- **Color de acento** (Ajustes → Apariencia): azul, verde azulado, verde, morado, naranja, grafito o «Como Windows» (el de Windows). Cambia la herramienta elegida, la pestaña, Patrón | Marcada, el botón Aplicar, las casillas y los botones principales. Se ve al momento; «Cancelar» lo deja como estaba. Con cualquier color, el texto encima se lee (si hace falta, sale en negro).
+- **Cinta**: «Avanzado» se divide en dos pestañas. **Pieza** (Costuras, Hilo, Marcas, Pieza y Colocar) y **Confección** (Pinzas; Pliegues y holgura).
+- **Personalizar barra rápida**, nueva: a la izquierda, las herramientas que aún no están, con buscador (sin tildes, también por palabras como «sisa» o «costura»); «+» o doble clic las añade. A la derecha, tu barra por secciones (BÁSICO, GEOMETRÍA, PATRONAJE), con flechas para ordenar y ✕ para quitar en cada fila.
+- **Atajos de teclado**, nueva: buscador por lo que quieres hacer o por la tecla, una tarjeta por pestaña y cada tecla en su cajita («Ctrl» «Mayús» «S»).
+- **Tabla de tallas**, nueva: una fila por talla con su botón de base, flechas para ordenar y ✕ para quitar. «Añadir talla» propone la siguiente (46 después de 44, XL después de L). Tablas para empezar: 36 a 44, 34 a 48, S a XL, XS a XXL e infantil 2 a 16. Debajo, cuántas tallas y saltos quedan.
+- **Ficha técnica de la pieza**: el valor de cada dato en negrita.
+- **Nombre de la pieza**: ya no se monta sobre la flecha del hilo ni sobre «HILO»; se aparta al otro lado.
+- **Arco**, más fácil: el modo se elige con botones de opción (por tres puntos, por centro y radio, circunferencia) y la ayuda dice el paso («paso 2 de 3»). Por centro, el arco gira hacia donde mueves el ratón (horario o antihorario) y Mayús lleva los ángulos de 15 en 15°.
+- **Iconos**: Punto, Punto en línea, Mover punto, Modelo y Taladro, nuevos (Punto ya no es una X parecida a Cruce; Modelo ya no es la misma camiseta que Crear pieza; Taladro es la cruz «+» del lienzo). Importar y Exportar DXF, Imprimir y Plotter tienen icono.
+- **Enviar al menú**: el aviso dice que la pieza no se ha borrado, de dónde sale y cómo volver a ponerla.
+
 ## [0.25.0]
 
 Rediseño según las imágenes, y modo oscuro.
