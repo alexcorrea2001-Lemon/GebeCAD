@@ -73,7 +73,7 @@ public static class Darts
             var u = (axis == DartAxis.Grain ? piece.GrainEnd - piece.GrainStart : new Vec2(-t.Y, t.X)).Normalized();
             if (u.Length < 0.5) throw new ArgumentException("La pieza no tiene línea de hilo: usa el eje perpendicular al borde.");
             if (Math.Abs(u.Cross(t)) < 0.2)
-                throw new ArgumentException("El hilo va casi a lo largo de ese borde: usa el eje perpendicular al borde.");
+                throw new ArgumentException("El hilo va casi a lo largo de ese borde: si la pieza está de pie, pon el hilo vertical (Realinear hilo) o marca «Eje perpendicular al borde».");
             var side = toward.Dot(u);
             if (Math.Abs(side) < 1) throw new ArgumentException("Haz clic hacia dentro de la pieza, donde va el ápice.");
             if (side < 0)
@@ -408,6 +408,9 @@ public static class Darts
         batch.AddedLines.Add(legA);
         batch.AddedLines.Add(legB);
         batch.RemovedLines.Add(mouthLineId);
+        // 0.27: los puntos de en medio de la boca se van con ella si ninguna otra línea los usa (antes quedaban sueltos).
+        foreach (var id in mouth.PointIds.Skip(1).SkipLast(1))
+            if (!d.Lines.Any(l => l.Id != mouthLineId && l.Uses(id))) batch.RemovedPoints.Add(id);
 
         var edges = piece.Edges.ToList();
         var seams = piece.SeamMm.ToList();

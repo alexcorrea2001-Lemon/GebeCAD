@@ -17,7 +17,7 @@ public class DartCurveTests
     public DartCurveTests() => stack = new UndoStack(doc);
 
     /// <summary>Pieza como la del vídeo: abajo y a la izquierda rectas; arriba y a la derecha una sola curva con la esquina redondeada.</summary>
-    private (int Piece, int Curve, IReadOnlyList<Vec2> CurveShape) Piece()
+    private (int Piece, int Curve, IReadOnlyList<Vec2> CurveShape, int[] Straight) Piece()
     {
         Vec2[] pts = [new(0, 0), new(400, 0), new(400, 250), new(360, 370), new(250, 400), new(0, 400)];
         (LineKind, IReadOnlyList<VertexRef>)[] lines =
@@ -31,7 +31,7 @@ public class DartCurveTests
         var create = new CreatePieceCommand(add.CreatedLineIds);
         stack.Execute(create);
         var curve = add.CreatedLineIds[1];
-        return (create.CreatedId, curve, doc.LinePolyline(doc.LineOf(curve)));
+        return (create.CreatedId, curve, doc.LinePolyline(doc.LineOf(curve)), [add.CreatedLineIds[0], add.CreatedLineIds[2]]);
     }
 
     private void AddDart(int piece, int curve) =>
@@ -40,7 +40,7 @@ public class DartCurveTests
     [Fact]
     public void Pinza_en_curva_añade_pocos_puntos()
     {
-        var (piece, curve, _) = Piece();
+        var (piece, curve, _, _) = Piece();
         var before = doc.Points.Count;
         AddDart(piece, curve);
         // Nuevos: los dos extremos de la boca y el ápice, más unos pocos para conservar la curva (antes, unos 20).
@@ -50,7 +50,7 @@ public class DartCurveTests
     [Fact]
     public void Pinza_en_curva_no_deja_puntos_sueltos()
     {
-        var (piece, curve, _) = Piece();
+        var (piece, curve, _, _) = Piece();
         AddDart(piece, curve);
         var used = doc.Lines.SelectMany(l => l.PointIds).ToHashSet();
         Assert.All(doc.Points, p => Assert.Contains(p.Id, used));
@@ -59,12 +59,12 @@ public class DartCurveTests
     [Fact]
     public void Pinza_en_curva_conserva_la_forma()
     {
-        var (piece, curve, shape) = Piece();
+        var (piece, curve, shape, straight) = Piece();
         AddDart(piece, curve);
         var p = doc.PieceOf(piece);
         var dart = DartGeometry.Shape(doc, p, p.Darts[0]);
-        var legs = new HashSet<int> { p.Darts[0].LegALineId, p.Darts[0].LegBLineId };
-        foreach (var edge in p.Edges.Where(e => !legs.Contains(e.LineId)))
+        var skip = new HashSet<int>(straight) { p.Darts[0].LegALineId, p.Darts[0].LegBLineId };
+        foreach (var edge in p.Edges.Where(e => !skip.Contains(e.LineId)))
             foreach (var q in doc.LinePolyline(doc.LineOf(edge.LineId)))
                 Assert.True(Polyline.Closest(shape, q).Distance <= 0.5, $"El borde se aleja de la curva en {q} (pinza en {dart.Apex}).");
     }

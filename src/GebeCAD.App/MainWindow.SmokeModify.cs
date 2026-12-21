@@ -514,7 +514,7 @@ public partial class MainWindow
         Must(new GebeCAD.Core.Commands.SetGrainCommand(placed.Id, new Vec2(-140, -95), new Vec2(-110, -50)));
         Click(S(-125, -70));
         placed = editor.Document.FindPiece(pieceCmd.CreatedId)!;
-        if (Math.Abs(placed.GrainStart.X - placed.GrainEnd.X) > 1e-6) Fail($"Realinear hilo no lo dejó vertical: {MessageText.Text}");
+        if (Math.Abs(placed.GrainStart.Y - placed.GrainEnd.Y) > 1e-6) Fail($"Realinear hilo no lo dejó horizontal (0.27: por defecto): {MessageText.Text}");
         Surface.FitToDocument();
         UpdateLayout();
         if (shot("colocar.png") is { } placeShot) SaveScreenshot(placeShot);

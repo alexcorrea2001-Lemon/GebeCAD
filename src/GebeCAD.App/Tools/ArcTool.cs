@@ -7,10 +7,10 @@ using GebeCAD.Core.View;
 namespace GebeCAD.App.Tools;
 
 /// <summary>
-/// Arco (0.20; más fácil en 0.26). Se elige el modo con botones de opción: por tres puntos (inicio, paso y fin), por
-/// centro y radio, o circunferencia completa. Por centro, el arco gira hacia donde mueves el ratón (horario o
-/// antihorario) y Mayús lleva los ángulos de 15 en 15°. Campo vacío = con el ratón; con todo escrito, el clic en el
-/// centro lo crea.
+/// Arco (0.20; más fácil en 0.26; inicio-centro-fin en 0.27). Se elige el modo con botones de opción: por tres puntos
+/// (inicio, paso y fin), por inicio, centro y fin (el segundo punto es el centro, confirmado el 21 dic), o
+/// circunferencia completa. Desde el centro, el arco gira hacia donde mueves el ratón (horario o antihorario) y Mayús
+/// lleva el giro de 15 en 15°. Campo vacío = con el ratón.
 /// </summary>
 internal sealed class ArcTool : ITool
 {
@@ -19,7 +19,7 @@ internal sealed class ArcTool : ITool
     private readonly Action<string> report;
     private readonly PreviewCache previews = new();
     private readonly List<(int? ExistingId, Vec2 Position)> clicks = [];
-    private double? radius;
+    private Vec2? center;
     private ArcSweep? sweep;
     private Vec2 cursor;
 
@@ -31,16 +31,15 @@ internal sealed class ArcTool : ITool
 
     public ToolInputs Inputs { get; } = new("Arco",
         ("Radio (cm, vacío = con el ratón)", ""),
-        ("Ángulo inicial (°, solo por centro; vacío = con el ratón)", ""),
-        ("Ángulo final (°, solo por centro; vacío = con el ratón)", ""))
+        ("Giro (°, + antihorario, − horario; vacío = con el ratón)", ""))
     {
-        OptionTexts = ["Por tres puntos (inicio, un punto de paso y fin)", "Por centro y radio", "Circunferencia completa"],
+        OptionTexts = ["Por tres puntos (inicio, un punto de paso y fin)", "Por inicio, centro y fin", "Circunferencia completa"],
         ExclusiveOptions = true,
         ButtonText = "Aplicar",
     };
 
     private int Mode => Math.Max(0, Inputs.SelectedOption);
-    private bool ByCenter => Mode >= 1;
+    private bool ByThree => Mode == 0;
     private bool FullCircle => Mode == 2;
 
     private static bool Shift => (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift) != 0;
@@ -49,7 +48,7 @@ internal sealed class ArcTool : ITool
     {
         get
         {
-            if (!ByCenter)
+            if (ByThree)
                 return clicks.Count switch
                 {
                     0 => "Arco por tres puntos · paso 1 de 3: haz clic donde empieza",
@@ -60,19 +59,16 @@ internal sealed class ArcTool : ITool
                 return clicks.Count == 0
                     ? "Circunferencia · paso 1 de 2: haz clic en el centro"
                     : "Circunferencia · paso 2 de 2: haz clic para dar el radio (o escríbelo y pulsa Intro) · Esc cancela";
-            if (clicks.Count == 0) return "Arco por centro · paso 1 de 3: haz clic en el centro";
-            return sweep is null
-                ? "Arco por centro · paso 2 de 3: haz clic donde empieza (da el radio) · Mayús: de 15 en 15° · Esc cancela"
-                : "Arco por centro · paso 3 de 3: lleva el ratón hacia donde quieres que gire y haz clic donde acaba · Mayús: de 15 en 15°";
+            if (clicks.Count == 0) return "Arco por inicio, centro y fin · paso 1 de 3: haz clic donde empieza";
+            return center is null
+                ? "Arco por inicio, centro y fin · paso 2 de 3: haz clic en el centro (da el radio) · Esc cancela"
+                : "Arco por inicio, centro y fin · paso 3 de 3: lleva el ratón hacia donde quieres que gire y haz clic donde acaba · Mayús: de 15 en 15°";
         }
     }
 
     private (int? ExistingId, Vec2 Position) Snap(Vec2 screenPx, Vec2 worldMm) => editor.Snap(screenPx, worldMm, view());
 
-    private static double AngleOf(Vec2 center, Vec2 p) => Math.Atan2(p.Y - center.Y, p.X - center.X) * 180 / Math.PI;
-
-    /// <summary>Ángulo del cursor desde el centro (con Mayús, redondeado a 15°).</summary>
-    private double CursorAngle(Vec2 center, Vec2 p) => ArcSweep.Snap(AngleOf(center, p), Shift ? 15 : 0);
+    private static double AngleOf(Vec2 c, Vec2 p) => Math.Atan2(p.Y - c.Y, p.X - c.X) * 180 / Math.PI;
 
     private bool Field(int i, out double? value)
     {
@@ -89,103 +85,102 @@ internal sealed class ArcTool : ITool
         return true;
     }
 
+    /// <summary>Centro desde el inicio hacia <paramref name="toward"/>: a la distancia escrita en Radio, o en el clic.</summary>
+    private static Vec2 CenterToward(Vec2 start, Vec2 toward, double? r)
+    {
+        var d = toward - start;
+        return r is double rr && d.Length > 1e-9 ? start + d * (rr / d.Length) : toward;
+    }
+
+    /// <summary>Giro actual: con Mayús, de 15 en 15°.</summary>
+    private double Turn => ArcSweep.Snap(sweep!.Sweep, Shift ? 15 : 0);
+
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         var at = Snap(screenPx, worldMm);
         cursor = at.Position;
-        if (!ByCenter)
+        if (ByThree)
         {
             clicks.Add(at);
             if (clicks.Count == 3) Run(() => Construct.ArcThrough(clicks[0], clicks[1], clicks[2]));
             return;
         }
-        if (!Field(0, out var r) || !Field(1, out var a0) || !Field(2, out var a1)) return;
+        if (!Field(0, out var r) || !Field(1, out var turn)) return;
+        if (FullCircle)
+        {
+            if (clicks.Count == 0)
+            {
+                clicks.Add(at);
+                if (r is double typed) Run(() => Construct.Circle(clicks[0].Position, typed));
+                return;
+            }
+            var c = clicks[0].Position;
+            Run(() => Construct.Circle(c, r ?? c.DistanceTo(at.Position)));
+            return;
+        }
         if (clicks.Count == 0)
         {
             clicks.Add(at);
-            radius = r;
-            if (FullCircle ? r is not null : r is not null && a0 is not null && a1 is not null)
-            {
-                sweep = new ArcSweep(a0 ?? 0);
-                Finish(a1);
-            }
             return;
         }
-        var center = clicks[0].Position;
+        var start = clicks[0];
+        if (center is not Vec2 c0)
+        {
+            c0 = CenterToward(start.Position, at.Position, r);
+            center = c0;
+            sweep = new ArcSweep(AngleOf(c0, start.Position));
+            if (turn is double t) Run(() => Construct.ArcStartCenter(start, c0, t));
+            return;
+        }
+        sweep!.Follow(AngleOf(c0, at.Position));
+        var final = turn ?? Turn;
+        Run(() => Construct.ArcStartCenter(start, c0, final));
+    }
+
+    public void Submit()
+    {
+        if (ByThree)
+        {
+            report("Haz clic en el inicio, en un punto de paso y en el final.");
+            return;
+        }
+        if (!Field(0, out var r) || !Field(1, out var turn)) return;
         if (FullCircle)
         {
-            radius ??= center.DistanceTo(at.Position);
-            Finish(null);
+            if (clicks.Count == 0 || r is not double rr)
+            {
+                report(clicks.Count == 0 ? "Primero haz clic en el centro." : "Escribe el radio, o haz clic para darlo.");
+                return;
+            }
+            var c = clicks[0].Position;
+            Run(() => Construct.Circle(c, rr));
             return;
         }
-        if (sweep is null)
+        if (clicks.Count == 0 || center is not Vec2 c0 || turn is not double t)
         {
-            radius ??= center.DistanceTo(at.Position);
-            sweep = new ArcSweep(a0 ?? CursorAngle(center, at.Position));
-            if (a1 is not null) Finish(a1);
+            report(clicks.Count == 0 ? "Primero haz clic donde empieza el arco." : center is null ? "Haz clic en el centro." : "Escribe el giro, o haz clic donde acaba.");
             return;
         }
-        sweep.Follow(CursorAngle(center, at.Position));
-        Finish(a1);
-    }
-
-    /// <summary>
-    /// Giro final: con el ángulo final escrito, hacia él en el sentido en que se movía el ratón (antihorario si no se
-    /// movía); sin escribir, lo que ha girado el ratón.
-    /// </summary>
-    private double SweepTo(double? endDeg)
-    {
-        if (endDeg is not double end) return sweep!.Sweep;
-        var ccw = ((end - sweep!.StartDeg) % 360 + 360) % 360;
-        return sweep.Sweep < 0 && ccw > 0 ? ccw - 360 : ccw;
-    }
-
-    /// <summary>Crea el arco (o la circunferencia) con el centro, el radio y los ángulos que ya se tienen.</summary>
-    private void Finish(double? endDeg)
-    {
-        var (center, r) = (clicks[0].Position, radius!.Value);
-        if (FullCircle) Run(() => Construct.Circle(center, r));
-        else
-        {
-            var turn = SweepTo(endDeg);
-            Run(() => Construct.ArcSweepFrom(center, r, sweep!.StartDeg, turn));
-        }
+        var start = clicks[0];
+        Run(() => Construct.ArcStartCenter(start, c0, t));
     }
 
     private void Run(Func<ICommand> make)
     {
         if (EditRun.Run(editor, make, report, _ => { })) Cancel();
-        else if (!ByCenter && clicks.Count == 3) clicks.RemoveAt(2);
-    }
-
-    public void Submit()
-    {
-        if (!ByCenter || clicks.Count == 0)
-        {
-            report(ByCenter ? "Primero haz clic en el centro." : "Haz clic en el inicio, en un punto de paso y en el final.");
-            return;
-        }
-        if (!Field(0, out var r) || !Field(1, out var a0) || !Field(2, out var a1)) return;
-        radius ??= r;
-        if (sweep is null && (FullCircle || a0 is not null)) sweep = new ArcSweep(a0 ?? 0);
-        if (radius is null || (!FullCircle && (sweep is null || a1 is null)))
-        {
-            report(FullCircle ? "Escribe el radio, o haz clic para darlo." : "Escribe el radio y los dos ángulos, o dalos con clics.");
-            return;
-        }
-        Finish(a1);
+        else if (ByThree && clicks.Count == 3) clicks.RemoveAt(2);
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         cursor = Snap(screenPx, worldMm).Position;
-        if (ByCenter && !FullCircle && sweep is not null && clicks.Count > 0) sweep.Follow(CursorAngle(clicks[0].Position, cursor));
+        if (!ByThree && !FullCircle && center is Vec2 c) sweep?.Follow(AngleOf(c, cursor));
     }
 
     public void Cancel()
     {
         clicks.Clear();
-        (radius, sweep) = (null, null);
+        (center, sweep) = (null, null);
         previews.Clear();
     }
 
@@ -194,7 +189,7 @@ internal sealed class ArcTool : ITool
         if (clicks.Count == 0) return;
         Preview.Marker(dc, v, clicks[0].Position);
         var doc = editor.Document;
-        if (!ByCenter)
+        if (ByThree)
         {
             if (clicks.Count == 1)
             {
@@ -206,29 +201,32 @@ internal sealed class ArcTool : ITool
             previews.Draw(dc, v, doc, $"3|{c}", _ => Construct.ArcThrough(a, b, (null, c)));
             return;
         }
-        var center = clicks[0].Position;
         Field(0, out var rField);
-        Field(2, out var a1Field);
+        Field(1, out var turnField);
         if (FullCircle)
         {
-            var r = rField ?? center.DistanceTo(cursor);
-            if (r > 0.5) previews.Draw(dc, v, doc, $"c|{r:0.###}", _ => Construct.Circle(center, r));
-            Preview.Polyline(dc, v, [center, cursor], Preview.Pen);
+            var cc = clicks[0].Position;
+            var r = rField ?? cc.DistanceTo(cursor);
+            if (r > 0.5) previews.Draw(dc, v, doc, $"c|{r:0.###}", _ => Construct.Circle(cc, r));
+            Preview.Polyline(dc, v, [cc, cursor], Preview.Pen);
             Preview.LabelAt(dc, v, cursor, $"Radio {Units.Format(r)} {Units.Symbol}");
             return;
         }
-        if (sweep is null)
+        var start = clicks[0];
+        if (center is not Vec2 c0)
         {
-            var angle = CursorAngle(center, cursor);
-            var r = rField ?? center.DistanceTo(cursor);
-            var start = center + new Vec2(Math.Cos(angle * Math.PI / 180), Math.Sin(angle * Math.PI / 180)) * r;
-            Preview.Polyline(dc, v, [center, start], Preview.Pen);
-            Preview.LabelAt(dc, v, cursor, $"Radio {Units.Format(r)} {Units.Symbol} · empieza a {angle:0.#}°");
+            var guess = CenterToward(start.Position, cursor, rField);
+            Preview.Polyline(dc, v, [start.Position, guess], Preview.Pen);
+            Preview.Marker(dc, v, guess);
+            Preview.LabelAt(dc, v, cursor, $"Centro · radio {Units.Format(start.Position.DistanceTo(guess))} {Units.Symbol}");
             return;
         }
-        var (rad, s0, turn) = (radius!.Value, sweep.StartDeg, SweepTo(a1Field));
-        Preview.Polyline(dc, v, [center, center + new Vec2(Math.Cos(s0 * Math.PI / 180), Math.Sin(s0 * Math.PI / 180)) * rad], Preview.Pen);
-        if (Math.Abs(turn) >= 0.5) previews.Draw(dc, v, doc, $"a|{s0:0.##}|{turn:0.##}", _ => Construct.ArcSweepFrom(center, rad, s0, turn));
+        var turn = turnField ?? Turn;
+        var rad = c0.DistanceTo(start.Position);
+        Preview.Marker(dc, v, c0);
+        Preview.Polyline(dc, v, [c0, start.Position], Preview.Pen);
+        if (Math.Abs(turn) >= 0.5 && Math.Abs(turn) < 360 - 1e-6)
+            previews.Draw(dc, v, doc, $"a|{start.Position}|{c0}|{turn:0.##}", _ => Construct.ArcStartCenter(start, c0, turn));
         var sense = turn >= 0 ? "antihorario" : "horario";
         Preview.LabelAt(dc, v, cursor, $"Gira {Math.Abs(turn):0.#}° ({sense}) · radio {Units.Format(rad)} {Units.Symbol}");
     }

@@ -273,10 +273,10 @@ internal sealed class FlipPieceTool(Editor editor, Action<string> report) : IToo
     }
 }
 
-/// <summary>Realinear hilo: clic dentro de la pieza; gira lo mínimo para dejar el hilo vertical (u horizontal).</summary>
+/// <summary>Realinear hilo: clic dentro de la pieza; gira lo mínimo para dejar el hilo horizontal (o vertical; 0.27: horizontal por defecto).</summary>
 internal sealed class AlignGrainTool(Editor editor, Action<string> report) : ITool
 {
-    public ToolInputs Inputs { get; } = new("Realinear hilo") { OptionTexts = ["Hilo horizontal (si no, vertical)"] };
+    public ToolInputs Inputs { get; } = new("Realinear hilo") { OptionTexts = ["Hilo vertical (si no, horizontal)"] };
 
     public bool HasPopup => false;
 
@@ -289,7 +289,7 @@ internal sealed class AlignGrainTool(Editor editor, Action<string> report) : ITo
             report("Haz clic dentro de una pieza.");
             return;
         }
-        if (EditRun.Run(editor, () => PieceMoves.AlignGrain(editor.Document, piece.Id, Inputs.Option), report, _ => { }))
+        if (EditRun.Run(editor, () => PieceMoves.AlignGrain(editor.Document, piece.Id, !Inputs.Option), report, _ => { }))
             editor.SelectPiece(piece.Id);
     }
 }

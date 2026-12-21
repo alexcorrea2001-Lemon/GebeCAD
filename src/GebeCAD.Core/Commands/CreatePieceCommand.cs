@@ -38,13 +38,13 @@ public sealed class CreatePieceCommand(IReadOnlyList<int> lineIds, string? name 
 
     public void Undo(PatternDocument doc) => doc.RemovePiece(created!.Id);
 
-    /// <summary>Línea de hilo vertical por el centro, del 60 % del alto.</summary>
+    /// <summary>Línea de hilo horizontal por el centro, del 60 % del ancho (0.27; antes vertical).</summary>
     public static (Vec2 Start, Vec2 End) DefaultGrain(IReadOnlyList<Vec2> sew)
     {
         double minX = sew.Min(p => p.X), maxX = sew.Max(p => p.X), minY = sew.Min(p => p.Y), maxY = sew.Max(p => p.Y);
-        var cx = (minX + maxX) / 2;
-        var h = maxY - minY;
-        return (new Vec2(cx, minY + 0.2 * h), new Vec2(cx, maxY - 0.2 * h));
+        var cy = (minY + maxY) / 2;
+        var w = maxX - minX;
+        return (new Vec2(minX + 0.2 * w, cy), new Vec2(maxX - 0.2 * w, cy));
     }
 
     /// <summary>

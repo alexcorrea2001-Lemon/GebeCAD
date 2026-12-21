@@ -92,8 +92,10 @@ public static partial class LineEdits
         }
 
         var (firstPoly, secondPoly) = Polyline.Split(poly, along);
-        var (fIds, fCorners) = LineParts.KeepShape(doc, batch, firstIds, firstCorners, firstPoly);
-        var (sIds, sCorners) = LineParts.KeepShape(doc, batch, secondIds, secondCorners, secondPoly);
+        // 0.27: al cortar, cada mitad sigue a la curva a menos de medio milímetro (más fino que el trazo del lápiz);
+        // antes se pedía 0,1 mm y una pinza en una curva llenaba la pieza de puntos.
+        var (fIds, fCorners) = LineParts.KeepShape(doc, batch, firstIds, firstCorners, firstPoly, LineParts.CutToleranceMm);
+        var (sIds, sCorners) = LineParts.KeepShape(doc, batch, secondIds, secondCorners, secondPoly, LineParts.CutToleranceMm);
         var secondId = batch.NewId(doc);
         batch.ReplacedLines.Add(line.WithPoints(fIds, fCorners));
         batch.AddedLines.Add(new LineEntity(secondId, sIds, sIds.Length == 2 ? LineKind.Straight : LineKind.Curve, sIds.Length == 2 ? null : sCorners));

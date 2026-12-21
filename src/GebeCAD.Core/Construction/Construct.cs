@@ -143,9 +143,22 @@ public static class Construct
             (null, center + Dir(startDeg) * radiusMm), (null, center + Dir(startDeg + sweepDeg) * radiusMm));
     }
 
-    /// <summary>Arco por inicio, centro y fin (0.27).</summary>
-    public static AddGeometryCommand ArcStartCenter((int? ExistingId, Vec2 Position) start, Vec2 center, double sweepDeg) =>
-        throw new NotImplementedException();
+    /// <summary>
+    /// Arco por inicio, centro y fin (0.27): empieza en <paramref name="start"/> (si es un punto que ya existe, lo usa),
+    /// el radio es la distancia al centro y gira <paramref name="sweepDeg"/> grados (positivo = antihorario).
+    /// </summary>
+    public static AddGeometryCommand ArcStartCenter((int? ExistingId, Vec2 Position) start, Vec2 center, double sweepDeg)
+    {
+        var r = center.DistanceTo(start.Position);
+        if (r < 0.5) throw new ArgumentException("El centro no puede estar en el inicio del arco.");
+        CheckRadius(center, r);
+        if (!double.IsFinite(sweepDeg)) throw new ArgumentException("Escribe un giro válido (°).");
+        if (Math.Abs(sweepDeg) < 0.5) throw new ArgumentException("El arco no tiene largo: mueve el ratón alrededor del centro.");
+        if (Math.Abs(sweepDeg) >= 360 - 1e-6) throw new ArgumentException("Para una vuelta entera usa «Circunferencia completa».");
+        var a0 = Math.Atan2(start.Position.Y - center.Y, start.Position.X - center.X);
+        var endDeg = a0 * 180 / Math.PI + sweepDeg;
+        return ArcCommand(center, r, a0, sweepDeg * Math.PI / 180, start, (null, center + Dir(endDeg) * r));
+    }
 
     /// <summary>Circunferencia completa: dos medias vueltas que comparten sus extremos (empieza a 0°).</summary>
     public static AddGeometryCommand Circle(Vec2 center, double radiusMm)

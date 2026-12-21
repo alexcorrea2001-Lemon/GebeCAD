@@ -33,6 +33,8 @@ public partial class MainWindow
         var create = new CreatePieceCommand(editor.Document.Lines.Select(l => l.Id).ToArray(), "Delantero");
         Must(create);
         var id = create.CreatedId;
+        // Pieza de pie, como en el libro: hilo vertical (desde la 0.27 sale horizontal por defecto).
+        Must(new SetGrainCommand(id, new Vec2(150, 80), new Vec2(150, 320)));
         PieceEntity P() => editor.Document.FindPiece(id)!;
         Surface.FitToDocument();
         UpdateLayout();

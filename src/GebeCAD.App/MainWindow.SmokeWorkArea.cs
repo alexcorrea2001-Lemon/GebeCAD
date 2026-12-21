@@ -73,18 +73,20 @@ public partial class MainWindow
         Click(S(-150, 300));
         if (editor.Document.Lines.Count != lines + 3) Fail($"Circunferencia: no se creó. {MessageText.Text}");
         tools["arc"].Inputs!.Values[0] = "";
-        // 0.26: por centro, el arco gira hacia donde va el ratón (aquí, en sentido horario: de 90° a 0°).
+        // 0.27: por inicio, centro y fin (el segundo clic es el centro); gira hacia donde va el ratón (aquí,
+        // en sentido horario: de 90° a 0°).
         tools["arc"].Inputs!.SelectOption(1);
         if (tools["arc"].Inputs!.Options.Count(o => o) != 1) Fail("Arco: las opciones no son excluyentes.");
         var before = editor.Document.Lines.Select(l => l.Id).ToHashSet();
-        Click(S(300, 0));
         Click(S(300, 50));
+        Click(S(300, 0));
         foreach (var deg in new[] { 80, 60, 40, 20, 0 })
             Surface.SimulateMove(S(300 + 50 * Math.Cos(deg * Math.PI / 180), 50 * Math.Sin(deg * Math.PI / 180)));
         Click(S(350, 0));
         var arc = editor.Document.Lines.Where(l => !before.Contains(l.Id)).SelectMany(l => editor.Document.LinePolyline(l)).ToArray();
-        if (arc.Length == 0) Fail($"Arco por centro: no se creó. {MessageText.Text}");
-        if (arc.Any(q => q.X < 300 - 1 || q.Y < -1)) Fail("Arco por centro: no giró en sentido horario hacia el ratón (dio la vuelta larga).");
+        if (arc.Length == 0) Fail($"Arco por inicio, centro y fin: no se creó. {MessageText.Text}");
+        if (!arc[0].NearlyEquals(new Vec2(300, 50), 1) || arc.Any(q => Math.Abs(q.DistanceTo(new Vec2(300, 0)) - 50) > 1)) Fail("Arco por inicio, centro y fin: el segundo clic no fue el centro.");
+        if (arc.Any(q => q.X < 300 - 1 || q.Y < -1)) Fail("Arco por inicio, centro y fin: no giró en sentido horario hacia el ratón (dio la vuelta larga).");
         tools["arc"].Inputs!.SelectOption(0);
 
         // F2: del lienzo al primer campo de la herramienta (si la ventana tiene el teclado).

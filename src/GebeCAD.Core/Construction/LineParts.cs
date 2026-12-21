@@ -42,6 +42,9 @@ public static class LineParts
     /// nuevos que hagan falta, sobre <paramref name="target"/>, para que no se separe de ella más de la
     /// tolerancia. Los puntos nuevos se apuntan en el lote con la regla repartida entre sus vecinos.
     /// </summary>
+    /// <summary>Cuánto puede separarse de la curva original cada mitad de una línea cortada (mm).</summary>
+    public const double CutToleranceMm = 0.5;
+
     public static (int[] Ids, HashSet<int> Corners) KeepShape(PatternDocument doc, EditBatch batch,
         IReadOnlyList<int> ids, IReadOnlyCollection<int> corners, IReadOnlyList<Vec2> target, double toleranceMm = 0.1)
     {
