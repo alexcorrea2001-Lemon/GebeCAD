@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## [0.27.0]
+
+Arreglos de lo visto el 19 de diciembre.
+
+- **Pinza en un borde curvo**: ya no deja puntos sueltos donde estaba la boca y añade la mitad de puntos para conservar la curva (en la prueba, de 24 a 13). Al cortar una curva, cada mitad sigue a la original a menos de medio milímetro (antes 0,1 mm, que obligaba a meter muchos puntos). Vale también para «Cortar línea».
+- **Hilo horizontal por defecto**: al crear una pieza, la línea de hilo sale horizontal (0°). «Realinear hilo» también deja el hilo horizontal salvo que marques «Hilo vertical». Si una pinza va «paralela al hilo» y el hilo corre a lo largo de ese borde, el aviso dice qué hacer: poner el hilo vertical o marcar «Eje perpendicular al borde».
+- **Arco por inicio, centro y fin**: el segundo clic es el centro. Primero haces clic donde empieza el arco (si es un punto que ya existe, el arco sale de él), después en el centro (da el radio) y lo giras con el ratón hacia donde quieras; Mayús, de 15 en 15°. Se puede escribir el radio y el giro (+ antihorario, − horario). Sustituye al modo «por centro y radio».
+
 ## [0.26.0]
 
 Las notas del 17 de diciembre: colores, cinta, ventanas, arco e iconos.
