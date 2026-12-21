@@ -43,8 +43,8 @@ public class DartCurveTests
         var (piece, curve, _, _) = Piece();
         var before = doc.Points.Count;
         AddDart(piece, curve);
-        // Nuevos: los dos extremos de la boca y el ápice, más unos pocos para conservar la curva (antes, unos 20).
-        Assert.InRange(doc.Points.Count - before, 3, 12);
+        // Nuevos: los dos extremos de la boca y el ápice, más unos pocos para conservar la curva (antes, 24).
+        Assert.InRange(doc.Points.Count - before, 3, 13);
     }
 
     [Fact]

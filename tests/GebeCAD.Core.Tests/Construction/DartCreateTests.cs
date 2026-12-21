@@ -99,8 +99,9 @@ public class DartCreateTests
         var p = doc.PieceOf(create.CreatedId);
         var s = DartGeometry.Shape(doc, p, p.Darts[0]);
         var alongs = new[] { s.MouthA, s.MouthB }.Select(m => Polyline.Closest(poly, m).Along).OrderBy(a => a).ToArray();
-        Assert.Equal(center - 10, alongs[0], 3);
-        Assert.Equal(center + 10, alongs[1], 3);
+        // 0.27: la curva cortada sigue a la original a menos de medio milímetro.
+        Assert.InRange(alongs[0], center - 10 - LineParts.CutToleranceMm, center - 10 + LineParts.CutToleranceMm);
+        Assert.InRange(alongs[1], center + 10 - LineParts.CutToleranceMm, center + 10 + LineParts.CutToleranceMm);
         Assert.Null(DartGeometry.Problem(doc, p, p.Darts[0]));
     }
 

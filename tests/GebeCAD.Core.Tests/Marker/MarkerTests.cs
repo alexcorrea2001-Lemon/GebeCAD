@@ -27,6 +27,8 @@ public class MarkerTests
         stack.Execute(rect);
         var c = new CreatePieceCommand(rect.CreatedLineIds, seamMm: 0);
         stack.Execute(c);
+        // Hilo vertical, como al escribir estas pruebas (desde la 0.27 sale horizontal por defecto).
+        stack.Execute(new SetGrainCommand(c.CreatedId, at + new Vec2(w / 2, h * 0.2), at + new Vec2(w / 2, h * 0.8)));
         return c.CreatedId;
     }
 

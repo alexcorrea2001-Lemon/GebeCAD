@@ -13,7 +13,7 @@ public class MarkerManualTests
 {
     private readonly PatternDocument doc = new();
     private readonly UndoStack stack;
-    private readonly int tall; // 100 de ancho × 300 de alto, hilo vertical (el de siempre al crear)
+    private readonly int tall; // 100 de ancho × 300 de alto, hilo vertical
 
     public MarkerManualTests()
     {
@@ -23,6 +23,7 @@ public class MarkerManualTests
         var c = new CreatePieceCommand(rect.CreatedLineIds, "Delantero", seamMm: 0);
         stack.Execute(c);
         tall = c.CreatedId;
+        stack.Execute(new SetGrainCommand(tall, new Vec2(50, 60), new Vec2(50, 240))); // hilo vertical (0.27: ya no es el de por defecto)
     }
 
     private static MarkerInstance I(int piece, int copy = 0) => new(piece, 2, copy);
