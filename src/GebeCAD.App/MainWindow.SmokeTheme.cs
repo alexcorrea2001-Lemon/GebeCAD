@@ -33,7 +33,7 @@ public partial class MainWindow
         Must(create);
         var id = create.CreatedId;
         var bottom = editor.Document.Lines.Single(l => editor.Document.LinePolyline(l).All(p => Math.Abs(p.Y) < 1e-9)).Id;
-        Must(Darts.Create(editor.Document, id, bottom, new Vec2(110, 0), new Vec2(110, 100), 30, 165, 0, DartPress.TowardA, true, DartAxis.Grain));
+        Must(Darts.Create(editor.Document, id, bottom, new Vec2(110, 0), new Vec2(110, 100), 30, 165, 0, DartPress.TowardA, true, DartAxis.Square)); // 0.27: hilo horizontal, eje perpendicular al borde
         Must(Darts.Cap(editor.Document, id, 0));
         editor.SelectPiece(id);
         Execute("point");
