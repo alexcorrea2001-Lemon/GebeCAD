@@ -143,6 +143,10 @@ public static class Construct
             (null, center + Dir(startDeg) * radiusMm), (null, center + Dir(startDeg + sweepDeg) * radiusMm));
     }
 
+    /// <summary>Arco por inicio, centro y fin (0.27).</summary>
+    public static AddGeometryCommand ArcStartCenter((int? ExistingId, Vec2 Position) start, Vec2 center, double sweepDeg) =>
+        throw new NotImplementedException();
+
     /// <summary>Circunferencia completa: dos medias vueltas que comparten sus extremos (empieza a 0°).</summary>
     public static AddGeometryCommand Circle(Vec2 center, double radiusMm)
     {
