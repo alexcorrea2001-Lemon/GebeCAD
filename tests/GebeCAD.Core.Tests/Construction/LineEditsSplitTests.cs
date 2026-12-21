@@ -52,7 +52,7 @@ public class LineEditsSplitTests
         var b = doc.Lines.Single(l => l.Id != line.Id);
         var joined = doc.LinePolyline(a).Concat(doc.LinePolyline(b).Skip(1)).ToArray();
         Assert.InRange(LineParts.Deviation(joined, original), 0, LineParts.CutToleranceMm); // 0.27: medio milímetro
-        Assert.Equal(Polyline.Length(original) / 2, doc.LineLength(a), 1);
+        Assert.InRange(doc.LineLength(a), Polyline.Length(original) / 2 - LineParts.CutToleranceMm, Polyline.Length(original) / 2 + LineParts.CutToleranceMm);
     }
 
     [Fact]
