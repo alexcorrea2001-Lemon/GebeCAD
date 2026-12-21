@@ -25,7 +25,17 @@ public class DartBookTests
         stack.Execute(add);
         var create = new CreatePieceCommand(add.CreatedLineIds);
         stack.Execute(create);
+        stack.Execute(VerticalGrain(doc, create.CreatedId));
         return (create.CreatedId, add.CreatedLineIds);
+    }
+
+    /// <summary>Las piezas del libro van dibujadas de pie, con el hilo vertical (desde la 0.27 el hilo sale horizontal).</summary>
+    private static SetGrainCommand VerticalGrain(PatternDocument d, int pieceId)
+    {
+        var sew = d.PieceSewLine(d.PieceOf(pieceId));
+        double cx = (sew.Min(p => p.X) + sew.Max(p => p.X)) / 2, minY = sew.Min(p => p.Y), maxY = sew.Max(p => p.Y);
+        var h = maxY - minY;
+        return new SetGrainCommand(pieceId, new Vec2(cx, minY + 0.2 * h), new Vec2(cx, maxY - 0.2 * h));
     }
 
     /// <summary>Delantero de falda (p. 69): centro en x = 0, costado en x = 230, cintura recta que sube 1,5 cm al costado.</summary>
@@ -133,6 +143,7 @@ public class DartBookTests
             st.Execute(add);
             var create = new CreatePieceCommand(add.CreatedLineIds);
             st.Execute(create);
+            st.Execute(VerticalGrain(d, create.CreatedId));
             st.Execute(Darts.Create(d, create.CreatedId, add.CreatedLineIds[2], new Vec2(115, 20), new Vec2(115, -50), 20, 100, 0, press, false, DartAxis.Grain));
             st.Execute(Darts.Equalize(d, create.CreatedId, 0, DartEqualize.Shorter));
             var shape = DartGeometry.Shape(d, d.PieceOf(create.CreatedId), d.PieceOf(create.CreatedId).Darts[0]);

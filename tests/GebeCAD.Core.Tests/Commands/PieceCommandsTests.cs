@@ -58,9 +58,13 @@ public class PieceCommandsTests
         var piece = Create(lines);
         Assert.All(piece.SeamMm, s => Assert.Equal(10, s, 9));
         Assert.Equal(120 * 220, Math.Abs(Polygon.SignedArea(doc.PieceCutLine(piece))), 6);
-        Assert.Equal(50, piece.GrainStart.X, 9);
-        Assert.Equal(50, piece.GrainEnd.X, 9);
-        Assert.Equal(120, Math.Abs(piece.GrainEnd.Y - piece.GrainStart.Y), 9);
+        // 0.27: el hilo sale horizontal por defecto, por el centro y del 60 % del ancho.
+        var sew = doc.PieceSewLine(piece);
+        var midY = (sew.Min(p => p.Y) + sew.Max(p => p.Y)) / 2;
+        Assert.Equal(midY, piece.GrainStart.Y, 9);
+        Assert.Equal(midY, piece.GrainEnd.Y, 9);
+        Assert.Equal(60, piece.GrainEnd.X - piece.GrainStart.X, 9);
+        Assert.Equal(50, (piece.GrainStart.X + piece.GrainEnd.X) / 2, 9);
         Assert.Equal("Pieza 1", piece.Name);
     }
 
