@@ -147,7 +147,7 @@ public static partial class PieceEdits
     }
 
     /// <summary>Refleja líneas respecto a una recta, creando cada punto reflejado una sola vez.</summary>
-    private sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b)
+    internal sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b)
     {
         private readonly Dictionary<int, int> points = [];
         private readonly Dictionary<int, int> lines = [];

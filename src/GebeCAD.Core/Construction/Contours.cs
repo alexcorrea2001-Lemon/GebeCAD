@@ -12,11 +12,12 @@ public static class Contours
     private readonly record struct HalfEdge(int LineId, int From, int To, double Angle);
 
     /// <summary>Líneas del contorno que rodea el punto, o null si no hay ninguno cerrado.</summary>
-    public static IReadOnlyList<int>? FindAt(PatternDocument doc, Vec2 click)
+    public static IReadOnlyList<int>? FindAt(PatternDocument doc, Vec2 click, IReadOnlySet<int>? only = null)
     {
         var halves = new List<HalfEdge>();
         foreach (var line in doc.Lines)
         {
+            if (only is not null && !only.Contains(line.Id)) continue;
             var poly = doc.LinePolyline(line);
             if (poly.Count < 2 || line.StartPointId == line.EndPointId) continue;
             halves.Add(new HalfEdge(line.Id, line.StartPointId, line.EndPointId, Angle(poly[0], poly[1])));

@@ -46,14 +46,14 @@ public static partial class PieceEdits
     private static ICommand Nothing() => new ApplyEditCommand("", _ => new EditBatch());
 
     /// <summary>Parte la línea del contorno que pasa por <paramref name="p"/> (si no hay ya un punto ahí).</summary>
-    private static ICommand SplitContourAt(PatternDocument doc, int pieceId, Vec2 p)
+    internal static ICommand SplitContourAt(PatternDocument doc, int pieceId, Vec2 p)
     {
         var piece = doc.PieceOf(pieceId);
         var lineId = LineContaining(doc, piece.Edges.Select(e => e.LineId), p);
         return SplitLineAt(doc, lineId, p);
     }
 
-    private static ICommand SplitLineAt(PatternDocument doc, int lineId, Vec2 p)
+    internal static ICommand SplitLineAt(PatternDocument doc, int lineId, Vec2 p)
     {
         var line = doc.LineOf(lineId);
         var poly = doc.LinePolyline(line);
@@ -65,7 +65,7 @@ public static partial class PieceEdits
         return existing != 0 ? LineEdits.SplitAtPoint(doc, lineId, existing) : LineEdits.Split(doc, lineId, true, along);
     }
 
-    private static ApplyEditCommand BuildCut(PatternDocument doc, int pieceId, Vec2 p1, Vec2 p2, double seamMm) =>
+    internal static ApplyEditCommand BuildCut(PatternDocument doc, int pieceId, Vec2 p1, Vec2 p2, double seamMm, int? cutLineId = null) =>
         new("Cortar pieza", d =>
         {
             var piece = d.PieceOf(pieceId);
@@ -78,7 +78,7 @@ public static partial class PieceEdits
             var a = PointAt(p1);
             var b = PointAt(p2);
             bool At(int pointId, Vec2 p) => d.PointOf(pointId).Position.DistanceTo(p) <= Near;
-            var found = d.Lines.FirstOrDefault(l => !piece.UsesLine(l.Id)
+            var found = (cutLineId is int known ? d.LineOf(known) : null) ?? d.Lines.FirstOrDefault(l => !piece.UsesLine(l.Id)
                 && ((At(l.StartPointId, p1) && At(l.EndPointId, p2)) || (At(l.StartPointId, p2) && At(l.EndPointId, p1))))
                 ?? throw new ArgumentException("No se ha encontrado el tramo de corte dentro de la pieza.");
             var batch = new EditBatch();
@@ -119,6 +119,7 @@ public static partial class PieceEdits
                 var sew = d.PieceSewLine(draft);
                 var internals = piece.Internals.Where(i =>
                 {
+                    if (i.LineId == segment.Id) return false;
                     var poly = d.LinePolyline(d.LineOf(i.LineId));
                     return Polygon.Contains(sew, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point);
                 }).ToArray();
@@ -165,7 +166,7 @@ public static partial class PieceEdits
     /// Los tramos de la segunda pieza que coinciden en el sitio con uno de la primera pasan a usar la línea y los
     /// puntos de la primera; los suyos se borran.
     /// </summary>
-    private static EditBatch WeldBatch(PatternDocument doc, int firstPieceId, int secondPieceId)
+    internal static EditBatch WeldBatch(PatternDocument doc, int firstPieceId, int secondPieceId, (int First, int Second)? only = null)
     {
         var a = doc.PieceOf(firstPieceId);
         var b = doc.PieceOf(secondPieceId);
@@ -174,6 +175,7 @@ public static partial class PieceEdits
         foreach (var eb in b.Edges)
         {
             var lb = doc.LineOf(eb.LineId);
+            if (only is { } pair && pair.Second != lb.Id) continue;
             if (doc.Pieces.Any(p => p.Id != b.Id && (p.UsesLine(lb.Id) || p.UsesInternal(lb.Id)))) continue;
             var pb = doc.LinePolyline(lb);
             var lengthB = Polyline.Length(pb);
@@ -181,11 +183,14 @@ public static partial class PieceEdits
             foreach (var ea in a.Edges)
             {
                 var la = doc.LineOf(ea.LineId);
+                if (only is { } wanted && wanted.First != la.Id) continue;
                 var pa = doc.LinePolyline(la);
                 var same = pa[0].DistanceTo(pb[0]) <= WeldMm && pa[^1].DistanceTo(pb[^1]) <= WeldMm;
                 var flip = pa[0].DistanceTo(pb[^1]) <= WeldMm && pa[^1].DistanceTo(pb[0]) <= WeldMm;
-                if (!same && !flip) continue;
-                if (Math.Abs(Polyline.Length(pa) - lengthB) > WeldMm || Polyline.Closest(pa, midB).Distance > WeldMm) continue;
+                // Elegidas a mano: se unen aunque su forma no sea la misma (manda la de la primera).
+                if (only is not null) same = pa[0].DistanceTo(pb[0]) + pa[^1].DistanceTo(pb[^1]) <= pa[0].DistanceTo(pb[^1]) + pa[^1].DistanceTo(pb[0]);
+                else if (!same && !flip) continue;
+                if (only is null && (Math.Abs(Polyline.Length(pa) - lengthB) > WeldMm || Polyline.Closest(pa, midB).Distance > WeldMm)) continue;
                 lineMap[lb.Id] = (la.Id, !same);
                 pointMap[lb.StartPointId] = same ? la.StartPointId : la.EndPointId;
                 pointMap[lb.EndPointId] = same ? la.EndPointId : la.StartPointId;
@@ -219,7 +224,7 @@ public static partial class PieceEdits
         return batch;
     }
 
-    private static EditBatch JoinBatch(PatternDocument doc, int firstPieceId, int secondPieceId)
+    internal static EditBatch JoinBatch(PatternDocument doc, int firstPieceId, int secondPieceId, bool keepLine = true)
     {
         var a = doc.PieceOf(firstPieceId);
         var b = doc.PieceOf(secondPieceId);
@@ -237,9 +242,17 @@ public static partial class PieceEdits
         var edges = restA.Select(x => x.Edge).Concat(restB.Select(x => x.Edge)).ToArray();
         var seams = restA.Select(x => a.SeamMm[x.Index]).Concat(restB.Select(x => b.SeamMm[x.Index])).ToArray();
         var notches = a.Notches.Concat(b.Notches).Where(nt => !shared.Contains(nt.LineId)).ToArray();
-        var internals = a.Internals.Concat(b.Internals).Concat(shared.Select(id => new InternalLine(id, false)))
+        var internals = a.Internals.Concat(b.Internals).Concat(keepLine ? shared.Select(id => new InternalLine(id, false)) : [])
             .DistinctBy(i => i.LineId).ToArray();
         var batch = new EditBatch();
+        if (!keepLine)
+        {
+            // La línea de unión desaparece, con los puntos que solo usaba ella.
+            var gone = shared.Where(id => !doc.Pieces.Any(p => p.Id != a.Id && p.Id != b.Id && (p.UsesLine(id) || p.UsesInternal(id)))).ToHashSet();
+            foreach (var id in gone) batch.RemovedLines.Add(id);
+            foreach (var id in gone.SelectMany(id => doc.LineOf(id).PointIds).Distinct())
+                if (!doc.Lines.Any(l => !gone.Contains(l.Id) && l.Uses(id))) batch.RemovedPoints.Add(id);
+        }
         batch.ReplacedPieces.Add(new PieceEntity(a.Id, a.Name, edges, seams, notches, a.GrainStart, a.GrainEnd, internals,
             [.. a.Drills, .. b.Drills], [.. a.Annotations, .. b.Annotations], [.. a.Darts, .. b.Darts], [.. a.Pleats, .. b.Pleats], [.. a.Gathers, .. b.Gathers], a.Style.Merged(b.Style)));
         batch.RemovedPieces.Add(b.Id);

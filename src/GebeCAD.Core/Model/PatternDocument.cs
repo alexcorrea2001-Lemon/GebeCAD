@@ -317,6 +317,7 @@ public sealed partial class PatternDocument
         copy.storedPieces = storedPieces;
         copy.notchTypes = notchTypes;
         copy.markedPoints = markedPoints;
+        copy.shrinks = shrinks;
         copy.seamTable = seamTable;
         copy.marker = marker;
         copy.dimensions = dimensions;
@@ -531,6 +532,20 @@ public sealed partial class PatternDocument
             var fresh = piece.Notches.Select(n => n with { AlongMm = NotchPosition(n) }).ToArray();
             if (!fresh.SequenceEqual(piece.Notches)) ReplacePiece(piece.WithNotches(fresh));
         }
+    }
+
+    private System.Collections.Immutable.ImmutableDictionary<int, Affine2> shrinks = System.Collections.Immutable.ImmutableDictionary<int, Affine2>.Empty;
+
+    /// <summary>
+    /// Lo que se ha encogido o estirado una pieza (0.34) desde su tamaño original, con los giros que ha dado desde entonces;
+    /// null si está a su tamaño.
+    /// </summary>
+    public Affine2? ShrinkOf(int pieceId) => shrinks.TryGetValue(pieceId, out var m) && FindPiece(pieceId) is not null ? m : null;
+
+    internal void SetShrink(int pieceId, Affine2? m)
+    {
+        shrinks = m is { } value ? shrinks.SetItem(pieceId, value) : shrinks.Remove(pieceId);
+        Version++;
     }
 
     private int[] markedPoints = [];
@@ -754,10 +769,10 @@ public sealed partial class PatternDocument
     /// <summary>Foto del contenido (para deshacer una edición por lotes exactamente).</summary>
     internal sealed record State(
         (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
-        LineEntity[] Lines, PieceEntity[] Pieces);
+        LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks);
 
     internal State CaptureState() =>
-        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray());
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks);
 
     internal void RestoreState(State s)
     {
@@ -787,6 +802,7 @@ public sealed partial class PatternDocument
             pieces.Add(p);
             pieceIndex[p.Id] = p;
         }
+        shrinks = s.Shrinks;
         InvalidateGeometry();
     }
 

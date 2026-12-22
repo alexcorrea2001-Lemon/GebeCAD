@@ -24,7 +24,7 @@ public static class MenuLayout
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
     private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
     private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "storePiece");
-    private static readonly MenuGroup Change = G("Pieza", "unfold", "mirrorPiece", "cutPiece", "joinPieces");
+    private static readonly MenuGroup Change = G("Pieza", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece");
     private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
     private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "clearDimensions");
     private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk");
@@ -41,7 +41,7 @@ public static class MenuLayout
         [
             G("Punto", "point", "pointOnLine", "intersection"),
             G("Línea", "line", "curve", "curve2", "arc", "circle", "tangent", "parallel", "offsetUneven", "perpendicular", "copyLine", "mirrorLine", "offsetLine", "blend"),
-            G("Pieza", "rectangle", "piece", "trace"),
+            G("Pieza", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"),
             G("Marcas", "notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"),
         ]),
         new("Modificar",
@@ -73,7 +73,7 @@ public static class MenuLayout
             G("Contorno y forma", "replaceLine", "clipLine", "roundCorner", "smoothLine", "flattenLine"),
             G("Nombres", "lineName", "copyLineNames"),
         ]),
-        new("Pieza", [G("Crear", "rectangle", "piece", "trace"), G("Cambiar", "unfold", "mirrorPiece", "cutPiece", "joinPieces"), Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
+        new("Pieza", [G("Crear", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"), G("Cambiar", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece"), Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
         new("Costura", [G("Margen", "seam", "seamSpan", "seamTable"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView")]),
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),

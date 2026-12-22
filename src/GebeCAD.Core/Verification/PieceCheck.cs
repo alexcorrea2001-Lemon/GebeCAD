@@ -188,53 +188,60 @@ public static class PieceClipboard
         return new ApplyEditCommand(pieces.Length == 1 ? "Pegar pieza" : "Pegar piezas", d =>
         {
             var batch = new EditBatch();
-            var lines = pieces.SelectMany(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId))
-                .Concat(p.Pleats.SelectMany(pl => pl.LineIds)).Concat(p.Gathers.SelectMany(g => g.BastingLineIds))
-                .Concat(p.Gathers.Select(g => g.TargetLineId).OfType<int>())).Distinct().Where(id => source.FindLine(id) is not null).ToArray();
-            var points = lines.SelectMany(id => source.FindLine(id)!.PointIds).Distinct().ToArray();
-            var pointMap = new Dictionary<int, int>();
-            foreach (var id in points)
-            {
-                var p = source.FindPoint(id)!;
-                pointMap[id] = batch.NewId(d);
-                batch.AddedPoints.Add((pointMap[id], p.Position + offset, p.Grade));
-            }
-            var lineMap = new Dictionary<int, int>();
-            foreach (var id in lines)
-            {
-                var l = source.FindLine(id)!;
-                lineMap[id] = batch.NewId(d);
-                batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name));
-            }
-            int L(int id) => lineMap[id];
-            foreach (var p in pieces)
-            {
-                var gathers = p.Gathers.Where(g => pointMap.ContainsKey(g.StartPointId) && pointMap.ContainsKey(g.EndPointId))
-                    .Select(g => g with
-                    {
-                        StartPointId = pointMap[g.StartPointId],
-                        EndPointId = pointMap[g.EndPointId],
-                        TargetLineId = g.TargetLineId is int t && lineMap.TryGetValue(t, out var nt) ? nt : null,
-                        BastingLineIds = g.BastingLineIds.Select(L).ToArray(),
-                    }).ToArray();
-                batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), p.Name,
-                    p.Edges.Select(e => e with { LineId = L(e.LineId) }).ToArray(), p.SeamMm,
-                    p.Notches.Select(n => n with
-                    {
-                        LineId = L(n.LineId),
-                        Type = Math.Min(n.Type, d.NotchTypes.Count),
-                        CrossLineId = lineMap.TryGetValue(n.CrossLineId, out var crossing) ? crossing : 0,
-                    }).ToArray(),
-                    p.GrainStart + offset, p.GrainEnd + offset,
-                    p.Internals.Select(i => i with { LineId = L(i.LineId) }).ToArray(),
-                    p.Drills.Select(x => x with { Position = x.Position + offset }).ToArray(),
-                    p.Annotations.Select(a => a with { Position = a.Position + offset }).ToArray(),
-                    p.Darts.Where(x => pointMap.ContainsKey(x.ApexPointId)).Select(x => x with { ApexPointId = pointMap[x.ApexPointId], LegALineId = L(x.LegALineId), LegBLineId = L(x.LegBLineId) }).ToArray(),
-                    p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(L).ToArray() }).ToArray(),
-                    gathers, (p.Style with { Corners = p.Style.Corners.Where(c => !c.IsMatch && pointMap.ContainsKey(c.PointId)).Select(c => c with { NotchType = Math.Min(c.NotchType, d.NotchTypes.Count) }).ToArray() })
-                        .Mapped(id => pointMap.GetValueOrDefault(id, id), id => lineMap.GetValueOrDefault(id, id))));
-            }
+            CopyInto(d, batch, source, pieces, offset, out _);
             return batch;
         });
+    }
+
+    /// <summary>Copia piezas de un documento a otro (o al mismo) con identificadores nuevos. <paramref name="lineMap"/>: línea de antes → línea nueva.</summary>
+    internal static void CopyInto(PatternDocument d, EditBatch batch, PatternDocument source, IReadOnlyList<PieceEntity> pieces, Vec2 offset, out Dictionary<int, int> lineMap)
+    {
+                var lines = pieces.SelectMany(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId))
+            .Concat(p.Pleats.SelectMany(pl => pl.LineIds)).Concat(p.Gathers.SelectMany(g => g.BastingLineIds))
+            .Concat(p.Gathers.Select(g => g.TargetLineId).OfType<int>())).Distinct().Where(id => source.FindLine(id) is not null).ToArray();
+        var points = lines.SelectMany(id => source.FindLine(id)!.PointIds).Distinct().ToArray();
+        var pointMap = new Dictionary<int, int>();
+        foreach (var id in points)
+        {
+            var p = source.FindPoint(id)!;
+            pointMap[id] = batch.NewId(d);
+            batch.AddedPoints.Add((pointMap[id], p.Position + offset, p.Grade));
+        }
+        lineMap = [];
+        foreach (var id in lines)
+        {
+            var l = source.FindLine(id)!;
+            lineMap[id] = batch.NewId(d);
+            batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name));
+        }
+        var map = lineMap;
+        int L(int id) => map[id];
+        foreach (var p in pieces)
+        {
+            var gathers = p.Gathers.Where(g => pointMap.ContainsKey(g.StartPointId) && pointMap.ContainsKey(g.EndPointId))
+                .Select(g => g with
+                {
+                    StartPointId = pointMap[g.StartPointId],
+                    EndPointId = pointMap[g.EndPointId],
+                    TargetLineId = g.TargetLineId is int t && map.TryGetValue(t, out var nt) ? nt : null,
+                    BastingLineIds = g.BastingLineIds.Select(L).ToArray(),
+                }).ToArray();
+            batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), p.Name,
+                p.Edges.Select(e => e with { LineId = L(e.LineId) }).ToArray(), p.SeamMm,
+                p.Notches.Select(n => n with
+                {
+                    LineId = L(n.LineId),
+                    Type = Math.Min(n.Type, d.NotchTypes.Count),
+                    CrossLineId = map.TryGetValue(n.CrossLineId, out var crossing) ? crossing : 0,
+                }).ToArray(),
+                p.GrainStart + offset, p.GrainEnd + offset,
+                p.Internals.Select(i => i with { LineId = L(i.LineId) }).ToArray(),
+                p.Drills.Select(x => x with { Position = x.Position + offset }).ToArray(),
+                p.Annotations.Select(a => a with { Position = a.Position + offset }).ToArray(),
+                p.Darts.Where(x => pointMap.ContainsKey(x.ApexPointId)).Select(x => x with { ApexPointId = pointMap[x.ApexPointId], LegALineId = L(x.LegALineId), LegBLineId = L(x.LegBLineId) }).ToArray(),
+                p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(L).ToArray() }).ToArray(),
+                gathers, (p.Style with { Corners = p.Style.Corners.Where(c => !c.IsMatch && pointMap.ContainsKey(c.PointId)).Select(c => c with { NotchType = Math.Min(c.NotchType, d.NotchTypes.Count) }).ToArray() })
+                    .Mapped(id => pointMap.GetValueOrDefault(id, id), id => map.GetValueOrDefault(id, id))));
+        }
     }
 }

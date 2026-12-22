@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 16;
+    public const int FormatVersion = 17;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -42,6 +42,17 @@ public static class GbcSerializer
             w.WriteEndArray();
             w.WriteStartArray("marks");
             foreach (var id in doc.MarkedPoints) w.WriteNumberValue(id);
+            w.WriteEndArray();
+            // Desde v17: piezas encogidas o estiradas.
+            w.WriteStartArray("shrinks");
+            foreach (var p in doc.Pieces)
+                if (doc.ShrinkOf(p.Id) is { } m)
+                {
+                    w.WriteStartArray();
+                    w.WriteNumberValue(p.Id);
+                    foreach (var v in new[] { m.A, m.B, m.C, m.D }) w.WriteNumberValue(v);
+                    w.WriteEndArray();
+                }
             w.WriteEndArray();
             w.WriteStartArray("points");
             foreach (var p in doc.Points)
@@ -492,6 +503,15 @@ public static class GbcSerializer
 
     private static void ReadProduction(PatternDocument doc, JsonElement root)
     {
+        if (root.TryGetProperty("shrinks", out _))
+            foreach (var e in Items(root, "shrinks"))
+            {
+                if (e.ValueKind != JsonValueKind.Array || e.GetArrayLength() != 5 || e.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number)) throw Bad("encogido no válido");
+                var v = e.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                var m = new Affine2(v[1], v[2], v[3], v[4], Vec2.Zero);
+                if (v.Any(x => !double.IsFinite(x)) || Math.Abs(m.A * m.D - m.B * m.C) < 1e-9 || doc.FindPiece((int)v[0]) is null) throw Bad("encogido no válido");
+                doc.SetShrink((int)v[0], m);
+            }
         if (root.TryGetProperty("model", out var me))
         {
             var fabrics = Items(me, "fabrics").Select(f => new GebeCAD.Core.Production.Fabric(Str(f, "name"), Num(f, "width"))).ToArray();

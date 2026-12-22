@@ -181,6 +181,7 @@ public static class PieceMoves
             var shared = d.Pieces.Any(p => p.Id != pieceId && lineIds.Any(id => p.UsesLine(id) || p.UsesInternal(id)))
                 || d.Lines.Any(l => !lineIds.Contains(l.Id) && l.PointIds.Any(pointIds.Contains));
             var batch = new EditBatch();
+            if (d.ShrinkOf(pieceId) is { } shrunk) batch.Shrinks[pieceId] = shrunk.Then(new Affine2(f.A, f.B, f.C, f.D, Vec2.Zero)) with { T = Vec2.Zero };
             // Un piquete en el cruce con una línea que no es de la pieza deja de seguirla: la pieza se va y la línea se queda.
             Notch Settle(Notch n) => n.CrossLineId == 0 || lineIds.Contains(n.CrossLineId) ? n : n with { CrossLineId = 0 };
             IReadOnlyList<Vec2>? Grade(PointEntity p) => p.Grade?.Select(f.Linear).ToArray();
