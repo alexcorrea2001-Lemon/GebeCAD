@@ -20,7 +20,7 @@ public class CommandCatalogTests
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
-        "positions", "anchorPiece",
+        "positions", "anchorPiece", "measureAngle", "measureSizes", "sizesView", "turnGrade", "addGradePoint", "saveRules", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade",
     ];
 
     [Fact]

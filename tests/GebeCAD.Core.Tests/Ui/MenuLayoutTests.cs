@@ -15,7 +15,7 @@ public class MenuLayoutTests
 
     [Fact]
     public void Pestanas_de_serie() =>
-        Assert.Equal(["Dibujar", "Modificar", "Pieza", "Confección", "Medir y tallas", "Ver"], MenuLayout.Of(MenuStyle.Tabs).Select(t => t.Name));
+        Assert.Equal(["Dibujar", "Modificar", "Pieza", "Confección", "Medir", "Tallas", "Ver"], MenuLayout.Of(MenuStyle.Tabs).Select(t => t.Name));
 
     [Fact]
     public void Menus_por_temas() =>

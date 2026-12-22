@@ -82,7 +82,8 @@ public class GradingTests
         stack.Execute(new SetSizeTableCommand(["34", "36", "38", "40", "42", "44", "46"], 3));
         var grade = doc.FindPoint(p)!.Grade!;
         Assert.Equal(6, grade.Count);
-        Assert.Equal(Steps((1, 0), (2, 0), (3, 0), (4, 0), (4, 0), (4, 0)), grade);
+        // Cada salto sigue siendo el de sus tallas (0.36); los nuevos repiten el de al lado.
+        Assert.Equal(Steps((1, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 0)), grade);
         stack.Execute(new SetSizeTableCommand(["S", "M"], 0));
         Assert.Equal(Steps((1, 0)), doc.FindPoint(p)!.Grade);
         stack.Undo();
