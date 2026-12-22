@@ -149,7 +149,7 @@ public partial class MainWindow
         Expect(P().Darts.Count == 1 && P().Internals.Count == 0 && Math.Abs(Area() - area) < 1, "Abrir pinza: no se abrió.");
 
         // Pinza con holgura en una pieza limpia.
-        while (P().Darts.Count > 0) editor.Undo.Undo();
+        while (P().Darts.Count > 0 || P().Internals.Count > 0) editor.Undo.Undo();
         Execute("dartFullness");
         Click(150, 400);
         Click(150, 250);
