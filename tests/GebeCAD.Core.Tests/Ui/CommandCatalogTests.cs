@@ -46,6 +46,15 @@ public class CommandCatalogTests
             CommandCatalog.All.Where(c => c.Tab == "Líneas").Select(c => c.Id));
     }
 
+    /// <summary>0.39: la carpeta de los patrones, junto a Abrir.</summary>
+    [Fact]
+    public void Mis_patrones_esta_en_archivo()
+    {
+        var ids = CommandCatalog.All.Where(c => c.Tab == "Archivo").Select(c => c.Id).ToList();
+        Assert.Equal(ids.IndexOf("open") + 1, ids.IndexOf("library"));
+        Assert.Contains(CommandSearch.Find("carpetas"), c => c.Id == "library");
+    }
+
     /// <summary>0.38: lo de ver una pieza plegada, junto, en el menú Pieza de las dos formas.</summary>
     [Fact]
     public void Plegar_esta_junto()
