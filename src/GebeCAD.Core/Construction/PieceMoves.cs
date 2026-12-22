@@ -170,7 +170,7 @@ public static class PieceMoves
         return new Vec2((sew.Min(p => p.X) + sew.Max(p => p.X)) / 2, (sew.Min(p => p.Y) + sew.Max(p => p.Y)) / 2);
     }
 
-    private static ApplyEditCommand Transform(string description, int pieceId, Func<PatternDocument, Affine> make) =>
+    internal static ApplyEditCommand Transform(string description, int pieceId, Func<PatternDocument, Affine> make) =>
         new(description, d =>
         {
             var f = make(d);

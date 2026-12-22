@@ -25,9 +25,87 @@ public static class Pleats
     /// <summary>
     /// Pliegue entre <paramref name="from"/> (borde de entrada) y <paramref name="to"/> (borde opuesto o punto final).
     /// Abre la pieza la tela que hace falta, salvo con <paramref name="markOnly"/> o si es flotante, que solo marcan.
+    /// Con <paramref name="count"/>, varios iguales cada <paramref name="spacingMm"/> hacia <paramref name="openSide"/>, que es
+    /// el lado que se mueve. <paramref name="foldLineId"/>: línea de dentro que lo marcaba, que se quita.
     /// </summary>
     public static ICommand Create(PatternDocument doc, int pieceId, Vec2 from, Vec2 to, PleatKind kind, PleatReach reach,
-        double depthMm, double? depthEndMm, double? sewnMm, PleatSide side, bool markOnly)
+        double depthMm, double? depthEndMm, double? sewnMm, PleatSide side, bool markOnly,
+        int count = 1, double spacingMm = 0, Vec2? openSide = null, int? foldLineId = null)
+    {
+        if (count is < 1 or > 50) throw new ArgumentException("Escribe cuántos pliegues (de 1 a 50).");
+        if (count > 1 && (!double.IsFinite(spacingMm) || spacingMm <= 0)) throw new ArgumentException("Escribe la distancia entre un pliegue y el siguiente (cm).");
+        if (count > 1 && reach is (PleatReach.Floating or PleatReach.ToPoint))
+            throw new ArgumentException("Varios pliegues a la vez tienen que ir de borde a borde.");
+        if (count == 1 && foldLineId is null) return One(doc, pieceId, from, to, kind, reach, depthMm, depthEndMm, sewnMm, side, markOnly, openSide);
+
+        var axis = to - from;
+        if (axis.Length < 1) throw new ArgumentException("La línea es demasiado corta.");
+        var normal = new Vec2(-axis.Y, axis.X).Normalized();
+        var step = spacingMm;
+        if (markOnly) step += Factor(kind) * depthMm; // sin añadir tela, la del pliegue sale de la que hay
+        else
+        {
+            // Hacia dónde van los demás: hacia el lado que se abre (sin decirlo, el que no lleva el hilo).
+            var piece = doc.PieceOf(pieceId);
+            var side1 = openSide is { } o ? (o - from).Dot(normal) : -((piece.GrainStart + piece.GrainEnd) * 0.5 - from).Dot(normal);
+            if (side1 < 0) normal = normal * -1;
+            openSide ??= from + axis * 0.5 + normal * 10;
+        }
+        var towards = openSide;
+        var steps = new List<Func<PatternDocument, ICommand>>();
+        if (foldLineId is int fold) steps.Add(_ => new ApplyEditCommand("Pliegue", d => DropFoldLine(d, pieceId, fold)));
+        // Del último al primero: al abrir uno solo se mueve lo que hay más allá, y los que faltan siguen en su sitio.
+        for (var k = count - 1; k >= 0; k--)
+        {
+            var offset = normal * (k * step);
+            var first = k == 0;
+            steps.Add(d =>
+            {
+                var (a, b) = first ? (from, to) : Across(d, d.PieceOf(pieceId), from + axis * 0.5 + offset, axis);
+                return One(d, pieceId, a, b, kind, reach, depthMm, depthEndMm, sewnMm, side, markOnly, towards is { } t ? t + offset : null);
+            });
+        }
+        return new SequenceCommand(count == 1 ? "Pliegue" : "Pliegues", [.. steps]);
+    }
+
+    /// <summary>La línea de dentro que marcaba el pliegue sobra: la sustituyen las del propio pliegue.</summary>
+    private static EditBatch DropFoldLine(PatternDocument d, int pieceId, int lineId)
+    {
+        var batch = new EditBatch();
+        var piece = d.PieceOf(pieceId);
+        if (!piece.UsesInternal(lineId)) return batch;
+        batch.ReplacedPieces.Add(piece.WithInternals(piece.Internals.Where(i => i.LineId != lineId).ToArray()));
+        if (d.Pieces.Any(p => p.Id != pieceId && (p.UsesLine(lineId) || p.UsesInternal(lineId)))) return batch;
+        batch.RemovedLines.Add(lineId);
+        foreach (var id in d.LineOf(lineId).PointIds.Distinct())
+            if (!d.Lines.Any(l => l.Id != lineId && l.Uses(id)) && !d.MarkedPoints.Contains(id)) batch.RemovedPoints.Add(id);
+        return batch;
+    }
+
+    /// <summary>Una línea de dentro alargada en recta por los dos extremos hasta el contorno: por dónde se abre el pliegue.</summary>
+    public static (Vec2 From, Vec2 To) AcrossPiece(PatternDocument doc, int pieceId, int lineId)
+    {
+        var line = doc.LineOf(lineId);
+        var (a, b) = (doc.PointOf(line.StartPointId).Position, doc.PointOf(line.EndPointId).Position);
+        if (a.DistanceTo(b) < 1) throw new ArgumentException("La línea es demasiado corta.");
+        return Across(doc, doc.PieceOf(pieceId), (a + b) * 0.5, b - a);
+    }
+
+    /// <summary>Sitios del contorno a un lado y al otro de <paramref name="middle"/> en esa dirección.</summary>
+    private static (Vec2 From, Vec2 To) Across(PatternDocument doc, PieceEntity piece, Vec2 middle, Vec2 direction)
+    {
+        var sew = doc.PieceSewLine(piece);
+        if (!Polygon.Contains(sew, middle)) throw new ArgumentException("Los pliegues no caben en la pieza: pon menos o más juntos.");
+        var u = direction.Normalized();
+        var hits = Polyline.Intersections([middle - u * LineRecut.Far, middle + u * LineRecut.Far], [.. sew, sew[0]]);
+        var before = hits.Where(h => (h - middle).Dot(u) < 0).ToArray();
+        var after = hits.Where(h => (h - middle).Dot(u) > 0).ToArray();
+        if (before.Length == 0 || after.Length == 0) throw new ArgumentException("La línea tiene que cruzar la pieza de lado a lado una sola vez.");
+        return (before.MinBy(h => h.DistanceTo(middle)), after.MinBy(h => h.DistanceTo(middle)));
+    }
+
+    private static ICommand One(PatternDocument doc, int pieceId, Vec2 from, Vec2 to, PleatKind kind, PleatReach reach,
+        double depthMm, double? depthEndMm, double? sewnMm, PleatSide side, bool markOnly, Vec2? openSide)
     {
         if (!double.IsFinite(depthMm) || depthMm <= 0) throw new ArgumentException("Escribe la profundidad del pliegue (cm).");
         if (depthEndMm is double end && (!double.IsFinite(end) || end < 0)) throw new ArgumentException("La profundidad del otro extremo no puede ser negativa.");
@@ -51,7 +129,8 @@ public static class Pleats
         OpenResult? opened = null;
         ICommand open = reach == PleatReach.ToPoint
             ? PieceOpen.OpenToPoint(doc, pieceId, from, to, startWidth, r => opened = r)
-            : PieceOpen.Open(doc, pieceId, from, to, startWidth, endWidth, r => opened = r);
+            : PieceOpen.Open(doc, pieceId, from, to, startWidth, endWidth, r => opened = r,
+                hold: openSide is { } open1 ? from + from - open1 : null);
         return new SequenceCommand("Pliegue",
             _ => open,
             _ => new ApplyEditCommand("Pliegue", d => Marks(d, pieceId, opened!, reach == PleatReach.ToPoint ? to : null, pleat)));

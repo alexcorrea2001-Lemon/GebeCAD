@@ -1,0 +1,123 @@
+namespace GebeCAD.Core.Ui;
+
+/// <summary>Forma del menú de arriba (0.33): pestañas con tres filas de botones, o menús que se despliegan.</summary>
+public enum MenuStyle
+{
+    Tabs,
+    Menus,
+}
+
+/// <summary>Grupo de herramientas dentro de una pestaña o de un menú.</summary>
+public sealed record MenuGroup(string Name, IReadOnlyList<string> Ids);
+
+/// <summary>Pestaña o menú de arriba.</summary>
+public sealed record MenuTab(string Name, IReadOnlyList<MenuGroup> Groups);
+
+/// <summary>
+/// Dónde sale cada comando en el menú de arriba. El catálogo dice qué comandos hay; esto, cómo se reparten en cada una de las
+/// dos formas. Archivo no está: tiene su propio panel.
+/// </summary>
+public static class MenuLayout
+{
+    private static readonly MenuGroup Edit = G("Editar", "select", "delete", "copyPiece", "pastePiece", "undo", "redo");
+    private static readonly MenuGroup Pleats = G("Pliegues y holgura", "pleat", "gather", "ease", "slash", "fullness");
+    private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
+    private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
+    private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "storePiece");
+    private static readonly MenuGroup Change = G("Pieza", "unfold", "mirrorPiece", "cutPiece", "joinPieces");
+    private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
+    private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "clearDimensions");
+    private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk");
+    private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup");
+    private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut");
+    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames");
+    private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
+    private static readonly MenuGroup Sizes = G("Tallas", "sizes", "showGrading", "gradeRules", "copyGrade");
+    private static readonly MenuGroup Order = G("Modelo y orden", "model", "productionOrder", "matchLine");
+
+    private static readonly IReadOnlyList<MenuTab> TabsLayout =
+    [
+        new("Dibujar",
+        [
+            G("Punto", "point", "pointOnLine", "intersection"),
+            G("Línea", "line", "curve", "curve2", "arc", "circle", "tangent", "parallel", "offsetUneven", "perpendicular", "copyLine", "mirrorLine", "offsetLine", "blend"),
+            G("Pieza", "rectangle", "piece", "trace"),
+            G("Marcas", "notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"),
+        ]),
+        new("Modificar",
+        [
+            Edit,
+            G("Puntos", "move", "movePoints", "alignPoints", "addPoint", "removePoint", "reducePoints", "toggleCorner"),
+            G("Líneas", "moveLine", "moveParallel", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines", "setRotate", "clipLine"),
+            G("Forma y nombres", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"),
+        ]),
+        new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView")]),
+        new("Confección", [NewDarts, ChangeDarts, Pleats]),
+        new("Medir y tallas", [Measure, Contour, Check, Sizes, Order]),
+        new("Ver", [Zoom, Show, Help]),
+    ];
+
+    private static readonly IReadOnlyList<MenuTab> MenusLayout =
+    [
+        new("Editar", [Edit]),
+        new("Punto",
+        [
+            G("Crear", "point", "pointOnLine", "intersection", "markPoint", "spreadPoints"),
+            G("Cambiar", "move", "movePoints", "alignPoints", "addPoint", "removePoint", "reducePoints", "toggleCorner"),
+            G("Piquetes y taladros", "notch", "notchCross", "notchTable", "drill", "drillRow"),
+        ]),
+        new("Línea",
+        [
+            G("Crear", "line", "curve", "curve2", "arc", "circle", "tangent", "blend", "parallel", "offsetUneven", "perpendicular", "copyLine", "mirrorLine", "offsetLine"),
+            G("Mover y cambiar", "moveLine", "moveParallel", "rotateLine", "setRotate", "makeParallel", "changeLength", "splitLine", "joinLines"),
+            G("Contorno y forma", "replaceLine", "clipLine", "roundCorner", "smoothLine", "flattenLine"),
+            G("Nombres", "lineName", "copyLineNames"),
+        ]),
+        new("Pieza", [G("Crear", "rectangle", "piece", "trace"), G("Cambiar", "unfold", "mirrorPiece", "cutPiece", "joinPieces"), Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
+        new("Costura", [G("Margen", "seam", "seamSpan", "seamTable"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView")]),
+        new("Pinza", [NewDarts, ChangeDarts]),
+        new("Pliegue", [Pleats]),
+        new("Medir", [Measure, Contour, Check]),
+        new("Tallas", [Sizes]),
+        new("Orden", [Order]),
+        new("Ver", [Zoom, Show, Help]),
+    ];
+
+    private static MenuGroup G(string name, params string[] ids) => new(name, ids);
+
+    public static IReadOnlyList<MenuTab> Of(MenuStyle style) => style == MenuStyle.Menus ? MenusLayout : TabsLayout;
+
+    /// <summary>Dónde está un comando: «Dibujar › Línea».</summary>
+    public static string PlaceOf(MenuStyle style, string id)
+    {
+        foreach (var tab in Of(style))
+            foreach (var group in tab.Groups)
+                if (group.Ids.Contains(id)) return tab.Name == group.Name ? tab.Name : $"{tab.Name} › {group.Name}";
+        return "Archivo";
+    }
+}
+
+/// <summary>Últimas herramientas usadas: la fila que sale debajo de los menús que se despliegan.</summary>
+public static class RecentTools
+{
+    public const int Max = 8;
+
+    /// <summary>Las que salen mientras no se ha usado ninguna.</summary>
+    private static readonly string[] Start = ["line", "curve", "move", "parallel", "notch", "seam", "dart", "measure"];
+
+    private static bool Counts(string id) => id != "select" && CommandCatalog.Find(id)?.Kind == UiCommandKind.Tool;
+
+    /// <summary>Lista limpia: sin repetidas ni desconocidas; vacía, la de serie.</summary>
+    public static string[] Normalize(IEnumerable<string>? list)
+    {
+        var clean = (list ?? []).Where(Counts).Distinct().Take(Max).ToArray();
+        return clean.Length > 0 ? clean : Start;
+    }
+
+    /// <summary>Apunta una herramienta usada. Si ya está en la lista no cambia nada: los botones no se mueven debajo del ratón.</summary>
+    public static string[] Use(IEnumerable<string> list, string id)
+    {
+        var now = list.ToArray();
+        return !Counts(id) || now.Contains(id) ? now : [id, .. now.Take(Max - 1)];
+    }
+}

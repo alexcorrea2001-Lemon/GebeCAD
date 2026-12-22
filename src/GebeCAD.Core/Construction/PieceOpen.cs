@@ -20,10 +20,10 @@ public static class PieceOpen
     /// Abre la pieza por la recta <paramref name="from"/>–<paramref name="to"/> (las dos en el borde): la parte que no
     /// lleva el hilo se separa <paramref name="amountStartMm"/> en el primer extremo y <paramref name="amountEndMm"/>
     /// en el segundo (iguales: en paralelo; distintas: girando; una a 0: con bisagra en ese extremo). Con
-    /// <paramref name="moveOther"/> se mueve la otra parte.
+    /// <paramref name="moveOther"/> se mueve la otra parte; con <paramref name="hold"/>, la que no está del lado de ese sitio.
     /// </summary>
     public static SequenceCommand Open(PatternDocument doc, int pieceId, Vec2 from, Vec2 to, double amountStartMm, double amountEndMm,
-        Action<OpenResult>? done = null, bool moveOther = false)
+        Action<OpenResult>? done = null, bool moveOther = false, Vec2? hold = null)
     {
         if (!double.IsFinite(amountStartMm) || !double.IsFinite(amountEndMm) || amountStartMm < 0 || amountEndMm < 0 || amountStartMm + amountEndMm <= 0)
             throw new ArgumentException("Escribe cuánto se abre la pieza (cm).");
@@ -39,7 +39,7 @@ public static class PieceOpen
         return new SequenceCommand("Abrir pieza",
             d => SplitAt(d, pieceId, p1),
             d => SplitAt(d, pieceId, p2),
-            d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done, moveOther)));
+            d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done, moveOther, hold)));
     }
 
     /// <summary>Por debajo de esto (mm de distancia al borde o grados de giro) el abanico avisa de que puede deformar.</summary>
@@ -316,7 +316,31 @@ public static class PieceOpen
             return (e, e.Reversed ? l.EndPointId : l.StartPointId, e.Reversed ? l.StartPointId : l.EndPointId);
         }).ToArray();
 
-    private static EditBatch Separate(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double aStart, double aEnd, Action<OpenResult>? done, bool moveOther)
+    /// <summary>
+    /// Movimiento rígido que abre <paramref name="aStart"/> en p1 y <paramref name="aEnd"/> en p2 hacia el lado de
+    /// <paramref name="toward"/>, y su mitad: iguales, una traslación; distintas, un giro.
+    /// </summary>
+    internal static (Affine2 Full, Affine2 Half) Separation(Vec2 p1, Vec2 p2, double aStart, double aEnd, Vec2 toward)
+    {
+        var axis = p2 - p1;
+        var u = axis * (1 / axis.Length);
+        var normal = new Vec2(-u.Y, u.X);
+        var side = toward - p1;
+        if (side.X * normal.X + side.Y * normal.Y < 0) normal = normal * -1;
+        if (Math.Abs(aStart - aEnd) < 1e-9) return (Affine2.Translation(normal * aStart), Affine2.Translation(normal * (aStart / 2)));
+        var (far, aFar, near, aNear) = aStart > aEnd ? (p1, aStart, p2, aEnd) : (p2, aEnd, p1, aStart);
+        var toNear = (near - far) * (1 / axis.Length);
+        var pivot = near + toNear * (axis.Length * aNear / (aFar - aNear));
+        var radius = pivot.DistanceTo(far);
+        if (aFar >= 2 * radius) throw new ArgumentException("La apertura es demasiado grande para esa línea.");
+        var angle = 2 * Math.Asin(aFar / (2 * radius));
+        var move = Affine2.Rotation(pivot, angle);
+        var shift = move.Apply(far) - far;
+        if (shift.X * normal.X + shift.Y * normal.Y < 0) angle = -angle;
+        return (Affine2.Rotation(pivot, angle), Affine2.Rotation(pivot, angle / 2));
+    }
+
+    private static EditBatch Separate(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double aStart, double aEnd, Action<OpenResult>? done, bool moveOther, Vec2? hold)
     {
         var piece = d.PieceOf(pieceId);
         var directed = Directed(d, piece);
@@ -342,6 +366,11 @@ public static class PieceOpen
         var in1 = Polygon.Contains(Outline(chain1), center);
         var in2 = Polygon.Contains(Outline(chain2), center);
         var moveFirst = in1 == in2 ? Length(chain1) <= Length(chain2) : in2;
+        if (hold is { } still && Math.Abs((p2 - p1).Normalized().Cross(still - p1)) > 1e-6)
+        {
+            double SideOf(Vec2 p) => (p2 - p1).Cross(p - p1);
+            moveFirst = SideOf(still) * SideOf(Polygon.Centroid(Outline(chain1))) < 0;
+        }
         if (moveOther) moveFirst = !moveFirst;
         var moving = moveFirst ? chain1 : chain2;
         var movingOutline = Outline(moving);
@@ -349,27 +378,7 @@ public static class PieceOpen
         if (d.Pieces.Any(p => p.Id != pieceId && movingLines.Any(l => p.UsesLine(l) || p.UsesInternal(l))))
             throw new ArgumentException("Esa parte de la pieza comparte borde con otra pieza: sepáralas antes de abrir.");
 
-        // Movimiento rígido que abre aStart en p1 y aEnd en p2, hacia el lado de la parte que se mueve.
-        var axis = p2 - p1;
-        var u = axis * (1 / axis.Length);
-        var normal = new Vec2(-u.Y, u.X);
-        var side = Polygon.Centroid(movingOutline) - p1;
-        if (side.X * normal.X + side.Y * normal.Y < 0) normal = normal * -1;
-        Affine2 move;
-        if (Math.Abs(aStart - aEnd) < 1e-9)
-            move = Affine2.Translation(normal * aStart);
-        else
-        {
-            var (far, aFar, near, aNear) = aStart > aEnd ? (p1, aStart, p2, aEnd) : (p2, aEnd, p1, aStart);
-            var toNear = (near - far) * (1 / axis.Length);
-            var pivot = near + toNear * (axis.Length * aNear / (aFar - aNear));
-            var radius = pivot.DistanceTo(far);
-            if (aFar >= 2 * radius) throw new ArgumentException("La apertura es demasiado grande para esa línea.");
-            var angle = 2 * Math.Asin(aFar / (2 * radius));
-            move = Affine2.Rotation(pivot, angle);
-            var shift = move.Apply(far) - far;
-            if (shift.X * normal.X + shift.Y * normal.Y < 0) move = Affine2.Rotation(pivot, -angle);
-        }
+        var move = Separation(p1, p2, aStart, aEnd, Polygon.Centroid(movingOutline)).Full;
 
         var batch = new EditBatch();
         IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => g?.Select(move.Linear).ToArray();
