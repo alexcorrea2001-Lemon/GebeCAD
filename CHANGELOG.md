@@ -1,5 +1,28 @@
 # Historial de versiones
 
+## [0.31.0]
+
+Costuras y esquinas, con los tipos del oficio. Pestaña nueva: **Costuras** (Margen, Esquinas y Contorno).
+
+- **Esquina del margen**: la forma que tiene el margen en cada esquina. En una esquina o en todas las de la pieza, con vista previa.
+  - **Biselada**: recta de la prolongación de una costura a la de la otra.
+  - **Inglete**: recta por la mitad del ángulo; se dice el margen que queda.
+  - **Doble inglete**: se dice cuánto se recorta de cada lado.
+  - **Pestaña** y **Prolongación en punta**: un trozo que sigue a la línea, del largo que se diga.
+  - **Espejo**: al doblar el margen por la línea, casa con el lado. **Vuelta**: lo mismo en las dos puntas (bajos de manga o pantalón).
+  - **Marco**: al doblar los dos márgenes se juntan como las esquinas de un cuadro.
+  - **Escalón** a escuadra o por la mitad, donde cambia el margen.
+  - **Cuadrada**: el margen acaba a escuadra con la línea.
+  - **Casar con otra pieza**, normal o cuadrada: los dos cortes coinciden al coser, y si cambia la primera pieza, la otra la sigue.
+- **Piquetes en las esquinas**: a escuadra desde la esquina o en la prolongación de la costura, con su número de la tabla. Salen en el lienzo, en el plotter y en el DXF.
+- **Margen en cuña**: de una medida en una punta de la línea a otra en la otra punta (en Margen de costura).
+- **Margen en un tramo**: el tramo también se puede escribir con Ini y Fin.
+- **Tabla de costuras**: un margen para cada nombre de línea (BAJO, COSTADO…), que se pone de una vez en todas las piezas.
+- **Cambiar costura y corte**: si lo dibujado era el corte, saca la costura por dentro. Al revés, el dibujo pasa a ser el corte y la costura queda como línea de dentro.
+- **Ver margen**: ocultarlo, quitar o poner las esquinas especiales sin perderlas, o quitar el margen.
+- La ficha de la pieza dice qué esquinas especiales y cuántos márgenes en cuña tiene.
+- Un proyecto guardado con esta versión no se abre en las anteriores.
+
 ## [0.30.0]
 
 Líneas, con las mismas herramientas y los mismos datos que en el oficio. Pestaña nueva: **Líneas** (Dibujar, Contorno, Forma y Nombres).

@@ -102,7 +102,7 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
     /// <summary>Le falta una medida que puede dar el ratón.</summary>
     private bool NeedsSize => Kind is CornerKind.Miter or CornerKind.Tab or CornerKind.Extension && Inputs.IsEmpty(Size);
 
-    public override string Hint => $"Esquina del margen, {Name.ToLowerInvariant()}: " + (Kind, corner is not null, lineId is not null) switch
+    public override string Hint => $"Esquina del margen: {Name.ToLowerInvariant()}, " + (Kind, corner is not null, lineId is not null) switch
     {
         (null, _, _) => "haz clic en la línea por la que se dobla el margen (un bajo, por ejemplo)",
         _ when All => "haz clic en el contorno de la pieza",
@@ -300,7 +300,7 @@ internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Acti
     public override ToolInputs Inputs { get; } = new("Cambiar costura y corte", ("Qué se hace", "0"), ("Margen (cm, vacío = el que ya tiene cada línea)", ""))
     {
         Map = [null, (DataField.Dist, "margen (solo al sacar la costura)")],
-        Choices = [(0, () => ["Lo dibujado es el corte: sacar la costura por dentro", "Dibujar el corte: la costura queda dentro"])],
+        Choices = [(0, () => ["Lo dibujado es el corte", "Dibujar el corte"])],
     };
 
     private bool ToCut => Inputs.Choice(0) == 1;
