@@ -51,14 +51,14 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
                 return;
             }
             // Clic sobre una cota (lejos de los puntos): la elige; Supr la borra.
-            if (editor.HitPoint(screenPx, view()) is null && editor.Document.DimensionAt(worldMm, 6 / view().PixelsPerMm) is int chosen)
+            if (p.Position == worldMm && p.PointId is null && editor.Document.DimensionAt(worldMm, 6 / view().PixelsPerMm) is int chosen)
             {
                 editor.SelectDimensions([chosen], add: Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
                 showResult("Cota elegida: pulsa Supr para borrarla.");
                 return;
             }
             // Clic sobre una línea (lejos de sus puntos): su largo.
-            if (editor.HitPoint(screenPx, view()) is null && editor.HitLine(screenPx, view()) is { } line)
+            if (p.Position == worldMm && p.PointId is null && editor.HitLine(screenPx, view()) is { } line)
             {
                 showResult($"Largo de la línea: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}");
                 editor.SelectLine(line.Id);
@@ -92,5 +92,5 @@ internal sealed class MeasureTool(Editor editor, Func<ViewTransform> view, Actio
 
     /// <summary>Con imán a los puntos: el extremo queda enlazado al punto; si no, es un sitio suelto.</summary>
     private DimensionEnd Snap(Vec2 screenPx, Vec2 worldMm) =>
-        editor.HitPoint(screenPx, view()) is { } point ? new DimensionEnd(point.Id, point.Position) : new DimensionEnd(null, worldMm);
+        editor.Snap(screenPx, worldMm, view()) is var (id, at) ? new DimensionEnd(id, at) : default;
 }

@@ -98,6 +98,14 @@
     <Geometry x:Key="IconPieceInfo">M3,4 L14,4 L14,10 M3,4 L3,18 L10,18 M17,13 A4.5,4.5 0 1 1 16.9,13 M17,16.5 L17,20 M17,14.8 L17,15.2</Geometry>
     <Geometry x:Key="IconCopyPointNumbers">M4,10 L6,8 L6,16 M4,16 L8,16 M10,12 L14,12 M12.5,10 L14.5,12 L12.5,14 M17,10 L19,8 L19,16 M17,16 L21,16</Geometry>
     <Geometry x:Key="IconShowInfo">M3,9 C6,4 18,4 21,9 C18,14 6,14 3,9 M12,6.8 A2.2,2.2 0 1 1 11.9,6.8 M6,18 L18,18 M8,21 L16,21</Geometry>
+    <Geometry x:Key="IconFoldLine">M12,2 L12,5 M12,8 L12,11 M12,14 L12,17 M12,20 L12,22 M12,5 L4,5 L4,19 L12,19 M12,5 L19,9 L19,22 L12,19</Geometry>
+    <Geometry x:Key="IconFoldLines">M4,4 L4,20 M20,4 L20,20 M12,3 L12,6 M12,9 L12,12 M12,15 L12,18 M18,7 C16,2 9,2 7,7 M7,3 L7,7 L10,7</Geometry>
+    <Geometry x:Key="IconFoldPoints">M3,17 A2,2 0 1 1 7,17 A2,2 0 1 1 3,17 M17,17 A2,2 0 1 1 21,17 A2,2 0 1 1 17,17 M18,12 C16,4 8,4 6,12 M3,9 L6,12 L9,9 M12,14 L12,16 M12,19 L12,21</Geometry>
+    <Geometry x:Key="IconFoldEdge">M10,20 L4,20 L4,4 L20,4 L20,10 M10,20 L12,18 M14,16 L16,14 M18,12 L20,10 M10,20 L10,10 L20,10</Geometry>
+    <Geometry x:Key="IconFoldDartView">M3,20 L3,6 L21,6 L21,20 M3,20 L12,20 L21,20 M12,20 L12,13 M12,13 L9,6 M12,13 L15,6 M10,17 L12,20 L14,17</Geometry>
+    <Geometry x:Key="IconFoldPleat">M3,6 L14,6 L9,12 L20,12 M3,18 L20,18 M17,9 L20,12 L17,15</Geometry>
+    <Geometry x:Key="IconUnfoldView">M12,5 L12,8 M12,11 L12,14 M12,17 L12,20 M9,5 L3,5 L3,20 L9,20 M15,5 L21,5 L21,20 L15,20 M6,9 L6,9.1 M9,12.5 L5,12.5 M15,12.5 L19,12.5 M17,10.5 L19,12.5 L17,14.5 M7,10.5 L5,12.5 L7,14.5</Geometry>
+    <Geometry x:Key="IconUnfoldKeep">M12,3 L12,22 M9,5 L3,5 L3,20 L9,20 M15,5 L21,5 L21,20 L15,20 M9,12.5 L5,12.5 M15,12.5 L19,12.5 M17,10.5 L19,12.5 L17,14.5 M7,10.5 L5,12.5 L7,14.5</Geometry>
     <Geometry x:Key="IconGrain">M12,3 L12,21 M12,3 L9,6.5 M12,3 L15,6.5 M12,21 L9,17.5 M12,21 L15,17.5</Geometry>
     <Geometry x:Key="IconCopyGrade">M4,20 L4,9 M4,20 L15,20 M4,20 L13,11 M13,11 L13,15 M13,11 L9,11 M15,4 L21,4 L21,10 M21,4 L17,8</Geometry>
     <Geometry x:Key="IconMoveParallel">M3,8 L21,8 M3,18 L21,18 M12,9.5 L12,16.5 M12,16.5 L9.5,14 M12,16.5 L14.5,14</Geometry>

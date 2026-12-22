@@ -35,6 +35,9 @@ internal sealed class DrawingSurface : FrameworkElement
 
     /// <summary>Línea central de una pinza, y patas de una pinza que no es válida.</summary>
     private Pen DartAxisPen = null!;
+    /// <summary>Dónde estaba lo que se ha plegado, y el doblez (0.38).</summary>
+    private Pen FlatPen = null!, CreasePen = null!;
+    private Brush FlatBrush = null!, FoldPaper = null!;
     private Pen MatchPen = null!, PleatPen = null!, GatherPen = null!;
     private Pen InvalidDartPen = null!, DartPressPen = null!, DimensionPen = null!, BrokenDimensionPen = null!;
     private Brush DimensionBrush = null!, BrokenDimensionBrush = null!;
@@ -64,6 +67,10 @@ internal sealed class DrawingSurface : FrameworkElement
         LinePen = P(c.Line, 1.4);
         FoldPen = P(c.Line, 1.4, dashDot);
         DartAxisPen = P(c.DartAxis, 1, dashDot);
+        FlatPen = P((c.Line & 0x00FFFFFF) | 0x40000000, 1, [2, 3]);
+        FlatBrush = B((c.Line & 0x00FFFFFF) | 0x50000000);
+        CreasePen = P(c.Selected, 2, dashDot);
+        FoldPaper = FoldDrawing.Paper(0xC8);
         MatchPen = P(c.Match, 3, [3, 2]);
         PleatPen = P(c.Line, 1, [4, 3]);
         GatherPen = P(c.Gather, 2.6, [1.5, 1.5]);
@@ -270,7 +277,14 @@ internal sealed class DrawingSurface : FrameworkElement
 
         var doc = Editor.Document;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
-        foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        // Las plegadas (0.38) se dibujan como se ven; donde estaba la parte plegada queda una marca muy clara, que se puede tocar.
+        var folded = new Dictionary<int, GebeCAD.Core.Construction.FoldedView>();
+        foreach (var piece in doc.PiecesOnTable)
+            if (Editor.Folded(piece) is { } seen) folded[piece.Id] = seen;
+            else DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        var flat = LinesOf(doc.PiecesOnTable.Where(p => folded.ContainsKey(p.Id)));
+        flat.ExceptWith(LinesOf(doc.PiecesOnTable.Where(p => !folded.ContainsKey(p.Id))));
+        var away = folded.Values.SelectMany(f => f.Points.Keys).ToHashSet();
         // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
         var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
 
@@ -280,7 +294,19 @@ internal sealed class DrawingSurface : FrameworkElement
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
         foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
-                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
+                : flat.Contains(l.Id) ? FlatPen : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
+        foreach (var (id, seen) in folded)
+        {
+            FoldDrawing.Draw(dc, View, seen, new FoldPens(id == Editor.SelectedPieceId ? CutPenSelected : CutPen, SewPen, LinePen, FoldPen, PleatPen, NotchPen, GrainPen, CreasePen, FoldPaper));
+            foreach (var at in seen.Points.Values)
+            {
+                var s = View.WorldToScreen(at);
+                dc.DrawEllipse(PointFill, null, new Point(s.X, s.Y), 2.5, 2.5);
+            }
+            var name = texts.Get($"{doc.FindPiece(id)!.Name} · plegada", 13, PieceLabelBrush, dpi);
+            var middle = View.WorldToScreen(Polygon.Centroid(seen.Panels[0].Loop));
+            TextShapes.Draw(dc, name, new Point(middle.X - name.Width / 2, middle.Y - name.Height / 2));
+        }
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
@@ -297,6 +323,11 @@ internal sealed class DrawingSurface : FrameworkElement
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
+            if (away.Contains(p.Id) && !selected)
+            {
+                dc.DrawEllipse(FlatBrush, null, new Point(s.X, s.Y), 2.5, 2.5);
+                continue;
+            }
             if (marked.Contains(p.Id))
             {
                 var pen = selected ? SelectedPen : NotchPen;
@@ -343,6 +374,9 @@ internal sealed class DrawingSurface : FrameworkElement
             foreach (var p in points ?? []) written[p.Id] = (text, at);
         }
     }
+
+    private static HashSet<int> LinesOf(IEnumerable<PieceEntity> pieces) =>
+        pieces.SelectMany(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId))).ToHashSet();
 
     /// <summary>
     /// Cota dibujada: línea con remates y la medida en el centro (en la talla base; con «Ver todas las tallas»,
@@ -489,13 +523,23 @@ internal sealed class DrawingSurface : FrameworkElement
                     if (StackPointOf(piece.Id) is int stack)
                         foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackOffset(doc, stack, k);
                 IReadOnlyList<Vec2> Moved(IReadOnlyList<Vec2> points, Vec2 by) => by == Vec2.Zero ? points : [.. points.Select(p => p + by)];
-                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
+                // Las plegadas, plegadas también en cada talla.
+                var folded = sized.PiecesOnTable.Select(p => (Piece: p, Seen: GebeCAD.Core.Construction.FoldedView.Of(sized, p))).Where(f => f.Seen is not null).ToDictionary(f => f.Piece.Id, f => f.Seen!);
+                var foldedLines = LinesOf(sized.PiecesOnTable.Where(p => folded.ContainsKey(p.Id)));
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id) && !foldedLines.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
                 foreach (var piece in sized.PiecesOnTable)
                 {
+                    var by = StackPointOf(piece.Id) is int fixedAt ? SizeView.StackOffset(doc, fixedAt, k) : Vec2.Zero;
+                    if (folded.TryGetValue(piece.Id, out var seen))
+                    {
+                        foreach (var line in seen.Lines.Where(x => x.Part is not (GebeCAD.Core.Construction.FoldedPart.Notch or GebeCAD.Core.Construction.FoldedPart.Grain)))
+                            Preview.Polyline(dc, View, Moved(line.Points, by), pen);
+                        continue;
+                    }
                     try
                     {
                         var cut = sized.PieceCutLine(piece);
-                        Preview.Polyline(dc, View, Moved([.. cut, cut[0]], StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero), pen);
+                        Preview.Polyline(dc, View, Moved([.. cut, cut[0]], by), pen);
                     }
                     catch (ArgumentException)
                     {

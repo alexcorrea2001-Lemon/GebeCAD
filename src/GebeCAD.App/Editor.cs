@@ -164,7 +164,34 @@ internal sealed class Editor
 
     /// <summary>Imán: el punto existente bajo el cursor (su id y posición) o la posición libre.</summary>
     public (int? ExistingId, Vec2 Position) Snap(Vec2 screenPx, Vec2 worldMm, ViewTransform view) =>
-        HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, worldMm);
+        HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, HitFoldedPoint(screenPx, view) ?? worldMm);
+
+    private (PatternDocument Doc, int Version)? foldedFor;
+    private readonly Dictionary<int, GebeCAD.Core.Construction.FoldedView?> folded = [];
+
+    /// <summary>Cómo se ve una pieza plegada (0.38), o null si está extendida. Se calcula una vez por cambio del patrón.</summary>
+    public GebeCAD.Core.Construction.FoldedView? Folded(PieceEntity piece)
+    {
+        if (foldedFor is not { } f || !ReferenceEquals(f.Doc, Document) || f.Version != Document.Version)
+        {
+            folded.Clear();
+            foldedFor = (Document, Document.Version);
+        }
+        if (!folded.TryGetValue(piece.Id, out var seen)) folded[piece.Id] = seen = GebeCAD.Core.Construction.FoldedView.Of(Document, piece);
+        return seen;
+    }
+
+    /// <summary>Punto de la parte plegada bajo el ratón, donde se ve: sirve para medir con la pieza plegada. No es un punto que se pueda mover.</summary>
+    private Vec2? HitFoldedPoint(Vec2 screenPx, ViewTransform view)
+    {
+        if (ExactClick) return null;
+        Vec2? best = null;
+        var near = SnapRadiusPx;
+        foreach (var piece in Document.PiecesOnTable)
+            foreach (var at in Folded(piece)?.Points.Values ?? [])
+                if (view.WorldToScreen(at).DistanceTo(screenPx) is var d && d <= near) (best, near) = (at, d);
+        return best;
+    }
 
     /// <summary>
     /// Imán que también engancha a las líneas: el punto bajo el cursor; si no hay, el sitio más cercano de la
@@ -173,6 +200,7 @@ internal sealed class Editor
     public (int? ExistingId, Vec2 Position, int? OnLineId) SnapOnLine(Vec2 screenPx, Vec2 worldMm, ViewTransform view)
     {
         if (HitPoint(screenPx, view) is { } p) return (p.Id, p.Position, null);
+        if (HitFoldedPoint(screenPx, view) is { } seen) return (null, seen, null);
         if (HitLine(screenPx, view) is { } l) return (null, Polyline.Closest(Document.LinePolyline(l), worldMm).Point, l.Id);
         return (null, worldMm, null);
     }

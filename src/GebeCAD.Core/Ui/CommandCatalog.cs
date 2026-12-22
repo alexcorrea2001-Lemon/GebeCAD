@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Ui;
 public static class CommandCatalog
 {
     public static IReadOnlyList<string> Tabs { get; } =
-        ["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
+        ["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
 
     private const UiCommandKind T = UiCommandKind.Tool;
     private const UiCommandKind A = UiCommandKind.Action;
@@ -104,6 +104,15 @@ public static class CommandCatalog
         new("joinPieces", "Unir piezas", "Pieza", "Pieza", null, "IconJoinPieces", "juntar fusionar combinar", "Une dos piezas que comparten un lado", T),
         new("shrinkPiece", "Encoger o estirar", "Pieza", "Pieza", null, "IconShrinkPiece", "encoger estirar mengua escala tela lavado porcentaje", "Agranda o encoge piezas a lo ancho y a lo alto, en % o en cm, por lo que mengua la tela", T),
 
+        new("foldLine", "Plegar por una línea", "Plegar", "Plegar", null, "IconFoldLine", "doblar plegar linea hilo comprobar asimetrico papel", "Pliega la pieza como si fuera papel por una línea de dentro o por el hilo, para comprobarla; la pieza no cambia", T),
+        new("foldLines", "Plegar línea con línea", "Plegar", "Plegar", null, "IconFoldLines", "doblar plegar casar lados pierna raya comprobar", "Pliega la pieza de forma que una línea quede encima de otra, para ver si casan", T),
+        new("foldPoints", "Plegar punto con punto", "Plegar", "Plegar", null, "IconFoldPoints", "doblar plegar casar puntos piquetes comprobar", "Pliega la pieza de forma que un punto quede encima de otro, por ejemplo dos piquetes", T),
+        new("foldEdge", "Plegar por dos puntos", "Plegar", "Plegar", null, "IconFoldEdge", "doblar plegar borde perimetro puño vuelta comprobar", "Pliega la pieza por la recta entre dos puntos de su borde", T),
+        new("foldDartView", "Plegar una pinza", "Plegar", "Plegar", null, "IconFoldDartView", "doblar plegar pinza cosida comprobar patas", "Enseña la pieza con la pinza ya cosida, para ver cómo queda el borde; la pinza no cambia", T),
+        new("foldPleat", "Plegar un pliegue", "Plegar", "Plegar", null, "IconFoldPleat", "doblar plegar pliegue tabla fondo comprobar", "Enseña la pieza con uno o dos pliegues cerrados, para ver si la tela de dentro es la justa", T),
+        new("unfoldView", "Desplegar", "Plegar", "Desplegar", null, "IconUnfoldView", "desdoblar extender abrir quitar pliegue", "Vuelve a extender una pieza plegada", T),
+        new("unfoldKeep", "Desplegar con línea", "Plegar", "Desplegar", null, "IconUnfoldKeep", "desdoblar extender dejar linea doblez", "Extiende la pieza y deja dibujada por dentro la línea por donde estaba plegada", T),
+
         new("seam", "Margen de costura", "Costuras", "Margen", "S", "IconSeam", "costura margen corte", "Añade o cambia el margen de costura de una pieza", T),
         new("seamSpan", "Margen en un tramo", "Costuras", "Margen", null, "IconSeamSpan", "costura margen distinto zona parte cremallera", "Cambia el margen solo entre dos sitios de una línea del contorno", T),
         new("seamTable", "Tabla de costuras…", "Costuras", "Margen", null, "IconSeamTable", "tabla margen nombre linea etiqueta costura", "Margen de cada línea según su nombre, para ponerlo de una vez en todas las piezas", A),
@@ -194,7 +203,7 @@ public static class CommandCatalog
 
     private static readonly Dictionary<string, string> Short = new()
     {
-        ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
+        ["foldLine"] = "Plegar línea", ["foldLines"] = "Línea-línea", ["foldPoints"] = "Punto-punto", ["foldEdge"] = "Plegar borde", ["foldDartView"] = "Plegar pinza", ["foldPleat"] = "Ver pliegue", ["unfoldKeep"] = "Desp. línea", ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
         ["search"] = "Buscar", ["notchCross"] = "Piquete cruce", ["seamTable"] = "T. costuras", ["seamCorner"] = "Esquina marg.", ["seamSwap"] = "Cost./corte", ["offsetUneven"] = "P. desigual", ["clipLine"] = "Recortar", ["replaceLine"] = "C. contorno", ["roundCorner"] = "Redondear", ["lineName"] = "Nombre línea", ["copyLineNames"] = "Copiar nom.", ["notchTable"] = "T. piquetes", ["drillRow"] = "Fila taladros", ["markPoint"] = "Marcar X", ["spreadPoints"] = "Repartir", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["positions"] = "Posiciones", ["anchorPiece"] = "Anclar", ["measureAngle"] = "Ángulo", ["sizesView"] = "Qué tallas", ["measureSizes"] = "Medir tallas", ["addGradePoint"] = "P. escalado", ["saveRules"] = "Guard. reglas", ["keepAngle"] = "Mant. ángulo", ["parallelGrade"] = "Par. tallas", ["alongGrade"] = "Dist. fija", ["contourGrade"] = "Al contorno", ["offsetGrade"] = "Por desplaz.", ["pointInfo"] = "Datos punto", ["lineInfo"] = "Datos línea", ["pieceInfo"] = "Datos pieza", ["copyPointNumbers"] = "Copiar núm.", ["showInfo"] = "Ver datos", ["pieceSize"] = "Por medidas", ["extractPiece"] = "Extraer", ["shrinkPiece"] = "Encoger", ["fullness"] = "Holgura línea", ["slash"] = "Cortar abrir", ["dartFromMarks"] = "Desde marcas", ["dartFullness"] = "Con holgura", ["spreadDart"] = "Repartir pin.", ["combineDart"] = "Juntar", ["foldDart"] = "Cerrar pinza", ["dartCap"] = "Salida", ["diamondDart"] = "Doble punta", ["dartSeries"] = "Varias pinzas", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",

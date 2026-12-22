@@ -326,6 +326,7 @@ public sealed partial class PatternDocument
         copy.anchored = anchored;
         copy.pointInfos = pointInfos;
         copy.pieceInfos = pieceInfos;
+        copy.folds = folds;
         copy.seamTable = seamTable;
         copy.marker = marker;
         copy.dimensions = dimensions;
@@ -608,6 +609,17 @@ public sealed partial class PatternDocument
         Version++;
     }
 
+    private System.Collections.Immutable.ImmutableDictionary<int, PieceFold> folds = System.Collections.Immutable.ImmutableDictionary<int, PieceFold>.Empty;
+
+    /// <summary>Cómo está plegada una pieza (0.38), o null si está extendida. Solo cambia cómo se ve.</summary>
+    public PieceFold? FoldOf(int pieceId) => folds.TryGetValue(pieceId, out var fold) && FindPiece(pieceId) is not null ? fold : null;
+
+    internal void SetFold(int pieceId, PieceFold? fold)
+    {
+        folds = fold is null ? folds.Remove(pieceId) : folds.SetItem(pieceId, fold);
+        Version++;
+    }
+
     private SavedPosition[] positions = [];
 
     /// <summary>Posiciones guardadas (0.35): dónde estaba cada pieza.</summary>
@@ -879,10 +891,11 @@ public sealed partial class PatternDocument
     internal sealed record State(
         (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
         LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Poses,
-        System.Collections.Immutable.ImmutableDictionary<int, PointInfo> PointInfos, System.Collections.Immutable.ImmutableDictionary<int, PieceInfo> PieceInfos);
+        System.Collections.Immutable.ImmutableDictionary<int, PointInfo> PointInfos, System.Collections.Immutable.ImmutableDictionary<int, PieceInfo> PieceInfos,
+        System.Collections.Immutable.ImmutableDictionary<int, PieceFold> Folds);
 
     internal State CaptureState() =>
-        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses, pointInfos, pieceInfos);
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses, pointInfos, pieceInfos, folds);
 
     internal void RestoreState(State s)
     {
@@ -916,6 +929,7 @@ public sealed partial class PatternDocument
         poses = s.Poses;
         pointInfos = s.PointInfos;
         pieceInfos = s.PieceInfos;
+        folds = s.Folds;
         InvalidateGeometry();
     }
 

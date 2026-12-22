@@ -32,12 +32,15 @@ public sealed class EditBatch
     public Dictionary<int, PointInfo> PointInfos { get; } = [];
     public Dictionary<int, PieceInfo> PieceInfos { get; } = [];
 
+    /// <summary>Piezas que se pliegan (0.38); null = se despliegan.</summary>
+    public Dictionary<int, PieceFold?> Folds { get; } = [];
+
     /// <summary>Aviso para la barra de estado (por ejemplo, cuántos puntos se han quitado), o null.</summary>
     public string? Note { get; set; }
 
     public bool IsEmpty =>
         AddedPoints.Count == 0 && MovedPoints.Count == 0 && Regraded.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
-        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0 && Shrinks.Count == 0 && Poses.Count == 0 && PointInfos.Count == 0 && PieceInfos.Count == 0;
+        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0 && Shrinks.Count == 0 && Poses.Count == 0 && PointInfos.Count == 0 && PieceInfos.Count == 0 && Folds.Count == 0;
 
     /// <summary>Reserva un identificador nuevo del documento.</summary>
     public int NewId(PatternDocument doc) => doc.AllocateId();

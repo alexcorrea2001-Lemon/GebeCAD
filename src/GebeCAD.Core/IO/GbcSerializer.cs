@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 20;
+    public const int FormatVersion = 21;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -102,6 +102,27 @@ public static class GbcSerializer
                     w.WriteNumber("id", p.Id);
                     w.WriteString("category", info.Category);
                     w.WriteString("description", info.Description);
+                    w.WriteEndObject();
+                }
+            w.WriteEndArray();
+            // Desde v21: piezas plegadas.
+            w.WriteStartArray("folds");
+            foreach (var p in doc.Pieces)
+                if (doc.FoldOf(p.Id) is { } fold)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("piece", p.Id);
+                    w.WriteString("kind", fold.Kind.ToString());
+                    w.WriteStartArray("at");
+                    foreach (var f in fold.Points)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("x", f.At.X);
+                        w.WriteNumber("y", f.At.Y);
+                        if (f.PointId is int id) w.WriteNumber("point", id);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
                     w.WriteEndObject();
                 }
             w.WriteEndArray();
@@ -604,6 +625,14 @@ public static class GbcSerializer
             {
                 var (id, pose) = ReadPose(e);
                 doc.SetPose(id, pose);
+            }
+        if (root.TryGetProperty("folds", out _))
+            foreach (var e in Items(root, "folds"))
+            {
+                var at = Items(e, "at").Select(f => new FoldPoint(new Vec2(Num(f, "x"), Num(f, "y")), f.TryGetProperty("point", out _) ? Int(f, "point") : null)).ToArray();
+                if (doc.FindPiece(Int(e, "piece")) is not { } p || !Enum.GetNames<FoldKind>().Contains(Str(e, "kind")) || at.Any(f => !f.At.IsWithinLimits)
+                    || !PieceFold.CountFits(Enum.Parse<FoldKind>(Str(e, "kind")), at.Length)) throw Bad("pieza plegada no válida");
+                doc.SetFold(p.Id, new PieceFold(Enum.Parse<FoldKind>(Str(e, "kind")), at));
             }
         if (root.TryGetProperty("positions", out _))
             doc.SetPositions(Items(root, "positions").Select(e =>
