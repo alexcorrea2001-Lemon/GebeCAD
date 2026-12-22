@@ -193,7 +193,7 @@ internal sealed class LibraryWindow : Window
         BorderThickness = new Thickness(0), Background = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0),
     };
 
-    private static System.Windows.Shapes.Path Icon(string key, double size, string brush = "MutedTextBrush") => new()
+    private static System.Windows.Shapes.Path Glyph(string key, double size, string brush = "MutedTextBrush") => new()
     {
         Data = (Geometry)Application.Current.FindResource(key), Width = size, Height = size, Stretch = Stretch.Uniform, Stroke = Res(brush), StrokeThickness = 1.5,
         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
@@ -209,13 +209,13 @@ internal sealed class LibraryWindow : Window
         return button;
     }
 
-    private Button ViewButton(string icon, string tip, bool list) => Quiet(Icon(icon, 16, "TextBrush"), () => SetView(list, save: true), tip);
+    private Button ViewButton(string icon, string tip, bool list) => Quiet(Glyph(icon, 16, "TextBrush"), () => SetView(list, save: true), tip);
 
     /// <summary>Arriba, de lado a lado: buscar es lo primero que se hace aquí.</summary>
     private Border SearchBand()
     {
         var row = new DockPanel();
-        var glass = Icon("IconSearch", 16);
+        var glass = Glyph("IconSearch", 16);
         glass.HorizontalAlignment = HorizontalAlignment.Left;
         glass.Margin = new Thickness(12, 0, 0, 0);
         glass.IsHitTestVisible = false;
@@ -262,7 +262,7 @@ internal sealed class LibraryWindow : Window
         DockPanel.SetDock(create, Dock.Right);
         newFolder = new Border { Padding = new Thickness(10, 4, 6, 6), Visibility = Visibility.Collapsed, Child = new StackPanel { Children = { folderCaption, new DockPanel { Children = { create, folderName } } } } };
         DockPanel.SetDock(newFolder, Dock.Bottom);
-        var add = Quiet(new StackPanel { Orientation = Orientation.Horizontal, Children = { Icon("IconFolderNew", 16), new TextBlock { Text = "Carpeta nueva", Margin = new Thickness(8, 0, 0, 0) } } }, () =>
+        var add = Quiet(new StackPanel { Orientation = Orientation.Horizontal, Children = { Glyph("IconFolderNew", 16), new TextBlock { Text = "Carpeta nueva", Margin = new Thickness(8, 0, 0, 0) } } }, () =>
         {
             newFolder.Visibility = newFolder.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             if (newFolder.Visibility == Visibility.Visible) folderName.Focus();
@@ -434,7 +434,7 @@ internal sealed class LibraryWindow : Window
             var number = new TextBlock { Text = count.ToString(), Foreground = Res("MutedTextBrush"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
             DockPanel.SetDock(number, Dock.Right);
             row.Children.Add(number);
-            var icon = Icon(f.Length == 0 ? "IconLibrary" : "IconFolder", 16);
+            var icon = Glyph(f.Length == 0 ? "IconLibrary" : "IconFolder", 16);
             icon.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(icon);
             row.Children.Add(new TextBlock { Text = f.Length == 0 ? "Todos los patrones" : f.Split('/')[^1], VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = depth == 0 ? FontWeights.SemiBold : FontWeights.Normal });
