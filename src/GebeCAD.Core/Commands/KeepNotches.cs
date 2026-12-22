@@ -52,9 +52,8 @@ public sealed class KeepNotches(ICommand inner) : ICommand
         // El de una punta (o el de la esquina) sigue siendo de esa punta.
         if (n.Bisector || n.AlongMm <= AtEndMm || n.AlongMm >= length - AtEndMm)
             return n.AlongMm < length / 2 ? n : n with { AlongMm = n.AlongMm >= length - AtEndMm ? newLength : Math.Min(n.AlongMm, newLength) };
-        if (Rigid(was.Vertices, doc.LineVertices(line))) return n;
-        var at = Polyline.AtDistance(was.Polyline, n.AlongMm).Point + Shift(doc, n.AlongMm, was);
-        return n with { AlongMm = Polyline.Closest(now, at).Along };
+        if (Math.Abs(length - newLength) < 1e-3 && Rigid(was.Vertices, doc.LineVertices(line))) return n;
+        return n with { AlongMm = Polyline.Closest(now, Place(doc, n.AlongMm, was)).Along };
     }
 
     /// <summary>¿Es la misma línea, solo movida, girada o volteada?</summary>
@@ -66,17 +65,24 @@ public sealed class KeepNotches(ICommand inner) : ICommand
         return true;
     }
 
-    /// <summary>Lo que se ha movido el trozo de línea del piquete: lo que menos se haya movido de los dos puntos que tiene a los lados.</summary>
-    private static Vec2 Shift(PatternDocument doc, double along, Was was)
+    /// <summary>
+    /// Dónde cae ahora el piquete. Si su trozo de línea se ha girado (se abre o se cierra la pieza), a la misma parte del trozo; si no, donde
+    /// estaba, movido lo que menos se haya movido de los dos puntos que tiene a los lados.
+    /// </summary>
+    private static Vec2 Place(PatternDocument doc, double along, Was was)
     {
+        var at = Polyline.AtDistance(was.Polyline, along).Point;
         var alongs = LineGeometry.VertexAlongs(was.Vertices, was.Line.Corners);
         var i = 0;
         while (i < alongs.Length - 2 && alongs[i + 1] <= along) i++;
-        Vec2? Move(int k) => doc.FindPoint(was.Line.PointIds[k]) is { } p ? p.Position - was.Vertices[k] : null;
-        return (Move(i), Move(i + 1)) switch
-        {
-            ({ } a, { } b) => a.Length <= b.Length ? a : b,
-            _ => Vec2.Zero,
-        };
+        if (doc.FindPoint(was.Line.PointIds[i]) is not { } p || doc.FindPoint(was.Line.PointIds[i + 1]) is not { } q) return at;
+        var (a, b) = (p.Position - was.Vertices[i], q.Position - was.Vertices[i + 1]);
+        var least = a.Length <= b.Length ? a : b;
+        var (before, now) = (was.Vertices[i + 1] - was.Vertices[i], q.Position - p.Position);
+        var turn = Math.Atan2(before.X * now.Y - before.Y * now.X, before.X * now.X + before.Y * now.Y);
+        if (least.Length < 1e-6 || Math.Abs(turn) < Math.PI / 180) return at + least;
+        var scale = before.Length > 1e-9 ? now.Length / before.Length : 1;
+        var v = at - was.Vertices[i];
+        return p.Position + new Vec2(v.X * Math.Cos(turn) - v.Y * Math.Sin(turn), v.X * Math.Sin(turn) + v.Y * Math.Cos(turn)) * scale;
     }
 }
