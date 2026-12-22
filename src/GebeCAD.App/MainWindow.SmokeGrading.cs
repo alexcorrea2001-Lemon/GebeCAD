@@ -37,7 +37,6 @@ public partial class MainWindow
         PointEntity At(double x, double y) => Doc().Points.First(p => p.Position.DistanceTo(new Vec2(x, y)) < 0.05);
         Vec2 In(PointEntity p, int size) => Doc().GradedPosition(p, size);
         bool Is(Vec2 a, double x, double y) => a.DistanceTo(new Vec2(x, y)) < 0.05;
-        Vec2[] Same(double x, double y) => [.. Enumerable.Repeat(new Vec2(x, y), Doc().Sizes.StepCount)];
         ToolInputs Use(string tool, params (int Index, string Value)[] values)
         {
             Execute(tool);
@@ -77,14 +76,14 @@ public partial class MainWindow
         Click(100, 0);
         Click(0, 100);
         Expect(MessageText.Text.Contains("90,0°", StringComparison.Ordinal), "Medir ángulo: no dio 90°.");
-        Use("measureLines", (0, "1")).Option = true;
+        Use("measureLines", (0, "1")).Options[0] = true;
         Click(100, 0);
         Click(100, 150);
         Surface.SimulateMove(S(130, 5));
         Picture("medir-vertical.png");
         Click(130, 0);
         Expect(MessageText.Text.Contains("15,00", StringComparison.Ordinal) && Doc().Dimensions.Count == 1, "Entre líneas en vertical: no midió 15 cm o no dejó la cota.");
-        tools["measureLines"].Inputs!.Option = false;
+        tools["measureLines"].Inputs!.Options[0] = false;
         tools["measureLines"].Inputs!.Values[0] = "0";
         Must(new ClearDimensionsCommand());
 
@@ -167,13 +166,13 @@ public partial class MainWindow
 
         // Medir por tallas, comparando.
         var sizes = Use("measureSizes");
-        sizes.Option = true;
+        sizes.Options[0] = true;
         Click(100, 0);
         tools["measureSizes"].Finish();
         Click(340, 0);
         Picture("medir-tallas-lineas.png");
         tools["measureSizes"].Finish();
-        sizes.Option = false;
+        sizes.Options[0] = false;
         var table = OwnedWindows.OfType<LineSizesWindow>().FirstOrDefault() ?? throw new InvalidOperationException("Medir por tallas: no salió la tabla.");
         table.Close();
         var first = Doc().FindPiece(ids[0])!.Edges[0].LineId;
