@@ -22,7 +22,7 @@ public enum DartEqualize
 }
 
 /// <summary>
-/// Eje de una pinza nueva. Libro (p. 69, 76): el eje va escuadrado, paralelo al hilo (al centro), y la profundidad se
+/// Eje de una pinza nueva. El ancho se
 /// reparte mitad a cada lado. También perpendicular al borde, o libre (hacia el clic).
 /// </summary>
 public enum DartAxis
@@ -38,7 +38,7 @@ public static partial class Darts
     /// <summary>Largo mínimo de una pinza (mm).</summary>
     public const double MinLengthMm = 10;
 
-    /// <summary>Diámetro del taladro de pinza (el libro, p. 76, lo pone en el vértice).</summary>
+    /// <summary>Diámetro del taladro de pinza (va en la punta).</summary>
     public const double DrillDiameterMm = 3;
 
     /// <summary>
@@ -50,7 +50,7 @@ public static partial class Darts
         double mouthMm, double? lengthMm, double backoffMm, DartPress press, bool marks, DartAxis axis = DartAxis.Free)
     {
         var piece = doc.PieceOf(pieceId);
-        if (!(mouthMm > 0) || !double.IsFinite(mouthMm)) throw new ArgumentException("Escribe la boca de la pinza (cm).");
+        if (!(mouthMm > 0) || !double.IsFinite(mouthMm)) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
         if (!double.IsFinite(backoffMm) || backoffMm < 0) throw new ArgumentException("El retroceso no puede ser negativo.");
         if (!piece.UsesLine(lineId)) throw new ArgumentException("Haz clic en el borde de la pieza.");
         if (piece.Darts.Any(x => x.LegALineId == lineId || x.LegBLineId == lineId))
@@ -62,14 +62,14 @@ public static partial class Darts
         var length = Polyline.Length(poly);
         var s = Polyline.Closest(poly, mouthClick).Along;
         var (s1, s2) = (s - mouthMm / 2, s + mouthMm / 2);
-        if (axis == DartAxis.Free && (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm)) throw new ArgumentException("La boca no cabe en ese tramo.");
+        if (axis == DartAxis.Free && (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm)) throw new ArgumentException("El ancho no cabe en esa línea.");
 
         var (center, tangent) = Polyline.AtDistance(poly, s);
         var toward = apexClick - center;
         Vec2 apex;
         if (axis == DartAxis.Free)
         {
-            if (toward.Length < 1) throw new ArgumentException("Haz clic en el ápice, dentro de la pieza.");
+            if (toward.Length < 1) throw new ArgumentException("Haz clic en la punta, dentro de la pieza.");
             var reach = lengthMm ?? toward.Length;
             var final = reach - backoffMm;
             if (!double.IsFinite(final) || final <= MinLengthMm) throw new ArgumentException("La pinza es demasiado corta.");
@@ -77,14 +77,10 @@ public static partial class Darts
         }
         else
         {
-            // Libro (p. 69, 76): eje escuadrado y la profundidad repartida mitad a cada lado del eje.
-            var t = tangent.Normalized();
-            var u = (axis == DartAxis.Grain ? piece.GrainEnd - piece.GrainStart : new Vec2(-t.Y, t.X)).Normalized();
-            if (u.Length < 0.5) throw new ArgumentException("La pieza no tiene línea de hilo: usa el eje perpendicular al borde.");
-            if (Math.Abs(u.Cross(t)) < 0.2)
-                throw new ArgumentException("El hilo va casi a lo largo de ese borde: si la pieza está de pie, pon el hilo vertical (Realinear hilo) o marca «Eje perpendicular al borde».");
+            // El ancho, mitad a cada lado del eje.
+            var u = AxisDirection(piece, tangent, axis);
             var side = toward.Dot(u);
-            if (Math.Abs(side) < 1) throw new ArgumentException("Haz clic hacia dentro de la pieza, donde va el ápice.");
+            if (Math.Abs(side) < 1) throw new ArgumentException("Haz clic hacia dentro de la pieza, donde va la punta.");
             if (side < 0)
             {
                 u = u * -1;
@@ -93,9 +89,9 @@ public static partial class Darts
             var w = new Vec2(-u.Y, u.X);
             var c1 = CrossingAlong(poly, center, w, mouthMm / 2, s);
             var c2 = CrossingAlong(poly, center, w, -mouthMm / 2, s);
-            if (c1 is not double x1 || c2 is not double x2) throw new ArgumentException("La boca no cabe en ese tramo.");
+            if (c1 is not double x1 || c2 is not double x2) throw new ArgumentException("El ancho no cabe en esa línea.");
             (s1, s2) = (Math.Min(x1, x2), Math.Max(x1, x2));
-            if (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm) throw new ArgumentException("La boca no cabe en ese tramo.");
+            if (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm) throw new ArgumentException("El ancho no cabe en esa línea.");
             var final = (lengthMm ?? side) - backoffMm;
             if (!double.IsFinite(final) || final <= MinLengthMm) throw new ArgumentException("La pinza es demasiado corta.");
             apex = center + u * final;
@@ -109,6 +105,16 @@ public static partial class Darts
             d => second = LineEdits.Split(d, Middle(), true, s2 - s1),
             d => new ApplyEditCommand("Pinza", dd => Open(dd, pieceId, Middle(), apex, press, marks)),
             d => new CheckDart(pieceId));
+    }
+
+    /// <summary>Dirección de una pinza a escuadra con el borde o siguiendo el hilo (sin mirar hacia qué lado).</summary>
+    public static Vec2 AxisDirection(PieceEntity piece, Vec2 tangent, DartAxis axis)
+    {
+        var t = tangent.Normalized();
+        var u = (axis == DartAxis.Grain ? piece.GrainEnd - piece.GrainStart : new Vec2(-t.Y, t.X)).Normalized();
+        if (u.Length < 0.5) throw new ArgumentException("La pieza no tiene línea de hilo: elige «A escuadra con el borde».");
+        if (Math.Abs(u.Cross(t)) < 0.2) throw new ArgumentException("El hilo va a lo largo de ese borde y la pinza no puede seguirlo: elige «A escuadra con el borde».");
+        return u;
     }
 
     /// <summary>
@@ -143,7 +149,7 @@ public static partial class Darts
     public static ICommand FromMarks(PatternDocument doc, int pieceId, Vec2 near, DartEqualize equalize, DartPress press)
     {
         var piece = doc.PieceOf(pieceId);
-        if (piece.Drills.Count == 0) throw new ArgumentException("Pon primero un taladro en el ápice de la pinza (herramienta Taladro).");
+        if (piece.Drills.Count == 0) throw new ArgumentException("Pon primero un taladro donde va la punta de la pinza (herramienta Taladro).");
         var drillIndex = Enumerable.Range(0, piece.Drills.Count).MinBy(i => piece.Drills[i].Position.DistanceTo(near));
         var apex = piece.Drills[drillIndex].Position;
         var legs = piece.Darts.SelectMany(x => new[] { x.LegALineId, x.LegBLineId }).ToHashSet();
@@ -158,13 +164,13 @@ public static partial class Darts
                 var score = Polyline.AtDistance(poly, n1.AlongMm).Point.DistanceTo(apex) + Polyline.AtDistance(poly, n2.AlongMm).Point.DistanceTo(apex);
                 if (best is null || score < best.Value.Score) best = (i, j, n1.LineId, score);
             }
-        if (best is not { } pair) throw new ArgumentException("Pon dos piquetes en el mismo tramo del borde, uno a cada lado de la boca de la pinza.");
+        if (best is not { } pair) throw new ArgumentException("Pon dos piquetes en el mismo tramo del borde, uno a cada lado de la pinza.");
         var lineId = pair.Line;
         if (doc.Pieces.Any(p => p.Id != pieceId && (p.UsesLine(lineId) || p.UsesInternal(lineId))))
             throw new ArgumentException("Ese borde es de dos piezas: sepáralas antes de poner la pinza.");
         var (s1, s2) = (Math.Min(piece.Notches[pair.A].AlongMm, piece.Notches[pair.B].AlongMm), Math.Max(piece.Notches[pair.A].AlongMm, piece.Notches[pair.B].AlongMm));
         var length = Polyline.Length(doc.LinePolyline(doc.LineOf(lineId)));
-        if (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm) throw new ArgumentException("Los piquetes están en la esquina: la boca no cabe en ese tramo.");
+        if (s1 <= LineEdits.SameSpotMm || s2 >= length - LineEdits.SameSpotMm) throw new ArgumentException("Los piquetes están en la esquina: la pinza no cabe en esa línea.");
 
         ICommand? first = null;
         int Middle() => ((ApplyEditCommand)first!).Batch!.AddedLines[0].Id;
@@ -234,6 +240,27 @@ public static partial class Darts
         return batch;
     }
 
+    /// <summary>¿Miden distinto sus dos patas?</summary>
+    private static bool Uneven(PatternDocument doc, PieceEntity piece, Dart dart)
+    {
+        var s = DartGeometry.Shape(doc, piece, dart);
+        return Math.Abs(s.Apex.DistanceTo(s.MouthA) - s.Apex.DistanceTo(s.MouthB)) > 0.1;
+    }
+
+    /// <summary>Deja las dos patas con el largo medio antes de cerrar la pinza, y lo dice.</summary>
+    private static ApplyEditCommand Even(PatternDocument doc, int pieceId, int dartIndex)
+    {
+        var s = DartGeometry.Shape(doc, doc.PieceOf(pieceId), doc.PieceOf(pieceId).Darts[dartIndex]);
+        var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        string Cm(double mm) => (mm / 10).ToString("0.0", es);
+        return new ApplyEditCommand("Igualar pinza", d =>
+        {
+            var batch = EqualizeBatch(d, pieceId, dartIndex, DartEqualize.Average);
+            batch.Note = $"Antes se han igualado sus patas: medían {Cm(s.Apex.DistanceTo(s.MouthA))} y {Cm(s.Apex.DistanceTo(s.MouthB))} cm.";
+            return batch;
+        });
+    }
+
     private const string OutsideDart = "Elige otro sitio del borde, fuera de la pinza.";
 
     /// <summary>
@@ -255,6 +282,9 @@ public static partial class Darts
         if (!piece.UsesLine(lineId) || piece.Darts.Any(x => x.LegALineId == lineId || x.LegBLineId == lineId))
             throw new ArgumentException(OutsideDart);
         CheckPivotAndLength(doc, piece, pivot, newLengthMm);
+        // Para cerrarla entera, sus patas tienen que medir lo mismo.
+        if (percent >= 100 - 1e-9 && Uneven(doc, piece, dart))
+            return new SequenceCommand("Trasladar pinza", d => Even(d, pieceId, dartIndex), d => Transfer(d, pieceId, dartIndex, lineId, target, percent, pivot, newLengthMm, holdLineId, holdAt));
         var shape = DartGeometry.Shape(doc, piece, dart);
         var line = doc.LineOf(lineId);
         var poly = doc.LinePolyline(line);
@@ -286,8 +316,8 @@ public static partial class Darts
     /// </summary>
     public static ICommand Adjust(PatternDocument doc, int pieceId, int dartIndex, double? mouthMm, double? lengthMm)
     {
-        if (mouthMm is null && lengthMm is null) throw new ArgumentException("Escribe la boca o el largo de la pinza.");
-        if (mouthMm is double m && (!double.IsFinite(m) || m <= 0)) throw new ArgumentException("Escribe la boca de la pinza (cm).");
+        if (mouthMm is null && lengthMm is null) throw new ArgumentException("Escribe el ancho o el largo de la pinza.");
+        if (mouthMm is double m && (!double.IsFinite(m) || m <= 0)) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
         if (lengthMm is double l && (!double.IsFinite(l) || l <= MinLengthMm)) throw new ArgumentException("La pinza es demasiado corta.");
         var piece = doc.PieceOf(pieceId);
         if (dartIndex < 0 || dartIndex >= piece.Darts.Count) throw new ArgumentException("Elige una pinza de la pieza.");
@@ -322,7 +352,7 @@ public static partial class Darts
     }
 
     /// <summary>Quita del contorno la línea de la boca y pone las dos patas, el ápice y la marca.</summary>
-    private static EditBatch Open(PatternDocument d, int pieceId, int mouthLineId, Vec2 apex, DartPress press, bool marks)
+    private static EditBatch Open(PatternDocument d, int pieceId, int mouthLineId, Vec2 apex, DartPress press, bool marks, bool rigid = true)
     {
         var piece = d.PieceOf(pieceId);
         var mouth = d.LineOf(mouthLineId);
@@ -332,7 +362,10 @@ public static partial class Darts
 
         var batch = new EditBatch();
         var apexId = batch.NewId(d);
-        batch.AddedPoints.Add((apexId, apex, null));
+        // La punta va con la boca en todas las tallas: la pinza mide lo mismo en todas.
+        var grade = LineParts.AverageGrade(d.PointOf(a).Grade, d.PointOf(b).Grade);
+        batch.AddedPoints.Add((apexId, apex, grade));
+        if (rigid && grade is not null) batch.Regraded[a] = batch.Regraded[b] = grade;
         var legA = new LineEntity(batch.NewId(d), [a, apexId], LineKind.Straight, null);
         var legB = new LineEntity(batch.NewId(d), [apexId, b], LineKind.Straight, null);
         batch.AddedLines.Add(legA);
@@ -361,10 +394,10 @@ public static partial class Darts
         return batch;
     }
 
-    // ---------- 0.24: pinzas según el libro ----------
+    // ---------- 0.24: salida, quitar, doble punta y varias ----------
 
     /// <summary>
-    /// Salida de pinza (libro p. 75), con la pinza ya igualada: 2 es la boca del lado hacia el que se carga la pinza
+    /// Salida de pinza, con la pinza ya igualada: 2 es la boca del lado hacia el que se carga la pinza
     /// (lado de planchado) y 3 la otra; 1 el centro de la boca y 0 el ápice. Se escuadra el eje 0-2 por 1 (0'), se lleva
     /// 0'-1 al otro lado (1'), la recta 0-1' corta el contorno en 4 y la distancia 0-4 se lleva a la bisectriz: 4'. Se
     /// dibujan 2-4' y 3-4' como líneas interiores de la pieza.
@@ -398,7 +431,7 @@ public static partial class Darts
         if (DartGeometry.Problem(d, piece, dart) is { } problem) throw new ArgumentException(problem);
         var s = DartGeometry.Shape(d, piece, dart);
         var (o, la, lb) = (s.Apex, s.Apex.DistanceTo(s.MouthA), s.Apex.DistanceTo(s.MouthB));
-        if (Math.Abs(la - lb) > 0.5) throw new ArgumentException("Iguala antes la pinza: sus patas miden distinto (paso 1 de la salida).");
+        if (Math.Abs(la - lb) > 0.5) throw new ArgumentException("Las patas de la pinza miden distinto: iguálalas antes.");
         var two = (press ?? dart.Press) == DartPress.TowardA ? s.MouthA : s.MouthB;
         var one = s.MouthCenter;
         var axis = two - o;
@@ -442,11 +475,10 @@ public static partial class Darts
         return piece.WithInternals(piece.Internals.Where(i => !capLines.Contains(i.LineId)).ToArray());
     }
 
-    private static IReadOnlyList<Vec2>? AverageGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b) =>
-        a is null || b is null || a.Count != b.Count ? a ?? b : a.Zip(b, (x, y) => (x + y) * 0.5).ToArray();
+    private static IReadOnlyList<Vec2>? AverageGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b) => LineParts.AverageGrade(a, b);
 
     /// <summary>
-    /// Anular pinza (libro p. 91): la pinza se cierra (la boca queda recta) y su ancho se quita en el punto
+    /// Anular pinza: la pinza se cierra (la boca queda recta) y su ancho se quita en el punto
     /// costado-cintura (<paramref name="cornerPointId"/>), y su largo se lleva por el costado desde ese mismo punto;
     /// el costado se vuelve a trazar recto entre los dos puntos nuevos.
     /// </summary>
@@ -461,15 +493,22 @@ public static partial class Darts
         if (doc.Pieces.Any(p => p.Id != pieceId && new[] { waist, side }.Any(l => p.UsesLine(l) || p.UsesInternal(l))))
             throw new ArgumentException("Ese borde es de dos piezas: sepáralas antes de anular la pinza.");
         if (shape.MouthMm >= doc.LineLength(doc.LineOf(waist)) - LineEdits.SameSpotMm)
-            throw new ArgumentException("El ancho de la pinza no cabe en la cintura hasta el costado.");
+            throw new ArgumentException("El ancho de la pinza no cabe entre ella y esa esquina.");
         if (shape.LengthMm >= doc.LineLength(doc.LineOf(side)) - LineEdits.SameSpotMm)
             throw new ArgumentException("El largo de la pinza no cabe en el costado.");
 
-        return new SequenceCommand("Anular pinza",
-            d => new ApplyEditCommand("Anular pinza", dd => CloseFlat(dd, pieceId, dart)),
+        return new SequenceCommand("Quitar pinza",
+            d => new ApplyEditCommand("Quitar pinza", dd => CloseFlat(dd, pieceId, dart)),
             d => LineEdits.Split(d, waist, waistFromStart, shape.MouthMm),
             d => LineEdits.Split(d, side, sideFromStart, shape.LengthMm),
-            d => new ApplyEditCommand("Anular pinza", dd => CutCorner(dd, pieceId, cornerPointId)));
+            d => new ApplyEditCommand("Quitar pinza", dd => CutCorner(dd, pieceId, cornerPointId)));
+    }
+
+    /// <summary>Quita la pinza sin más: el borde pasa recto de un lado de la boca al otro. La pieza gana la tela que se llevaba la pinza.</summary>
+    public static ICommand Delete(PatternDocument doc, int pieceId, int dartIndex)
+    {
+        var dart = DartAt(doc, doc.PieceOf(pieceId), dartIndex);
+        return new ApplyEditCommand("Quitar pinza", d => CloseFlat(d, pieceId, dart));
     }
 
     /// <summary>Las dos líneas del contorno que llegan a la esquina: la de cintura (hacia la pinza) y la del costado.</summary>
@@ -479,12 +518,12 @@ public static partial class Darts
         int EndOf(int i) => piece.Edges[i].Reversed ? doc.LineOf(piece.Edges[i].LineId).StartPointId : doc.LineOf(piece.Edges[i].LineId).EndPointId;
         var into = Enumerable.Range(0, n).Where(i => EndOf(i) == corner).ToArray();
         if (into.Length != 1 || doc.LineOf(piece.Edges[into[0]].LineId).PointIds.Count(q => q == corner) != 1)
-            throw new ArgumentException("Haz clic en la esquina costado-cintura de la pieza.");
+            throw new ArgumentException("Haz clic en la esquina donde se juntan la línea de la pinza y el costado.");
         var before = into[0];
         var after = (before + 1) % n;
         var legs = new[] { dart.LegALineId, dart.LegBLineId };
         if (legs.Contains(piece.Edges[before].LineId) || legs.Contains(piece.Edges[after].LineId))
-            throw new ArgumentException("Elige la esquina costado-cintura, no una esquina de la pinza.");
+            throw new ArgumentException("Elige la esquina de la pieza, no la de la pinza.");
         // La cintura es el lado por el que se llega antes a la pinza.
         double Walk(int start, int step)
         {
@@ -558,16 +597,16 @@ public static partial class Darts
     }
 
     /// <summary>
-    /// Pinza de doble punta o de entalle (libro p. 171–175): un rombo dentro de la pieza, con el eje paralelo al hilo,
+    /// Pinza de doble punta o de entalle: un rombo dentro de la pieza, con el eje paralelo al hilo,
     /// el vaciado repartido mitad a cada lado del centro y un vértice arriba y otro abajo. Con marcas, taladro en cada vértice.
     /// </summary>
-    public static ICommand Diamond(PatternDocument doc, int pieceId, Vec2 center, double depthMm, double upMm, double downMm, bool marks)
+    public static ICommand Diamond(PatternDocument doc, int pieceId, Vec2 center, double depthMm, double upMm, double downMm, bool marks, Vec2? axis = null)
     {
-        if (!(depthMm > 0) || !double.IsFinite(depthMm)) throw new ArgumentException("Escribe el vaciado de la pinza (cm).");
+        if (!(depthMm > 0) || !double.IsFinite(depthMm)) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
         if (!(upMm > MinLengthMm) || !(downMm > MinLengthMm) || !double.IsFinite(upMm) || !double.IsFinite(downMm))
             throw new ArgumentException("Escribe el largo hacia arriba y hacia abajo (cm).");
         var piece = doc.PieceOf(pieceId);
-        var corners = DiamondCorners(piece, center, depthMm, upMm, downMm);
+        var corners = DiamondCorners(piece, center, depthMm, upMm, downMm, axis);
         var sew = doc.PieceSewLine(piece);
         if (corners.Any(c => !Polygon.Contains(sew, c))) throw new ArgumentException("La pinza no cabe dentro de la pieza.");
         return new ApplyEditCommand("Pinza de doble punta", d =>
@@ -590,9 +629,9 @@ public static partial class Darts
     }
 
     /// <summary>Vértices del rombo: arriba, un lado, abajo y el otro lado.</summary>
-    public static Vec2[] DiamondCorners(PieceEntity piece, Vec2 center, double depthMm, double upMm, double downMm)
+    public static Vec2[] DiamondCorners(PieceEntity piece, Vec2 center, double depthMm, double upMm, double downMm, Vec2? axis = null)
     {
-        var u = (piece.GrainEnd - piece.GrainStart).Normalized();
+        var u = (axis ?? piece.GrainEnd - piece.GrainStart).Normalized();
         if (u.Length < 0.5) u = new Vec2(0, 1);
         if (u.Y < 0 || (Math.Abs(u.Y) < 1e-12 && u.X < 0)) u = u * -1;
         var w = new Vec2(u.Y, -u.X);
@@ -600,13 +639,13 @@ public static partial class Darts
     }
 
     /// <summary>
-    /// Pinzas de refrenado (libro p. 217–219): <paramref name="count"/> pinzas pequeñas iguales repartidas a partes
+    /// Pinzas de refrenado: <paramref name="count"/> pinzas pequeñas iguales repartidas a partes
     /// iguales por la línea del borde (por ejemplo el escote).
     /// </summary>
     public static ICommand Series(PatternDocument doc, int pieceId, int lineId, int count, double depthMm, double lengthMm, DartAxis axis, bool marks)
     {
         if (count < 1 || count > 20) throw new ArgumentException("Escribe cuántas pinzas (de 1 a 20).");
-        if (!(depthMm > 0) || !double.IsFinite(depthMm)) throw new ArgumentException("Escribe la profundidad de cada pinza (cm).");
+        if (!(depthMm > 0) || !double.IsFinite(depthMm)) throw new ArgumentException("Escribe el ancho de cada pinza (cm).");
         if (!(lengthMm > MinLengthMm) || !double.IsFinite(lengthMm)) throw new ArgumentException("La pinza es demasiado corta.");
         var piece = doc.PieceOf(pieceId);
         if (!piece.UsesLine(lineId)) throw new ArgumentException("Haz clic en el borde de la pieza.");
@@ -623,7 +662,7 @@ public static partial class Darts
             var inside = Polygon.Contains(sew, at + normal * 1) ? normal : normal * -1;
             return d => Create(d, pieceId, lineId, at, at + inside * Math.Min(lengthMm, 5), depthMm, lengthMm, 0, DartPress.TowardA, marks, axis);
         }).ToArray();
-        return new SequenceCommand("Pinzas de refrenado", steps);
+        return new SequenceCommand("Varias pinzas", steps);
     }
 
     /// <summary>Comprueba que las pinzas de la pieza son válidas; si no, falla y la operación se deshace.</summary>

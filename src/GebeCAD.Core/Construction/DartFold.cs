@@ -13,6 +13,8 @@ public static partial class Darts
     /// </summary>
     public static ICommand Fold(PatternDocument doc, int pieceId, int dartIndex, DartPress press, bool foldLine, bool drill, bool notches, int notchType)
     {
+        if (Uneven(doc, doc.PieceOf(pieceId), DartAt(doc, doc.PieceOf(pieceId), dartIndex)))
+            return new SequenceCommand("Cerrar pinza", d => Even(d, pieceId, dartIndex), d => Fold(d, pieceId, dartIndex, press, foldLine, drill, notches, notchType));
         CapPeak(doc, pieceId, dartIndex, press);
         return new ApplyEditCommand("Cerrar pinza", d =>
         {

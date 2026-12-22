@@ -99,7 +99,7 @@ public class DartGeometryTests
         var (piece, _) = WaistDart(doc, stack);
         var other = doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(-100, 0))).Id;
         var wrong = piece.Darts[0] with { ApexPointId = other };
-        Assert.Equal("Pinza no válida: las patas no se unen en el ápice.", DartGeometry.Problem(doc, piece, wrong));
+        Assert.Equal("Pinza no válida: las patas no se juntan en la punta.", DartGeometry.Problem(doc, piece, wrong));
     }
 }
 

@@ -53,13 +53,14 @@ internal abstract class DartStepTool(Editor editor, Func<ViewTransform> view, Ac
     }
 
     /// <summary>Punto dentro de la pieza: con imán a los puntos y, cerca del eje de la pinza elegida, al eje.</summary>
-    protected Vec2 PivotAt(Vec2 at)
+    /// <param name="always">Al cerrar la pinza entera el giro tiene que estar en su centro: si no, sus dos lados no casan.</param>
+    protected Vec2 PivotAt(Vec2 at, bool always)
     {
-        if (PickedPiece is not { } piece || !Cursor.NearlyEquals(Mouse, 1e-9) || DartGeometry.Problem(Doc, piece, PickedDart) is not null) return at;
+        if (PickedPiece is not { } piece || (!always && !Cursor.NearlyEquals(Mouse, 1e-9)) || DartGeometry.Problem(Doc, piece, PickedDart) is not null) return at;
         var s = DartGeometry.Shape(Doc, piece, PickedDart);
         var axis = s.Apex - s.MouthCenter;
         var foot = s.MouthCenter + axis * ((at - s.MouthCenter).Dot(axis) / axis.Dot(axis));
-        return View.WorldToScreen(foot).DistanceTo(View.WorldToScreen(at)) <= 10 ? foot : at;
+        return always || View.WorldToScreen(foot).DistanceTo(View.WorldToScreen(at)) <= 10 ? foot : at;
     }
 
     /// <summary>Lee «50 %» como porcentaje y «1,5» como medida (mm). Vacío = ninguno.</summary>
@@ -112,14 +113,17 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
         ("Largo de la pinza nueva (cm, vacío = hasta el punto de giro)", ""))
     {
         Map = [null, (DataField.Ini, "dónde se abre"), (DataField.Fin, ""), (DataField.Dist, "largo de la nueva")],
-        OptionTexts = ["Elegir el punto de giro (si no, el ápice)", "Elegir la línea que no se mueve", "Poner la punta nueva con el ratón"],
+        OptionTexts = ["Elegir el punto de giro (si no, la punta)", "Elegir la línea que no se mueve", "Poner la punta nueva con el ratón"],
     };
+
+    /// <summary>¿Se lleva la pinza entera?</summary>
+    private bool Whole => Inputs.IsEmpty(Part) || Inputs.Values[Part].Replace(" ", "", StringComparison.Ordinal) == "100%";
 
     private bool NeedPivot => Inputs.Options[AskPivot] && pivot is null;
     private bool NeedHold => Inputs.Options[AskHold] && hold is null;
 
     public override string Hint => PickedPiece is null ? "Trasladar pinza: haz clic en una pata de la pinza"
-        : NeedPivot ? "Trasladar pinza: haz clic en el punto de giro (cerca del eje de la pinza se pega a él)"
+        : NeedPivot ? "Trasladar pinza: haz clic en el punto de giro (se pega al centro de la pinza)"
         : NeedHold ? "Trasladar pinza: haz clic en la línea del borde que no se mueve"
         : opening is null ? "Trasladar pinza: haz clic en el borde, donde debe abrirse la pinza (Esc cancela)"
         : "Trasladar pinza: haz clic donde debe quedar la punta, sobre el eje de la pinza nueva";
@@ -134,7 +138,7 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
         }
         if (NeedPivot)
         {
-            pivot = PivotAt(Cursor);
+            pivot = PivotAt(Cursor, Whole);
             return;
         }
         if (NeedHold)
@@ -196,7 +200,7 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
         GlowDart(dc, v);
         if (PickedPiece is not { } piece) return;
         if (pivot is { } g) Preview.Marker(dc, v, g);
-        if (NeedPivot) Preview.Marker(dc, v, PivotAt(Cursor));
+        if (NeedPivot) Preview.Marker(dc, v, PivotAt(Cursor, Whole));
         else if (NeedHold) GlowEdge(dc, v);
         else
         {
@@ -330,7 +334,7 @@ internal sealed class CombineDartTool(Editor editor, Func<ViewTransform> view, A
     {
         Map = [null, (DataField.Dist, "largo final")],
         Choices = [(Way, () => ["En la misma línea (se mueve)", "En otra línea (gira)"])],
-        OptionTexts = ["Al girar: elegir el punto de giro (si no, el ápice de la primera)", "Al girar: elegir la línea que no se mueve"],
+        OptionTexts = ["Al girar: elegir el punto de giro (si no, la punta de la primera)", "Al girar: elegir la línea que no se mueve"],
     };
 
     private bool Rotate => Inputs.Choice(Way) == 1;
@@ -338,7 +342,7 @@ internal sealed class CombineDartTool(Editor editor, Func<ViewTransform> view, A
     private bool NeedHold => Rotate && Inputs.Options[AskHold] && hold is null;
 
     public override string Hint => PickedPiece is null ? "Juntar pinzas: haz clic en la pinza que se cierra"
-        : NeedPivot ? "Juntar pinzas: haz clic en el punto de giro (cerca del eje de la pinza se pega a él)"
+        : NeedPivot ? "Juntar pinzas: haz clic en el punto de giro (se pega al centro de la pinza)"
         : NeedHold ? "Juntar pinzas: haz clic en la línea del borde que no se mueve"
         : "Juntar pinzas: haz clic en la pinza que se queda con el ancho de las dos (Esc cancela)";
 
@@ -352,7 +356,7 @@ internal sealed class CombineDartTool(Editor editor, Func<ViewTransform> view, A
         }
         if (NeedPivot)
         {
-            pivot = PivotAt(Cursor);
+            pivot = PivotAt(Cursor, true);
             return;
         }
         if (NeedHold)
@@ -388,7 +392,7 @@ internal sealed class CombineDartTool(Editor editor, Func<ViewTransform> view, A
         GlowDart(dc, v);
         if (PickedPiece is not { } piece) return;
         if (pivot is { } g) Preview.Marker(dc, v, g);
-        if (NeedPivot) Preview.Marker(dc, v, PivotAt(Cursor));
+        if (NeedPivot) Preview.Marker(dc, v, PivotAt(Cursor, true));
         else if (NeedHold) GlowEdge(dc, v);
         else if (Target(MouseScreen) is int into)
         {
@@ -421,7 +425,7 @@ internal sealed class DartFullnessTool(Editor editor, Func<ViewTransform> view, 
             ("Ini: sitio en la línea (cm, vacío = con el ratón)", ""), ("Fin: sitio en la línea (cm, vacío = con el ratón)", ""))
         {
             Map = [(DataField.Dist, "ancho"), (DataField.Ang, "ancho en grados"), (DataField.Ini, "la abertura o el corte"), (DataField.Fin, "")],
-            OptionTexts = ["Marcas de pinza (piquetes en la boca y taladro en el vértice)", "Se mueve la otra parte de la pieza", "Planchar hacia la otra pata"],
+            OptionTexts = ["Con marcas (dos piquetes en el borde y un taladro en la punta)", "Se mueve la otra parte de la pieza", "Plancharla hacia el otro lado"],
         };
         made.Options[Marks] = true;
         return made;
@@ -589,7 +593,7 @@ internal sealed class FoldDartTool(Editor editor, Func<ViewTransform> view, Acti
         var made = new ToolInputs("Cerrar o abrir pinza", ("Número de piquete", "0"))
         {
             Choices = [(Number, () => NotchHelp.Names(Editor))],
-            OptionTexts = ["Con la línea de doblez", "Con el taladro en la punta", "Con piquetes en la boca", "Al abrirla, quitar el taladro"],
+            OptionTexts = ["Con la línea de doblez", "Con el taladro en la punta", "Con dos piquetes en el borde", "Al abrirla, quitar el taladro"],
         };
         made.Options[FoldLine] = made.Options[DrillHole] = made.Options[WithNotches] = true;
         return made;

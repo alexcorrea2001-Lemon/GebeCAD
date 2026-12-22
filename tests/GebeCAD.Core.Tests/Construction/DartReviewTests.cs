@@ -27,17 +27,37 @@ public class DartReviewTests
 
     private DartShape Shape(int i, PatternDocument? d = null) => DartGeometry.Shape(d ?? doc, (d ?? doc).PieceOf(piece), (d ?? doc).PieceOf(piece).Darts[i]);
 
-    private double Area => Math.Abs(Polygon.SignedArea(doc.PieceSewLine(P)));
+    private double Area => AreaOf(doc);
 
-    /// <summary>Lo que mide el contorno sin las patas de las pinzas.</summary>
-    private double Rim
+    /// <summary>Tras girar partes de la pieza el ancho depende de lo larga que sea la pinza en cada talla.</summary>
+    private bool turned;
+
+    /// <summary>Puntas distintas: dos pinzas que comparten la punta llevan un solo taladro.</summary>
+    private int Tips
     {
         get
         {
-            var legs = P.Darts.SelectMany(d => new[] { d.LegALineId, d.LegBLineId }).ToHashSet();
-            return P.Edges.Where(e => !legs.Contains(e.LineId)).Sum(e => doc.LineLength(doc.LineOf(e.LineId)));
+            var tips = new List<Vec2>();
+            for (var i = 0; i < P.Darts.Count; i++)
+                if (!tips.Any(q => q.DistanceTo(Shape(i).Apex) < 0.05)) tips.Add(Shape(i).Apex);
+            return tips.Count;
         }
     }
+
+    private double AreaOf(PatternDocument d) => Math.Abs(Polygon.SignedArea(d.PieceSewLine(d.PieceOf(piece))));
+
+    private double RimOf(PatternDocument d)
+    {
+        var p = d.PieceOf(piece);
+        var legs = p.Darts.SelectMany(x => new[] { x.LegALineId, x.LegBLineId }).ToHashSet();
+        return p.Edges.Where(e => !legs.Contains(e.LineId)).Sum(e => d.LineLength(d.LineOf(e.LineId)));
+    }
+
+    private IReadOnlyList<(double Area, double Rim)> Sizes() =>
+        [.. Enumerable.Range(0, doc.Sizes.Count).Select(k => doc.ForSize(k)).Select(d => (AreaOf(d), RimOf(d)))];
+
+    /// <summary>Lo que mide el contorno sin las patas de las pinzas.</summary>
+    private double Rim => RimOf(doc);
 
     private void Bodice(string how, bool graded)
     {
@@ -80,8 +100,10 @@ public class DartReviewTests
         Say(step, Math.Abs(expected - actual) <= tolerance, $"{what}: tenía que ser {expected:0.###} y es {actual:0.###}");
 
     /// <summary>Hace la operación, mide y la deshace; el documento tiene que quedar idéntico.</summary>
-    private void Do(string step, Func<ICommand> make, Action measure, bool keep = false)
+    private void Do(string step, Func<ICommand> make, Action measure, bool keep = false, bool turns = false)
     {
+        // En todas las tallas: la pinza mide lo mismo o, si se gira la pieza, no cambian ni la tela ni el contorno.
+        var sizes = turns ? Sizes() : null;
         var before = GbcSerializer.Serialize(doc);
         try
         {
@@ -94,13 +116,15 @@ public class DartReviewTests
         }
         try
         {
-            Always(step);
+            turned |= turns;
+            Always(step, sizes);
             measure();
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
             wrong.Add($"{step}: al medir: {e.Message}");
         }
+        if (turns && !keep) turned = false;
         var after = GbcSerializer.Serialize(doc);
         stack.Undo();
         // El contador de identificadores no vuelve atrás: el resto tiene que ser idéntico.
@@ -117,7 +141,7 @@ public class DartReviewTests
     }
 
     /// <summary>Lo que se cumple siempre, se haga lo que se haga.</summary>
-    private void Always(string step)
+    private void Always(string step, IReadOnlyList<(double Area, double Rim)>? sizes)
     {
         for (var i = 0; i < P.Darts.Count; i++)
         {
@@ -127,7 +151,7 @@ public class DartReviewTests
             foreach (var (leg, mouth, name) in new[] { (P.Darts[i].LegALineId, s.MouthA, "A"), (P.Darts[i].LegBLineId, s.MouthB, "B") })
                 Say(step, P.Notches.Any(n => n.LineId == leg && Polyline.AtDistance(doc.LinePolyline(doc.LineOf(leg)), n.AlongMm).Point.DistanceTo(mouth) < 0.05), $"pinza {i + 1}: el piquete {name} no está en la boca");
         }
-        Say(step, P.Drills.Count == P.Darts.Count + Darts.FoldedDarts(doc, P).Count, $"hay {P.Drills.Count} taladros para {P.Darts.Count} pinzas");
+        Say(step, P.Drills.Count == Tips + Darts.FoldedDarts(doc, P).Count, $"hay {P.Drills.Count} taladros para {P.Darts.Count} pinzas");
         // Ni puntos ni líneas sueltos.
         var used = doc.Lines.SelectMany(l => l.PointIds).ToHashSet();
         Say(step, doc.Points.All(q => used.Contains(q.Id)), $"quedan {doc.Points.Count(q => !used.Contains(q.Id))} puntos sueltos");
@@ -138,6 +162,15 @@ public class DartReviewTests
         Say(step, Math.Abs(Polygon.SignedArea(cut)) > Area, "la línea de corte no rodea la pieza");
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Say(step, back.PieceOf(piece).Darts.SequenceEqual(P.Darts), "al guardar y abrir cambian las pinzas");
+        if (sizes is not null)
+        {
+            var now = Sizes();
+            for (var k = 0; k < sizes.Count; k++)
+            {
+                Near(step, $"talla {doc.Sizes.Names[k]}, tela", sizes[k].Area, now[k].Area, sizes[k].Area * 0.001);
+                Near(step, $"talla {doc.Sizes.Names[k]}, contorno", sizes[k].Rim, now[k].Rim, 0.6);
+            }
+        }
         for (var k = 0; k < doc.Sizes.Count; k++)
         {
             var sized = doc.ForSize(k);
@@ -148,6 +181,7 @@ public class DartReviewTests
                     wrong.Add($"{step}: talla {doc.Sizes.Names[k]}, pinza {i + 1}: {problem}");
                     continue;
                 }
+                if (turned) continue;
                 var (now, s) = (Shape(i), Shape(i, sized));
                 Near(step, $"talla {doc.Sizes.Names[k]}, ancho de la pinza {i + 1}", now.MouthMm, s.MouthMm, 1);
                 Near(step, $"talla {doc.Sizes.Names[k]}, largo de la pinza {i + 1}", now.LengthMm, s.LengthMm, 1);
@@ -226,9 +260,9 @@ public class DartReviewTests
                     Near(step, "tela", area, Area, area * 0.0005);
                     Near(step, "contorno", rim, Rim, 0.5);
                     Near(step, "suma de ángulos", start.AngleRad, Enumerable.Range(0, P.Darts.Count).Sum(i => Shape(i).AngleRad), 0.002);
-                });
+                }, turns: true);
             }
-        Do("Trasladar con punto de giro y largo", () => Darts.Transfer(doc, piece, 0, LineAt(130, 415), At(130, 415), 100, At(119, 200), 90), () => Near("Trasladar con punto de giro y largo", "largo", 90, Shape(0).LengthMm, 0.1));
+        Do("Trasladar con punto de giro y largo", () => Darts.Transfer(doc, piece, 0, LineAt(130, 415), At(130, 415), 100, start.Apex + (start.Apex - start.MouthCenter).Normalized() * 60, 90), () => Near("Trasladar con punto de giro y largo", "largo", 90, Shape(0).LengthMm, 0.1), turns: true);
 
         // Repartir en la cintura, y volver a juntar por los dos caminos.
         Do("Repartir en una", () => Darts.Spread(doc, piece, 0, [At(60, 1)], 15), () =>
@@ -245,7 +279,7 @@ public class DartReviewTests
                 Near("Juntar en la misma línea", "ancho", start.MouthMm, Shape(0).MouthMm, 0.1);
                 Near("Juntar en la misma línea", "tela", area, Area, area * 0.001);
             });
-            Do("Trasladar la segunda", () => Darts.Transfer(doc, piece, 1, LineAt(250, 100), At(250, 100), 100), () => { });
+            Do("Trasladar la segunda", () => Darts.Transfer(doc, piece, 1, LineAt(0, 200), At(0, 200), 100), () => { }, turns: true);
             stack.Undo();
         }
         Do("Repartir en dos", () => Darts.Spread(doc, piece, 0, [At(60, 1), At(190, 10)], 20), () =>
@@ -253,7 +287,7 @@ public class DartReviewTests
             Say("Repartir en dos", P.Darts.Count == 3, $"quedan {P.Darts.Count} pinzas");
             Near("Repartir en dos", "suma de anchos", start.MouthMm, Enumerable.Range(0, P.Darts.Count).Sum(i => Shape(i).MouthMm), 0.2);
         });
-        Do("Mitad al costado", () => Darts.Transfer(doc, piece, 0, LineAt(250, 100), At(250, 100), 50), () => { }, keep: true);
+        Do("Mitad al costado", () => Darts.Transfer(doc, piece, 0, LineAt(250, 100), At(250, 100), 50), () => { }, keep: true, turns: true);
         if (P.Darts.Count == 2)
         {
             Do("Juntar girando", () => Darts.Combine(doc, piece, 1, 0, rotate: true), () =>
@@ -261,8 +295,9 @@ public class DartReviewTests
                 Say("Juntar girando", P.Darts.Count == 1, $"quedan {P.Darts.Count} pinzas");
                 Near("Juntar girando", "ancho", start.MouthMm, Shape(0).MouthMm, 0.3);
                 Near("Juntar girando", "tela", area, Area, area * 0.001);
-            });
+            }, turns: true);
             stack.Undo();
+            turned = false;
         }
 
         // Cerrar y abrir, y la salida: el pico, con la pinza doblada, cae en el borde.
@@ -333,5 +368,70 @@ public class DartReviewTests
         var legs = P.Darts.SelectMany(d => new[] { d.LegALineId, d.LegBLineId }).ToHashSet();
         var gap = P.Edges.Where(e => !legs.Contains(e.LineId)).Min(e => Polyline.Closest(doc.LinePolyline(doc.LineOf(e.LineId)), folded).Distance);
         Near(step, "el pico doblado, hasta el borde", 0, gap, 0.05);
+    }
+
+    /// <summary>Con las patas desiguales se igualan antes, en vez de no poder, y se avisa.</summary>
+    [Theory]
+    [InlineData("trasladar")]
+    [InlineData("cerrar")]
+    public void Con_patas_desiguales_se_igualan_antes(string what)
+    {
+        Bodice("de pie", false);
+        stack.Execute(Darts.Create(doc, piece, waist, At(120, 4), At(150, 130), 40, 120, 0, DartPress.TowardA, true, DartAxis.Free));
+        var before = Shape(0);
+        Assert.True(Math.Abs(before.Apex.DistanceTo(before.MouthA) - before.Apex.DistanceTo(before.MouthB)) > 1);
+        var command = what == "trasladar" ? Darts.Transfer(doc, piece, 0, LineAt(250, 100), At(250, 100), 100)
+            : Darts.Fold(doc, piece, 0, DartPress.TowardA, true, true, true, 1);
+        stack.Execute(command);
+        var note = ((SequenceCommand)command).Steps.OfType<ApplyEditCommand>().First().Batch!.Note;
+        Assert.Contains("se han igualado sus patas", note);
+        if (what == "cerrar")
+        {
+            Assert.Single(Darts.FoldedDarts(doc, P));
+            return;
+        }
+        Assert.Null(DartGeometry.Problem(doc, P, Assert.Single(P.Darts)));
+        stack.Undo();
+        Assert.Equal(before, Shape(0));
+    }
+
+    /// <summary>Quitar la pinza sin más: el borde pasa recto y la pieza gana la tela que se llevaba.</summary>
+    [Fact]
+    public void Quitar_sin_mas_deja_el_borde_recto()
+    {
+        Bodice("de pie", false);
+        var area = Area;
+        stack.Execute(Darts.Create(doc, piece, waist, At(120, 4), At(120, 130), 30, 120, 0, DartPress.TowardA, true, DartAxis.Square));
+        Assert.True(Area < area - 1000);
+        stack.Execute(Darts.Delete(doc, piece, 0));
+        Assert.Empty(P.Darts);
+        Assert.Empty(P.Notches);
+        Assert.Empty(P.Drills);
+        Assert.Equal(area, Area, 30.0);
+        stack.Undo();
+        Assert.Single(P.Darts);
+        Assert.Throws<ArgumentException>(() => Darts.Delete(doc, piece, 3));
+    }
+
+    /// <summary>La pinza de doble punta puede ir en la dirección que se diga, no solo al hilo.</summary>
+    [Fact]
+    public void Doble_punta_en_la_direccion_que_se_diga()
+    {
+        Bodice("de pie", false);
+        stack.Execute(Darts.Diamond(doc, piece, At(120, 200), 20, 60, 40, marks: true, new Vec2(1, 0)));
+        var points = P.Internals.SelectMany(i => doc.LineOf(i.LineId).PointIds).Distinct().Select(id => doc.PointOf(id).Position).ToArray();
+        Assert.Equal(4, points.Length);
+        foreach (var q in new[] { new Vec2(180, 200), new Vec2(80, 200), new Vec2(120, 210), new Vec2(120, 190) })
+            Assert.Contains(points, x => x.NearlyEquals(q, 1e-6));
+    }
+
+    /// <summary>El borde es casi paralelo al hilo: se explica qué elegir, y a escuadra sale.</summary>
+    [Fact]
+    public void Si_el_hilo_va_a_lo_largo_del_borde_lo_dice()
+    {
+        Bodice("de pie", false);
+        var e = Assert.Throws<ArgumentException>(() => Darts.AxisDirection(P, new Vec2(0, 1), DartAxis.Grain));
+        Assert.Contains("A escuadra con el borde", e.Message);
+        Assert.True(Darts.AxisDirection(P, new Vec2(0, 1), DartAxis.Square).NearlyEquals(new Vec2(-1, 0), 1e-9));
     }
 }

@@ -106,9 +106,9 @@ public class DartCreateTests
     }
 
     [Theory]
-    [InlineData(0, null, 0, "Escribe la boca de la pinza")]
-    [InlineData(double.NaN, null, 0, "Escribe la boca de la pinza")]
-    [InlineData(300, null, 0, "La boca no cabe en ese tramo")]
+    [InlineData(0, null, 0, "Escribe el ancho de la pinza")]
+    [InlineData(double.NaN, null, 0, "Escribe el ancho de la pinza")]
+    [InlineData(300, null, 0, "El ancho no cabe en esa línea")]
     [InlineData(20, 5.0, 0, "La pinza es demasiado corta")]
     [InlineData(20, 30.0, 25, "La pinza es demasiado corta")]
     [InlineData(20, null, -5, "El retroceso no puede ser negativo")]

@@ -72,7 +72,7 @@ public static partial class Darts
             return pc / 100;
         }
         if (amountMm is not double mm) return 1;
-        if (!double.IsFinite(mm) || mm <= 0 || mm > s.MouthMm + 1e-6) throw new ArgumentException("Escribe una medida mayor que 0 y no mayor que la boca de la pinza.");
+        if (!double.IsFinite(mm) || mm <= 0 || mm > s.MouthMm + 1e-6) throw new ArgumentException("Escribe una medida mayor que 0 y no mayor que el ancho de la pinza.");
         // La boca es la cuerda del ángulo de la pinza.
         var radius = s.MouthMm / (2 * Math.Sin(s.AngleRad / 2));
         return Math.Min(1, 2 * Math.Asin(Math.Min(1, mm / (2 * radius))) / s.AngleRad);
@@ -93,7 +93,7 @@ public static partial class Darts
     }
 
     /// <summary>Lo que cambia al mover partes de una pieza, cada una con su movimiento rígido.</summary>
-    private sealed class PartMover(PatternDocument d, PieceEntity piece, EditBatch batch, IReadOnlySet<int> fixedPoints)
+    private sealed class PartMover(PatternDocument d, PieceEntity piece, EditBatch batch, IReadOnlySet<int> fixedPoints, IReadOnlyList<Vec2>? hinge = null)
     {
         private readonly HashSet<int> moved = [];
         private readonly Drill[] drills = [.. piece.Drills];
@@ -107,7 +107,7 @@ public static partial class Darts
             if (fixedPoints.Contains(id) || !moved.Add(id)) return;
             var p = d.PointOf(id);
             batch.MovedPoints[id] = move.Apply(p.Position);
-            if (p.Grade is not null) batch.Regraded[id] = p.Grade.Select(move.Linear).ToArray();
+            if (p.Grade is not null || hinge is not null) batch.Regraded[id] = LineParts.TurnGrade(p.Grade, move, hinge);
         }
 
         /// <summary>Mueve esas líneas del contorno y, si se da su zona, lo que hay dentro (internas, taladros y textos; el hilo no).</summary>
@@ -225,7 +225,7 @@ public static partial class Darts
         else
         {
             var (va, vb) = (shape.MouthA - pivot, shape.MouthB - pivot);
-            if (va.Length < 1 || vb.Length < 1) throw new ArgumentException("El punto de giro está demasiado cerca de la boca de la pinza.");
+            if (va.Length < 1 || vb.Length < 1) throw new ArgumentException("El punto de giro está demasiado cerca del borde de la pinza.");
             var close = Math.Atan2(vb.Cross(va), vb.Dot(va)); // lleva la boca B sobre la A
             move = Affine2.Rotation(pivot, (forward ? close : -close) * c.Fraction);
         }
@@ -236,8 +236,8 @@ public static partial class Darts
         var (movingMouthAt, fixedMouthAt) = (d.PointOf(movingMouth).Position, d.PointOf(fixedMouth).Position);
         if (full && move.Apply(movingMouthAt).DistanceTo(fixedMouthAt) > 0.5)
             throw new ArgumentException(c.Pivot is { } gp && !gp.NearlyEquals(shape.Apex, 0.01)
-                ? "Con ese punto de giro la pinza no cierra bien: ponlo sobre el eje de la pinza (a la misma distancia de sus dos bocas)."
-                : "Las patas de la pinza no miden lo mismo: ajústala antes de trasladarla entera.");
+                ? "Con ese punto de giro la pinza no cierra bien: ponlo sobre el eje de la pinza (en la línea del medio)."
+                : "Las patas de la pinza no miden lo mismo: iguálalas antes.");
 
         var batch = new EditBatch();
         var clean = DropCap(batch, d, piece, from);
@@ -253,7 +253,9 @@ public static partial class Darts
         var region = c.Slide ? null
             : forward ? (IReadOnlyList<Vec2>)[.. arc.SelectMany(i => polys[i]), pivot, shape.Apex]
             : [.. arc.AsEnumerable().Reverse().SelectMany(i => polys[i]), shape.Apex, pivot];
-        var mover = new PartMover(d, piece, batch, fixedPoints);
+        // En cada talla se gira alrededor de donde está la punta en esa talla.
+        var hinge = d.PointOf(from.ApexPointId).Grade;
+        var mover = new PartMover(d, piece, batch, fixedPoints, hinge);
         mover.Carry(arcLines, move, region, clean.Internals.ToArray());
         var drills = mover.Drills;
         var ownDrills = mover.OwnDrills(from);
@@ -267,7 +269,7 @@ public static partial class Darts
         {
             // Punto de la abertura: el fijo se queda; nace su copia movida al final del tramo que se mueve.
             goalMoved = batch.NewId(d);
-            batch.AddedPoints.Add((goalMoved, move.Apply(goalPoint.Position), goalPoint.Grade?.Select(move.Linear).ToArray()));
+            batch.AddedPoints.Add((goalMoved, move.Apply(goalPoint.Position), LineParts.TurnGrade(goalPoint.Grade, move, hinge)));
             newPoints[arcLines[^1]] = newPoints[arcLines[^1]].Select(q => q == goal ? goalMoved : q).ToArray();
         }
         if (full) newPoints[arcLines[0]] = newPoints[arcLines[0]].Select(q => q == movingMouth ? fixedMouth : q).ToArray();
@@ -315,11 +317,16 @@ public static partial class Darts
             else apex = pivot;
             // Cada pinza con su propia punta: aunque caigan en el mismo sitio, cambiar una no toca la otra.
             var apexId = from.ApexPointId;
-            if (full && !shared) batch.MovedPoints[apexId] = apex;
+            var apexGrade = c.Slide ? goalPoint.Grade : hinge;
+            if (full && !shared)
+            {
+                batch.MovedPoints[apexId] = apex;
+                batch.Regraded[apexId] = apexGrade;
+            }
             else
             {
                 apexId = batch.NewId(d);
-                batch.AddedPoints.Add((apexId, apex, null));
+                batch.AddedPoints.Add((apexId, apex, apexGrade));
             }
             if (!apex.NearlyEquals(shape.Apex, 1e-9))
             {
@@ -422,7 +429,7 @@ public static partial class Darts
         var shape = DartGeometry.Shape(doc, piece, dart);
         if (openings.Count == 0) throw new ArgumentException("Señala en la misma línea dónde se abre cada pinza nueva.");
         if (!double.IsFinite(amountMm) || amountMm <= 0 || amountMm > shape.MouthMm + 1e-6)
-            throw new ArgumentException("Escribe una medida mayor que 0 y no mayor que la boca de la pinza.");
+            throw new ArgumentException("Escribe una medida mayor que 0 y no mayor que el ancho de la pinza.");
         var each = amountMm / openings.Count;
         // Primero las de más cerca: así las demás no se han movido cuando les toca.
         var places = openings.Select(p => PieceOpen.OnContour(doc, piece, p)).OrderBy(p => p.DistanceTo(shape.MouthCenter)).ToArray();
@@ -460,6 +467,8 @@ public static partial class Darts
         var into = DartAt(doc, piece, intoIndex);
         if (dartIndex == intoIndex) throw new ArgumentException("Elige otra pinza de la misma pieza para juntarlas.");
         CheckPivotAndLength(doc, piece, rotate ? pivot : null, newLengthMm);
+        if (Uneven(doc, piece, from))
+            return new SequenceCommand("Juntar pinzas", d => Even(d, pieceId, dartIndex), d => Combine(d, pieceId, dartIndex, intoIndex, rotate, newLengthMm, pivot, holdAt));
         return new SequenceCommand("Juntar pinzas",
             d => new ApplyEditCommand("Juntar pinzas", dd =>
             {
@@ -469,7 +478,7 @@ public static partial class Darts
                 var directed = PieceOpen.Directed(dd, pc);
                 var way = SmoothWay(dd, pc, from, directed[pc.EdgeIndexOf(into.LegALineId)].From, directed[pc.EdgeIndexOf(into.LegBLineId)].To);
                 if (way is not bool forward)
-                    throw new ArgumentException("Esas pinzas no están en la misma línea: marca «Girando» para juntarlas.");
+                    throw new ArgumentException("Esas pinzas no están en la misma línea: elige «En otra línea (gira)» para juntarlas.");
                 return Carry(dd, pieceId, from, c with { Slide = true, Forward = forward });
             }),
             _ => new CheckDart(pieceId));
@@ -499,7 +508,7 @@ public static partial class Darts
             d => new ApplyEditCommand("Pinza con holgura", dd =>
             {
                 var center = (dd.PointOf(opened!.FixedStartPointId).Position + dd.PointOf(opened.MovedStartPointId).Position) * 0.5;
-                return Open(dd, pieceId, opened.BridgeLineIds[0], center + (to - center).Normalized() * length, press, marks);
+                return Open(dd, pieceId, opened.BridgeLineIds[0], center + (to - center).Normalized() * length, press, marks, rigid: false);
             }),
             _ => new CheckDart(pieceId));
     }
@@ -512,10 +521,10 @@ public static partial class Darts
     {
         var piece = doc.PieceOf(pieceId);
         var dart = DartAt(doc, piece, dartIndex);
-        if (!double.IsFinite(mouthMm) || mouthMm <= 0) throw new ArgumentException("Escribe la boca de la pinza (cm).");
+        if (!double.IsFinite(mouthMm) || mouthMm <= 0) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
         if (slash is null)
-            return new SequenceCommand("Cambiar boca",
-                d => new ApplyEditCommand("Cambiar boca", dd => MoveMouths(dd, pieceId, dart, mouthMm, side)),
+            return new SequenceCommand("Cambiar ancho",
+                d => new ApplyEditCommand("Cambiar ancho", dd => MoveMouths(dd, pieceId, dart, mouthMm, side)),
                 _ => new CheckDart(pieceId));
         var at = PieceOpen.OnContour(doc, piece, slash.Value);
         var s = DartGeometry.Shape(doc, piece, dart);
@@ -524,9 +533,9 @@ public static partial class Darts
         if (Polyline.Intersections([s.Apex, at], [.. sew, sew[0]]).Any(h => h.DistanceTo(s.Apex) > 0.5 && h.DistanceTo(at) > 0.5)
             || !Polygon.Contains(sew, (s.Apex + at) * 0.5))
             throw new ArgumentException("De la punta de la pinza a ese sitio no se puede cortar recto por dentro de la pieza: elige otro.");
-        return new SequenceCommand("Cambiar boca",
+        return new SequenceCommand("Cambiar ancho",
             d => PieceOpen.SplitAt(d, pieceId, at),
-            d => new ApplyEditCommand("Cambiar boca", dd => TurnSides(dd, pieceId, dart, mouthMm, side, at)),
+            d => new ApplyEditCommand("Cambiar ancho", dd => TurnSides(dd, pieceId, dart, mouthMm, side, at)),
             _ => new CheckDart(pieceId));
     }
 
@@ -558,7 +567,7 @@ public static partial class Darts
         var hinge = d.PointOf(slashId).Position;
         var (va, vb) = (s.MouthA - hinge, s.MouthB - hinge);
         var cos = (va.Dot(va) + vb.Dot(vb) - mouthMm * mouthMm) / (2 * va.Length * vb.Length);
-        if (cos is > 1 or < -1) throw new ArgumentException("Con ese corte la boca no puede medir eso: prueba otra medida u otro sitio.");
+        if (cos is > 1 or < -1) throw new ArgumentException("Con ese corte la pinza no puede tener ese ancho: prueba otra medida u otro sitio.");
         var now = Math.Atan2(va.Cross(vb), va.Dot(vb));
         var grow = (Math.Acos(cos) - Math.Abs(now)) * Math.Sign(now); // hacia la boca B
         var (turnA, turnB) = side switch { DartSide.A => (-grow, 0.0), DartSide.B => (0.0, grow), _ => (-grow / 2, grow / 2) };
@@ -579,7 +588,7 @@ public static partial class Darts
 
         var batch = new EditBatch();
         var clean = DropCap(batch, d, piece, dart);
-        var mover = new PartMover(d, piece, batch, new HashSet<int> { slashId });
+        var mover = new PartMover(d, piece, batch, new HashSet<int> { slashId }, d.PointOf(slashId).Grade);
         foreach (var (part, turn) in new[] { (sideA, turnA), (sideB, turnB) })
             if (turn != 0)
                 mover.Carry(part.Select(i => directed[i].Edge.LineId).ToArray(), Affine2.Rotation(hinge, turn),

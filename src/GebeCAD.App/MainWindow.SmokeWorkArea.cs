@@ -52,14 +52,14 @@ public partial class MainWindow
         Must(new AddNotchCommand(front, top, Math.Abs(180 - topStart.X)));
         Must(new AddDrillCommand(front, new Vec2(140, 300), 3));
         Execute("dartFromMarks");
-        tools["dartFromMarks"].Inputs!.Options[0] = true;
+        tools["dartFromMarks"].Inputs!.Values[0] = "1";
         Click(S(140, 300));
         var piece = editor.Document.FindPiece(front)!;
         if (piece.Darts.Count != 1) Fail($"Crear pinza: no se creó. {MessageText.Text}");
         var dart = DartGeometry.Shape(editor.Document, piece, piece.Darts[0]);
         if (Math.Abs(dart.Apex.DistanceTo(dart.MouthA) - dart.Apex.DistanceTo(dart.MouthB)) > 1e-6) Fail("Crear pinza: las patas no quedaron iguales.");
         if (shot("crear-pinza.png") is { } d1) SaveScreenshot(d1);
-        tools["dartFromMarks"].Inputs!.Options[0] = false;
+        tools["dartFromMarks"].Inputs!.Values[0] = "0";
 
         // Arco por tres puntos y circunferencia por centro y radio escrito.
         Execute("arc");

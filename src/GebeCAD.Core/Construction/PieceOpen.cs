@@ -201,7 +201,8 @@ public static class PieceOpen
         var xmId = directed[ixm].From;
         var movingOutline = Outline(d, piece, movingKept);
         var batch = new EditBatch();
-        IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => g?.Select(turn.Linear).ToArray();
+        var hinge = d.Points.FirstOrDefault(x => x.Position.DistanceTo(pivot) <= SnapMm)?.Grade;
+        IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => LineParts.TurnGrade(g, turn, hinge);
         var a = d.PointOf(aId);
         var aMoved = batch.NewId(d);
         batch.AddedPoints.Add((aMoved, turn.Apply(a.Position), Turn(a.Grade)));
@@ -217,7 +218,7 @@ public static class PieceOpen
             if (id == aId || id == xmId || !moved.Add(id)) return;
             var p = d.PointOf(id);
             batch.MovedPoints[id] = turn.Apply(p.Position);
-            if (p.Grade is not null) batch.Regraded[id] = Turn(p.Grade);
+            if (p.Grade is not null || hinge is not null) batch.Regraded[id] = Turn(p.Grade);
         }
         foreach (var lineId in keptMovingLines)
             foreach (var id in d.LineOf(lineId).PointIds) Move(id);
@@ -381,7 +382,10 @@ public static class PieceOpen
         var move = Separation(p1, p2, aStart, aEnd, Polygon.Centroid(movingOutline)).Full;
 
         var batch = new EditBatch();
-        IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => g?.Select(move.Linear).ToArray();
+        // Donde no se abre está la bisagra; si se abre por las dos puntas, la media.
+        var (gradeA, gradeB) = (d.PointOf(aId).Grade, d.PointOf(bId).Grade);
+        var hinge = aEnd <= 0 ? gradeB : aStart <= 0 ? gradeA : LineParts.AverageGrade(gradeA, gradeB);
+        IReadOnlyList<Vec2>? Turn(IReadOnlyList<Vec2>? g) => LineParts.TurnGrade(g, move, hinge);
         int Copy(int id)
         {
             var p = d.PointOf(id);
@@ -403,7 +407,7 @@ public static class PieceOpen
             if (id == aId || id == bId || !movedPoints.Add(id)) return;
             var p = d.PointOf(id);
             batch.MovedPoints[id] = move.Apply(p.Position);
-            if (p.Grade is not null) batch.Regraded[id] = Turn(p.Grade);
+            if (p.Grade is not null || hinge is not null) batch.Regraded[id] = Turn(p.Grade);
         }
         foreach (var lineId in movingLines)
             foreach (var id in d.LineOf(lineId).PointIds) Move(id);

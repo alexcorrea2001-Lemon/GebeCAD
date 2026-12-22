@@ -45,7 +45,7 @@ public static class DartGeometry
             return piece.Edges[edge].Reversed == last ? l.StartPointId : l.EndPointId;
         }
         if (End(a, true) != dart.ApexPointId || End(b, false) != dart.ApexPointId)
-            return "Pinza no válida: las patas no se unen en el ápice.";
+            return "Pinza no válida: las patas no se juntan en la punta.";
 
         var polys = doc.PieceEdgePolylines(piece);
         foreach (var leg in new[] { a, b })

@@ -21,6 +21,20 @@ public static class LineParts
         return a.Select((v, i) => v * (1 - t) + b[i] * t).ToArray();
     }
 
+    /// <summary>
+    /// Regla de un punto que se mueve con una parte de la pieza: en cada talla gira alrededor del sitio que le toca al punto de giro en
+    /// esa talla (<paramref name="hinge"/>: su regla), como si se hiciera talla a talla.
+    /// </summary>
+    public static IReadOnlyList<Vec2>? TurnGrade(IReadOnlyList<Vec2>? grade, Affine2 move, IReadOnlyList<Vec2>? hinge)
+    {
+        if (hinge is null || (grade is not null && grade.Count != hinge.Count)) return grade?.Select(move.Linear).ToArray();
+        var turned = hinge.Select((h, i) => (grade is null ? Vec2.Zero : move.Linear(grade[i])) + h - move.Linear(h)).ToArray();
+        return grade is null && turned.All(v => v.Length < 1e-9) ? null : turned;
+    }
+
+    /// <summary>Media de dos reglas; si una falta, cuenta como que ese punto no se mueve.</summary>
+    public static IReadOnlyList<Vec2>? AverageGrade(IReadOnlyList<Vec2>? a, IReadOnlyList<Vec2>? b) => InterpolateGrade(a, b, 0.5);
+
     /// <summary>Separación máxima entre dos polilíneas (en los dos sentidos).</summary>
     public static double Deviation(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
     {

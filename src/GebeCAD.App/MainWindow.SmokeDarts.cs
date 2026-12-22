@@ -33,13 +33,13 @@ public partial class MainWindow
         var create = new CreatePieceCommand(editor.Document.Lines.Select(l => l.Id).ToArray(), "Delantero");
         Must(create);
         var id = create.CreatedId;
-        // Pieza de pie, como en el libro: hilo vertical (desde la 0.27 sale horizontal por defecto).
+        // Pieza de pie: hilo vertical (desde la 0.27 sale horizontal por defecto).
         Must(new SetGrainCommand(id, new Vec2(150, 80), new Vec2(150, 320)));
         PieceEntity P() => editor.Document.FindPiece(id)!;
         Surface.FitToDocument();
         UpdateLayout();
 
-        // Crear: boca 2 cm, clic en el borde de arriba y clic en el ápice.
+        // Crear: boca 2 cm, clic en el borde de arriba y clic en la punta.
         Execute("dart");
         tools["dart"].Inputs!.Values[0] = "2";
         Click(S(150, 400));
