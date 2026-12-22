@@ -27,8 +27,9 @@ internal sealed class CostWindow : Window
     private readonly MarkerMeasure? marker;
     private readonly TextBox currency = Box("", 70);
     private readonly TextBlock message = Message();
-    private readonly TextBlock total = new() { FontSize = 18, FontWeight = FontWeights.SemiBold };
-    private readonly TextBlock perGarment = new() { FontSize = 18, FontWeight = FontWeights.SemiBold };
+    private readonly TextBlock clothEach = Amount(), clothAll = Amount(), othersEach = Amount(), othersAll = Amount(), perGarment = Amount(true), total = Amount(true);
+    private readonly StackPanel expenseRows = new();
+    private readonly List<(ComboBox Name, TextBox Amount)> expenses = [];
     private readonly TextBlock missing = Hint("");
     private readonly StackPanel perSize = new();
     private readonly List<Row> rows = [];
@@ -39,7 +40,7 @@ internal sealed class CostWindow : Window
     public CostWindow(Func<PatternDocument> document, Func<ICommand, string?> run, Action<string> openFile, string currencyNow, Action<string> saveCurrency)
     {
         (this.document, this.run, this.openFile, this.saveCurrency) = (document, run, openFile, saveCurrency);
-        Setup(this, "Costo de la tela", 980);
+        Setup(this, "Costo", 980);
         Foreground = Res("TextBrush");
         var doc = Doc;
         fabrics = Costing.FabricsOf(doc);
@@ -59,16 +60,36 @@ internal sealed class CostWindow : Window
         panel.Children.Add(Card(Column(Heading("Por tejido"), table,
             Hint("Aprovechamiento: parte de la tela que acaba en piezas. Vacío = 80 %. Tela de más: la que se pierde en puntas, taras o pruebas. Los tejidos y su ancho se cambian en «Modelo»."))));
 
+        // Otros gastos: los guardados o, la primera vez, los de siempre sin importe (los vacíos no cuentan).
+        foreach (var e in doc.Model.Expenses) AddExpense(e.Name, e.Amount);
+        if (expenses.Count == 0) foreach (var name in Expense.CommonNames) AddExpense(name, null);
+        var add = Btn("+  Añadir gasto", () => AddExpense("", null), "Otro gasto de cada prenda");
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        var others = Column(Heading("Otros gastos de cada prenda"), expenseRows, add, Hint("Lo que cuesta en una prenda. Los que dejes sin importe no cuentan."));
+
         var totals = new Grid();
-        foreach (var _ in Enumerable.Range(0, 3)) totals.ColumnDefinitions.Add(new ColumnDefinition());
-        UIElement[] blocks = [Column(Caption("Costo de la tela, cada prenda"), perGarment), Column(Caption("Costo de la tela, todas"), total), Field("Moneda", currency)];
-        currency.HorizontalAlignment = HorizontalAlignment.Left;
-        for (var i = 0; i < blocks.Length; i++)
+        double[] columns = [120, 130, 130];
+        foreach (var w in columns) totals.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
+        FrameworkElement[] cells = [new Border(), Right(Caption("Cada prenda")), Right(Caption("Todas")), Name("Tela"), clothEach, clothAll, Name("Otros gastos"), othersEach, othersAll, Name("Total", true), perGarment, total];
+        for (var i = 0; i < cells.Length; i++)
         {
-            Grid.SetColumn(blocks[i], i);
-            totals.Children.Add(blocks[i]);
+            if (i % 3 == 0) totals.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(cells[i], i / 3);
+            Grid.SetColumn(cells[i], i % 3);
+            totals.Children.Add(cells[i]);
         }
-        panel.Children.Add(Card(Column(totals, missing)));
+        currency.HorizontalAlignment = HorizontalAlignment.Left;
+        var money = Field("Moneda", currency);
+        money.Margin = new Thickness(0, 12, 0, 0);
+        var pair = new Grid();
+        pair.ColumnDefinitions.Add(new ColumnDefinition());
+        pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        pair.ColumnDefinitions.Add(new ColumnDefinition());
+        var (leftCard, rightCard) = (Card(others), Card(Column(Heading("Lo que cuesta"), totals, missing, money)));
+        Grid.SetColumn(rightCard, 2);
+        pair.Children.Add(leftCard);
+        pair.Children.Add(rightCard);
+        panel.Children.Add(pair);
         panel.Children.Add(Card(Column(Heading("Tela de una prenda, por talla"), perSize)));
 
         var bar = new DockPanel { LastChildFill = false };
@@ -107,6 +128,49 @@ internal sealed class CostWindow : Window
         foreach (var i in items) p.Children.Add(i);
         return p;
     }
+
+    private static TextBlock Amount(bool strong = false) =>
+        new() { TextAlignment = TextAlignment.Right, FontSize = strong ? 18 : 13, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center };
+
+    private static TextBlock Name(string text, bool strong = false) => new() { Text = text, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
+
+    private static TextBlock Right(TextBlock text)
+    {
+        text.TextAlignment = TextAlignment.Right;
+        return text;
+    }
+
+    internal void AddExpense(string name, double? amount)
+    {
+        var nameBox = new ComboBox { IsEditable = true, Width = 230, Margin = new Thickness(0, 0, 8, 4) };
+        foreach (var n in Expense.CommonNames) nameBox.Items.Add(n);
+        nameBox.Text = name;
+        var amountBox = Box(amount?.ToString("0.####", Es) ?? "", 90);
+        amountBox.TextAlignment = TextAlignment.Right;
+        amountBox.Margin = new Thickness(0, 0, 8, 4);
+        amountBox.TextChanged += (_, _) => Refresh();
+        nameBox.LostKeyboardFocus += (_, _) => Refresh();
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var entry = (nameBox, amountBox);
+        var remove = Btn("✕", () =>
+        {
+            expenses.Remove(entry);
+            expenseRows.Children.Remove(row);
+            Refresh();
+        }, "Quita este gasto");
+        remove.Margin = new Thickness(0, 0, 0, 4);
+        row.Children.Add(nameBox);
+        row.Children.Add(amountBox);
+        row.Children.Add(remove);
+        expenses.Add(entry);
+        expenseRows.Children.Add(row);
+    }
+
+    internal IReadOnlyList<(ComboBox Name, TextBox Amount)> ExpenseRows => expenses;
+
+    private static bool TryNumber(string text, out double value) =>
+        // Se admite el punto como coma: 12.5 es doce y medio.
+        double.TryParse(text.Contains(',') ? text.Replace(".", "") : text.Replace('.', ','), NumberStyles.Float, Es, out value) && double.IsFinite(value);
 
     private static TextBlock Head(string text) =>
         new() { Text = text, FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom };
@@ -157,7 +221,7 @@ internal sealed class CostWindow : Window
     }
 
     /// <summary>Lee los tejidos como están escritos. Null, y por qué, si algo no vale.</summary>
-    private (IReadOnlyList<Fabric>? Fabrics, string? Error) Read()
+    private (IReadOnlyList<Fabric>? Fabrics, IReadOnlyList<Expense> Expenses, string? Error) Read()
     {
         var read = new List<Fabric>();
         foreach (var r in rows)
@@ -166,8 +230,7 @@ internal sealed class CostWindow : Window
             {
                 var text = box.Text.Trim().TrimEnd('%').Trim();
                 if (text.Length == 0) return null;
-                // Se admite el punto como coma: 12.5 es doce y medio.
-                if (!double.TryParse(text.Contains(',') ? text.Replace(".", "") : text.Replace('.', ','), NumberStyles.Float, Es, out var v) || !double.IsFinite(v)) wrong ??= $"{r.Fabric.Name}: {what} no es un número.";
+                if (!TryNumber(text, out var v)) wrong ??= $"{r.Fabric.Name}: {what} no es un número.";
                 else if (v < 0 || (above && v == 0) || v > max) wrong ??= max > 100 ? $"{r.Fabric.Name}: {what} no es válido." : $"{r.Fabric.Name}: {what} debe estar entre {(above ? 1 : 0)} y 100 %.";
                 return v;
             }
@@ -175,19 +238,28 @@ internal sealed class CostWindow : Window
             var efficiency = r.Efficiency.IsReadOnly ? Math.Round(marker!.EfficiencyPct, 1) : Number(r.Efficiency, "el aprovechamiento", 100, true, ref error);
             var extra = Number(r.Extra, "la tela de más", 100, false, ref error);
             var price = Number(r.Price, "el precio por metro", Fabric.MaxPrice, false, ref error);
-            if (error is not null) return (null, error);
+            if (error is not null) return (null, [], error);
             read.Add(r.Fabric with { EfficiencyPct = efficiency, ExtraPct = extra, PricePerMetre = price });
         }
-        return (read, null);
+        var others = new List<Expense>();
+        foreach (var (nameBox, amountBox) in expenses)
+        {
+            var (name, text) = (nameBox.Text.Trim(), amountBox.Text.Trim());
+            if (text.Length == 0) continue;
+            if (name.Length == 0) return (null, [], "Escribe de qué es cada gasto.");
+            if (!TryNumber(text, out var amount) || amount < 0 || amount > Fabric.MaxPrice) return (null, [], $"{name}: el importe no es un número.");
+            others.Add(new Expense(name, amount));
+        }
+        return (read, others, null);
     }
 
     private void Refresh()
     {
         if (rows.Count < fabrics.Count) return;
-        var (read, error) = Read();
+        var (read, others, error) = Read();
         Note(message, error ?? "", error: true);
         if (read is null) return;
-        var sheet = Costing.Of(Doc, read, marker);
+        var sheet = Costing.Of(Doc, read, marker, others);
         string Money(double? v) => v is double amount ? Costing.Money(amount, currency.Text.Trim()) : "—";
         for (var i = 0; i < rows.Count; i++)
         {
@@ -200,11 +272,13 @@ internal sealed class CostWindow : Window
             r.Cost.Text = Money(f.Cost);
             r.Note.Text = f.Note;
         }
-        total.Text = Money(sheet.Total);
-        perGarment.Text = Money(sheet.PerGarment);
+        (clothEach.Text, clothAll.Text) = (Money(sheet.PerGarment), Money(sheet.Total));
+        var some = sheet.Expenses.Count > 0;
+        (othersEach.Text, othersAll.Text) = (Money(some ? sheet.ExpensesPerGarment : null), Money(some ? sheet.ExpensesPerGarment * sheet.Garments : null));
+        (perGarment.Text, total.Text) = (Money(sheet.AllPerGarment), Money(sheet.AllTotal));
         var garments = sheet.Garments == 1 ? "1 prenda" : $"{sheet.Garments.ToString("#,0", Es)} prendas";
         missing.Text = (sheet.FromOrder ? $"Para las {garments} de la orden." : $"Para {garments} (sin orden de producción se cuentan las de la marcada).")
-            + (sheet.WithoutPrice.Count > 0 ? $" Falta el precio de: {string.Join(", ", sheet.WithoutPrice)}." : "") + " Solo cuenta la tela: no lleva avíos, corte ni confección.";
+            + (sheet.WithoutPrice.Count > 0 ? $" Falta el precio de: {string.Join(", ", sheet.WithoutPrice)}." : "");
         ShowSizes(sheet);
     }
 
@@ -228,11 +302,12 @@ internal sealed class CostWindow : Window
     /// <summary>Guarda en el modelo los precios y lo demás. Devuelve false (y lo explica) si algo no vale.</summary>
     internal bool Apply()
     {
-        var (read, error) = Read();
+        var (read, others, error) = Read();
         if (read is not null)
         {
             saveCurrency(currency.Text.Trim());
-            if (read.SequenceEqual(Doc.Model.Fabrics) || (error = run(new SetModelCommand(Doc.Model with { Fabrics = read }))) is null)
+            var model = Doc.Model with { Fabrics = read, Expenses = others };
+            if (model == Doc.Model || (error = run(new SetModelCommand(model))) is null)
             {
                 Note(message, "Costo guardado.");
                 return true;

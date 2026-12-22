@@ -237,6 +237,58 @@ public class CostingTests
         Assert.True(GbcSerializer.FormatVersion >= 22);
     }
 
+    // ---------- Otros gastos por prenda ----------
+
+    [Fact]
+    public void Los_otros_gastos_se_suman_a_la_tela()
+    {
+        Order(("40", 10));
+        var clean = Sheet();
+        Assert.Equal(0, clean.ExpensesPerGarment);
+        Assert.Equal(clean.PerGarment, clean.AllPerGarment);
+        var sheet = Costing.Of(doc, doc.Model.Fabrics, null, [new("Botones", 0.5), new("Confección", 6)]);
+        Assert.Equal(6.5, sheet.ExpensesPerGarment, 9);
+        Assert.Equal(sheet.PerGarment!.Value + 6.5, sheet.AllPerGarment!.Value, 9);
+        Assert.Equal(sheet.Total!.Value + 65, sheet.AllTotal!.Value, 9);
+        // La tela sigue aparte, sin mezclar.
+        Assert.Equal(clean.Total, sheet.Total);
+        // Sin precio de tela, se ven igual los otros gastos; sin nada, no hay total.
+        Assert.Equal(65, Costing.Of(doc, [new Fabric("Principal", 1500), new Fabric("Forro", 1400)], null, [new("Botones", 6.5)]).AllTotal!.Value, 9);
+        Assert.Null(Costing.Of(doc, [new Fabric("Principal", 1500), new Fabric("Forro", 1400)], null, []).AllTotal);
+    }
+
+    [Fact]
+    public void Los_otros_gastos_se_guardan_con_el_proyecto()
+    {
+        stack.Execute(new SetModelCommand(doc.Model with { Expenses = [new("Botones", 0.45), new("Confección", 6)] }));
+        var opened = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
+        Assert.Equal(doc.Model, opened.Model);
+        Assert.Equal([new Expense("Botones", 0.45), new Expense("Confección", 6)], opened.Model.Expenses);
+        Assert.NotEqual(doc.Model, doc.Model with { Expenses = [] });
+        stack.Undo();
+        Assert.Empty(doc.Model.Expenses);
+        Assert.False((GarmentModel.Empty with { Expenses = [new("Botones", 1)] }).IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("", 1.0)]
+    [InlineData("Botones", -1.0)]
+    [InlineData("Botones", double.NaN)]
+    public void Gastos_que_no_valen(string name, double amount) =>
+        Assert.Throws<ArgumentException>(() => stack.Execute(new SetModelCommand(doc.Model with { Expenses = [new(name, amount)] })));
+
+    [Fact]
+    public void La_hoja_lleva_los_otros_gastos()
+    {
+        Order(("40", 10));
+        var html = CostPage.Html(doc, Costing.Of(doc, doc.Model.Fabrics, null, [new("Botones & hilo", 0.5)]), "€", new DateTime(2026, 12, 22));
+        Assert.Contains("Botones &amp; hilo", html);
+        Assert.Contains("0,50 €", html);
+        Assert.Contains("Total por prenda", html);
+        Assert.DoesNotContain("Solo cuenta la tela", html);
+        Assert.Contains("Solo cuenta la tela", CostPage.Html(doc, Sheet(), "€", new DateTime(2026, 12, 22)));
+    }
+
     [Fact]
     public void Hoja_de_costo()
     {

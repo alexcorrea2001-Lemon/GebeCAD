@@ -2,7 +2,7 @@
 
 ## [0.40.0]
 
-Cuánta tela gasta el modelo y cuánto cuesta. Está en Tallas › Modelo y orden › Costo.
+Cuánta tela gasta el modelo y cuánto cuesta cada prenda. Está en Tallas › Modelo y orden › Costo.
 
 **Nuevo**
 
@@ -10,10 +10,11 @@ Cuánta tela gasta el modelo y cuánto cuesta. Está en Tallas › Modelo y orde
 - **Con la marcada hecha, el dato es el de verdad**: su largo por las capas que pide la orden. Si la última capa no se llena, se gasta igual, y lo dice.
 - **Sin marcada, se estima** con el aprovechamiento que escribas, o con el 80 %. Al guardar, el aprovechamiento de la marcada se queda con su tejido y sirve para estimarlo cuando marques otro.
 - **Tela de más**: un tanto por ciento para puntas, taras o pruebas.
+- **Otros gastos de cada prenda**: botones, hilo, corte, confección o los que quieras. Se suman a la tela para dar el total por prenda y el de todas.
 - **Tela de una prenda en cada talla.**
 - **Hoja de costo** para imprimir o guardar en PDF.
 
-Las prendas son las de la orden de producción; sin orden, las de la marcada. Solo cuenta la tela: no lleva avíos, corte ni confección.
+Las prendas son las de la orden de producción; sin orden, las de la marcada.
 
 **Arreglado**
 

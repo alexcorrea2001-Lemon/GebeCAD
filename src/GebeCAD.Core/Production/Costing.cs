@@ -31,9 +31,21 @@ public sealed record MarkerMeasure(string Fabric, double WidthMm, double LengthM
 public sealed record FabricCost(string Fabric, double WidthMm, CostSource Source, double EfficiencyPct, int? Plies, int Pieces, double LengthMm, double PerGarmentMm,
     double WastePct, double? Cost, double? CostPerGarment, IReadOnlyList<double> PerSizeMm, string Note);
 
-/// <summary>El costo de la tela. <c>Total</c>: null si ningún tejido tiene precio; <c>WithoutPrice</c>: los que se usan y no lo tienen.</summary>
+/// <summary>
+/// El costo. <c>Total</c> y <c>PerGarment</c>: solo la tela, null si ningún tejido tiene precio; <c>WithoutPrice</c>: los que se usan y no lo tienen.
+/// <c>Expenses</c>: los otros gastos de cada prenda.
+/// </summary>
 public sealed record CostSheet(int Garments, bool FromOrder, IReadOnlyList<int> Quantities, IReadOnlyList<FabricCost> Fabrics, double? Total, double? PerGarment,
-    IReadOnlyList<string> WithoutPrice);
+    IReadOnlyList<string> WithoutPrice, IReadOnlyList<Expense> Expenses)
+{
+    public double ExpensesPerGarment => Expenses.Sum(e => e.Amount);
+
+    /// <summary>Cada prenda, con la tela y los otros gastos; null si no hay ningún precio.</summary>
+    public double? AllPerGarment => PerGarment is null && Expenses.Count == 0 ? null : (PerGarment ?? 0) + ExpensesPerGarment;
+
+    /// <summary>Todas las prendas, con la tela y los otros gastos.</summary>
+    public double? AllTotal => AllPerGarment * Garments;
+}
 
 /// <summary>
 /// Costo de la tela del modelo (0.40). Las prendas son las de la orden; sin orden, las de la marcada. El tejido que está marcado gasta lo que mide su
@@ -73,7 +85,7 @@ public static class Costing
     }
 
     /// <summary>El costo con esos tejidos (los del modelo, o como están escritos en la ventana).</summary>
-    public static CostSheet Of(PatternDocument doc, IReadOnlyList<Fabric> fabrics, MarkerMeasure? marker)
+    public static CostSheet Of(PatternDocument doc, IReadOnlyList<Fabric> fabrics, MarkerMeasure? marker, IReadOnlyList<Expense>? expenses = null)
     {
         if (fabrics.Count == 0) throw new ArgumentException("No hay ningún tejido.");
         var order = doc.Order is { } o && o.TotalGarments(doc.Sizes) > 0 ? doc.Order : null;
@@ -83,7 +95,7 @@ public static class Costing
         var rows = fabrics.Select(f => One(doc, fabrics[0].Name, f, order, quantities, garments, marker)).ToArray();
         var priced = rows.Where(r => r.Cost is not null).ToArray();
         double? total = priced.Length == 0 ? null : priced.Sum(r => r.Cost!.Value);
-        return new CostSheet(garments, order is not null, quantities, rows, total, total / garments, [.. rows.Where(r => r.Pieces > 0 && r.Cost is null).Select(r => r.Fabric)]);
+        return new CostSheet(garments, order is not null, quantities, rows, total, total / garments, [.. rows.Where(r => r.Pieces > 0 && r.Cost is null).Select(r => r.Fabric)], expenses ?? doc.Model.Expenses);
     }
 
     private static FabricCost One(PatternDocument doc, string first, Fabric f, ProductionOrder? order, int[] quantities, int garments, MarkerMeasure? marker)

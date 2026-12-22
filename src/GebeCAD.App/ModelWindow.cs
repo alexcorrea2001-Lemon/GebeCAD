@@ -243,7 +243,7 @@ internal sealed class ModelWindow : Window
             }
             cuts[pieceId] = new PieceCut(fabric, qty, pairsBox.IsChecked == true, sizes);
         }
-        var model = new GarmentModel(reference.Text.Trim(), description.Text.Trim(), fabrics, cuts, seams);
+        var model = new GarmentModel(reference.Text.Trim(), description.Text.Trim(), fabrics, cuts, seams) { Expenses = doc.Model.Expenses };
         if (run(new SetModelCommand(model)) is { } error)
         {
             Note(message, error, error: true);

@@ -108,7 +108,10 @@ public partial class MainWindow
         costs.Rows[1].Price.Text = "3.2";
         costs.Rows[1].Extra.Text = "5";
         if (!costs.TotalText.Contains('€') || costs.Rows[0].Efficiency.IsReadOnly) Fail($"Costo: no se calculó ({costs.TotalText}).");
+        costs.ExpenseRows[0].Amount.Text = "0,85";
+        costs.ExpenseRows[2].Amount.Text = "6";
         if (!costs.Apply()) Fail("Costo: no se guardó. " + costs.Says);
+        if (editor.Document.Model.Expenses.Count != 2) Fail("Costo: los otros gastos no quedaron en el proyecto.");
         if (shot("costo.png") is { } c1) SaveWindowImage(costs, c1);
         costs.Close();
         if (editor.Document.Model.Fabrics[1].PricePerMetre != 3.2 || editor.Document.Model.Fabrics[1].ExtraPct != 5) Fail("Costo: el precio no quedó en el proyecto.");
@@ -119,7 +122,7 @@ public partial class MainWindow
         if (again.Pieces.Single(p => p.PieceId == lining) is var liningRow) liningRow.Fabric.SelectedItem = "Principal";
         again.Apply();
         again.Close();
-        if (editor.Document.Model.Fabrics[1] is not { Name: "Forro raso", PricePerMetre: 3.2 }) Fail("Modelo: al guardarlo se perdió el precio.");
+        if (editor.Document.Model.Fabrics[1] is not { Name: "Forro raso", PricePerMetre: 3.2 } || editor.Document.Model.Expenses.Count != 2) Fail("Modelo: al guardarlo se perdió el precio.");
         editor.Undo.Undo();
         var marker = editor.Document.Marker;
         Must(new SetMarkerCommand(marker with { PieceCopies = new Dictionary<int, int>(marker.PieceCopies) { [lining] = 0 } }, "Marcada"));

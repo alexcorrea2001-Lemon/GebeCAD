@@ -181,7 +181,7 @@ public static class CommandCatalog
 
         new("model", "Modelo…", "Producción", "Modelo", null, "IconModel", "ficha prenda tejido forro entretela cortar piezas par", "Ficha de la prenda: tejidos y cómo se corta cada pieza (tejido, cantidad, par y tallas)", A),
         new("productionOrder", "Orden de producción…", "Producción", "Orden", null, "IconOrder", "orden fabrica cantidades tallas tendido capas hoja imprimir marcada", "Orden de la fábrica: número, tejido, límites, casado y cantidad por talla; hoja imprimible y paso a la marcada", A),
-        new("costs", "Costo…", "Producción", "Orden", null, "IconCosts", "costo coste precio metro consumo tela gasto desperdicio aprovechamiento forro entretela", "Tela que gasta el modelo, por tejido y por talla, y lo que cuesta cada prenda", A),
+        new("costs", "Costo…", "Producción", "Orden", null, "IconCosts", "costo coste precio metro consumo tela gasto botones confeccion avios desperdicio aprovechamiento forro entretela", "Tela que gasta el modelo, por tejido y por talla, y lo que cuesta cada prenda con sus otros gastos", A),
         new("matchLine", "Línea de casado", "Producción", "Orden", null, "IconMatchLine", "cuadro raya casar casado", "Marca en una pieza la línea donde tiene que casar el cuadro o la raya (clic otra vez para quitarla)", T),
 
         new("fit", "Ver todo", "Ver", "Vista", "0", "", "encuadrar ajustar zoom", "Encuadra todo el patrón", A),

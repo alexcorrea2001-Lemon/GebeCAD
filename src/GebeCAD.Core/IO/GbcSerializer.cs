@@ -526,6 +526,16 @@ public static class GbcSerializer
             w.WriteEndObject();
         }
         w.WriteEndArray();
+        // Desde v22: otros gastos de cada prenda.
+        w.WriteStartArray("expenses");
+        foreach (var e in m.Expenses)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", e.Name);
+            w.WriteNumber("amount", e.Amount);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
         w.WriteStartArray("cuts");
         foreach (var (piece, cut) in m.Cuts.OrderBy(kv => kv.Key))
         {
@@ -671,7 +681,10 @@ public static class GbcSerializer
             }
             var seams = Items(me, "seamsBySize").Select(e => new GebeCAD.Core.Production.SeamException(
                 Int(e, "piece"), Int(e, "edge"), Str(e, "from"), Str(e, "to"), Num(e, "seam"))).ToArray();
-            var model = new GebeCAD.Core.Production.GarmentModel(Str(me, "reference"), Str(me, "description"), fabrics, cuts, seams);
+            var model = new GebeCAD.Core.Production.GarmentModel(Str(me, "reference"), Str(me, "description"), fabrics, cuts, seams)
+            {
+                Expenses = me.TryGetProperty("expenses", out _) ? [.. Items(me, "expenses").Select(e => new GebeCAD.Core.Production.Expense(Str(e, "name"), Num(e, "amount")))] : [],
+            };
             if (model.Validate(doc) is { } error) throw Bad("modelo no válido (" + error.TrimEnd('.') + ")");
             doc.SetModel(model);
         }
