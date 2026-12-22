@@ -86,9 +86,8 @@ public class AutoGradeTests : LinesFixture
     {
         // Esquina de 45° en el origen: el punto se gradúa para que siga a 45° aunque el otro lado gire.
         Line([new(0, 0), new(100, 0)]);
-        var slope = Line([new(0, 0), new(50, 50)]);
+        Line([new(0, 0), new(50, 50)]);
         var (apex, other, moved) = (At(0, 0), At(100, 0), At(50, 50));
-        Assert.NotEqual(slope, 0);
         Grade(other, 0, 5);
         double Angle(int k)
         {

@@ -81,13 +81,16 @@ public sealed class CopyGradeCommand(int fromPointId, int toPointId, bool flipX,
 }
 
 /// <summary>
-/// Cambia la tabla de tallas. Ajusta las reglas de todos los puntos: conserva los saltos que ya
-/// tenían y, si hay más saltos, repite el último incremento.
+/// Cambia la tabla de tallas y ajusta las reglas de todos los puntos (y piquetes). Las tallas que siguen estando no cambian de
+/// forma: una intermedia nueva parte el salto y una que se quita junta los suyos; por los extremos se repite el último salto.
+/// Con <paramref name="keepShapes"/>, si la base pasa a ser otra talla, se dibuja esa talla como estaba; si no, el dibujo de
+/// ahora pasa a llamarse así.
 /// </summary>
-public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseIndex) : ICommand
+public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseIndex, bool keepShapes = false) : ICommand
 {
     private SizeTable? before;
-    private Dictionary<int, IReadOnlyList<Vec2>?> gradesBefore = [];
+    private (int Id, Vec2 Position, IReadOnlyList<Vec2>? Grade)[] pointsBefore = [];
+    private PieceEntity[] piecesBefore = [];
     private IReadOnlyList<GradeRule> rulesBefore = [];
 
     public string Description => "Tabla de tallas";
@@ -95,20 +98,28 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
     public void Do(PatternDocument doc)
     {
         var table = new SizeTable(names, baseIndex);
-        before = doc.Sizes;
-        gradesBefore = doc.Points.ToDictionary(p => p.Id, p => p.Grade);
-        foreach (var p in doc.Points)
+        var old = doc.Sizes;
+        before = old;
+        pointsBefore = doc.Points.Select(p => (p.Id, p.Position, p.Grade)).ToArray();
+        piecesBefore = doc.Pieces.ToArray();
+        var newBase = keepShapes ? IndexOf(old, table.BaseName) : -1;
+        if (newBase >= 0 && newBase != old.BaseIndex)
         {
-            if (p.Grade is not { } g) continue;
-            p.Grade = table.StepCount == 0 ? null
-                : Enumerable.Range(0, table.StepCount).Select(i => i < g.Count ? g[i] : g.Count > 0 ? g[^1] : Vec2.Zero).ToArray();
+            var sized = doc.ForSize(newBase);
+            var notches = piecesBefore.Where(p => p.Notches.Any(n => n.Grade is not null)).Select(p => p.WithNotches(sized.PieceOf(p.Id).Notches)).ToArray();
+            foreach (var (id, position) in doc.Points.Select(p => (p.Id, doc.GradedPosition(p, newBase))).ToArray()) doc.PointOf(id).Position = position;
+            foreach (var p in notches) doc.ReplacePiece(p);
         }
+        foreach (var p in doc.Points)
+            if (p.Grade is { } g) p.Grade = table.StepCount == 0 ? null : Remap(g, old, table);
+        foreach (var piece in doc.Pieces.Where(p => p.Notches.Any(n => n.Grade is not null)).ToArray())
+            doc.ReplacePiece(piece.WithNotches([.. piece.Notches.Select(n => n.Grade is not { } g ? n : n with
+            {
+                Grade = table.StepCount == 0 ? null : g with { Steps = [.. Remap([.. g.Steps.Select(x => new Vec2(x, 0))], old, table).Select(v => v.X)] },
+            })]));
         // Las reglas de la biblioteca se ajustan igual que los puntos.
         rulesBefore = doc.GradeRules;
-        doc.SetGradeRules(doc.GradeRules.Select(r => r with
-        {
-            Steps = Enumerable.Range(0, table.StepCount).Select(i => i < r.Steps.Count ? r.Steps[i] : r.Steps.Count > 0 ? r.Steps[^1] : Vec2.Zero).ToArray(),
-        }).ToArray());
+        doc.SetGradeRules(doc.GradeRules.Select(r => r with { Steps = Remap(r.Steps, old, table) }).ToArray());
         doc.Sizes = table;
     }
 
@@ -116,7 +127,87 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
     {
         doc.SetGradeRules(rulesBefore);
         doc.Sizes = before!;
-        foreach (var (id, grade) in gradesBefore)
-            if (doc.FindPoint(id) is { } p) p.Grade = grade;
+        foreach (var piece in piecesBefore) if (doc.FindPiece(piece.Id) is { } now && !ReferenceEquals(now, piece)) doc.ReplacePiece(piece);
+        foreach (var (id, position, grade) in pointsBefore)
+            if (doc.FindPoint(id) is { } p) (p.Position, p.Grade) = (position, grade);
+    }
+
+    private static int IndexOf(SizeTable table, string name) => table.Names.ToList().FindIndex(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+
+    private static Vec2[] Remap(IReadOnlyList<Vec2> steps, SizeTable old, SizeTable table)
+    {
+        var known = table.Names.Select((n, i) => (New: i, Old: IndexOf(old, n))).Where(x => x.Old >= 0).ToArray();
+        // Con otros nombres (o en otro orden) no se sabe qué talla es cuál: se conservan los saltos por su sitio.
+        if (steps.Count != old.StepCount || known.Length < 2 || known.Zip(known.Skip(1)).Any(p => p.Second.Old <= p.First.Old))
+            return [.. Enumerable.Range(0, table.StepCount).Select(i => i < steps.Count ? steps[i] : steps.Count > 0 ? steps[^1] : Vec2.Zero)];
+        var (first, last) = (known[0], known[^1]);
+        var result = new Vec2[table.StepCount];
+        for (var i = 0; i < first.New; i++) result[i] = steps[first.Old];
+        for (var i = last.New; i < result.Length; i++) result[i] = steps[last.Old - 1];
+        foreach (var (a, b) in known.Zip(known.Skip(1)))
+        {
+            var total = Vec2.Zero;
+            for (var i = a.Old; i < b.Old; i++) total += steps[i];
+            if (b.New == a.New + 1)
+            {
+                result[a.New] = total;
+                continue;
+            }
+            // Tallas nuevas en medio: cada una se lleva la parte que le toca por su número (38 → 39 → 40, la mitad).
+            var numbers = Enumerable.Range(a.New, b.New - a.New + 1)
+                .Select(i => double.TryParse(table.Names[i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : double.NaN).ToArray();
+            var byNumber = numbers.All(double.IsFinite) && numbers.Zip(numbers.Skip(1)).All(p => p.Second > p.First);
+            for (var i = a.New; i < b.New; i++)
+                result[i] = total * (byNumber ? (numbers[i - a.New + 1] - numbers[i - a.New]) / (numbers[^1] - numbers[0]) : 1.0 / (b.New - a.New));
+        }
+        return result;
+    }
+}
+
+/// <summary>Cómo se mueve un piquete por su línea en las otras tallas (0.36).</summary>
+public sealed class GradeNotchCommand(int pieceId, int index, NotchGrade? grade) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Escalar piquete";
+
+    protected override PieceEntity Edit(PatternDocument doc, PieceEntity piece)
+    {
+        if (index < 0 || index >= piece.Notches.Count) throw new ArgumentException("Ese piquete ya no existe.");
+        return piece.WithNotches([.. piece.Notches.Select((n, i) => i == index ? n with { Grade = grade } : n)]);
+    }
+}
+
+/// <summary>
+/// Pone otra tabla de reglas en el proyecto (0.36). Los puntos con número de regla pasan a crecer como dice la tabla; los que
+/// llevan una regla que no está en ella se quedan sin crecimiento.
+/// </summary>
+public sealed class SetRuleTableCommand(IReadOnlyList<GradeRule> rules) : ICommand
+{
+    private IReadOnlyList<GradeRule> before = [];
+    private (int Id, IReadOnlyList<Vec2>? Grade, int Rule)[] points = [];
+
+    public string Description => "Asignar tabla de reglas";
+
+    public void Do(PatternDocument doc)
+    {
+        foreach (var r in rules) GradeRules.Validate(doc, r);
+        before = doc.GradeRules;
+        points = doc.PointRules.Where(kv => doc.FindPoint(kv.Key)?.Grade is not null).Select(kv => (kv.Key, doc.PointOf(kv.Key).Grade, kv.Value)).ToArray();
+        doc.SetGradeRules(rules);
+        foreach (var (id, _, number) in points)
+        {
+            var rule = rules.FirstOrDefault(r => r.Number == number);
+            doc.PointOf(id).Grade = rule?.Steps.ToArray() ?? new Vec2[doc.Sizes.StepCount];
+            if (rule is null) doc.SetPointRule(id, null);
+        }
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        doc.SetGradeRules(before);
+        foreach (var (id, grade, rule) in points)
+        {
+            doc.PointOf(id).Grade = grade;
+            doc.SetPointRule(id, rule);
+        }
     }
 }

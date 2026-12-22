@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 18;
+    public const int FormatVersion = 19;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -212,6 +212,14 @@ public static class GbcSerializer
                     if (n.Type != 1) w.WriteNumber("type", n.Type);
                     if (n.AngleDeg != 0) w.WriteNumber("angle", n.AngleDeg);
                     if (n.CrossLineId > 0 && doc.FindLine(n.CrossLineId) is not null) w.WriteNumber("cross", n.CrossLineId);
+                    if (n.Grade is { } ng && ng.Steps.Count == doc.Sizes.StepCount)
+                    {
+                        // Desde v19: cómo se mueve el piquete en las otras tallas.
+                        w.WriteBoolean("gradeFromEnd", ng.FromEnd);
+                        w.WriteStartArray("grade");
+                        foreach (var step in ng.Steps) w.WriteNumberValue(step);
+                        w.WriteEndArray();
+                    }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -708,7 +716,9 @@ public static class GbcSerializer
             x.TryGetProperty("bisector", out _) && Bool(x, "bisector"),
             x.TryGetProperty("type", out _) ? Int(x, "type") : 1,
             x.TryGetProperty("angle", out _) ? Num(x, "angle") : 0,
-            x.TryGetProperty("cross", out _) ? Int(x, "cross") : 0)).ToArray();
+            x.TryGetProperty("cross", out _) ? Int(x, "cross") : 0,
+            x.TryGetProperty("grade", out _) ? new NotchGrade(Bool(x, "gradeFromEnd"), [.. Items(x, "grade").Select(v =>
+                v.ValueKind == JsonValueKind.Number && v.GetDouble() is var step && Math.Abs(step) <= PointEntity.MaxGradeStepMm ? step : throw Bad("escalado de piquete no válido"))]) : null)).ToArray();
         if (notches.Any(n => n.Type < 1 || n.Type > doc.NotchTypes.Count || Math.Abs(n.AngleDeg) > 80 || (n.CrossLineId != 0 && doc.FindLine(n.CrossLineId) is null)))
             throw Bad("piquete no válido");
         if (notches.Any(n => !edges.Any(x => x.LineId == n.LineId) || n.AlongMm < 0)) throw Bad("piquete fuera del contorno");

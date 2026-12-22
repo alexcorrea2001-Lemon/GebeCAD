@@ -26,13 +26,15 @@ public static class MenuLayout
     private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "positions", "anchorPiece", "storePiece");
     private static readonly MenuGroup Change = G("Pieza", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece");
     private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
-    private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "clearDimensions");
+    private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "measureAngle", "clearDimensions");
     private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk");
     private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup");
     private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut");
     private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
-    private static readonly MenuGroup Sizes = G("Tallas", "sizes", "showGrading", "gradeRules", "copyGrade");
+    private static readonly MenuGroup Sizes = G("Tallas", "sizes", "showGrading", "sizesView", "measureSizes");
+    private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
+    private static readonly MenuGroup AutoRules = G("Reglas automáticas", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade");
     private static readonly MenuGroup Order = G("Modelo y orden", "model", "productionOrder", "matchLine");
 
     private static readonly IReadOnlyList<MenuTab> TabsLayout =
@@ -53,7 +55,8 @@ public static class MenuLayout
         ]),
         new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView")]),
         new("Confección", [NewDarts, ChangeDarts, Pleats]),
-        new("Medir y tallas", [Measure, Contour, Check, Sizes, Order]),
+        new("Medir", [Measure, Contour, Check]),
+        new("Tallas", [Sizes, Rules, AutoRules, Order]),
         new("Ver", [Zoom, Show, Help]),
     ];
 
@@ -78,7 +81,7 @@ public static class MenuLayout
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),
         new("Medir", [Measure, Contour, Check]),
-        new("Tallas", [Sizes]),
+        new("Tallas", [Sizes, Rules, AutoRules]),
         new("Orden", [Order]),
         new("Ver", [Zoom, Show, Help]),
     ];

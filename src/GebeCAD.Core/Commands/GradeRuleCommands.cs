@@ -117,6 +117,28 @@ public static class GradeRules
         return new AssignGradeRuleCommand(pointIds, number);
     }
 
+    /// <summary>Lee una tabla de reglas de un CSV como el que se exporta. Las tallas tienen que ser las del proyecto.</summary>
+    public static ICommand FromCsv(PatternDocument doc, string csv)
+    {
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        var rows = csv.TrimStart('\uFEFF').Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Skip(1).Select(l => l.Split(';')).ToArray();
+        if (rows.Length == 0 || rows.Any(r => r.Length < 5)) throw new ArgumentException("Ese archivo no es una tabla de reglas (Regla; Nombre; Salto; ΔX; ΔY).");
+        double Mm(string text) => double.TryParse(text.Trim().Replace('.', ','), NumberStyles.Float, es, out var cm) && double.IsFinite(cm) ? cm * 10
+            : throw new ArgumentException($"En la tabla de reglas hay un valor que no es un número: «{text}».");
+        var expected = Enumerable.Range(0, doc.Sizes.StepCount).Select(i => $"{doc.Sizes.Names[i]} → {doc.Sizes.Names[i + 1]}").ToArray();
+        var rules = new List<GradeRule>();
+        foreach (var group in rows.GroupBy(r => r[0].Trim()))
+        {
+            if (!int.TryParse(group.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) throw new ArgumentException($"«{group.Key}» no es un número de regla.");
+            if (!group.Select(r => r[2].Trim()).SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Las tallas de la tabla no son las del proyecto ({string.Join(", ", doc.Sizes.Names)}). Cámbialas antes en «Tabla de tallas».");
+            var rule = new GradeRule(number, group.First()[1].Trim(), [.. group.Select(r => new Vec2(Mm(r[3]), Mm(r[4])))]);
+            Validate(doc, rule);
+            rules.Add(rule);
+        }
+        return new SetRuleTableCommand(rules);
+    }
+
     /// <summary>Reglas en CSV (separado por «;», en cm), para abrir en una hoja de cálculo.</summary>
     public static string ToCsv(PatternDocument doc)
     {

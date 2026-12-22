@@ -10,8 +10,17 @@ public readonly record struct PieceEdge(int LineId, bool Reversed);
 /// <c>Bisector</c>: en una esquina (extremo de la línea), el corte va por la mitad del ángulo.
 /// <c>Type</c>: su número en la tabla de piquetes (desde 1). <c>AngleDeg</c>: inclinación respecto a la perpendicular al
 /// borde. <c>CrossLineId</c>: línea que cruza el contorno en ese sitio (0 = ninguna); el piquete sigue al cruce.
+/// <c>Grade</c>: cómo se mueve por la línea en las otras tallas (null: a la misma distancia del principio).
 /// </summary>
-public readonly record struct Notch(int LineId, double AlongMm, bool Bisector = false, int Type = 1, double AngleDeg = 0, int CrossLineId = 0);
+public readonly record struct Notch(int LineId, double AlongMm, bool Bisector = false, int Type = 1, double AngleDeg = 0, int CrossLineId = 0, NotchGrade? Grade = null);
+
+/// <summary>Escalado de un piquete (0.36): desde qué punta de su línea se mide y cuánto crece esa distancia (mm) en cada salto de talla.</summary>
+public sealed record NotchGrade(bool FromEnd, IReadOnlyList<double> Steps)
+{
+    public bool Equals(NotchGrade? o) => o is not null && FromEnd == o.FromEnd && Steps.SequenceEqual(o.Steps);
+
+    public override int GetHashCode() => HashCode.Combine(FromEnd, Steps.Count);
+}
 
 /// <summary>Taladro: marca dentro de la pieza (centro y diámetro en mm).</summary>
 public readonly record struct Drill(Vec2 Position, double DiameterMm);

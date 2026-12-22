@@ -23,6 +23,49 @@ public static class Measurements
     }
 
     /// <summary>
+    /// Ángulo entre dos líneas (0 a 180°): en la punta que comparten o, si no se tocan, donde se cruzarían alargadas, por el lado
+    /// donde se ha hecho clic. Si son paralelas, 0.
+    /// </summary>
+    public static double Angle(PatternDocument doc, int lineA, Vec2 clickA, int lineB, Vec2 clickB)
+    {
+        if (lineA == lineB) throw new ArgumentException("Elige dos líneas distintas.");
+        var (a, b) = (doc.LineOf(lineA), doc.LineOf(lineB));
+        var (pa, pb) = (doc.LinePolyline(a), doc.LinePolyline(b));
+        // Si comparten las dos puntas, la que está más cerca de los clics.
+        var shared = new[] { a.StartPointId, a.EndPointId }.Where(id => id == b.StartPointId || id == b.EndPointId)
+            .OrderBy(id => doc.PointOf(id).Position.DistanceTo(clickA) + doc.PointOf(id).Position.DistanceTo(clickB)).Cast<int?>().FirstOrDefault();
+        Vec2 u, v;
+        if (shared is int corner)
+        {
+            Vec2 Away(LineEntity l, IReadOnlyList<Vec2> p) => l.StartPointId == corner ? Polyline.AtDistance(p, 0).Tangent : Polyline.AtDistance(p, Polyline.Length(p)).Tangent * -1;
+            (u, v) = (Away(a, pa), Away(b, pb));
+        }
+        else
+        {
+            var (ha, hb) = (Polyline.Closest(pa, clickA), Polyline.Closest(pb, clickB));
+            (u, v) = (Polyline.AtDistance(pa, ha.Along).Tangent.Normalized(), Polyline.AtDistance(pb, hb.Along).Tangent.Normalized());
+            var cross = u.X * v.Y - u.Y * v.X;
+            if (Math.Abs(cross) < 1e-6) return 0;
+            var gap = hb.Point - ha.Point;
+            var meet = ha.Point + u * ((gap.X * v.Y - gap.Y * v.X) / cross);
+            if (meet.DistanceTo(ha.Point) > 1e-6) u = ha.Point - meet;
+            if (meet.DistanceTo(hb.Point) > 1e-6) v = hb.Point - meet;
+        }
+        return Math.Abs(Math.Atan2(u.X * v.Y - u.Y * v.X, u.Dot(v))) * 180 / Math.PI;
+    }
+
+    /// <summary>Medida desde el sitio de una línea hasta otra, en una dirección (hacia el lado donde esté; si está a los dos, la más cercana).</summary>
+    public static (Vec2 From, Vec2 To) Across(PatternDocument doc, int fromLine, Vec2 at, int toLine, Vec2 direction)
+    {
+        if (fromLine == toLine) throw new ArgumentException("Elige dos líneas distintas.");
+        var from = Polyline.Closest(doc.LinePolyline(doc.LineOf(fromLine)), at).Point;
+        var far = direction.Normalized() * 1e5;
+        var hits = Polyline.Intersections([from - far, from + far], doc.LinePolyline(doc.LineOf(toLine)));
+        return hits.Count > 0 ? (from, hits.MinBy(h => h.DistanceTo(from)))
+            : throw new ArgumentException("Desde ese sitio, en esa dirección, no se llega a la otra línea.");
+    }
+
+    /// <summary>
     /// Distancia más corta entre dos polilíneas (cerradas o no). Si se cruzan, o una cerrada contiene a la otra, 0.
     /// Entre tramos rectos que no se cruzan, lo más corto siempre sale de un vértice de uno de los dos.
     /// </summary>

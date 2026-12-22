@@ -326,7 +326,22 @@ public sealed partial class PatternDocument
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;
+        if (sizeIndex != Sizes.BaseIndex) GradeNotches(copy, sizeIndex);
         return copy;
+    }
+
+    /// <summary>Pone los piquetes graduados (0.36) en su sitio de esa talla.</summary>
+    private void GradeNotches(PatternDocument copy, int sizeIndex)
+    {
+        foreach (var piece in pieces.Where(p => p.Notches.Any(n => n.Grade is not null)))
+            copy.ReplacePiece(copy.PieceOf(piece.Id).WithNotches([.. piece.Notches.Select(n =>
+            {
+                if (n.Grade is not { } g || g.Steps.Count != Sizes.StepCount || FindLine(n.LineId) is not { } line) return n;
+                var grown = Grading.ToTotals([.. g.Steps.Select(x => new Vec2(x, 0))], Sizes)[sizeIndex].X;
+                var length = copy.LineLength(line);
+                var along = g.FromEnd ? length - (LineLength(line) - n.AlongMm) - grown : n.AlongMm + grown;
+                return n with { AlongMm = Math.Clamp(along, 0, length) };
+            })]));
     }
 
     /// <summary>La pieza con los márgenes de esa talla (las excepciones de costura del modelo); la base, tal cual.</summary>

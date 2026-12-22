@@ -44,6 +44,9 @@ public static class PiecePlacing
         radiusMm > 0 && Math.Abs(gapMm) <= radiusMm ? Math.Asin(gapMm / radiusMm) * 180 / Math.PI
         : throw new ArgumentException("Esa distancia es mayor que lo que hay del punto de giro a la punta de la línea.");
 
+    /// <summary>Lo que se separa de la línea de casado un punto a <paramref name="radiusMm"/> del giro cuando las dos líneas forman ese ángulo.</summary>
+    public static double GapForAngle(double radiusMm, double degrees) => radiusMm * Math.Sin(degrees * Math.PI / 180);
+
     /// <summary>Cruce de la rejilla más cercano.</summary>
     public static Vec2 GridPoint(Vec2 p, double stepMm = GridMm) => new(Math.Round(p.X / stepMm) * stepMm + 0.0, Math.Round(p.Y / stepMm) * stepMm + 0.0);
 
