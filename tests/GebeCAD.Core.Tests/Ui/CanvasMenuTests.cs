@@ -48,7 +48,7 @@ public class CanvasMenuTests
     public void Sin_herramienta_ofrece_deshacer_pieza_y_ajustes()
     {
         var c = new CanvasMenuContext { CanUndo = true, HasPiece = true };
-        Assert.Equal(["undo", "redo", "storePiece", "removePiece", "deleteSelection", "selectAll", "settings"], Ids(c));
+        Assert.Equal(["undo", "redo", "info", "storePiece", "removePiece", "deleteSelection", "selectAll", "settings"], Ids(c));
         Assert.True(Item(c, "undo").Enabled);
         Assert.False(Item(c, "redo").Enabled);
         Assert.True(Item(c, "removePiece").Enabled);
