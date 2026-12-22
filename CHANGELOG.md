@@ -1,5 +1,30 @@
 # Historial de versiones
 
+## [0.32.0]
+
+Pinzas, con las mismas operaciones y los mismos datos que en el oficio. En Confección hay un grupo nuevo: **Cambiar pinzas**.
+
+Nuevas:
+
+- **Repartir pinza**: la divide en otras a lo largo de su misma línea, sin girar la pieza. Una o varias de una vez, en cm o en %.
+- **Juntar pinzas**: cierra una y pasa su ancho a otra, en la misma línea o en otra girando (por ejemplo, la de pecho con la de talle).
+- **Pinza con holgura**: corta la pieza hasta otro borde y la abre, así la pinza no le quita tela. El ancho, en cm, en grados o con el ratón.
+- **Igualar patas**: clic en la punta, las dos al largo medio; clic en una pata, la otra se iguala a ella.
+- **Cerrar o abrir pinza**: la pinza queda dibujada por dentro y el borde lleva su pico, con línea de doblez, taladro y piquetes si se quieren. Otro clic la abre.
+
+Mejoras:
+
+- **Trasladar pinza**: se puede elegir el punto de giro, la línea que no se mueve y dónde queda la punta. Lo que hay dentro de la parte que gira va con ella.
+- **Ajustar pinza**: la boca también en ± %, moviendo las dos patas o solo una, y cortando hasta otro borde para que la pieza gane o pierda holgura.
+- **Pinza**: su sitio en la línea también se puede escribir con Ini y Fin.
+- El taladro y los piquetes siguen a la pinza cuando cambia de largo o de boca.
+- Al trasladar una parte, cada pinza tiene su propia punta: cambiar una ya no toca la otra.
+
+Cambios:
+
+- En Trasladar pinza, un número sin % son centímetros: para la mitad hay que escribir «50 %».
+- «Crear pinza» se llama ahora **Pinza desde marcas**.
+
 ## [0.31.0]
 
 Costuras y esquinas, con los tipos del oficio. Pestaña nueva: **Costuras** (Margen, Esquinas y Contorno).

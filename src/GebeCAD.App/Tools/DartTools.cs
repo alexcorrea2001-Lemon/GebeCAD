@@ -411,11 +411,11 @@ internal sealed class DartFromMarksTool(Editor editor, Func<ViewTransform> view,
     private Vec2 cursor;
     private Vec2 hoverScreen;
 
-    public ToolInputs Inputs { get; } = new("Crear pinza") { OptionTexts = ["Igualar al lado más largo", "Igualar al lado más corto"] };
+    public ToolInputs Inputs { get; } = new("Pinza desde marcas") { OptionTexts = ["Igualar al lado más largo", "Igualar al lado más corto"] };
 
     public bool HasPopup => false;
 
-    public string Hint => "Crear pinza: con dos piquetes en el borde y un taladro en el ápice, haz clic en el taladro (en una pata de una pinza: la iguala)";
+    public string Hint => "Pinza desde marcas: con dos piquetes en el borde y un taladro en el ápice, haz clic en el taladro (en una pata de una pinza: la iguala)";
 
     private bool TryMode(out DartEqualize mode)
     {

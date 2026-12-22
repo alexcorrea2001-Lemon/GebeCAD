@@ -171,7 +171,7 @@ public static partial class Darts
         var steps = new List<Func<PatternDocument, ICommand>>
         {
             // Las marcas de partida se quitan antes de partir el borde (luego la pinza pone las suyas).
-            d => new ApplyEditCommand("Crear pinza", dd =>
+            d => new ApplyEditCommand("Pinza desde marcas", dd =>
             {
                 var pc = dd.PieceOf(pieceId);
                 var batch = new EditBatch();
@@ -181,12 +181,12 @@ public static partial class Darts
             }),
             d => first = LineEdits.Split(d, lineId, true, s1),
             d => LineEdits.Split(d, Middle(), true, s2 - s1),
-            d => new ApplyEditCommand("Crear pinza", dd => Open(dd, pieceId, Middle(), apex, press, marks: true)),
+            d => new ApplyEditCommand("Pinza desde marcas", dd => Open(dd, pieceId, Middle(), apex, press, marks: true)),
         };
         if (equalize != DartEqualize.None)
             steps.Add(d => new ApplyEditCommand("Igualar pinza", dd => EqualizeBatch(dd, pieceId, dd.PieceOf(pieceId).Darts.Count - 1, equalize)));
         steps.Add(d => new CheckDart(pieceId));
-        return new SequenceCommand("Crear pinza", [.. steps]);
+        return new SequenceCommand("Pinza desde marcas", [.. steps]);
     }
 
     /// <summary>Salida de pinza en una pinza que ya existe: iguala sus patas al lado largo o al corto.</summary>

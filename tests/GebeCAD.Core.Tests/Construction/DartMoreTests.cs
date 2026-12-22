@@ -145,9 +145,16 @@ public class DartMoreTests : LinesFixture
     public void En_un_borde_curvo_tambien_se_reparte_se_juntan_y_se_cierra()
     {
         Vec2[] arc = [.. Enumerable.Range(0, 9).Select(i => new Vec2(300 - i * 37.5, 400 + 30 * Math.Sin(Math.PI * i / 8)))];
-        var top = Line(arc);
-        var rest = Line([new(0, 400), new(0, 0), new(300, 0), new(300, 400)], 1, 2);
-        var create = new CreatePieceCommand([top, rest]);
+        var add = new AddGeometryCommand([.. arc, new(0, 0), new(300, 0)],
+        [
+            (LineKind.Curve, [.. Enumerable.Range(0, 9).Select(VertexRef.New)]),
+            (LineKind.Straight, [VertexRef.New(8), VertexRef.New(9)]),
+            (LineKind.Straight, [VertexRef.New(9), VertexRef.New(10)]),
+            (LineKind.Straight, [VertexRef.New(10), VertexRef.New(0)]),
+        ], "x");
+        Stack.Execute(add);
+        var top = add.CreatedLineIds[0];
+        var create = new CreatePieceCommand(add.CreatedLineIds);
         Stack.Execute(create);
         var id = create.CreatedId;
         PieceEntity Q() => Doc.PieceOf(id);
