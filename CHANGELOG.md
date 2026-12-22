@@ -1,5 +1,25 @@
 # Historial de versiones
 
+## [0.34.0]
+
+Piezas: crearlas, partirlas, juntarlas y cambiarlas, con las opciones del oficio.
+
+Nuevas:
+
+- **Pieza por medidas** (Dibujar › Pieza): una falda de capa (un cuarto) con su cintura y su largo, o un cuello con su ancho, su escote y su giro.
+- **Vista**: saca como pieza nueva la parte que queda a un lado de una línea. La original no cambia.
+- **Extraer pieza**: haz clic en las zonas que quieras, entre las líneas de dentro, y salen juntas como una pieza nueva.
+- **Doblar pieza** (Pieza): por una línea o casando dos puntos, y se queda una mitad. Puede pasar a ella las líneas de la otra, sacarla entera e igual por los dos lados, o quitar el lomo.
+- **Encoger o estirar**: a lo ancho y a lo alto, en % o en cm, por lo que mengua la tela. La pieza lo recuerda y puede volver a su tamaño.
+
+Mejoras:
+
+- **Cortar pieza**: por una línea que ya está (se alarga sola hasta el borde), una marcada con clics, de un punto a otro, horizontal, vertical o en diagonal. Con nombre para cada parte, su margen en el corte y conservando la original si se quiere. Las líneas de dentro que cruza el corte se parten también.
+- **Unir piezas**: por el lado que elijas en cada una, aunque estén separadas o los lados midan distinto. Con nombre, conservando las originales y con o sin la línea de unión.
+- **Crear pieza**: pide el nombre y puede añadirla al modelo.
+- El recuadro de valores junto al ratón ya no se abre en las herramientas que no lo usan.
+- Un proyecto guardado con esta versión no se abre en las anteriores.
+
 ## [0.33.0]
 
 Menú de arriba nuevo, y pliegues y holgura con los datos del oficio.

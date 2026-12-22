@@ -134,6 +134,13 @@ public static class PieceMaking
         }
     }
 
+    /// <summary>El hilo de una pieza nueva, dentro de ella: si no cabe, más corto y con la misma dirección.</summary>
+    private static ICommand FitGrain(PatternDocument d, int pieceId)
+    {
+        var piece = d.PieceOf(pieceId);
+        return KeepGrainInside.IsInside(d, piece) || KeepGrainInside.Fit(d, piece) is not { } fit ? Nothing() : new SetGrainCommand(pieceId, fit.Start, fit.End);
+    }
+
     // ---------- Por medidas ----------
 
     /// <summary>Falda de capa: un cuarto del vuelo, con la cintura y el largo pedidos. <paramref name="center"/>: centro del círculo.</summary>
@@ -336,6 +343,7 @@ public static class PieceMaking
             batch.ReplacedPieces.Add(d.PieceOf(second).WithName(string.IsNullOrWhiteSpace(secondName) ? Suffixed(original.Name, "-2") : secondName.Trim()));
             return batch;
         }));
+        steps.AddRange([d => FitGrain(d, first), d => FitGrain(d, second)]);
         if (keepOriginal) steps.AddRange(Beside(doc, () => [first, second], 2));
         if (addToModel) steps.AddRange([d => AddToModel(d, first), d => AddToModel(d, second)]);
         return new SequenceCommand("Partir pieza", [.. steps]);
@@ -365,6 +373,7 @@ public static class PieceMaking
             return Discard(other);
         });
         steps.Add(_ => new RenamePieceCommand(kept, name));
+        steps.Add(d => FitGrain(d, kept));
         steps.AddRange(Beside(doc, () => [kept], 1));
         if (naming.AddToModel) steps.Add(d => AddToModel(d, kept));
         return new SequenceCommand("Vista", [.. steps]);
@@ -514,6 +523,7 @@ public static class PieceMaking
             return batch;
         }));
         steps.Add(_ => Discard(source));
+        steps.Add(d => FitGrain(d, create!.CreatedId));
         steps.AddRange(Beside(doc, () => [create!.CreatedId], 1));
         if (naming.AddToModel) steps.Add(d => AddToModel(d, create!.CreatedId));
         return new SequenceCommand("Extraer pieza", [.. steps]);
@@ -620,6 +630,7 @@ public static class PieceMaking
             return batch;
         }));
         steps.Add(_ => Discard(other));
+        steps.Add(d => FitGrain(d, pieceId));
         if (mirror) steps.Add(d => PieceEdits.Unfold(d, pieceId, line));
         return new SequenceCommand("Doblar pieza", [.. steps]);
     }

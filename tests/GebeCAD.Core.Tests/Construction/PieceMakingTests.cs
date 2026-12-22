@@ -137,6 +137,9 @@ public class PieceMakingTests : LinesFixture
         Assert.Equal(3000, Area(facing.Id), 3);
         Assert.Contains(12, facing.SeamMm);
         Assert.Equal(2, Doc.Pieces.Count);
+        // La vista es estrecha: su hilo cabe dentro, con la misma dirección.
+        Assert.True(KeepGrainInside.IsInside(Doc, facing));
+        Assert.Equal(facing.GrainStart.Y, facing.GrainEnd.Y, 6);
         // No quedan líneas sueltas de la parte que no se quería.
         var used = Doc.Pieces.SelectMany(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId))).ToHashSet();
         Assert.All(Doc.Lines, l => Assert.Contains(l.Id, used));
