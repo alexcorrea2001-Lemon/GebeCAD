@@ -31,6 +31,12 @@ public partial class App : Application
         window.Show();
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        UiSettings.Background.Flush();
+        base.OnExit(e);
+    }
+
     /// <summary>
     /// Estilos compactos basados en los del tema de Windows 11. Se crean al arrancar porque el tema
     /// solo está disponible en ejecución (un BasedOn en XAML no lo encontraría).

@@ -24,10 +24,12 @@ jobs:
         run: dotnet build src/GebeCAD.Launcher -c Release
       - name: Empaquetar el lanzador como en la publicación (recortado)
         run: dotnet publish src/GebeCAD.Launcher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/launcher-check
+      - name: Empaquetar la aplicación como en la publicación (precompilada)
+        run: dotnet publish src/GebeCAD.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -p:PublishReadyToRun=true -o out/app-check
       - name: Prueba de humo (abre la ventana real y usa todas las herramientas)
         shell: pwsh
         run: |
-          $exe = Resolve-Path "src/GebeCAD.App/bin/Release/net10.0-windows/GebeCAD.App.exe"
+          $exe = Resolve-Path "out/app-check/GebeCAD.App.exe"
           $env:GEBECAD_SCREENSHOTS = "$PWD\capturas"
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }

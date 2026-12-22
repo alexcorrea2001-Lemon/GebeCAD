@@ -21,6 +21,9 @@ public sealed partial class PatternDocument
     private readonly Dictionary<int, IReadOnlyList<Vec2>> cutLines = [];
     private readonly Dictionary<int, PatternDocument> sizeCopies = [];
 
+    /// <summary>Lo calculado que sigue valiendo de un cambio a otro (0.37.2).</summary>
+    private GeometryCache geometry = new();
+
     public IReadOnlyList<PointEntity> Points => points;
     public IReadOnlyList<LineEntity> Lines => lines;
     public IReadOnlyList<PieceEntity> Pieces => pieces;
@@ -282,12 +285,12 @@ public sealed partial class PatternDocument
     public int Version { get; private set; }
 
     /// <summary>Copia independiente del documento, para probar una operación sin tocar el original.</summary>
-    public PatternDocument CloneForPreview() => CopyForSize(Sizes.BaseIndex);
+    public PatternDocument CloneForPreview() => CopyForSize(Sizes.BaseIndex, new GeometryCache(geometry));
 
     /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
     public PatternDocument WithPointAt(int pointId, Vec2 position)
     {
-        var copy = CopyForSize(Sizes.BaseIndex);
+        var copy = CopyForSize(Sizes.BaseIndex, new GeometryCache(geometry));
         copy.PointOf(pointId).Position = position;
         return copy;
     }
@@ -299,14 +302,14 @@ public sealed partial class PatternDocument
     public PatternDocument ForSize(int sizeIndex)
     {
         if (sizeCopies.TryGetValue(sizeIndex, out var cached)) return cached;
-        var copy = CopyForSize(sizeIndex);
+        var copy = CopyForSize(sizeIndex, sizeIndex == Sizes.BaseIndex ? new GeometryCache(geometry) : geometry.ForSize(sizeIndex));
         sizeCopies[sizeIndex] = copy;
         return copy;
     }
 
-    private PatternDocument CopyForSize(int sizeIndex)
+    private PatternDocument CopyForSize(int sizeIndex, GeometryCache known)
     {
-        var copy = new PatternDocument { Sizes = Sizes };
+        var copy = new PatternDocument { Sizes = Sizes, geometry = known };
         foreach (var p in points)
             copy.AddPointDirect(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
         foreach (var l in lines) copy.AddLineDirect(l);
@@ -392,23 +395,27 @@ public sealed partial class PatternDocument
 
     /// <summary>Línea de costura (contorno) como polígono cerrado.</summary>
     public IReadOnlyList<Vec2> PieceSewLine(PieceEntity piece) =>
-        Cached(sewLines, piece, () => SeamOutline.SewLine(PieceEdgePolylines(piece)));
+        Cached(sewLines, piece, false, () => SeamOutline.SewLine(PieceEdgePolylines(piece)));
 
     /// <summary>Línea de corte (contorno más el margen de cada tramo) como polígono cerrado.</summary>
     public IReadOnlyList<Vec2> PieceCutLine(PieceEntity piece) =>
-        Cached(cutLines, piece, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm,
+        Cached(cutLines, piece, true, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm,
             piece.Darts.Where(d => GebeCAD.Core.Construction.DartGeometry.Problem(this, piece, d) is null)
                 .Select(d => new DartFold(piece.EdgeIndexOf(d.LegALineId), d.Press == DartPress.TowardA)).ToArray(),
             piece.Pleats.Select(p => GebeCAD.Core.Construction.Pleats.Fold(this, piece, p)).OfType<SeamFold>().ToArray(),
             TapersOf(piece), CornerShapes(piece)));
 
     // La pieza es inmutable: solo se reutiliza si es la misma instancia que la del documento.
-    private IReadOnlyList<Vec2> Cached(Dictionary<int, IReadOnlyList<Vec2>> cache, PieceEntity piece, Func<IReadOnlyList<Vec2>> build)
+    private IReadOnlyList<Vec2> Cached(Dictionary<int, IReadOnlyList<Vec2>> cache, PieceEntity piece, bool cut, Func<IReadOnlyList<Vec2>> build)
     {
         var current = ReferenceEquals(FindPiece(piece.Id), piece);
         if (current && cache.TryGetValue(piece.Id, out var hit)) return hit;
+        // Una esquina casada con la de otra pieza depende también de la otra: esa se vuelve a calcular con cada cambio.
+        var reusable = current && !(cut && piece.Style.Corners.Any(c => c.IsMatch));
+        if (reusable && geometry.Find(piece, cut, this) is { } known) return cache[piece.Id] = known;
         var result = build();
         if (current) cache[piece.Id] = result;
+        if (reusable) geometry.Keep(piece, cut, this, result);
         return result;
     }
 
@@ -731,8 +738,14 @@ public sealed partial class PatternDocument
         // La línea es inmutable: solo se reutiliza si es la misma instancia que la del documento.
         var current = ReferenceEquals(FindLine(line.Id), line);
         if (current && linePolylines.TryGetValue(line.Id, out var hit)) return hit;
-        var result = LineGeometry.Sample(LineVertices(line), line.Corners);
-        if (current) linePolylines[line.Id] = result;
+        if (current && geometry.Find(line, this) is { } known) return linePolylines[line.Id] = known;
+        var vertices = LineVertices(line);
+        var result = LineGeometry.Sample(vertices, line.Corners);
+        if (current)
+        {
+            linePolylines[line.Id] = result;
+            geometry.Keep(line, vertices, result);
+        }
         return result;
     }
 

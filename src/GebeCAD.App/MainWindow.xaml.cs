@@ -247,14 +247,14 @@ public partial class MainWindow : Window
     private void WriteRecoveryCopy(bool force = false)
     {
         if (smokeTest || (!force && !editor.Undo.IsDirty)) return;
-        try
-        {
-            recovery.Write(editor.Document, filePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ErrorLog.Write(ex);
-        }
+        UiSettings.Background.Enqueue("recuperación", recovery.Snapshot(editor.Document, filePath));
+    }
+
+    /// <summary>Borra la copia de recuperación (y la que se estuviera guardando).</summary>
+    private void ClearRecovery()
+    {
+        UiSettings.Background.Cancel("recuperación");
+        recovery.Clear();
     }
 
     private void Settings_Click(object? sender, RoutedEventArgs e)
@@ -290,7 +290,7 @@ public partial class MainWindow : Window
             autosaveTimer.Interval = TimeSpan.FromMinutes(s.AutosaveMinutes);
             autosaveTimer.Start();
         }
-        else recovery.Clear();
+        else ClearRecovery();
 
         OnEditorChanged();
         CursorText.Text = $"X: {Units.Format(0)}  Y: {Units.Format(0)} {Units.Symbol}";
@@ -467,6 +467,7 @@ public partial class MainWindow : Window
 
     private void OnThemeChanged()
     {
+        shownPieceInfo = null;
         Surface.InvalidateVisual();
         MarkerArea.InvalidateVisual();
         UpdatePanels();
@@ -476,8 +477,13 @@ public partial class MainWindow : Window
     /// Ficha técnica de la pieza (rediseño 0.25): cada dato en su renglón con su icono; un separador antes de los
     /// recuentos. Los avisos (⚠) en rojo.
     /// </summary>
+    /// <summary>Lo que ya está escrito en la ficha de la pieza: si no cambia, no se vuelve a montar.</summary>
+    private string? shownPieceInfo;
+
     private void FillPieceInfoRows(string text)
     {
+        if (text == shownPieceInfo) return;
+        shownPieceInfo = text;
         PieceInfoRows.Children.Clear();
         foreach (var line in text.Split('\n'))
         {
@@ -1065,7 +1071,7 @@ public partial class MainWindow : Window
         if (!ConfirmDiscardChanges()) return;
         filePath = null;
         editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes, settings.DefaultSeamTable));
-        recovery.Clear();
+        ClearRecovery();
         Surface.ResetView();
     }
 
@@ -1131,7 +1137,7 @@ public partial class MainWindow : Window
         }
         filePath = path;
         editor.Undo.MarkSaved();
-        recovery.Clear();
+        ClearRecovery();
         AddRecent(path);
         return true;
     }
@@ -1143,7 +1149,7 @@ public partial class MainWindow : Window
         if (!e.Cancel)
         {
             autosaveTimer.Stop();
-            recovery.Clear();
+            ClearRecovery();
         }
     }
 

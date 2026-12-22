@@ -13,7 +13,11 @@ using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
 
-/// <summary>Área de dibujo: rejilla en cm, puntos y líneas, zoom y desplazamiento.</summary>
+/// <summary>
+/// Área de dibujo: rejilla en cm, puntos y líneas, zoom y desplazamiento. Va en dos capas (0.37.2): el patrón, que solo se pinta cuando cambia
+/// algo o se mueve la vista, y encima lo que sigue al ratón (vista previa de la herramienta y lo que hay debajo). Mover el ratón solo
+/// pinta la de arriba.
+/// </summary>
 internal sealed class DrawingSurface : FrameworkElement
 {
     private const double MinGridSpacingPx = 6;
@@ -47,6 +51,7 @@ internal sealed class DrawingSurface : FrameworkElement
     {
         if (paletteVersion == ThemeManager.Version) return;
         paletteVersion = ThemeManager.Version;
+        texts.Clear();
         var c = ThemeManager.Canvas;
         Pen P(uint argb, double t, double[]? dash = null) => ThemeManager.Pen(argb, t, dash);
         Brush B(uint argb) => ThemeManager.Brush(argb);
@@ -92,6 +97,14 @@ internal sealed class DrawingSurface : FrameworkElement
         BaseSizeBrush = B(c.Line);
     }
 
+    private readonly DrawingVisual patternLayer = new(), mouseLayer = new();
+    private readonly TextShapes texts = new(LabelFont);
+
+    /// <summary>Dónde está escrito el nombre de cada punto en la capa del patrón.</summary>
+    private readonly Dictionary<int, (string Text, Point At)> written = [];
+
+    private bool mouseLayerPending;
+
     private int? hoverPointId;
     private int? hoverLineId;
     private bool initialized;
@@ -105,6 +118,28 @@ internal sealed class DrawingSurface : FrameworkElement
         FocusVisualStyle = null;
         ClipToBounds = true;
         Cursor = Cursors.Cross;
+        AddVisualChild(patternLayer);
+        AddVisualChild(mouseLayer);
+    }
+
+    protected override int VisualChildrenCount => 2;
+
+    protected override Visual GetVisualChild(int index) => index switch
+    {
+        0 => patternLayer,
+        1 => mouseLayer,
+        _ => throw new ArgumentOutOfRangeException(nameof(index)),
+    };
+
+    /// <summary>Vuelve a pintar solo lo que sigue al ratón, una vez por fotograma aunque el ratón avise varias.</summary>
+    private void InvalidateMouseLayer()
+    {
+        if (mouseLayerPending) return;
+        mouseLayerPending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, () =>
+        {
+            if (mouseLayerPending) DrawMouseLayer();
+        });
     }
 
     public ViewTransform View { get; } = new();
@@ -171,24 +206,74 @@ internal sealed class DrawingSurface : FrameworkElement
         }
     }
 
+    /// <summary>Todo: el patrón y lo que sigue al ratón.</summary>
     protected override void OnRender(DrawingContext dc)
     {
         EnsurePalette();
+        // El fondo, para que el lienzo reciba el ratón en todas partes.
+        dc.DrawRectangle(Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        // El patrón ya pintado se guarda como imagen: al mover el ratón no hay que volver a trazar sus líneas.
+        if (patternLayer.CacheMode is not BitmapCache { } cache || cache.RenderAtScale != dpi)
+            patternLayer.CacheMode = new BitmapCache(dpi) { EnableClearType = true, SnapsToDevicePixels = true };
+        using (var layer = patternLayer.RenderOpen()) DrawPattern(layer, dpi);
+        DrawMouseLayer();
+    }
+
+    private void DrawMouseLayer()
+    {
+        mouseLayerPending = false;
+        EnsurePalette();
+        using var dc = mouseLayer.RenderOpen();
+        if (Editor is null) return;
+        DrawHover(dc, Editor.Document);
+        Tool?.Render(dc, View);
+        Overlay?.Invoke(dc);
+    }
+
+    /// <summary>Punto o línea bajo el ratón: resaltados, y el nombre del punto aunque los nombres estén apagados.</summary>
+    private void DrawHover(DrawingContext dc, PatternDocument doc)
+    {
+        if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), HoverPen);
+        if (hoverPointId is not int id || doc.FindPoint(id) is not { } point) return;
+        var s = View.WorldToScreen(point.Position);
+        dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var (text, at) = written.TryGetValue(id, out var there) ? (there.Text, (Point?)there.At) : (GroupName(doc, s), null);
+        var label = texts.Get(text, 11, LabelStrongBrush, dpi);
+        var place = at ?? LabelLayout.Place([new LabelLayout.Request(s, label.Width, label.Height, true)]).Select(p => new Point(p.X, p.Y)).First();
+        dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(place.X - 3, place.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
+        TextShapes.Draw(dc, label, place);
+    }
+
+    /// <summary>Nombre de los puntos que hay en ese sitio de la pantalla (puede haber varios en el mismo lugar).</summary>
+    private string GroupName(PatternDocument doc, Vec2 screen)
+    {
+        var hidden = doc.HiddenGeometry().Points;
+        var key = PlaceKey(screen);
+        return NameOf([.. doc.Points.Where(p => !hidden.Contains(p.Id) && PlaceKey(View.WorldToScreen(p.Position)) == key)]);
+    }
+
+    private static (long, long) PlaceKey(Vec2 screen) => ((long)Math.Floor(screen.X / 2), (long)Math.Floor(screen.Y / 2));
+
+    private static string NameOf(List<PointEntity> points) =>
+        points.Count <= 3 ? string.Join(" · ", points.Select(p => p.Name)) : $"{points[0].Name} · {points[1].Name} +{points.Count - 2}";
+
+    private void DrawPattern(DrawingContext dc, double dpi)
+    {
         var w = ActualWidth;
         var h = ActualHeight;
+        written.Clear();
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
         if (ShowGrid) DrawGrid(dc, w, h);
         if (Editor is null) return;
 
         var doc = Editor.Document;
-        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
         foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
         // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
         var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
 
-        if (hoverPointId is null && hoverLineId is int hl && doc.FindLine(hl) is { } hoverLine)
-            Preview.Polyline(dc, View, doc.LinePolyline(hoverLine), HoverPen);
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
         var contour = doc.PiecesOnTable.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
@@ -219,8 +304,7 @@ internal sealed class DrawingSurface : FrameworkElement
                 dc.DrawLine(pen, new Point(s.X - 6, s.Y + 6), new Point(s.X + 6, s.Y - 6));
             }
             else dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
-            if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
-            var key = ((long)Math.Floor(s.X / 2), (long)Math.Floor(s.Y / 2));
+            var key = PlaceKey(s);
             if (groupAt.TryGetValue(key, out var g)) groups[g].Points.Add(p);
             else
             {
@@ -228,37 +312,36 @@ internal sealed class DrawingSurface : FrameworkElement
                 groups.Add((s, [p]));
             }
         }
-        var texts = new List<FormattedText>();
+        var labels = new List<(TextShape Shape, string Text, List<GebeCAD.Core.Model.PointEntity>? Points)>();
         var requests = new List<LabelLayout.Request>();
         // Los puntos que salen solos de pliegues e hilvanes no se rotulan (solo si se eligen o se pasa por encima).
         var quiet = doc.QuietPointIds();
         foreach (var (s, pts) in groups)
         {
-            var important = pts.Any(p => p.Id == Editor.SelectedPointId || p.Id == hoverPointId);
+            var important = pts.Any(p => p.Id == Editor.SelectedPointId);
             if (!showLabels && !important) continue;
             if (!important && pts.All(p => quiet.Contains(p.Id))) continue;
-            var text = pts.Count <= 3 ? string.Join(" · ", pts.Select(p => p.Name)) : $"{pts[0].Name} · {pts[1].Name} +{pts.Count - 2}";
-            var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11,
-                important ? LabelStrongBrush : LabelBrush, dpi);
-            texts.Add(label);
+            var text = NameOf(pts);
+            var label = texts.Get(text, 11, important ? LabelStrongBrush : LabelBrush, dpi);
+            labels.Add((label, text, pts));
             requests.Add(new LabelLayout.Request(s, label.Width, label.Height, important));
         }
         foreach (var (at, text) in GebeCAD.Core.Verification.InfoLabels.Of(doc, InfoShown()))
         {
             var s = View.WorldToScreen(at);
             if (!visible.Contains(s.X, s.Y)) continue;
-            var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, LabelStrongBrush, dpi);
-            texts.Add(label);
+            var label = texts.Get(text, 11, LabelStrongBrush, dpi);
+            labels.Add((label, text, null));
             requests.Add(new LabelLayout.Request(s, label.Width, label.Height, true));
         }
         foreach (var placed in LabelLayout.Place(requests))
         {
             dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(placed.X - 3, placed.Y - 1, placed.Width + 6, placed.Height + 2), 3, 3);
-            dc.DrawText(texts[placed.Index], new Point(placed.X, placed.Y));
+            var (shape, text, points) = labels[placed.Index];
+            var at = new Point(placed.X, placed.Y);
+            TextShapes.Draw(dc, shape, at);
+            foreach (var p in points ?? []) written[p.Id] = (text, at);
         }
-
-        Tool?.Render(dc, View);
-        Overlay?.Invoke(dc);
     }
 
     /// <summary>
@@ -282,12 +365,11 @@ internal sealed class DrawingSurface : FrameworkElement
         else if (!ShowGrading) text = $"{Units.Format(doc.DimensionLength(d))} {Units.Symbol} (talla {doc.Sizes.BaseName})";
         else text = string.Join("\n", Enumerable.Range(0, doc.Sizes.Count)
             .Select(k => $"{doc.Sizes.Names[k]}: {Units.Format(doc.DimensionLength(d, k))} {Units.Symbol}"));
-        var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 12,
-            broken ? BrokenDimensionBrush : DimensionBrush, dpi);
+        var label = texts.Get(text, 12, broken ? BrokenDimensionBrush : DimensionBrush, dpi);
         var mid = (a + b) * 0.5;
         var at = new Point(mid.X - label.Width / 2, mid.Y - label.Height - 4);
         dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(at.X - 3, at.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
-        dc.DrawText(label, at);
+        TextShapes.Draw(dc, label, at);
     }
 
     private void DrawPiece(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, bool selected, double dpi)
@@ -360,17 +442,17 @@ internal sealed class DrawingSurface : FrameworkElement
         if (doc.IsAnchored(piece.Id)) DrawAnchor(dc, View.WorldToScreen(Polygon.Centroid(sew)));
         if (!piece.ShowsAutoName) return;
         var c = View.WorldToScreen(Polygon.Centroid(sew));
-        var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
+        var label = texts.Get(piece.Name, 13, PieceLabelBrush, dpi);
         // Con modelo, debajo del nombre: «Cortar 2 (par) · Principal» (0.19).
         var cutText = GebeCAD.Core.Production.Cutting.Label(doc, piece);
-        var cutLabel = cutText is null ? null : new FormattedText(cutText, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, PieceLabelBrush, dpi);
+        var cutLabel = cutText is null ? null : texts.Get(cutText, 11, PieceLabelBrush, dpi);
         // 0.26: el nombre se aparta de la línea de hilo (antes se montaba sobre la flecha y «HILO»).
         var width = Math.Max(label.Width, cutLabel?.Width ?? 0);
         var height = label.Height + (cutLabel?.Height ?? 0);
         var at = GebeCAD.Core.View.PieceLabel.Place(c, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), width, height);
         var mid = at.X + width / 2;
-        dc.DrawText(label, new Point(mid - label.Width / 2, at.Y));
-        if (cutLabel is not null) dc.DrawText(cutLabel, new Point(mid - cutLabel.Width / 2, at.Y + label.Height));
+        TextShapes.Draw(dc, label, new Point(mid - label.Width / 2, at.Y));
+        if (cutLabel is not null) TextShapes.Draw(dc, cutLabel, new Point(mid - cutLabel.Width / 2, at.Y + label.Height));
     }
 
     /// <summary>Pieza anclada (0.35): un ancla junto a su centro.</summary>
@@ -421,9 +503,8 @@ internal sealed class DrawingSurface : FrameworkElement
             }
 
             dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);
-            var text = new FormattedText(isBase ? $"{sizes.Names[k]} (base)" : sizes.Names[k], CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight, LabelFont, 12, swatch, dpi);
-            dc.DrawText(text, new Point(30, legendY));
+            var text = texts.Get(isBase ? $"{sizes.Names[k]} (base)" : sizes.Names[k], 12, swatch, dpi);
+            TextShapes.Draw(dc, text, new Point(30, legendY));
             legendY += 20;
         }
     }
@@ -485,7 +566,7 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         // «HILO» a lo largo de la línea, al lado, leyéndose de abajo arriba.
         if (len < 50) return;
-        var label = new FormattedText("HILO", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, GrainBrush, dpi);
+        var label = texts.Get("HILO", 11, GrainBrush, dpi);
         var angle = Math.Atan2(d.Y, d.X) * 180 / Math.PI;
         if (angle > 90) angle -= 180;
         else if (angle < -90) angle += 180;
@@ -493,7 +574,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var side = GebeCAD.Core.View.PieceLabel.GrainTextSide(a, b);
         var at = mid + side * 12;
         dc.PushTransform(new RotateTransform(angle, at.X, at.Y));
-        dc.DrawText(label, new Point(at.X - label.Width / 2, at.Y - label.Height / 2));
+        TextShapes.Draw(dc, label, new Point(at.X - label.Width / 2, at.Y - label.Height / 2));
         dc.Pop();
     }
 
@@ -540,13 +621,12 @@ internal sealed class DrawingSurface : FrameworkElement
         var nn = new Vec2(-u.Y, u.X);
         dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 + nn * 3));
         dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 - nn * 3));
-        var text = new FormattedText($"Margen: {Units.Format(doc.SeamAt(piece, best, 0.5))} {Units.Symbol}", CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight, LabelFont, 12, DimensionBrush, dpi);
+        var text = texts.Get($"Margen: {Units.Format(doc.SeamAt(piece, best, 0.5))} {Units.Symbol}", 12, DimensionBrush, dpi);
         var x = u.X >= 0 ? labelAt.X + 4 : labelAt.X - text.Width - 4;
         x = Math.Clamp(x, 4, Math.Max(4, ActualWidth - text.Width - 8)); // que no se salga del lienzo
         var y = labelAt.Y - text.Height / 2;
         dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 3, 3);
-        dc.DrawText(text, new Point(x, y));
+        TextShapes.Draw(dc, text, new Point(x, y));
     }
 
     private void DrawGrid(DrawingContext dc, double w, double h)
@@ -654,7 +734,7 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         ToolMove(s, world);
         CursorMoved?.Invoke(world);
-        InvalidateVisual();
+        InvalidateMouseLayer();
     }
 
     /// <summary>Movimiento para la herramienta: si empieza un arrastre de dos pasos, primero su clic inicial.</summary>

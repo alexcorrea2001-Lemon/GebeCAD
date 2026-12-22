@@ -255,7 +255,11 @@ internal sealed class DataBox : StackPanel
                 var typed = TypedText(field);
                 var text = typed ?? (box.IsKeyboardFocused ? "" : LiveText(field));
                 if (box.Text != text) box.Text = text;
-                box.SetResourceReference(Control.ForegroundProperty, typed is null ? "MutedTextBrush" : "TextBrush");
+                // Con cada movimiento del ratón pasa por aquí: el color solo se toca si cambia.
+                var empty = typed is null;
+                if (box.Tag is bool was && was == empty) continue;
+                box.Tag = empty;
+                box.SetResourceReference(Control.ForegroundProperty, empty ? "MutedTextBrush" : "TextBrush");
             }
             foreach (var (index, list) in lists)
             {

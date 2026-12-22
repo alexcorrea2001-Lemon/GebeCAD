@@ -40,7 +40,7 @@ public partial class MainWindow
         }
         filePath = null;
         editor.Reset(result.Document);
-        recovery.Clear();
+        ClearRecovery();
         Surface.FitToDocument();
         ShowResult(result.Note + " Guárdalo como .gbc para no perder nada.");
     }

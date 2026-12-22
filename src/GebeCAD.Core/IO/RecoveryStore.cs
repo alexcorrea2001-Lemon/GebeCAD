@@ -24,13 +24,21 @@ public sealed class RecoveryStore(string directory, string sessionId)
     private string OwnGbc => Path.Combine(directory, sessionId + ".gbc");
     private string OwnMeta => Path.Combine(directory, sessionId + ".json");
 
-    public void Write(PatternDocument doc, string? originalPath)
+    public void Write(PatternDocument doc, string? originalPath) => Snapshot(doc, originalPath)();
+
+    /// <summary>Foto del trabajo ahora mismo; devuelve lo que falta, que es solo guardarla (se puede hacer por detrás).</summary>
+    public Action Snapshot(PatternDocument doc, string? originalPath)
     {
-        Directory.CreateDirectory(directory);
-        GbcSerializer.Save(doc, OwnGbc);
-        AtomicFileWriter.WriteAllText(OwnMeta, JsonSerializer.Serialize(new RecoveryMeta(originalPath, DateTime.UtcNow), RecoveryJsonContext.Default.RecoveryMeta));
-        DeleteQuietly(OwnGbc + ".bak");
-        DeleteQuietly(OwnMeta + ".bak");
+        var text = GbcSerializer.Serialize(doc);
+        var meta = JsonSerializer.Serialize(new RecoveryMeta(originalPath, DateTime.UtcNow), RecoveryJsonContext.Default.RecoveryMeta);
+        return () =>
+        {
+            Directory.CreateDirectory(directory);
+            AtomicFileWriter.WriteAllText(OwnGbc, text);
+            AtomicFileWriter.WriteAllText(OwnMeta, meta);
+            DeleteQuietly(OwnGbc + ".bak");
+            DeleteQuietly(OwnMeta + ".bak");
+        };
     }
 
     /// <summary>Borra la copia de esta sesión (al guardar o al cerrar bien).</summary>

@@ -25,7 +25,9 @@ public partial class MainWindow
         var slow = new List<string>();
         void Time(string what, int times, double limitMs, Action<int> run)
         {
-            run(-1); // la primera vez incluye compilar
+            var first = Stopwatch.StartNew();
+            run(-1);
+            first.Stop();
             GC.Collect();
             var bytes = GC.GetAllocatedBytesForCurrentThread();
             var each = new List<double>();
@@ -38,7 +40,7 @@ public partial class MainWindow
             bytes = (GC.GetAllocatedBytesForCurrentThread() - bytes) / times;
             each.Sort();
             var middle = each[each.Count / 2];
-            Console.WriteLine($"Tiempo {what}: {middle:0.0} ms (peor {each[^1]:0.0}), {bytes / 1024.0:0} KB");
+            Console.WriteLine($"Tiempo {what}: {middle:0.0} ms (peor {each[^1]:0.0}), {bytes / 1024.0:0} KB, la primera vez {first.Elapsed.TotalMilliseconds:0}");
             if (middle > limitMs) slow.Add($"{what}: {middle:0.0} ms, máximo {limitMs:0}");
         }
         void Frame()

@@ -138,16 +138,19 @@ internal sealed class UiSettings
 
     public UiSettings Clone() => (UiSettings)MemberwiseClone();
 
+    /// <summary>Guardados que se hacen por detrás, sin parar la ventana.</summary>
+    internal static readonly BackgroundWriter Background = new(e => ErrorLog.Write(e));
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    /// <summary>Guarda los ajustes. Se escriben por detrás: antes, cada cambio de herramienta esperaba al disco.</summary>
     public void Save()
     {
-        try
+        var text = JsonSerializer.Serialize(this, Indented);
+        Background.Enqueue("ajustes", () =>
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFileWriter.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ErrorLog.Write(e);
-        }
+            AtomicFileWriter.WriteAllText(FilePath, text);
+        });
     }
 }

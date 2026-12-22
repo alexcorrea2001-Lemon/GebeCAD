@@ -31,7 +31,13 @@ internal sealed class Editor
         if (Document is not null) Document.Changed -= OnDocumentChanged;
         Document = doc;
         Undo = new UndoStack(doc);
-        Undo.StateChanged += () => Changed?.Invoke();
+        // Cada cambio avisa dos veces (el documento y la pila de deshacer): con una basta.
+        documentTold = false;
+        Undo.StateChanged += () =>
+        {
+            if (!documentTold) Changed?.Invoke();
+            documentTold = false;
+        };
         doc.Changed += OnDocumentChanged;
         SelectedPointId = null;
         SelectedLineId = null;
@@ -211,11 +217,11 @@ internal sealed class Editor
         LineEntity? best = null;
         var bestDist = ExactClick ? 0.25 : tolerancePx;
         var hidden = Document.HiddenGeometry().Lines;
+        var at = view.ScreenToWorld(screenPx);
         foreach (var l in Document.Lines)
         {
             if (hidden.Contains(l.Id)) continue;
-            var screenPts = Document.LinePolyline(l).Select(view.WorldToScreen).ToArray();
-            var d = Polyline.Closest(screenPts, screenPx).Distance;
+            var d = Polyline.Closest(Document.LinePolyline(l), at).Distance * view.PixelsPerMm;
             if (d <= bestDist)
             {
                 best = l;
@@ -225,8 +231,11 @@ internal sealed class Editor
         return best;
     }
 
+    private bool documentTold;
+
     private void OnDocumentChanged()
     {
+        documentTold = true;
         if (SelectedPointId is int p && Document.FindPoint(p) is null) SelectedPointId = null;
         if (SelectedLineId is int l && Document.FindLine(l) is null) SelectedLineId = null;
         if (SelectedPieceId is int pc && Document.FindPiece(pc) is null) SelectedPieceId = null;
