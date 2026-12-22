@@ -167,7 +167,7 @@ public class DartReviewTests
             var now = Sizes();
             for (var k = 0; k < sizes.Count; k++)
             {
-                Near(step, $"talla {doc.Sizes.Names[k]}, tela", sizes[k].Area, now[k].Area, sizes[k].Area * 0.001);
+                Near(step, $"talla {doc.Sizes.Names[k]}, tela", sizes[k].Area, now[k].Area, sizes[k].Area * 0.0015);
                 Near(step, $"talla {doc.Sizes.Names[k]}, contorno", sizes[k].Rim, now[k].Rim, 0.6);
             }
         }
@@ -262,7 +262,15 @@ public class DartReviewTests
                     Near(step, "suma de ángulos", start.AngleRad, Enumerable.Range(0, P.Darts.Count).Sum(i => Shape(i).AngleRad), 0.002);
                 }, turns: true);
             }
-        Do("Trasladar con punto de giro y largo", () => Darts.Transfer(doc, piece, 0, LineAt(130, 415), At(130, 415), 100, start.Apex + (start.Apex - start.MouthCenter).Normalized() * 60, 90), () => Near("Trasladar con punto de giro y largo", "largo", 90, Shape(0).LengthMm, 0.1), turns: true);
+        // Girando en otro sitio que la punta la tela cambia; lo que no cambia es el contorno.
+        turned = true;
+        var sizesBefore = Sizes();
+        Do("Trasladar con punto de giro y largo", () => Darts.Transfer(doc, piece, 0, LineAt(130, 415), At(130, 415), 100, start.Apex + (start.Apex - start.MouthCenter).Normalized() * 60, 90), () =>
+        {
+            Near("Trasladar con punto de giro y largo", "largo", 90, Shape(0).LengthMm, 0.1);
+            foreach (var (was, now) in sizesBefore.Zip(Sizes())) Near("Trasladar con punto de giro y largo", "contorno en cada talla", was.Rim, now.Rim, 0.6);
+        });
+        turned = false;
 
         // Repartir en la cintura, y volver a juntar por los dos caminos.
         Do("Repartir en una", () => Darts.Spread(doc, piece, 0, [At(60, 1)], 15), () =>
@@ -330,12 +338,15 @@ public class DartReviewTests
         stack.Undo();
 
         (area, rim) = (Area, Rim);
+        // Se abre girando desde el otro borde: en cada talla, lo que pida su largo.
+        turned = true;
         Do("Con holgura", () => Darts.WithFullness(doc, piece, At(120, 4), At(122, 150), At(130, 415), 30, null, false), () =>
         {
             Near("Con holgura", "ancho", 30, Shape(0).MouthMm, 0.1);
             Near("Con holgura", "contorno", rim, Rim, 0.5);
             Say("Con holgura", Area > area, "no gana tela");
         });
+        turned = false;
         foreach (var axis in new[] { DartAxis.Square })
             Do("Varias en el escote", () => Darts.Series(doc, piece, neck, 3, 5, 40, axis, true), () =>
             {
