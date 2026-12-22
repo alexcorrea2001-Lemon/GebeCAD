@@ -47,7 +47,7 @@ internal sealed class LibraryWindow : Window
     private readonly TextBlock emptyText = new() { Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 90, 0, 0) };
     private readonly TextBox folderName = Box();
     private readonly TextBlock folderCaption = Caption("");
-    private readonly PiecesPicture picture = new() { Height = 200, Framed = true };
+    private readonly PiecesPicture picture = new() { Height = 170, Framed = true };
     private readonly StackPanel pieceRows = new();
     private readonly StackPanel facts = new() { Margin = new Thickness(0, 8, 0, 10) };
     private readonly TextBlock title = new() { FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
@@ -60,7 +60,8 @@ internal sealed class LibraryWindow : Window
     private Button make = null!;
     private readonly List<(CheckBox Box, int Id, PiecesPicture Icon)> pieceBoxes = [];
     private readonly Grid body = new();
-    private readonly Border start;
+    private readonly Border start, searchBand;
+    private static readonly System.Globalization.CultureInfo Spanish = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
     private readonly TextBlock lost = new() { Foreground = Res("WarnBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) };
     private Border newFolder = null!;
     private DockPanel card = null!;
@@ -100,11 +101,11 @@ internal sealed class LibraryWindow : Window
         BuildBody();
         SetView(asList, save: false);
         var middle = new Grid { Children = { body, start } };
-        var top = SearchBand();
-        DockPanel.SetDock(top, Dock.Top);
+        searchBand = SearchBand();
+        DockPanel.SetDock(searchBand, Dock.Top);
         var foot = Foot();
         DockPanel.SetDock(foot, Dock.Bottom);
-        Content = new DockPanel { Children = { top, foot, middle } };
+        Content = new DockPanel { Children = { searchBand, foot, middle } };
 
         search.TextChanged += (_, _) =>
         {
@@ -279,9 +280,9 @@ internal sealed class LibraryWindow : Window
 
         // Ficha del elegido.
         card = new DockPanel();
-        open.Margin = bring.Margin = new Thickness(0, 6, 0, 0);
+        open.Margin = bring.Margin = new Thickness(0, 6, 8, 0);
         open.Padding = bring.Padding = new Thickness(12, 8, 12, 8);
-        var actions = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Children = { prefix, bring, open } };
+        var actions = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Children = { prefix, new WrapPanel { Children = { open, bring } } } };
         DockPanel.SetDock(actions, Dock.Bottom);
         var about = new StackPanel { Children = { picture, title, facts, piecesTitle } };
         title.Margin = new Thickness(0, 12, 0, 0);
@@ -387,7 +388,7 @@ internal sealed class LibraryWindow : Window
         var root = rootOf();
         var there = root is not null && Directory.Exists(root);
         start.Visibility = there ? Visibility.Collapsed : Visibility.Visible;
-        body.Visibility = there ? Visibility.Visible : Visibility.Collapsed;
+        body.Visibility = searchBand.Visibility = there ? Visibility.Visible : Visibility.Collapsed;
         rootText.Text = root ?? "";
         lost.Text = root is null || there ? "" : $"No se encuentra la carpeta «{root}». Puede que el disco no esté conectado. Elige otra o vuelve a abrir esta ventana cuando lo esté.";
         lost.Visibility = lost.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -496,7 +497,7 @@ internal sealed class LibraryWindow : Window
         var f = hit.File;
         var row = new StackPanel();
         var top = new DockPanel();
-        var date = new TextBlock { Text = f.Modified.ToLocalTime().ToString("d MMM yyyy"), Foreground = Res("MutedTextBrush"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var date = new TextBlock { Text = f.Modified.ToLocalTime().ToString("d MMM yyyy", Spanish), Foreground = Res("MutedTextBrush"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         DockPanel.SetDock(date, Dock.Right);
         top.Children.Add(date);
         top.Children.Add(new TextBlock { Text = f.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -603,7 +604,7 @@ internal sealed class LibraryWindow : Window
             Fact("Referencia", file.Reference);
             Fact("Descripción", file.Description);
             Fact("Carpeta", file.Folder.Replace("/", " › "));
-            Fact("Guardado", file.Modified.ToLocalTime().ToString("d MMM yyyy, H:mm"));
+            Fact("Guardado", file.Modified.ToLocalTime().ToString("d MMM yyyy, H:mm", Spanish));
         }
         RefreshButtons();
         if (file is null || file.Problem is not null) return;
