@@ -278,12 +278,9 @@ internal sealed class DrawingSurface : FrameworkElement
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
         var contour = doc.PiecesOnTable.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
-        // Todas las líneas del mismo color van en una sola figura: se pintan bastante antes. Lo elegido, lo último.
-        var strokes = new LineBatch(View);
         foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
-            strokes.Add(l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
-                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen, doc.LinePolyline(l), Vec2.Zero);
-        strokes.Draw(dc, LinePen, FoldPen, CutPen, CutPenSelected, SelectedPen);
+            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
+                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
@@ -490,20 +487,19 @@ internal sealed class DrawingSurface : FrameworkElement
                 foreach (var piece in sized.PiecesOnTable)
                     if (StackPointOf(piece.Id) is int stack)
                         foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackOffset(doc, stack, k);
-                var strokes = new LineBatch(View);
-                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) strokes.Add(pen, sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id));
+                IReadOnlyList<Vec2> Moved(IReadOnlyList<Vec2> points, Vec2 by) => by == Vec2.Zero ? points : [.. points.Select(p => p + by)];
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
                 foreach (var piece in sized.PiecesOnTable)
                 {
                     try
                     {
                         var cut = sized.PieceCutLine(piece);
-                        strokes.Add(pen, cut, StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero, close: true);
+                        Preview.Polyline(dc, View, Moved([.. cut, cut[0]], StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero), pen);
                     }
                     catch (ArgumentException)
                     {
                     }
                 }
-                strokes.Draw(dc, pen);
             }
 
             dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);
