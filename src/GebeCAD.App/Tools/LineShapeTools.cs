@@ -40,7 +40,7 @@ internal sealed class OffsetUnevenTool(Editor editor, Func<ViewTransform> view, 
     {
         var k = line.PointIds.ToList().IndexOf(pointId);
         var vertices = Doc.LineVertices(line);
-        var unit = LineGeometry.OffsetVertices(vertices, line.Corners, LineEdits.OutwardSign(Doc, line.Id))[k] - vertices[k];
+        var unit = GebeCAD.Core.Geometry.LineGeometry.OffsetVertices(vertices, line.Corners, LineEdits.OutwardSign(Doc, line.Id))[k] - vertices[k];
         return (mouse - vertices[k]).Dot(unit.Normalized()) / unit.Length;
     }
 
