@@ -640,7 +640,12 @@ internal sealed class DrawingSurface : FrameworkElement
             AfterViewChange();
             return;
         }
-        var s = V(pos);
+        MoveTo(V(pos));
+    }
+
+    /// <summary>El ratón está en ese sitio: lo que tiene debajo, la herramienta y las coordenadas.</summary>
+    private void MoveTo(Vec2 s)
+    {
         var world = View.ScreenToWorld(s);
         if (Editor is not null)
         {
@@ -669,8 +674,7 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Prueba de humo: simula que el ratón se mueve hasta ahí.</summary>
     internal void SimulateMove(Vec2 screenPx)
     {
-        ToolMove(screenPx, View.ScreenToWorld(screenPx));
-        InvalidateVisual();
+        MoveTo(screenPx);
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
