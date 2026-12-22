@@ -135,7 +135,7 @@ public class ToolReviewTests
         yield return ("Esquina o curva", t => LineEdits.ToggleCorner(t.Doc, t.L1[2], t.P1[4]));
         yield return ("Suavizar", t => LineEdits.Smooth(t.Doc, t.L1[2], null, null));
         yield return ("Aplanar un trozo", t => LineEdits.Flatten(t.Doc, t.L1[2], t.Backwards ? t.Along(t.L1[2], 80) : 10, t.Backwards ? t.Along(t.L1[2], 10) : 80, false));
-        yield return ("Paralela desigual", t => LineEdits.OffsetUneven(t.Doc, t.L1[0], [(t.P1[0], t.How == "espejo" == t.Backwards ? -5 : 5), (t.P1[2], t.How == "espejo" == t.Backwards ? -15 : 15)], false, false));
+        yield return ("Paralela desigual", t => LineEdits.OffsetUneven(t.Doc, t.L1[0], [(t.P1[0], 5), (t.P1[2], 15)], false, false));
         yield return ("Redondear esquina", t => LineEdits.RoundCorner(t.Doc, t.Rp[2], 20));
         yield return ("Redondear esquina de la pieza", t => LineEdits.RoundCorner(t.Doc, t.P1[2], 12));
 
@@ -209,6 +209,13 @@ public class ToolReviewTests
         yield return ("Por desplazamiento", t => AutoGrade.Offset(t.Doc, t.A, t.P1[2], t.Each(t.Backwards == (t.How != "espejo") ? 5.0 : 3.0), t.Each(t.Backwards == (t.How != "espejo") ? 3.0 : 5.0)));
     }
 
+    private static Table Again(Func<Table, ICommand> make)
+    {
+        var t = new Table(Ways[0]);
+        t.Stack.Execute(make(t));
+        return t;
+    }
+
     private static ICommand PointMovesOf(Table t, int[] points, Vec2 delta) => PointEdits.MovePoints(t.Doc, points, delta);
 
     [Fact]
@@ -220,6 +227,7 @@ public class ToolReviewTests
         foreach (var (name, make) in Operations())
         {
             Dictionary<string, List<Vec2[]>>? expected = null;
+            Table? standing = null;
             foreach (var way in Ways)
             {
                 var t = new Table(way);
@@ -240,7 +248,8 @@ public class ToolReviewTests
                     if (Text(GbcSerializer.Deserialize(GbcSerializer.Serialize(t.Doc))) != after) wrong.Add($"{name}, {way}: al guardar y abrir cambia");
                     wrong.AddRange(Loose(t).Select(x => $"{name}, {way}: {x}"));
                     var picture = Picture(t);
-                    if (expected is null) expected = picture;
+                    if (expected is null) (expected, standing) = (picture, Again(make));
+                    else if (PlacedOnScreen(name)) wrong.AddRange(ComparePieces(name, way, standing!, t));
                     else wrong.AddRange(Compare(name, way, expected, picture));
                     t.Stack.Undo();
                     if (Text(t.Doc) != clean) wrong.Add($"{name}, {way}: al deshacer no queda como estaba");
@@ -254,6 +263,23 @@ public class ToolReviewTests
             }
         }
         Assert.True(wrong.Count == 0, $"{wrong.Count} fallos:\n" + string.Join("\n", wrong));
+    }
+
+    /// <summary>Ponen la pieza nueva a la derecha de la pantalla, o llaman «de arriba» a la que queda arriba: ahí solo se mira que sean las mismas piezas.</summary>
+    private static bool PlacedOnScreen(string name) => name.StartsWith("Cortar pieza", StringComparison.Ordinal) || name is "Vista";
+
+    private static IEnumerable<string> ComparePieces(string name, string way, Table a, Table b)
+    {
+        for (var k = 0; k < a.Doc.Sizes.Count; k++)
+        {
+            static double[] Of(PatternDocument d) => [.. d.Pieces.SelectMany(p => new[] { Math.Abs(Polygon.SignedArea(d.PieceSewLine(p))) / 100, Math.Abs(Polygon.SignedArea(d.PieceCutLine(p))) / 100, Polygon.Perimeter(d.PieceSewLine(p)), p.Notches.Count, p.Drills.Count }).Order()];
+            var (x, y) = (Of(a.Doc.ForSize(k)), Of(b.Doc.ForSize(k)));
+            if (x.Length != y.Length || x.Zip(y).Any(v => Math.Abs(v.First - v.Second) > 0.5))
+            {
+                yield return $"{name}, {way}: talla {a.Doc.Sizes.Names[k]}: las piezas no son las mismas: {string.Join(" ", x.Select(v => $"{v:0.0}"))} | {string.Join(" ", y.Select(v => $"{v:0.0}"))}";
+                yield break;
+            }
+        }
     }
 
     private static string Text(PatternDocument doc) => System.Text.RegularExpressions.Regex.Replace(GbcSerializer.Serialize(doc), "\"nextId\": \\d+", "");

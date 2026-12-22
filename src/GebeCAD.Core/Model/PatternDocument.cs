@@ -335,18 +335,40 @@ public sealed partial class PatternDocument
         return copy;
     }
 
-    /// <summary>Pone los piquetes graduados (0.36) en su sitio de esa talla.</summary>
+    /// <summary>
+    /// Pone los piquetes en su sitio de esa talla: el que tiene su regla (0.36), donde ella diga; los demás, en el mismo punto entre los dos de la
+    /// línea que lo rodean (0.37.2), como cualquier punto de en medio. Antes se quedaban a la misma distancia del principio de la línea, y las dos
+    /// piezas de una costura dejaban de casar en las demás tallas si sus líneas se habían dibujado en sentidos contrarios.
+    /// </summary>
     private void GradeNotches(PatternDocument copy, int sizeIndex)
     {
-        foreach (var piece in pieces.Where(p => p.Notches.Any(n => n.Grade is not null)))
-            copy.ReplacePiece(copy.PieceOf(piece.Id).WithNotches([.. piece.Notches.Select(n =>
+        foreach (var piece in pieces)
+        {
+            if (piece.Notches.Count == 0) continue;
+            var sized = copy.PieceOf(piece.Id);
+            var notches = piece.Notches.Select(n =>
             {
-                if (n.Grade is not { } g || g.Steps.Count != Sizes.StepCount || FindLine(n.LineId) is not { } line) return n;
-                var grown = Grading.ToTotals([.. g.Steps.Select(x => new Vec2(x, 0))], Sizes)[sizeIndex].X;
+                if (n.CrossLineId != 0 || FindLine(n.LineId) is not { } line) return n;
                 var length = copy.LineLength(line);
+                if (n.Grade is not { } g || g.Steps.Count != Sizes.StepCount) return n with { AlongMm = SamePlace(copy, line, n.AlongMm) };
+                var grown = Grading.ToTotals([.. g.Steps.Select(x => new Vec2(x, 0))], Sizes)[sizeIndex].X;
                 var along = g.FromEnd ? length - (LineLength(line) - n.AlongMm) - grown : n.AlongMm + grown;
                 return n with { AlongMm = Math.Clamp(along, 0, length) };
-            })]));
+            }).ToArray();
+            if (!notches.SequenceEqual(sized.Notches)) copy.ReplacePiece(copy.geometry.Reuse(piece, sized.WithNotches(notches)));
+        }
+    }
+
+    /// <summary>Ese sitio de la línea en la otra talla: a la misma parte del camino entre los dos puntos de la línea que tiene a los lados.</summary>
+    private double SamePlace(PatternDocument copy, LineEntity line, double along)
+    {
+        var (mine, theirs) = (LinePolyline(line), copy.LinePolyline(line));
+        if (ReferenceEquals(mine, theirs)) return along;
+        var (from, to) = (LineGeometry.VertexAlongs(LineVertices(line), line.Corners), LineGeometry.VertexAlongs(copy.LineVertices(line), line.Corners));
+        var i = 0;
+        while (i < from.Length - 2 && from[i + 1] < along) i++;
+        var span = from[i + 1] - from[i];
+        return span < 1e-9 ? to[i] : to[i] + (to[i + 1] - to[i]) * Math.Clamp((along - from[i]) / span, 0, 1);
     }
 
     /// <summary>La pieza con los márgenes de esa talla (las excepciones de costura del modelo); la base, tal cual.</summary>

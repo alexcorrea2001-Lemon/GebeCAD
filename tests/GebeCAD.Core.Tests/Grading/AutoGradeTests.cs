@@ -215,4 +215,34 @@ public class AutoGradeTests : LinesFixture
         Assert.Equal([1, 2, 3, 4], AutoGrade.Growth([1, 2, 3, 4], 4));
         Assert.Throws<ArgumentException>(() => AutoGrade.Growth([1, 2], 4));
     }
+
+    /// <summary>
+    /// 0.37.2: un piquete sin regla propia cae en el mismo sitio de la costura en todas las tallas, da igual en qué sentido se dibujó la línea: así las
+    /// dos piezas de una costura siguen casando.
+    /// </summary>
+    [Fact]
+    public void Un_piquete_sin_regla_crece_con_su_linea()
+    {
+        var doc = new PatternDocument();
+        var stack = new UndoStack(doc);
+        var places = new List<double>();
+        foreach (var (x, up) in new[] { (0.0, true), (500.0, false) })
+        {
+            Vec2[] p = [new(x, 0), new(x + 200, 0), new(x + 200, 100), new(x, 100)];
+            int[][] lines = [[0, 1], up ? [1, 2] : [2, 1], [2, 3], [3, 0]];
+            var draw = new AddGeometryCommand(p, [.. lines.Select(l => (LineKind.Straight, l.Select(VertexRef.New).ToArray()))], "Pieza");
+            stack.Execute(draw);
+            var create = new CreatePieceCommand(draw.CreatedLineIds);
+            stack.Execute(create);
+            foreach (var i in new[] { 2, 3 }) stack.Execute(new SetGradeCommand(draw.CreatedPointIds[i], [.. Enumerable.Repeat(new Vec2(0, 10), doc.Sizes.StepCount)]));
+            // A 40 desde abajo en las dos.
+            stack.Execute(new AddNotchCommand(create.CreatedId, draw.CreatedLineIds[1], up ? 40 : 60));
+            var sized = doc.ForSize(doc.Sizes.BaseIndex + 1);
+            var piece = sized.PieceOf(create.CreatedId);
+            var (outer, _) = sized.NotchGeometry(piece, piece.Notches[0]);
+            places.Add(outer.Y);
+        }
+        Assert.Equal(44, places[0], 1e-6);
+        Assert.Equal(44, places[1], 1e-6);
+    }
 }

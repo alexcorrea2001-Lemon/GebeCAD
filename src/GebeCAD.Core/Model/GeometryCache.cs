@@ -45,6 +45,18 @@ internal sealed class GeometryCache(GeometryCache? parent = null)
         outlines[(piece.Id, cut)] = new Outline(piece, from, [.. from.Select(l => l is null ? null : doc.LinePolyline(l))], result);
     }
 
+    private readonly Dictionary<int, (PieceEntity From, PieceEntity Sized)> pieces = [];
+
+    /// <summary>La pieza ya puesta en esta talla, si sale igual que la última vez (así sirve lo calculado con ella).</summary>
+    public PieceEntity Reuse(PieceEntity from, PieceEntity sized)
+    {
+        for (var c = this; c is not null; c = c.Next)
+            if (c.pieces.TryGetValue(from.Id, out var known) && ReferenceEquals(known.From, from) && known.Sized.Notches.SequenceEqual(sized.Notches) && known.Sized.SeamMm.SequenceEqual(sized.SeamMm))
+                return known.Sized;
+        pieces[from.Id] = (from, sized);
+        return sized;
+    }
+
     private GeometryCache? Next => parent;
 
     private static IEnumerable<int> LinesOf(PieceEntity piece) =>

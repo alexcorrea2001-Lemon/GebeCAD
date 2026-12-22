@@ -29,6 +29,7 @@ public class GeometryReuseTests
             stack.Execute(draw);
             var create = new CreatePieceCommand(draw.CreatedLineIds, $"Pieza {n + 1}", 10);
             stack.Execute(create);
+            stack.Execute(new AddNotchCommand(create.CreatedId, draw.CreatedLineIds[2], 70));
             stack.Execute(new SetGradeCommand(draw.CreatedPointIds[3], [.. Enumerable.Repeat(new Vec2(5, 2), doc.Sizes.StepCount)]));
             pieces.Add((create.CreatedId, [.. draw.CreatedLineIds], [.. draw.CreatedPointIds]));
         }
