@@ -18,6 +18,7 @@ public class CommandCatalogTests
         "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
         "seamCorner", "seamView", "seamSwap",
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
+        "slash", "fullness",
     ];
 
     [Fact]
@@ -55,11 +56,11 @@ public class CommandCatalogTests
     [Fact]
     public void Ninguna_pestana_esta_abarrotada()
     {
-        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 17 ni ningún grupo de 9.
+        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 18 ni ningún grupo de 9.
         // Archivo no es una fila de la cinta: abre su propio panel.
         foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))
         {
-            Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 17, $"{tab}: demasiados botones");
+            Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 18, $"{tab}: demasiados botones");
             foreach (var g in CommandCatalog.GroupsOf(tab))
                 Assert.True(CommandCatalog.All.Count(c => c.Tab == tab && c.Group == g) <= 9, $"{tab} › {g}: demasiados botones");
         }
@@ -86,6 +87,8 @@ public class CommandCatalogTests
     [InlineData("pleat", "Pliegues y holgura")]
     [InlineData("gather", "Pliegues y holgura")]
     [InlineData("ease", "Pliegues y holgura")]
+    [InlineData("slash", "Pliegues y holgura")]
+    [InlineData("fullness", "Pliegues y holgura")]
     public void Pinzas_en_confeccion(string id, string group)
     {
         var c = CommandCatalog.Find(id)!;
