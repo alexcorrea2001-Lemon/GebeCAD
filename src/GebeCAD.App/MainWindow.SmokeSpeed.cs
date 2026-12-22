@@ -73,6 +73,43 @@ public partial class MainWindow
             Must(Darts.Create(editor.Document, create.CreatedId, draw.CreatedLineIds[0], new Vec2(120, 4) + by, new Vec2(120, 120) + by, 25, 110, 0, DartPress.TowardA, true, DartAxis.Square));
         }
         Console.WriteLine($"Tiempo crear el proyecto: {clock.ElapsedMilliseconds} ms, {editor.Document.Points.Count} puntos y {editor.Document.Lines.Count} líneas");
+        void Breakdown(string tag)
+        {
+            var some = editor.Document.Pieces[3].Id;
+        for (var k = 0; k < 3; k++)
+        {
+            var watch = Stopwatch.StartNew();
+            var step = new List<string>();
+            void Lap(string what)
+            {
+                step.Add($"{what} {watch.Elapsed.TotalMilliseconds:0.0}");
+                watch.Restart();
+            }
+            var move = new KeepGrainInside(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
+            move.Do(editor.Document);
+            Lap("hacer");
+            Title = "x" + k;
+            Lap("título");
+            FileNameText.Text = "x" + k;
+            Lap("nombre");
+            UpdatePanels();
+            Lap("paneles");
+            CommandStateChanged?.Invoke();
+            Lap("cinta");
+            UpdateHint();
+            Lap("guía");
+            Surface.InvalidateVisual();
+            Lap("lienzo");
+            CommandManager.InvalidateRequerySuggested();
+            Lap("órdenes");
+            move.Undo(editor.Document);
+            Lap("deshacer");
+            Must(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
+            Lap("de verdad");
+            Console.WriteLine($"Tiempo (desglose) {tag}: {string.Join(", ", step)}");
+        }
+        }
+        Breakdown("al crear");
         foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (crear) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
         byKind.Clear();
         Surface.FitToDocument();
@@ -87,6 +124,9 @@ public partial class MainWindow
             Frame();
         }
 
+        Breakdown("con seleccionar");
+        Mouse(0);
+        Breakdown("tras el ratón");
         foreach (var nest in new[] { false, true })
         {
             Surface.ShowGrading = nest;
@@ -114,6 +154,7 @@ public partial class MainWindow
                 editor.Undo.Undo();
                 Frame();
             });
+            Breakdown("tras mover");
             editor.ClearSelection();
         }
         foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (mover) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
@@ -163,38 +204,7 @@ public partial class MainWindow
         Time("(parte) todo lo que se pone al día", 10, 1000, _ => OnEditorChanged());
         Time("(parte) colocar la ventana", 10, 1000, _ => { InvalidateMeasure(); UpdateLayout(); });
         Time("(parte) pintar el patrón", 10, 1000, _ => { Surface.InvalidateVisual(); UpdateLayout(); });
-        for (var k = 0; k < 3; k++)
-        {
-            var watch = Stopwatch.StartNew();
-            var step = new List<string>();
-            void Lap(string what)
-            {
-                step.Add($"{what} {watch.Elapsed.TotalMilliseconds:0.0}");
-                watch.Restart();
-            }
-            var move = new KeepGrainInside(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
-            move.Do(editor.Document);
-            Lap("hacer");
-            Title = "x" + k;
-            Lap("título");
-            FileNameText.Text = "x" + k;
-            Lap("nombre");
-            UpdatePanels();
-            Lap("paneles");
-            CommandStateChanged?.Invoke();
-            Lap("cinta");
-            UpdateHint();
-            Lap("guía");
-            Surface.InvalidateVisual();
-            Lap("lienzo");
-            CommandManager.InvalidateRequerySuggested();
-            Lap("órdenes");
-            move.Undo(editor.Document);
-            Lap("deshacer");
-            Must(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
-            Lap("de verdad");
-            Console.WriteLine($"Tiempo (desglose) {string.Join(", ", step)}");
-        }
+        Breakdown("final");
         double Paint(System.Windows.Media.Visual what)
         {
             var watch = Stopwatch.StartNew();
