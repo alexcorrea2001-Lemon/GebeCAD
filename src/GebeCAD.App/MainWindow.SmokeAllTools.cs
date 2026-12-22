@@ -40,7 +40,7 @@ public partial class MainWindow
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 1; seed <= 2 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 1; seed <= 10 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
             nowDoing = "";
         }

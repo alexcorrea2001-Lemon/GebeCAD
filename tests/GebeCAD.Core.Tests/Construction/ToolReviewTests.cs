@@ -180,6 +180,8 @@ public class ToolReviewTests
         yield return ("Casar esquinas", t => SeamEdits.Match(t.Doc, t.A, t.P1[2], t.L1[1], t.B, t.P2[2], t.L2[1], true, CornerNotch.None, 1));
         yield return ("Lo dibujado es el corte", t => SeamEdits.DrawnIsCut(t.Doc, t.A, 10));
 
+        yield return ("Dibujar el corte", t => SeamEdits.DrawTheCut(t.Doc, t.A));
+
         // ---------- Pliegues, fruncidos y holgura ----------
         foreach (var kind in Enum.GetValues<PleatKind>())
         {
