@@ -43,7 +43,7 @@ public static class Tracking
             ends.Add(line.EndPointId);
             var alongs = LineGeometry.VertexAlongs(doc.LineVertices(line), line.Corners);
             var stops = line.PointIds.Select((id, i) => (Along: alongs[i], Point: (int?)id, Notch: (int?)null, At: doc.PointOf(id).Position))
-                .Concat(notches.Where(n => line.PointIds.All(id => doc.PointOf(id).Position.DistanceTo(n.At) > SameSpotMm)).Select(n => (n.Along, (int?)null, (int?)n.Index, n.At)))
+                .Concat(notches.Where(n => line.PointIds.All(id => doc.PointOf(id).Position.DistanceTo(n.At) > SameSpotMm)).Select(n => (n.Along, Point: (int?)null, Notch: (int?)n.Index, n.At)))
                 .OrderBy(s => s.Along);
             foreach (var s in backwards ? stops.Reverse() : stops)
                 if (s.Point is not int id || seen.Add(id)) list.Add(new TrackPoint(pieceId, lineId, s.Point, s.Notch, s.At));
