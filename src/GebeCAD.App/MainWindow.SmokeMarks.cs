@@ -101,21 +101,21 @@ public partial class MainWindow
         move.Values[5] = "2";
         Click(160, 100);
         Click(150, 70);
-        if (!editor.Document.PointOf(corner).Position.NearlyEquals(new Vec2(150, 100), 0.5)) Fail($"Mover en horizontal: quedó en {editor.Document.PointOf(corner).Position}.");
+        if (!editor.Document.FindPoint(corner)!.Position.NearlyEquals(new Vec2(150, 100), 0.5)) Fail($"Mover en horizontal: quedó en {editor.Document.FindPoint(corner)!.Position}.");
         move.Values[5] = "1";
         Click(150, 100);
         Surface.SimulateMove(S(140, 101));
         Render();
         if (shot("mover-por-linea.png") is { } slideShot) SaveScreenshot(slideShot);
         Click(140, 101);
-        var slid = editor.Document.PointOf(corner).Position;
+        var slid = editor.Document.FindPoint(corner)!.Position;
         if (Math.Abs(slid.Y - 100) > 0.01 || Math.Abs(slid.X - 140) > 0.5) Fail($"Mover por la línea: quedó en {slid}.");
         move.Values[5] = "0";
         move.Options[0] = true;
         Click(140, 100);
         dataBox!.SetValue(0, "1");
         CommitValues(true);
-        if (!editor.Document.PointOf(corner).Position.NearlyEquals(slid + new Vec2(10, 0), 0.01)) Fail("Mover suave con X = 1: no se movió 1 cm.");
+        if (!editor.Document.FindPoint(corner)!.Position.NearlyEquals(slid + new Vec2(10, 0), 0.01)) Fail("Mover suave con X = 1: no se movió 1 cm.");
         move.Options[0] = false;
         SetValueMode(false);
 

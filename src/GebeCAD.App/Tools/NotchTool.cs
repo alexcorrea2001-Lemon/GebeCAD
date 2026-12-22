@@ -245,7 +245,7 @@ internal sealed class NotchCrossTool(Editor editor, Func<ViewTransform> view, Ac
         Preview.Polyline(dc, v, doc.LinePolyline(line), Preview.Highlight);
         if (hoverLine is not int cross || cross == e.LineId || doc.CrossAlong(e.LineId, cross) is not double along) return;
         var at = Polyline.AtDistance(doc.LinePolyline(line), along).Point;
-        Preview.Polyline(dc, v, [Polyline.Closest(doc.LinePolyline(doc.LineOf(cross)), at).Point, at], Preview.Pen);
+        Preview.Polyline(dc, v, [Polyline.Closest(doc.LinePolyline(doc.FindLine(cross)!), at).Point, at], Preview.Pen);
         Preview.Marker(dc, v, at);
         NotchHelp.TryAngle(Inputs, 1, _ => { }, out var angle);
         NotchHelp.Ghost(dc, v, editor, piece, new Notch(e.LineId, along, false, Inputs.Choice(0) + 1, angle));

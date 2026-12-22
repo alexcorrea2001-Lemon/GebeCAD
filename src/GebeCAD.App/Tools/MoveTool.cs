@@ -138,7 +138,7 @@ internal sealed class MoveTool : ITool
             }
             if (!Inputs.TryGetOptionalMm(FromIni, onError, out var ini) || !Inputs.TryGetOptionalMm(FromFin, onError, out var fin)
                 || !Inputs.TryGetOptionalMm(Slip, onError, out var slip)) return null;
-            var along = ini ?? (fin is double f ? doc.LineLength(doc.LineOf(s.LineId)) - f
+            var along = ini ?? (fin is double f ? doc.LineLength(doc.FindLine(s.LineId)!) - f
                 : slip is double d ? PointMoves.AlongAfter(doc, p.Id, s.LineId, d) : s.Along);
             return (PointMoves.PositionAt(doc, s.LineId, along), s.LineId, along);
         }
@@ -186,7 +186,7 @@ internal sealed class MoveTool : ITool
             DataField.X => d.X,
             DataField.Y => d.Y,
             DataField.Ini => plan.Along,
-            DataField.Fin => editor.Document.LineLength(editor.Document.LineOf(id)) - plan.Along,
+            DataField.Fin => editor.Document.LineLength(editor.Document.FindLine(id)!) - plan.Along,
             _ => d.Length,
         };
     }
@@ -209,7 +209,7 @@ internal sealed class MoveTool : ITool
         else
         {
             var options = string.Join("|", Inputs.Options) + string.Join("|", Inputs.Values);
-            previews.Draw(dc, v, editor.Document, $"{p.Id}|{plan.To}|{plan.LineId}|{plan.Along:0.###}|{ownLine}|{options}", d => Make(d, d.PointOf(p.Id), plan));
+            previews.Draw(dc, v, editor.Document, $"{p.Id}|{plan.To}|{plan.LineId}|{plan.Along:0.###}|{ownLine}|{options}", d => Make(d, d.FindPoint(p.Id)!, plan));
         }
         Preview.Marker(dc, v, plan.To);
         var delta = plan.To - p.Position;
