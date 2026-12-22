@@ -82,7 +82,7 @@ public static partial class PieceEdits
                 seams.Add(p.SeamMm[i]);
             }
             var notches = p.Notches.Concat(p.Notches.Where(nt => !runLines.Contains(nt.LineId))
-                .Select(nt => nt with { LineId = mirror.Line(nt.LineId) })).ToList();
+                .Select(nt => nt with { LineId = mirror.Line(nt.LineId), AngleDeg = -nt.AngleDeg, CrossLineId = 0 })).ToList();
             notches.RemoveAll(nt => runLines.Contains(nt.LineId));
             var internals = p.Internals.ToList();
             foreach (var i in p.Internals)
@@ -119,7 +119,7 @@ public static partial class PieceEdits
             var batch = new EditBatch();
             var mirror = new Mirrorer(d, batch, axis[0], axis[1]);
             var edges = p.Edges.Select(e => e with { LineId = mirror.Line(e.LineId) }).ToArray();
-            var notches = p.Notches.Select(nt => nt with { LineId = mirror.Line(nt.LineId) }).ToArray();
+            var notches = p.Notches.Select(nt => nt with { LineId = mirror.Line(nt.LineId), CrossLineId = 0 }).ToArray();
             var internals = p.Internals.Select(i => i with { LineId = mirror.Line(i.LineId) }).ToArray();
             var name = p.Name + " espejo";
             if (name.Length > PieceEntity.MaxNameLength) name = p.Name;

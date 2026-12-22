@@ -126,7 +126,9 @@ public partial class MainWindow
     private bool TryPin(Vec2 screenPx, Vec2 worldMm)
     {
         if (!ToolInputs.ValueMode || tools[currentTool] is not ILineMeasureTool { OptionIsPercent: true } tool) return false;
-        if (tool.Inputs!.Values.Any(v => !string.IsNullOrWhiteSpace(v)) || tool.LineAt(screenPx) is not { } line) return false;
+        if (tool.Inputs is not { } inputs || !inputs.IsEmpty(0)
+            || Enumerable.Range(1, inputs.Values.Length - 1).Any(i => inputs.ItemsOf(i) is null && inputs.FieldOf(i) is null && !inputs.IsEmpty(i))
+            || tool.LineAt(screenPx) is not { } line) return false;
         pinned = Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point;
         tool.PopupLine = line;
         tool.FromStartOverride = tool.NearestIsStart(line, worldMm);

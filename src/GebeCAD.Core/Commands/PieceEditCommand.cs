@@ -37,7 +37,7 @@ public sealed class SetSeamCommand(int pieceId, int? edgeIndex, double seamMm) :
     }
 }
 
-public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm, bool bisector = false) : PieceEditCommand(pieceId)
+public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm, bool bisector = false, int type = 1, double angleDeg = 0) : PieceEditCommand(pieceId)
 {
     public override string Description => "Piquete";
 
@@ -54,12 +54,25 @@ public sealed class AddNotchCommand(int pieceId, int lineId, double alongMm, boo
                 throw new ArgumentException("El piquete en la mitad del ángulo va en una esquina: haz clic en el extremo de la línea.");
             along = along <= 0.5 ? 0 : length;
         }
+        return Add(doc, piece, new Notch(lineId, along, bisector, type, angleDeg));
+    }
+
+    /// <summary>Número que esté en la tabla y una inclinación que no se tumbe sobre el borde.</summary>
+    internal static void CheckStyle(PatternDocument doc, int type, double angleDeg)
+    {
+        if (type < 1 || type > doc.NotchTypes.Count) throw new ArgumentException($"El piquete {type} no está en la tabla de piquetes.");
+        if (!(Math.Abs(angleDeg) <= 80)) throw new ArgumentException("El ángulo del piquete va de −80 a 80° (0 = perpendicular al borde).");
+    }
+
+    internal static PieceEntity Add(PatternDocument doc, PieceEntity piece, Notch notch)
+    {
+        CheckStyle(doc, notch.Type, notch.AngleDeg);
         // Comparar por posición real: una esquina es el final de una línea y el inicio de la siguiente.
-        var position = GebeCAD.Core.Geometry.Polyline.AtDistance(doc.LinePolyline(doc.LineOf(lineId)), along).Point;
+        var position = GebeCAD.Core.Geometry.Polyline.AtDistance(doc.LinePolyline(doc.LineOf(notch.LineId)), notch.AlongMm).Point;
         if (piece.Notches.Any(n =>
                 GebeCAD.Core.Geometry.Polyline.AtDistance(doc.LinePolyline(doc.LineOf(n.LineId)), n.AlongMm).Point.DistanceTo(position) < 0.5))
             throw new ArgumentException("Ya hay un piquete en ese sitio.");
-        return piece.WithNotches([.. piece.Notches, new Notch(lineId, along, bisector)]);
+        return piece.WithNotches([.. piece.Notches, notch]);
     }
 }
 

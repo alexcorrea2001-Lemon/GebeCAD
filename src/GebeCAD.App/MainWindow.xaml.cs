@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         tools = new()
         {
             ["select"] = new SelectTool(editor, () => Surface.View),
-            ["point"] = new PointTool(editor, () => Surface.View, ShowMessage),
+            ["point"] = new PointTool(editor, () => Surface.View, ShowMessage, ShowResult, mark: false),
             ["line"] = new LineTool(editor, () => Surface.View, ShowMessage),
             ["move"] = new MoveTool(editor, () => Surface.View, ShowMessage),
             ["pointOnLine"] = new PointOnLineTool(editor, () => Surface.View, ShowMessage),
@@ -74,6 +74,10 @@ public partial class MainWindow : Window
             ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
             ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
+            ["notchCross"] = new NotchCrossTool(editor, () => Surface.View, ShowMessage),
+            ["drillRow"] = new DrillRowTool(editor, () => Surface.View, ShowMessage),
+            ["markPoint"] = new PointTool(editor, () => Surface.View, ShowMessage, ShowResult, mark: true),
+            ["spreadPoints"] = new SpreadTool(editor, () => Surface.View, ShowMessage),
             ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
             ["biasGrain"] = new BiasGrainTool(editor, ShowMessage),
             ["drill"] = new DrillTool(editor, () => Surface.View, ShowMessage),
@@ -136,7 +140,7 @@ public partial class MainWindow : Window
         Surface.PopupRequested += OnPopupRequested;
         SetupCanvas();
         editor.Changed += OnEditorChanged;
-        editor.Reset(new PatternDocument(settings.DefaultSizeTable));
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes));
 
         autosaveTimer.Tick += (_, _) => WriteRecoveryCopy();
         ApplySettings(settings, LengthUnit.Cm);
@@ -1001,7 +1005,7 @@ public partial class MainWindow : Window
     {
         if (!ConfirmDiscardChanges()) return;
         filePath = null;
-        editor.Reset(new PatternDocument(settings.DefaultSizeTable));
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes));
         recovery.Clear();
         Surface.ResetView();
     }

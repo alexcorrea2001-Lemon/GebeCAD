@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Ui;
 public static class CommandCatalog
 {
     public static IReadOnlyList<string> Tabs { get; } =
-        ["Archivo", "Crear", "Editar", "Modificar", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
+        ["Archivo", "Crear", "Editar", "Modificar", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
 
     private const UiCommandKind T = UiCommandKind.Tool;
     private const UiCommandKind A = UiCommandKind.Action;
@@ -41,7 +41,6 @@ public static class CommandCatalog
         new("rectangle", "Rectángulo", "Crear", "Pieza", "M", "IconRectangle", "cuadrado base cinturilla", "Rectángulo de ancho por alto", T) { AltKey = "Mayús+F6" },
         new("piece", "Crear pieza", "Crear", "Pieza", "K", "IconPiece", "molde contorno cerrado", "Convierte un contorno cerrado en una pieza", T),
         new("trace", "Crear trazo", "Crear", "Pieza", null, "IconTrace", "trazo lomo doblez pieza lineas internas", "Crea una pieza eligiendo sus líneas, normal o en lomo, con líneas internas", T),
-        new("notch", "Piquete", "Crear", "Piquete", "N", "IconNotch", "aplomo marca", "Añade un piquete en el contorno de una pieza", T),
 
         new("select", "Seleccionar", "Editar", "Selección", "V", "IconSelect", "elegir arrastrar", "Selecciona puntos, líneas y piezas; arrastra puntos para moverlos", T),
         new("delete", "Borrar", "Editar", "Selección", "Supr", "", "eliminar quitar suprimir", "Borra lo seleccionado", A),
@@ -65,12 +64,19 @@ public static class CommandCatalog
         new("movePoints", "Mover puntos", "Modificar", "Puntos", null, "IconMovePoints", "varios desplazar seleccion", "Mueve juntos varios puntos", T),
         new("alignPoints", "Alinear puntos", "Modificar", "Puntos", null, "IconAlignPoints", "recta nivelar horizontal vertical", "Pone varios puntos en la recta que marcan otros dos", T),
 
+        new("notch", "Piquete", "Marcas", "Piquetes", "N", "IconNotch", "aplomo marca", "Pone un piquete en el contorno de una pieza, con su número de la tabla; también lo cambia o lo quita", T),
+        new("notchCross", "Piquete en cruce", "Marcas", "Piquetes", null, "IconNotchCross", "interseccion cruce lomo linea piquete", "Pone un piquete donde una línea cruza el contorno, o lo cruzaría si se alargara, y la sigue si se mueve", T),
+        new("notchTable", "Tabla de piquetes…", "Marcas", "Piquetes", null, "IconNotchTable", "tipos formas recto v t castillo u profundidad ancho", "Forma y medidas de cada número de piquete", A),
+        new("drill", "Taladro", "Marcas", "Taladros", null, "IconDrill", "taladro agujero bolsillo pinza marca punto", "Pone una marca de taladro dentro de una pieza", T),
+        new("drillRow", "Fila de taladros", "Marcas", "Taladros", null, "IconDrillRow", "varios ojales botones repartir distancia", "Pone varios taladros en línea recta, repartidos por igual o cada cierta distancia", T),
+        new("markPoint", "Marcar punto X", "Marcas", "Puntos", null, "IconMarkPoint", "marca x referencia visible", "Pone una X que se ve siempre, para tomar referencias", T),
+        new("spreadPoints", "Repartir en línea", "Marcas", "Puntos", null, "IconSpread", "varios puntos piquetes marcas taladros proporcional distancia multiples", "Pone varios piquetes, X, taladros o puntos en un tramo de una línea", T),
+        new("annotation", "Anotación", "Marcas", "Texto", null, "IconAnnotation", "texto rotulo etiqueta nombre talla cortar", "Escribe un texto dentro de una pieza", T),
+
         new("seam", "Margen de costura", "Pieza", "Costuras", "S", "IconSeam", "costura margen corte", "Añade o cambia el margen de costura de una pieza", T),
         new("seamSpan", "Margen en un tramo", "Pieza", "Costuras", null, "IconSeamSpan", "costura margen distinto zona parte cremallera", "Cambia el margen solo entre dos sitios de una línea del contorno", T),
         new("grain", "Línea de hilo", "Pieza", "Hilo", "H", "IconGrain", "hilo grano orillo direccion", "Dibuja la línea de hilo de una pieza", T),
         new("biasGrain", "Hilo al bies", "Pieza", "Hilo", null, "IconBiasGrain", "bies sesgo 45 diagonal hilo", "Pone el hilo de una pieza a 45°", T),
-        new("drill", "Taladro", "Pieza", "Marcas", null, "IconDrill", "taladro agujero bolsillo pinza marca punto", "Pone una marca de taladro dentro de una pieza", T),
-        new("annotation", "Anotación", "Pieza", "Marcas", null, "IconAnnotation", "texto rotulo etiqueta nombre talla cortar", "Escribe un texto dentro de una pieza", T),
 
         new("unfold", "Desdoblar", "Pieza", "Pieza", null, "IconUnfold", "lomo doblez completar abrir", "Completa una pieza reflejándola sobre un tramo recto del contorno", T),
         new("mirrorPiece", "Pieza espejo", "Pieza", "Pieza", null, "IconMirrorPiece", "reflejar izquierda derecha simetrica copia", "Copia una pieza reflejada respecto a una recta", T),
@@ -142,7 +148,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["dartCap"] = "Salida", ["diamondDart"] = "Doble punta", ["dartSeries"] = "Refrenado", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",
+        ["search"] = "Buscar", ["notchCross"] = "Piquete cruce", ["notchTable"] = "T. piquetes", ["drillRow"] = "Fila taladros", ["markPoint"] = "Marcar X", ["spreadPoints"] = "Repartir", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["dartCap"] = "Salida", ["diamondDart"] = "Doble punta", ["dartSeries"] = "Refrenado", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

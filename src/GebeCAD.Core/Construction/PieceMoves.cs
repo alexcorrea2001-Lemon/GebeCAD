@@ -181,6 +181,8 @@ public static class PieceMoves
             var shared = d.Pieces.Any(p => p.Id != pieceId && lineIds.Any(id => p.UsesLine(id) || p.UsesInternal(id)))
                 || d.Lines.Any(l => !lineIds.Contains(l.Id) && l.PointIds.Any(pointIds.Contains));
             var batch = new EditBatch();
+            // Un piquete en el cruce con una línea que no es de la pieza deja de seguirla: la pieza se va y la línea se queda.
+            Notch Settle(Notch n) => n.CrossLineId == 0 || lineIds.Contains(n.CrossLineId) ? n : n with { CrossLineId = 0 };
             IReadOnlyList<Vec2>? Grade(PointEntity p) => p.Grade?.Select(f.Linear).ToArray();
             if (!shared)
             {
@@ -190,8 +192,9 @@ public static class PieceMoves
                     batch.MovedPoints[id] = f.Apply(p.Position);
                     if (p.Grade is not null) batch.Regraded[id] = Grade(p);
                 }
+                foreach (var id in d.MarksOf(piece)) batch.MovedPoints[id] = f.Apply(d.PointOf(id).Position);
                 var (drills, notes) = piece.MarksMoved(f.Apply, f.Linear);
-                batch.ReplacedPieces.Add(piece.WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)).WithDrills(drills).WithAnnotations(notes));
+                batch.ReplacedPieces.Add(piece.WithNotches(piece.Notches.Select(Settle).ToArray()).WithGrain(f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd)).WithDrills(drills).WithAnnotations(notes));
                 return batch;
             }
             // Se separa. Si cuelga de un trazo (líneas sueltas que tocan sus puntos), copia todo su dibujo ya colocado
@@ -230,10 +233,15 @@ public static class PieceMoves
                 lineMap[l.Id] = newId;
                 batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners));
             }
+            foreach (var id in d.MarksOf(piece)) batch.MovedPoints[id] = f.Apply(d.PointOf(id).Position);
             var (movedDrills, movedNotes) = piece.MarksMoved(f.Apply, f.Linear);
             batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name,
                 piece.Edges.Select(e => e with { LineId = lineMap.GetValueOrDefault(e.LineId, e.LineId) }).ToArray(), piece.SeamMm,
-                piece.Notches.Select(n => n with { LineId = lineMap.GetValueOrDefault(n.LineId, n.LineId) }).ToArray(),
+                piece.Notches.Select(Settle).Select(n => n with
+                {
+                    LineId = lineMap.GetValueOrDefault(n.LineId, n.LineId),
+                    CrossLineId = lineMap.GetValueOrDefault(n.CrossLineId, n.CrossLineId),
+                }).ToArray(),
                 f.Apply(piece.GrainStart), f.Apply(piece.GrainEnd),
                 piece.Internals.Select(i => i with { LineId = lineMap.GetValueOrDefault(i.LineId, i.LineId) }).ToArray(), movedDrills, movedNotes,
                 piece.Darts.Select(dt => dt with

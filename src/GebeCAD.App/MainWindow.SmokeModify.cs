@@ -242,6 +242,7 @@ public partial class MainWindow
         RunDartBookSmokeTest(name => Shot(name));
         RunThemeSmokeTest(name => Shot(name));
         RunDataBoxSmokeTest(name => Shot(name));
+        RunMarksSmokeTest(name => Shot(name));
         RunLineChainSmokeTest(name => Shot(name));
         RunProductionSmokeTest(name => Shot(name));
         RunWorkAreaSmokeTest(name => Shot(name));

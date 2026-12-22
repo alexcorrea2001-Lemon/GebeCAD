@@ -67,14 +67,19 @@ public static class Plotting
             {
                 try
                 {
-                    var (outer, inner) = sized.NotchGeometry(piece, n);
-                    paths.Add(new PlotPath(PlotKind.Notch, [outer, inner], false));
+                    foreach (var line in sized.NotchLines(piece, n)) paths.Add(new PlotPath(PlotKind.Notch, line, false));
                 }
                 catch (ArgumentException)
                 {
                 }
             }
             foreach (var d in piece.Drills) paths.AddRange(Cross(d.Position, Math.Max(d.DiameterMm, 3)));
+            foreach (var id in sized.MarksOf(piece))
+            {
+                var x = sized.PointOf(id).Position;
+                paths.Add(new PlotPath(PlotKind.Internal, [x + new Vec2(-3, -3), x + new Vec2(3, 3)], false));
+                paths.Add(new PlotPath(PlotKind.Internal, [x + new Vec2(-3, 3), x + new Vec2(3, -3)], false));
+            }
             var c = Polygon.Centroid(sized.PieceSewLine(piece));
             texts.Add(new PlotText(c, piece.Name, 12));
             var extra = $"Talla {doc.Sizes.Names[sizeIndex]}" + (GebeCAD.Core.Production.Cutting.Label(doc, piece) is { } cutText ? " · " + cutText : "");

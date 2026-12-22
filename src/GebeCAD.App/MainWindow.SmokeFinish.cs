@@ -66,9 +66,9 @@ public partial class MainWindow
 
         // Piquete en la mitad del ángulo, haciendo clic cerca de la esquina de abajo a la izquierda.
         Execute("notch");
-        tools["notch"].Inputs!.Options[0] = true;
+        tools["notch"].Inputs!.Options[1] = true;
         Click(S(3, 0));
-        tools["notch"].Inputs!.Options[0] = false;
+        tools["notch"].Inputs!.Options[1] = false;
         if (P().Notches.Count != 1 || !P().Notches[0].Bisector) Fail($"Piquete en la mitad del ángulo: no se puso. {MessageText.Text}");
         var (outer, _) = editor.Document.NotchGeometry(P(), P().Notches[0]);
         if (!outer.NearlyEquals(new Vec2(-10, -10), 0.01)) Fail($"Piquete en la mitad del ángulo: no sale de la esquina del corte ({outer}).");

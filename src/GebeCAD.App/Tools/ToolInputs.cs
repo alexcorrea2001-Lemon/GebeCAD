@@ -21,6 +21,19 @@ internal sealed class ToolInputs
     /// <summary>Qué campo fijo de la caja (Ini, Fin, Dist, X, Y, Ang) es cada valor, y qué significa aquí. Null = valor propio.</summary>
     public (DataField Field, string Meaning)?[] Map { get; init; } = [];
 
+    /// <summary>Valores que se eligen de una lista desplegable (0.29): índice del valor y textos. El valor es el elegido, desde 0.</summary>
+    public (int Index, Func<IReadOnlyList<string>> Items)[] Choices { get; init; } = [];
+
+    public Func<IReadOnlyList<string>>? ItemsOf(int index)
+    {
+        foreach (var c in Choices)
+            if (c.Index == index) return c.Items;
+        return null;
+    }
+
+    /// <summary>Elemento elegido en la lista de ese valor.</summary>
+    public int Choice(int index) => int.TryParse(Values[index], out var n) && n >= 0 ? n : 0;
+
     public DataField? FieldOf(int index) => index >= 0 && index < Map.Length ? Map[index]?.Field : null;
 
     /// <summary>Índice del valor que va en ese campo fijo, o -1.</summary>

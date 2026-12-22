@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 13;
+    public const int FormatVersion = 14;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -29,6 +29,20 @@ public static class GbcSerializer
             w.WriteEndArray();
             w.WriteNumber("base", doc.Sizes.BaseIndex);
             w.WriteEndObject();
+            w.WriteStartArray("notchTypes");
+            foreach (var t in doc.NotchTypes)
+            {
+                w.WriteStartObject();
+                w.WriteString("shape", t.Shape.ToString());
+                w.WriteNumber("edge", t.EdgeMm);
+                w.WriteNumber("inside", t.InsideMm);
+                w.WriteNumber("depth", t.DepthMm);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("marks");
+            foreach (var id in doc.MarkedPoints) w.WriteNumberValue(id);
+            w.WriteEndArray();
             w.WriteStartArray("points");
             foreach (var p in doc.Points)
             {
@@ -142,6 +156,9 @@ public static class GbcSerializer
                     w.WriteNumber("line", n.LineId);
                     w.WriteNumber("along", n.AlongMm);
                     if (n.Bisector) w.WriteBoolean("bisector", true);
+                    if (n.Type != 1) w.WriteNumber("type", n.Type);
+                    if (n.AngleDeg != 0) w.WriteNumber("angle", n.AngleDeg);
+                    if (n.CrossLineId > 0 && doc.FindLine(n.CrossLineId) is not null) w.WriteNumber("cross", n.CrossLineId);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -301,6 +318,16 @@ public static class GbcSerializer
                 if (PointEntity.ValidateGrade(point.Grade, doc.Sizes) is not null) throw Bad("regla de escalado no válida");
             }
             doc.InsertPoint(point);
+        }
+        if (version >= 14)
+        {
+            var types = Items(root, "notchTypes").Select(t => new NotchType(
+                Enum.TryParse<NotchShape>(Str(t, "shape"), out var shape) ? shape : throw Bad("forma de piquete desconocida"),
+                Num(t, "edge"), Num(t, "inside"), Num(t, "depth"))).ToArray();
+            if (NotchType.Validate(types) is not null) throw Bad("tabla de piquetes no válida");
+            doc.SetNotchTypes(types);
+            doc.SetMarked(Items(root, "marks").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPoint(id) is not null
+                ? id : throw Bad("marca en un punto que no existe")).ToArray());
         }
         foreach (var e in Arr(root, "lines"))
         {
@@ -580,7 +607,12 @@ public static class GbcSerializer
             if (aEnd != bStart) throw Bad("el contorno de una pieza no está cerrado");
         }
         var notches = Items(e, "notches").Select(x => new Notch(Int(x, "line"), Num(x, "along"),
-            x.TryGetProperty("bisector", out _) && Bool(x, "bisector"))).ToArray();
+            x.TryGetProperty("bisector", out _) && Bool(x, "bisector"),
+            x.TryGetProperty("type", out _) ? Int(x, "type") : 1,
+            x.TryGetProperty("angle", out _) ? Num(x, "angle") : 0,
+            x.TryGetProperty("cross", out _) ? Int(x, "cross") : 0)).ToArray();
+        if (notches.Any(n => n.Type < 1 || n.Type > doc.NotchTypes.Count || Math.Abs(n.AngleDeg) > 80 || (n.CrossLineId != 0 && doc.FindLine(n.CrossLineId) is null)))
+            throw Bad("piquete no válido");
         if (notches.Any(n => !edges.Any(x => x.LineId == n.LineId) || n.AlongMm < 0)) throw Bad("piquete fuera del contorno");
         var g = Prop(e, "grain");
         var internals = e.TryGetProperty("internals", out _)

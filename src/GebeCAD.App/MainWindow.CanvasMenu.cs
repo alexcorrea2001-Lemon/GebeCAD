@@ -19,7 +19,7 @@ public partial class MainWindow
     private static readonly HashSet<string> PointTools =
     [
         "point", "pointOnLine", "line", "curve", "curve2", "arc", "rectangle", "offsetLine", "perpendicular", "splitLine", "addPoint",
-        "move", "notch", "drill", "annotation", "measure", "grain", "dart", "seamSpan",
+        "move", "notch", "drill", "drillRow", "markPoint", "spreadPoints", "annotation", "measure", "grain", "dart", "seamSpan",
     ];
 
     private string pointMode = CanvasMenu.Normal;

@@ -92,6 +92,13 @@ internal static class Preview
         dc.DrawEllipse(null, Highlight, P(s), 5, 5);
     }
 
+    /// <summary>Chincheta: marca llena en el principio o el final de un tramo.</summary>
+    public static void Pin(DrawingContext dc, ViewTransform view, Vec2 world)
+    {
+        var s = view.WorldToScreen(world);
+        dc.DrawRectangle(ArrowPen.Brush, null, new Rect(s.X - 5, s.Y - 5, 10, 10));
+    }
+
     public static void Label(DrawingContext dc, Vec2 screen, string text, double pixelsPerDip)
     {
         var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 12, TextBrush, pixelsPerDip);

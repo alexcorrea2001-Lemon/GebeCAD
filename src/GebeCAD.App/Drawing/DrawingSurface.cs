@@ -199,13 +199,20 @@ internal sealed class DrawingSurface : FrameworkElement
         var groups = new List<(Vec2 Screen, List<GebeCAD.Core.Model.PointEntity> Points)>();
         var groupAt = new Dictionary<(long, long), int>();
         var visible = new Rect(-40, -40, w + 80, h + 80);
+        var marked = doc.MarkedPoints.ToHashSet();
         foreach (var p in doc.Points)
         {
             if (hiddenPoints.Contains(p.Id)) continue;
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
-            dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
+            if (marked.Contains(p.Id))
+            {
+                var pen = selected ? SelectedPen : NotchPen;
+                dc.DrawLine(pen, new Point(s.X - 6, s.Y - 6), new Point(s.X + 6, s.Y + 6));
+                dc.DrawLine(pen, new Point(s.X - 6, s.Y + 6), new Point(s.X + 6, s.Y - 6));
+            }
+            else dc.DrawEllipse(selected ? SelectedPointFill : PointFill, selected ? SelectedPen : PointPen, new Point(s.X, s.Y), selected ? 4.5 : 3.5, selected ? 4.5 : 3.5);
             if (p.Id == hoverPointId) dc.DrawEllipse(null, HoverRingPen, new Point(s.X, s.Y), 8, 8);
             var key = ((long)Math.Floor(s.X / 2), (long)Math.Floor(s.Y / 2));
             if (groupAt.TryGetValue(key, out var g)) groups[g].Points.Add(p);
@@ -295,8 +302,7 @@ internal sealed class DrawingSurface : FrameworkElement
 
         foreach (var notch in piece.Notches)
         {
-            var (outer, inner) = doc.NotchGeometry(piece, notch);
-            dc.DrawLine(NotchPen, P(View.WorldToScreen(outer)), P(View.WorldToScreen(inner)));
+            foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, NotchPen);
         }
 
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), dpi);

@@ -8,8 +8,10 @@ public readonly record struct PieceEdge(int LineId, bool Reversed);
 /// <summary>
 /// Piquete: sobre una línea del contorno, a una distancia a lo largo de ella desde su inicio.
 /// <c>Bisector</c>: en una esquina (extremo de la línea), el corte va por la mitad del ángulo.
+/// <c>Type</c>: su número en la tabla de piquetes (desde 1). <c>AngleDeg</c>: inclinación respecto a la perpendicular al
+/// borde. <c>CrossLineId</c>: línea que cruza el contorno en ese sitio (0 = ninguna); el piquete sigue al cruce.
 /// </summary>
-public readonly record struct Notch(int LineId, double AlongMm, bool Bisector = false);
+public readonly record struct Notch(int LineId, double AlongMm, bool Bisector = false, int Type = 1, double AngleDeg = 0, int CrossLineId = 0);
 
 /// <summary>Taladro: marca dentro de la pieza (centro y diámetro en mm).</summary>
 public readonly record struct Drill(Vec2 Position, double DiameterMm);
@@ -94,7 +96,6 @@ public sealed record Gather(int StartPointId, int EndPointId, double FinalMm, in
 public sealed class PieceEntity : IEquatable<PieceEntity>
 {
     public const double DefaultSeamMm = 10;
-    public const double NotchDepthMm = 5;
     public const int MaxNameLength = 200;
     public const double MaxSeamMm = 1000;
 

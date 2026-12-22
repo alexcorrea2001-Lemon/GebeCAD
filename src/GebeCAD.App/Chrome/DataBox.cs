@@ -21,6 +21,7 @@ internal sealed class DataBox : StackPanel
     private readonly ILineMeasureTool? line;
     private readonly Dictionary<DataField, TextBox> six = [];
     private readonly Dictionary<int, TextBox> extra = [];
+    private readonly Dictionary<int, ComboBox> lists = [];
     private readonly TextBlock step;
     private readonly ToggleButton cursorMode, valueMode;
     private ToggleButton? cm, pct, ini, fin;
@@ -71,15 +72,15 @@ internal sealed class DataBox : StackPanel
 
     private void BuildOptions()
     {
-        if (MeasuresLine) return;
-        if (line is { PopupLine: not null })
+        if (line is { OptionIsPercent: false, PopupLine: not null })
         {
             Children.Add(Muted(line.EndCaption, 11.5));
             ini = Toggle("Ini", "El del inicio de la línea", () => SetFromStart(true));
             fin = Toggle("Fin", "El del final de la línea", () => SetFromStart(false));
             Children.Add(Segmented(ini, fin));
         }
-        for (var i = 0; i < fields.OptionTexts.Length; i++)
+        // Si mide por una línea, la primera opción es «%» y va con los campos Ini y Fin.
+        for (var i = MeasuresLine ? 1 : 0; i < fields.OptionTexts.Length; i++)
         {
             var index = i;
             // Opciones excluyentes: botones de opción, siempre una elegida. Cambiar de modo empieza de nuevo.
@@ -111,6 +112,20 @@ internal sealed class DataBox : StackPanel
             if ((MeasuresLine && i == 0) || fields.FieldOf(i) is not null) continue;
             var index = i;
             Children.Add(Muted(Units.Text(fields.Labels[i]), 11.5));
+            if (fields.ItemsOf(i) is { } items)
+            {
+                var list = new ComboBox { ItemsSource = items(), Margin = new Thickness(0, 3, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+                list.SelectedIndex = Math.Min(fields.Choice(i), list.Items.Count - 1);
+                list.SelectionChanged += (_, _) =>
+                {
+                    if (syncing || list.SelectedIndex < 0) return;
+                    fields.Values[index] = list.SelectedIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    host.Changed();
+                };
+                lists[i] = list;
+                Children.Add(list);
+                continue;
+            }
             var box = NewBox();
             box.Text = fields.Values[i];
             box.Margin = new Thickness(0, 3, 0, 8);
@@ -242,6 +257,8 @@ internal sealed class DataBox : StackPanel
                 if (box.Text != text) box.Text = text;
                 box.SetResourceReference(Control.ForegroundProperty, typed is null ? "MutedTextBrush" : "TextBrush");
             }
+            foreach (var (index, list) in lists)
+                if (list.SelectedIndex != fields.Choice(index) && fields.Choice(index) < list.Items.Count) list.SelectedIndex = fields.Choice(index);
             foreach (var (index, box) in extra)
                 if (box.Text != fields.Values[index]) box.Text = fields.Values[index];
         }

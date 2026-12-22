@@ -59,6 +59,7 @@ public sealed class UndoStack(PatternDocument document)
 
     private void Notify()
     {
+        Document.RefreshCrossNotches();
         Document.RaiseChanged();
         StateChanged?.Invoke();
     }

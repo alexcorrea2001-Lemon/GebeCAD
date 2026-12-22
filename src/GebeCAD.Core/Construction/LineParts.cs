@@ -151,7 +151,7 @@ public static class LineParts
             var at = offsets[k] + along;
             // Una esquina que queda dentro de la línea unida ya no es esquina: el piquete pasa a ser normal.
             var stillCorner = at < 0.5 || at > offsets[^1] + lengthsMm[^1] - 0.5;
-            return new Notch(newLineId, at, nt.Bisector && stillCorner);
+            return nt with { LineId = newLineId, AlongMm = at, Bisector = nt.Bisector && stillCorner, AngleDeg = reversedInNew[k] ? -nt.AngleDeg : nt.AngleDeg };
         }).ToArray();
         return new PieceEntity(piece.Id, piece.Name, edges, newSeams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts, piece.Pleats, piece.Gathers);
     }

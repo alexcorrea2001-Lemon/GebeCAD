@@ -57,7 +57,7 @@ public static class QuickBar
     {
         if (id is "select" or "move" or "point" or "pointOnLine") return "Básico";
         if (CommandCatalog.Find(id) is not { } c) return "Básico";
-        if (id is "piece" or "trace" || c.Group == "Piquete") return "Patronaje";
+        if (id is "piece" or "trace") return "Patronaje";
         return c.Tab switch
         {
             "Archivo" or "Editar" or "Ver" => "Básico",

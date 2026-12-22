@@ -219,7 +219,12 @@ public static class PieceClipboard
                     }).ToArray();
                 batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), p.Name,
                     p.Edges.Select(e => e with { LineId = L(e.LineId) }).ToArray(), p.SeamMm,
-                    p.Notches.Select(n => n with { LineId = L(n.LineId) }).ToArray(),
+                    p.Notches.Select(n => n with
+                    {
+                        LineId = L(n.LineId),
+                        Type = Math.Min(n.Type, d.NotchTypes.Count),
+                        CrossLineId = lineMap.TryGetValue(n.CrossLineId, out var crossing) ? crossing : 0,
+                    }).ToArray(),
                     p.GrainStart + offset, p.GrainEnd + offset,
                     p.Internals.Select(i => i with { LineId = L(i.LineId) }).ToArray(),
                     p.Drills.Select(x => x with { Position = x.Position + offset }).ToArray(),

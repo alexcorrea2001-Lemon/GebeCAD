@@ -213,7 +213,7 @@ public class PieceFinishTests
         Assert.True(outer.NearlyEquals(new Vec2(-10, -10), 1e-6), $"outer {outer}");
         var d = inner - outer;
         Assert.Equal(d.X, d.Y, 6);
-        Assert.Equal(PieceEntity.NotchDepthMm, d.Length, 6);
+        Assert.Equal(NotchType.Default[0].DepthMm, d.Length, 6);
     }
 
     [Fact]

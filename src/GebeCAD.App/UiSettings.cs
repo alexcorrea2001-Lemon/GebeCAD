@@ -57,6 +57,12 @@ internal sealed class UiSettings
     public string[] DefaultSizes { get; set; } = [.. SizeTable.Default.Names];
     public int DefaultBaseIndex { get; set; } = SizeTable.Default.BaseIndex;
 
+    /// <summary>Tabla de piquetes de los proyectos nuevos (0.29); null = la de serie.</summary>
+    public string[]? NotchTable { get; set; }
+
+    [JsonIgnore]
+    public IReadOnlyList<NotchType> DefaultNotchTypes => NotchType.Parse(NotchTable);
+
     // Seguridad del trabajo
     /// <summary>Minutos entre copias de recuperación; 0 = desactivado.</summary>
     public int AutosaveMinutes { get; set; } = 5;

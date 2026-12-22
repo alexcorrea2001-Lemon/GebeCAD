@@ -84,8 +84,8 @@ public class SpreadTests
     [Fact]
     public void Fila_de_taladros_entre_dos_puntos_y_los_de_fuera_no_entran()
     {
-        stack.Execute(Spread.Drills(doc, new Vec2(50, 50), new Vec2(250, 50), SpreadEnds.Both, 3, null, 3));
-        Assert.Equal([50.0, 100, 150], doc.PieceOf(piece).Drills.Select(d => Math.Round(d.Position.X, 6)));
+        stack.Execute(Spread.Drills(doc, new Vec2(50, 50), new Vec2(290, 50), SpreadEnds.Both, 3, null, 3));
+        Assert.Equal([50.0, 110, 170], doc.PieceOf(piece).Drills.Select(d => Math.Round(d.Position.X, 6)));
     }
 
     [Fact]

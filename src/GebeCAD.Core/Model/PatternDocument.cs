@@ -140,6 +140,8 @@ public sealed class PatternDocument
                 if (FindLine(id) is { } l)
                     foreach (var pid in l.PointIds)
                         if (!shown.Contains(pid)) points.Add(pid);
+            foreach (var p in pieces.Where(p => storedPieces.Contains(p.Id)))
+                foreach (var id in MarksOf(p)) points.Add(id);
         }
         hidden = (Version, lines, points);
         return (lines, points);
@@ -313,6 +315,8 @@ public sealed class PatternDocument
         copy.model = model;
         copy.order = order;
         copy.storedPieces = storedPieces;
+        copy.notchTypes = notchTypes;
+        copy.markedPoints = markedPoints;
         copy.marker = marker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
@@ -341,6 +345,13 @@ public sealed class PatternDocument
 
     /// <summary>Documento nuevo con una tabla de tallas concreta (la de los ajustes del usuario).</summary>
     public PatternDocument(SizeTable sizes) => Sizes = sizes;
+
+    /// <summary>Documento nuevo con la tabla de tallas y la de piquetes de los ajustes del usuario.</summary>
+    public PatternDocument(SizeTable sizes, IReadOnlyList<NotchType> notches)
+    {
+        Sizes = sizes;
+        if (NotchType.Validate(notches) is null) notchTypes = notches;
+    }
 
     public PointEntity? FindPoint(int id) => pointIndex.GetValueOrDefault(id);
 
@@ -403,27 +414,144 @@ public sealed class PatternDocument
         return minX > maxX ? null : (new Vec2(minX, minY), new Vec2(maxX, maxY));
     }
 
-    /// <summary>Extremos del corte de un piquete: en la línea de corte y 5 mm hacia dentro.</summary>
+    /// <summary>Centro del piquete: en la línea de corte, y a su profundidad (hacia dentro; negativa, hacia fuera).</summary>
     public (Vec2 Outer, Vec2 Inner) NotchGeometry(PieceEntity piece, Notch notch)
+    {
+        var (outer, inward, _) = NotchFrame(piece, notch);
+        return (outer, outer + inward * NotchTypeOf(notch).DepthMm);
+    }
+
+    /// <summary>Trazos que forman el piquete (la T son dos; los demás, uno), del borde hacia su profundidad.</summary>
+    public IReadOnlyList<IReadOnlyList<Vec2>> NotchLines(PieceEntity piece, Notch notch)
+    {
+        var (c, inward, along) = NotchFrame(piece, notch);
+        var t = NotchTypeOf(notch);
+        var deep = c + inward * t.DepthMm;
+        var edge = along * (t.EdgeMm / 2);
+        var inside = along * (t.InsideMm / 2);
+        switch (t.Shape)
+        {
+            case NotchShape.T:
+                var across = new Vec2(-inward.Y, inward.X) * (t.InsideMm / 2);
+                return [[c, deep], [deep - across, deep + across]];
+            case NotchShape.V: return [[c - edge, deep, c + edge]];
+            case NotchShape.LeftCheck: return [[c - edge, deep - edge, c + edge]];
+            case NotchShape.RightCheck: return [[c - edge, deep + edge, c + edge]];
+            case NotchShape.Castle: return [[c - edge, deep - inside, deep + inside, c + edge]];
+            case NotchShape.U:
+                var u = new List<Vec2> { c - edge };
+                for (var k = 0; k <= 12; k++)
+                {
+                    var a = Math.PI * k / 12;
+                    u.Add(c - inside * Math.Cos(a) + inward * (t.DepthMm * (0.5 + 0.5 * Math.Sin(a))));
+                }
+                u.Add(c + edge);
+                return [u];
+            default: return [[c, deep]];
+        }
+    }
+
+    /// <summary>Centro en la línea de corte, dirección hacia dentro (con su inclinación) y dirección del borde.</summary>
+    private (Vec2 Center, Vec2 Inward, Vec2 Along) NotchFrame(PieceEntity piece, Notch notch)
     {
         var edgeIndex = piece.EdgeIndexOf(notch.LineId);
         if (edgeIndex < 0) throw new ArgumentException("El piquete no está en el contorno de la pieza.");
         var poly = LinePolyline(LineOf(notch.LineId));
-        var along = Math.Clamp(notch.AlongMm, 0, Polyline.Length(poly));
-        if (notch.Bisector) return BisectorNotch(piece, edgeIndex, along < Polyline.Length(poly) / 2);
-        var (point, tangent) = Polyline.AtDistance(poly, along);
-        if (piece.Edges[edgeIndex].Reversed) tangent = tangent * -1;
+        var at = Math.Clamp(NotchPosition(notch), 0, Polyline.Length(poly));
         var ccw = Polygon.SignedArea(PieceSewLine(piece)) >= 0;
-        var outward = ccw ? new Vec2(tangent.Y, -tangent.X) : new Vec2(-tangent.Y, tangent.X);
-        var outer = point + outward * piece.SeamMm[edgeIndex];
-        return (outer, outer - outward * PieceEntity.NotchDepthMm);
+        Vec2 center, inward;
+        if (notch.Bisector) (center, inward) = BisectorNotch(piece, edgeIndex, at < Polyline.Length(poly) / 2);
+        else
+        {
+            var (point, tangent) = Polyline.AtDistance(poly, at);
+            if (piece.Edges[edgeIndex].Reversed) tangent = tangent * -1;
+            var outward = ccw ? new Vec2(tangent.Y, -tangent.X) : new Vec2(-tangent.Y, tangent.X);
+            center = point + outward * piece.SeamMm[edgeIndex];
+            inward = outward * -1;
+        }
+        // El borde, en el sentido en que se recorre la pieza: así la inclinación va con la pieza al voltearla.
+        var along = ccw ? new Vec2(inward.Y, -inward.X) : new Vec2(-inward.Y, inward.X);
+        if (notch.AngleDeg != 0)
+        {
+            var a = notch.AngleDeg * Math.PI / 180;
+            inward = inward * Math.Cos(a) + along * Math.Sin(a);
+        }
+        return (center, inward, along);
+    }
+
+    private IReadOnlyList<NotchType> notchTypes = NotchType.Default;
+
+    /// <summary>Tabla de piquetes del documento: el piquete número n es la fila n.</summary>
+    public IReadOnlyList<NotchType> NotchTypes => notchTypes;
+
+    internal void SetNotchTypes(IReadOnlyList<NotchType> types)
+    {
+        notchTypes = types;
+        InvalidateGeometry();
+    }
+
+    public NotchType NotchTypeOf(Notch notch) => notchTypes[Math.Clamp(notch.Type, 1, notchTypes.Count) - 1];
+
+    /// <summary>Distancia del piquete por su línea: la guardada o, si va en un cruce, la del cruce ahora mismo.</summary>
+    public double NotchPosition(Notch notch) =>
+        (notch.CrossLineId > 0 && FindLine(notch.LineId) is not null ? CrossAlong(notch.LineId, notch.CrossLineId) : null) ?? notch.AlongMm;
+
+    /// <summary>
+    /// Dónde corta una línea (alargada por los dos lados si hace falta) a otra, medido por esta. Si la corta varias veces,
+    /// el corte más cercano a la línea sin alargar. Null si no la corta.
+    /// </summary>
+    public double? CrossAlong(int lineId, int crossLineId)
+    {
+        if (FindLine(lineId) is not { } line || FindLine(crossLineId) is not { } cross) return null;
+        var poly = LinePolyline(line);
+        var other = LinePolyline(cross);
+        const double far = 100_000;
+        Vec2[] extended =
+        [
+            other[0] - Polyline.AtDistance(other, 0).Tangent.Normalized() * far,
+            .. other,
+            other[^1] + Polyline.AtDistance(other, Polyline.Length(other)).Tangent.Normalized() * far,
+        ];
+        var hits = Polyline.Intersections(poly, extended);
+        return hits.Count == 0 ? null : Polyline.Closest(poly, hits.MinBy(h => Polyline.Closest(other, h).Distance)).Along;
+    }
+
+    /// <summary>Pone al día la distancia guardada de los piquetes en cruce (tras cada cambio, deshacer o rehacer).</summary>
+    internal void RefreshCrossNotches()
+    {
+        foreach (var piece in pieces.Where(p => p.Notches.Any(n => n.CrossLineId > 0)).ToArray())
+        {
+            var fresh = piece.Notches.Select(n => n with { AlongMm = NotchPosition(n) }).ToArray();
+            if (!fresh.SequenceEqual(piece.Notches)) ReplacePiece(piece.WithNotches(fresh));
+        }
+    }
+
+    private int[] markedPoints = [];
+
+    /// <summary>Puntos marcados con una X (Marcar punto).</summary>
+    public IReadOnlyList<int> MarkedPoints => markedPoints.Length == 0 ? [] : markedPoints.Where(id => FindPoint(id) is not null).ToArray();
+
+    internal void SetMarked(IEnumerable<int> ids)
+    {
+        markedPoints = ids.Distinct().ToArray();
+        Version++;
+    }
+
+    /// <summary>X que van con la pieza: las que están dentro o en su borde y no son de ninguna línea.</summary>
+    public IReadOnlyList<int> MarksOf(PieceEntity piece)
+    {
+        if (markedPoints.Length == 0) return [];
+        var sew = PieceSewLine(piece);
+        var closed = sew.Append(sew[0]).ToArray();
+        return MarkedPoints.Where(id => !this.lines.Any(l => l.Uses(id))
+            && (Polygon.Contains(sew, PointOf(id).Position) || Polyline.Closest(closed, PointOf(id).Position).Distance <= 0.05)).ToArray();
     }
 
     /// <summary>
     /// Piquete por la mitad del ángulo en una esquina: sale de la esquina de la línea de corte (donde se cruzan
     /// los márgenes de los dos tramos) y entra hacia la esquina del contorno.
     /// </summary>
-    private (Vec2 Outer, Vec2 Inner) BisectorNotch(PieceEntity piece, int edgeIndex, bool atLineStart)
+    private (Vec2 Outer, Vec2 Inward) BisectorNotch(PieceEntity piece, int edgeIndex, bool atLineStart)
     {
         var polys = PieceEdgePolylines(piece).Select(p => Polyline.Dedupe(p)).ToArray();
         var n = polys.Length;
@@ -450,7 +578,7 @@ public sealed class PatternDocument
         var inward = corner - outer;
         if (inward.Length < 1e-9) inward = (Out(tIn) + Out(tOut)) * -1;
         if (inward.Length < 1e-9) inward = Out(tIn) * -1;
-        return (outer, outer + inward.Normalized() * PieceEntity.NotchDepthMm);
+        return (outer, inward.Normalized());
     }
 
     /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base, {corte} = «Cortar 2 · Principal».</summary>
