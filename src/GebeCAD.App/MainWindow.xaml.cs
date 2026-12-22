@@ -70,7 +70,7 @@ public partial class MainWindow : Window
             ["matchLine"] = new MatchLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measure"] = new MeasureTool(editor, () => Surface.View, ShowResult, ShowMessage),
             ["measurePieces"] = new MeasurePiecesTool(editor, ShowResult, ShowMessage),
-            ["measureLines"] = new MeasureLinesTool(editor, () => Surface.View, ShowResult, ShowMessage),
+            ["measureLines"] = new MeasureLinesTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["piece"] = new PieceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
             ["seam"] = new SeamTool(editor, () => Surface.View, ShowMessage),
             ["notch"] = new NotchTool(editor, () => Surface.View, ShowMessage),
@@ -99,7 +99,19 @@ public partial class MainWindow : Window
             ["seamSwap"] = new SeamSwapTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamView"] = new SeamViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
+            ["measureAngle"] = new MeasureAngleTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["measureSizes"] = new MeasureSizesTool(editor, () => Surface.View, ShowMessage, ShowResult, ShowLineSizes),
+            ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["turnGrade"] = new TurnGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["addGradePoint"] = new AddGradePointTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["saveRules"] = new SaveRulesTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["matchGrade"] = new MatchGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["keepAngle"] = new KeepAngleTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["parallelGrade"] = new ParallelGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["alongGrade"] = new AlongGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["contourGrade"] = new ContourGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["offsetGrade"] = new OffsetGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["offsetUneven"] = new OffsetUnevenTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["blend"] = new BlendTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["tangent"] = new TangentTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -145,6 +157,9 @@ public partial class MainWindow : Window
             ["anchorPiece"] = new AnchorPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignGrain"] = new AlignGrainTool(editor, ShowMessage),
         };
+        var sizesView = (SizesViewTool)tools["sizesView"];
+        Surface.SizesShown = () => sizesView.Chosen;
+        Surface.StackPointOf = sizesView.StackOf;
 
         BuildRibbon();
         BuildQuickBar();
@@ -1005,10 +1020,14 @@ public partial class MainWindow : Window
         CommandStateChanged?.Invoke();
     }
 
+    /// <summary>Tabla de «Medir por tallas»: queda abierta mientras se sigue trabajando.</summary>
+    private void ShowLineSizes(IReadOnlyList<GebeCAD.Core.Construction.PieceMeasures.LineRow> rows) =>
+        new LineSizesWindow(rows, editor.Document.Sizes.BaseName) { Owner = this }.Show();
+
     private void Sizes_Click(object? sender, RoutedEventArgs e)
     {
         var dialog = new SizeTableWindow(editor.Document.Sizes) { Owner = this };
-        if (dialog.ShowDialog() == true) Run(new SetSizeTableCommand(dialog.Names, dialog.BaseIndex));
+        if (dialog.ShowDialog() == true) Run(new SetSizeTableCommand(dialog.Names, dialog.BaseIndex, dialog.KeepShapes));
         RefreshGradePanels(force: true);
     }
 

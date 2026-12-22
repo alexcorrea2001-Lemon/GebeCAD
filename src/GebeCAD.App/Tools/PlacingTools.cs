@@ -528,92 +528,95 @@ internal sealed class AlignGrainTool(Editor editor, Action<string> report) : ITo
 }
 
 /// <summary>
-/// Colocar y girar (0.35: «Set and Rotate/Lock»): un sitio y una línea de la pieza que se mueve, y un sitio y una línea de la que se queda. La
-/// pieza va con un sitio sobre el otro y se gira: línea sobre línea, con un ángulo o una distancia, con el ratón o alineada.
+/// Colocar y girar (como «Set and Rotate/Lock»): el sitio y la línea de la pieza que se queda, y el sitio que casa y otro punto de la que se
+/// mueve. La pieza va con un sitio sobre el otro y se gira: el punto sobre la línea, con un ángulo o a una distancia de ella, con el ratón
+/// o alineada.
 /// </summary>
 internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
     private const int Angle = 0, Dist = 1, Ini = 2, Fin = 3, How = 4;
-    private const int OnLine = 0, ByMouse = 1, Horizontal = 2, Vertical = 3;
+    private const int ByMouse = 1, Horizontal = 2, Vertical = 3;
 
-    private int? pieceId;
-    private Vec2? from;
-    private Vec2? fromDirection;
-    private double reach;
-    private int? fromLine;
     private Vec2? to;
     private Vec2? toDirection;
+    private int? toLine;
+    private int? pieceId;
+    private Vec2? from;
+    private Vec2? fromSet;
 
     public override ToolInputs Inputs { get; } = new("Colocar y girar",
-        ("Ángulo entre las dos líneas (°, vacío = una sobre otra)", ""), ("Distancia de la punta a la línea (cm)", ""),
+        ("Ángulo con la línea (°, vacío = encima de ella)", ""), ("Distancia del punto a la línea (cm)", ""),
         ("Ini: sitio en la línea (cm, vacío = con el ratón)", ""), ("Fin: sitio en la línea (cm, vacío = con el ratón)", ""), ("Cómo queda girada", "0"))
     {
-        Map = [(DataField.Ang, "ángulo entre las líneas"), (DataField.Dist, "de la punta a la línea"), (DataField.Ini, "el sitio que casa"), (DataField.Fin, ""), null],
-        Choices = [(How, () => ["Línea sobre línea (o el ángulo escrito)", "Girándola con el ratón", "Su línea en horizontal", "Su línea en vertical"])],
+        Map = [(DataField.Ang, "ángulo con la línea"), (DataField.Dist, "del punto a la línea"), (DataField.Ini, "el sitio que casa"), (DataField.Fin, ""), null],
+        Choices = [(How, () => ["Sobre la línea (o lo escrito)", "Girándola con el ratón", "Alineada en horizontal", "Alineada en vertical"])],
     };
 
     private int Mode => Inputs.Choice(How);
 
     private bool Aligns => Mode is Horizontal or Vertical;
 
-    public override string Hint => from is null ? "Colocar y girar, paso 1: haz clic en el sitio de la pieza que se mueve (un punto, o cualquier sitio de una línea)"
-        : fromDirection is null ? "Colocar y girar, paso 2: haz clic en una línea de esa pieza que pase por ese sitio"
-        : to is null ? "Colocar y girar, paso 3: haz clic en el sitio de destino"
-        : toDirection is null ? "Colocar y girar, paso 4: haz clic en la línea de destino que pasa por ese sitio (Esc cancela)"
+    public override string Hint => to is null ? "Colocar y girar, paso 1: en la pieza que se queda quieta, haz clic en el sitio donde se juntan"
+        : toDirection is null ? "Colocar y girar, paso 2: haz clic en la línea de esa pieza que pasa por ese sitio (con ella se miden el ángulo y la distancia)"
+        : from is null ? "Colocar y girar, paso 3: en la pieza que se mueve, haz clic en el sitio que va encima"
+        : fromSet is null ? "Colocar y girar, paso 4: haz clic en otro punto de esa pieza, el que va sobre la línea (Esc cancela)"
         : "Colocar y girar: mueve el ratón alrededor del sitio y haz clic (Mayús: de 15 en 15°) · Esc cancela";
 
     private static IEnumerable<int> LinesOf(PieceEntity piece) => piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId));
 
+    private PieceEntity? OwnerOf(int lineId) => Doc.PiecesOnTable.LastOrDefault(p => LinesOf(p).Contains(lineId));
+
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (pieceId is int id && Doc.FindPiece(id) is null) Cancel();
-        if (from is null)
+        if (to is null)
         {
-            var piece = Editor.HitLine(screenPx, View) is { } l ? Doc.PiecesOnTable.LastOrDefault(p => LinesOf(p).Contains(l.Id)) : null;
-            if (piece is null)
+            to = Editor.HitLine(screenPx, View) is null ? Cursor : Site(screenPx, worldMm);
+            // Alineada con X o Y no hace falta línea de referencia.
+            if (to is not null && Aligns) toDirection = new Vec2(1, 0);
+        }
+        else if (toDirection is null)
+        {
+            if (Editor.HitLine(screenPx, View) is not { } line || Polyline.Closest(Doc.LinePolyline(line), to.Value).Distance >= 0.5)
             {
-                Say("Haz clic en el borde (o en una línea de dentro) de una pieza.");
+                Say("Haz clic en una línea que pase por el sitio donde se juntan.");
+                return;
+            }
+            toLine = line.Id;
+            toDirection = PiecePlacing.DirectionAt(Doc, line.Id, to.Value, worldMm);
+        }
+        else if (from is null)
+        {
+            var piece = Editor.HitLine(screenPx, View) is { } l ? OwnerOf(l.Id) : null;
+            if (piece is null || (toLine is int still && LinesOf(piece).Contains(still)))
+            {
+                Say(piece is null ? "Haz clic en el borde (o en una línea de dentro) de la pieza que se mueve." : "Esa es la pieza que se queda quieta: haz clic en la otra.");
                 return;
             }
             if (Site(screenPx, worldMm) is not { } at) return;
             (pieceId, from) = (piece.Id, at);
             Editor.SelectPiece(piece.Id);
         }
-        else if (fromDirection is null)
+        else if (fromSet is null)
         {
-            if (Editor.HitLine(screenPx, View) is not { } line || !LinesOf(Doc.FindPiece(pieceId!.Value)!).Contains(line.Id) || !Passes(line, from.Value))
+            if (SetPoint(screenPx, worldMm) is not { } at)
             {
-                Say("Haz clic en una línea de la pieza que pase por el sitio elegido.");
+                Say("Haz clic en otro punto (o en una línea) de la pieza que se mueve.");
                 return;
             }
-            fromLine = line.Id;
-            fromDirection = PiecePlacing.DirectionAt(Doc, line.Id, from.Value, worldMm);
-            // La punta de la línea por ese lado: la que se mide con «Distancia».
-            var poly = Doc.LinePolyline(line);
-            var middle = Polyline.AtDistance(poly, Polyline.Closest(poly, from.Value).Along).Tangent;
-            reach = from.Value.DistanceTo(middle.Dot(fromDirection.Value) > 0 ? poly[^1] : poly[0]);
-        }
-        else if (to is null)
-        {
-            if (Editor.HitLine(screenPx, View) is null) to = Cursor;
-            else to = Site(screenPx, worldMm);
-            if (to is not null && Aligns)
-            {
-                toDirection = new Vec2(1, 0);
-                Apply(0);
-            }
-        }
-        else if (toDirection is null)
-        {
-            if (Editor.HitLine(screenPx, View) is not { } line || !Passes(line, to.Value))
-            {
-                Say("Haz clic en una línea que pase por el sitio de destino.");
-                return;
-            }
-            toDirection = PiecePlacing.DirectionAt(Doc, line.Id, to.Value, worldMm);
-            if (Mode != ByMouse) Try(() => Apply(Written()));
+            fromSet = at;
+            if (Mode != ByMouse && !Try(() => Apply(Written()))) fromSet = null;
         }
         else Apply(ByMouseAngle());
+    }
+
+    private Vec2? SetPoint(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (Doc.FindPiece(pieceId!.Value) is not { } piece) return null;
+        var lines = LinesOf(piece).Select(id => Doc.FindLine(id)!).ToArray();
+        var at = Editor.HitPoint(screenPx, View) is { } p && lines.Any(l => l.Uses(p.Id)) ? p.Position
+            : Editor.HitLine(screenPx, View) is { } line && lines.Any(l => l.Id == line.Id) ? Polyline.Closest(Doc.LinePolyline(line), worldMm).Point : (Vec2?)null;
+        return at is { } q && q.DistanceTo(from!.Value) > 1 ? q : null;
     }
 
     private Vec2? Site(Vec2 screenPx, Vec2 worldMm)
@@ -624,58 +627,70 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
         return place.Value.At;
     }
 
-    private bool Passes(LineEntity line, Vec2 at) => Polyline.Closest(Doc.LinePolyline(line), at).Distance < 0.5;
+    private double Reach => from!.Value.DistanceTo(fromSet!.Value);
 
-    private double Written() => !Inputs.IsEmpty(Angle) ? EditRun.Number(Inputs, Angle) : Inputs.IsEmpty(Dist) ? 0 : PiecePlacing.AngleForGap(reach, EditRun.Mm(Inputs, Dist));
+    private double Written() => !Inputs.IsEmpty(Angle) ? EditRun.Number(Inputs, Angle) : Inputs.IsEmpty(Dist) ? 0
+        : PiecePlacing.AngleForGap(from!.Value.DistanceTo((fromSet ?? SetPoint(MouseScreen, Mouse))!.Value), EditRun.Mm(Inputs, Dist));
 
     private double ByMouseAngle()
     {
-        var a = Math.IEEERemainder(PlacingAngle(to!.Value, Mouse) - PlacingAngle(Vec2.Zero, toDirection!.Value), 360);
+        var a = Math.IEEERemainder(AngleOf(Mouse - to!.Value) - AngleOf(toDirection!.Value), 360);
         return Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Math.Round(a / 15) * 15 : a;
     }
 
-    private static double PlacingAngle(Vec2 a, Vec2 b) => Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI;
+    private static double AngleOf(Vec2 v) => Math.Atan2(v.Y, v.X) * 180 / Math.PI;
 
-    private ICommand Make(PatternDocument doc, Vec2 direction, double degrees) => Aligns
-        ? PiecePlacing.Place(doc, pieceId!.Value, from!.Value, fromDirection!.Value, to!.Value, fromDirection.Value, PiecePlacing.AngleToAxis(Vec2.Zero, fromDirection.Value * 100, Mode == Horizontal))
-        : PiecePlacing.Place(doc, pieceId!.Value, from!.Value, fromDirection!.Value, to!.Value, direction, degrees);
+    private ICommand Make(PatternDocument doc, Vec2 setPoint, double degrees)
+    {
+        var direction = setPoint - from!.Value;
+        return Aligns
+            ? PiecePlacing.Place(doc, pieceId!.Value, from.Value, direction, to!.Value, direction, PiecePlacing.AngleToAxis(Vec2.Zero, direction, Mode == Horizontal))
+            : PiecePlacing.Place(doc, pieceId!.Value, from.Value, direction, to!.Value, toDirection!.Value, degrees);
+    }
 
     private void Apply(double degrees)
     {
-        if (Run(() => Make(Doc, toDirection!.Value, degrees))) Cancel();
-        else toDirection = null;
+        var point = fromSet!.Value;
+        if (Run(() => Make(Doc, point, degrees))) Cancel();
+        else fromSet = null;
     }
 
     public override void Cancel()
     {
-        (pieceId, from, fromDirection, fromLine, to, toDirection) = (null, null, null, null, null, null);
+        (to, toDirection, toLine, pieceId, from, fromSet) = (null, null, null, null, null, null);
         Previews.Clear();
     }
 
-    public override double? Live(DataField field) => field == DataField.Ang && toDirection is not null ? ByMouseAngle() : null;
+    public override double? Live(DataField field) => fromSet is null ? null : field switch
+    {
+        DataField.Ang => ByMouseAngle(),
+        DataField.Dist => PiecePlacing.GapForAngle(Reach, ByMouseAngle()),
+        _ => null,
+    };
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
         if (pieceId is int id && Doc.FindPiece(id) is { } piece && Doc.PieceCutLine(piece) is { Count: > 0 } cut) Preview.Polyline(dc, v, [.. cut, cut[0]], Preview.Highlight);
+        Glow(dc, v, toLine);
+        if (to is { } b) Preview.Marker(dc, v, b);
         if (from is { } a) Preview.Marker(dc, v, a);
-        Glow(dc, v, fromLine);
-        if (from is null || (fromDirection is not null && to is null)) MarkPlace(dc, v, Ini, Fin);
-        if (to is not { } b) return;
-        Preview.Marker(dc, v, b);
+        if (to is null || (toDirection is not null && from is null)) MarkPlace(dc, v, Ini, Fin);
+        if (to is not { } at || from is null) return;
         try
         {
-            if (toDirection is { } ready)
+            if (fromSet is { } ready)
             {
                 var turn = ByMouseAngle();
-                Preview.Polyline(dc, v, [b, Mouse], Preview.Pen);
-                Ghost(dc, v, $"{b}|{turn:0.##}", d => Make(d, ready, turn));
-                Preview.LabelAt(dc, v, Mouse, $"{turn:0.#}°");
+                Preview.Marker(dc, v, ready);
+                Preview.Polyline(dc, v, [at, Mouse], Preview.Pen);
+                Ghost(dc, v, $"{at}|{turn:0.##}", d => Make(d, ready, turn));
+                Preview.LabelAt(dc, v, Mouse, $"{turn:0.#}° · {Cm(PiecePlacing.GapForAngle(Reach, turn))}");
             }
-            else if (Editor.HitLine(MouseScreen, v) is { } line && Passes(line, b))
+            else if (SetPoint(MouseScreen, Mouse) is { } point)
             {
-                var direction = PiecePlacing.DirectionAt(Doc, line.Id, b, Mouse);
+                Preview.Marker(dc, v, point);
                 var degrees = Mode == ByMouse ? 0 : Written();
-                Ghost(dc, v, $"{line.Id}|{direction}|{degrees}", d => Make(d, direction, degrees));
+                Ghost(dc, v, $"{point}|{degrees}", d => Make(d, point, degrees));
             }
         }
         catch (ArgumentException)

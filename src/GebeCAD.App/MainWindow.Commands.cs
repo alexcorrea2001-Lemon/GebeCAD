@@ -28,6 +28,7 @@ public partial class MainWindow
         {
             if (markerMode) PatternModeButton.IsChecked = true;
             ActivateTool(id);
+            if (id == "sizesView") GradingToggle.IsChecked = true;
             NoteUsedTool(id);
             Surface.Focus();
             return;

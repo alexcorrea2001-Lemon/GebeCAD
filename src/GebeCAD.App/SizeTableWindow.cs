@@ -17,10 +17,17 @@ internal sealed class SizeTableWindow : Window
     private readonly List<TextBox> boxes = [];
     private readonly TextBlock summary = new() { Foreground = DialogParts.Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock errorText = new() { Foreground = DialogParts.Res("ErrorBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+    private readonly SizeTable original;
+    private readonly CheckBox keepShapes = new()
+    {
+        Content = new TextBlock { Text = "Al cambiar de base, dibujar la talla nueva con la forma que tiene ahora (las demás no cambian)", TextWrapping = TextWrapping.Wrap },
+        IsChecked = true, Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed,
+    };
     private readonly ComboBox presets = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
 
     public SizeTableWindow(SizeTable current)
     {
+        original = current;
         names = [.. current.Names];
         baseIndex = current.BaseIndex;
         Title = "Tabla de tallas";
@@ -76,9 +83,10 @@ internal sealed class SizeTableWindow : Window
 
         panel.Children.Add(new TextBlock
         {
-            Text = "Si cambias el número de tallas, las reglas de los puntos se ajustan: se conservan los incrementos que ya había y los saltos nuevos repiten el último.",
+            Text = "Si añades o quitas tallas, las que siguen no cambian de forma: una intermedia parte el salto y una nueva en los extremos repite el de al lado.",
             TextWrapping = TextWrapping.Wrap, Foreground = DialogParts.Res("MutedTextBrush"), FontSize = 12, Margin = new Thickness(0, 0, 0, 10),
         });
+        panel.Children.Add(keepShapes);
         panel.Children.Add(errorText);
 
         var ok = DialogParts.PrimaryBtn("Aceptar", Accept);
@@ -94,6 +102,9 @@ internal sealed class SizeTableWindow : Window
 
     public IReadOnlyList<string> Names { get; private set; } = [];
     public int BaseIndex { get; private set; }
+
+    /// <summary>La base nueva se dibuja con la forma que ya tenía esa talla (0.36, «Make Base Size»); si no, el dibujo de ahora pasa a ser esa talla.</summary>
+    public bool KeepShapes { get; private set; }
 
     /// <summary>Tallas tal como están escritas ahora (para la prueba de humo).</summary>
     internal IReadOnlyList<string> CurrentNames => names;
@@ -185,6 +196,9 @@ internal sealed class SizeTableWindow : Window
     private void RefreshSummary()
     {
         var clean = names.Select(n => n.Trim()).ToArray();
+        // Solo si la base pasa a ser otra talla de las que ya había.
+        var now = baseIndex < clean.Length ? clean[baseIndex] : "";
+        keepShapes.Visibility = now != original.BaseName && original.Names.Contains(now) ? Visibility.Visible : Visibility.Collapsed;
         if (SizeTable.Validate(clean, baseIndex) is { } problem)
         {
             summary.Text = problem;
@@ -215,6 +229,7 @@ internal sealed class SizeTableWindow : Window
         }
         Names = clean;
         BaseIndex = baseIndex;
+        KeepShapes = keepShapes.IsChecked == true;
         DialogResult = true;
     }
 

@@ -43,7 +43,7 @@ internal sealed class GradeRulesWindow : Window
         this.document = document;
         this.run = run;
         Title = "Reglas de escalado";
-        Width = 530;
+        Width = 640;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -132,6 +132,7 @@ internal sealed class GradeRulesWindow : Window
         deleteButton = Make("Borrar", Delete, "Borrar la regla elegida (los puntos se quedan con su escalado)");
         deleteButton.Foreground = DialogParts.Res("ErrorBrush");
         bar.Children.Add(deleteButton);
+        bar.Children.Add(Make("Asignar tabla…", Import, "Abrir una tabla de reglas exportada (CSV): sustituye a las de este proyecto y cambia los puntos que las llevan"));
         bar.Children.Add(Make("Exportar CSV…", Export, "Guardar todas las reglas en un archivo para Excel"));
         panel.Children.Add(bar);
         Content = new Border { Padding = new Thickness(18), Background = Res("InspectorBackBrush"), Child = panel };
@@ -270,6 +271,31 @@ internal sealed class GradeRulesWindow : Window
         Refresh(null);
         New();
         Note($"Regla {number} borrada. Los puntos se quedan con su escalado.");
+    }
+
+    private void Import()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Tabla de reglas (CSV)|*.csv" };
+        if (dialog.ShowDialog(this) != true) return;
+        ICommand command;
+        try
+        {
+            if (new FileInfo(dialog.FileName).Length > 5_000_000) throw new ArgumentException("Ese archivo es demasiado grande para ser una tabla de reglas.");
+            command = GradeRules.FromCsv(Doc, File.ReadAllText(dialog.FileName));
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            Note(e.Message, error: true);
+            return;
+        }
+        if (run(command) is { } error)
+        {
+            Note(error, error: true);
+            return;
+        }
+        Refresh(null);
+        New();
+        Note($"Tabla asignada: {Doc.GradeRules.Count} reglas. Los puntos con una regla que no está en ella se quedan sin crecimiento.");
     }
 
     private void Export()

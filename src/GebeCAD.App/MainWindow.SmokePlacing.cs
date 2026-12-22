@@ -115,13 +115,13 @@ public partial class MainWindow
         Fresh();
         Execute("placePiece");
         var place = tools["placePiece"].Inputs!;
-        Click(300, 0);
-        Click(300, 100);
         Click(200, 0);
-        place.Values[0] = "-30";
-        Surface.SimulateMove(S(200, 100));
-        Picture("colocar-angulo.png");
         Click(200, 100);
+        Click(300, 0);
+        place.Values[0] = "-30";
+        Surface.SimulateMove(S(300, 300));
+        Picture("colocar-angulo.png");
+        Click(300, 300);
         place.Values[0] = "";
         Expect(At("Espalda", 200, 0) && At("Espalda", 350, 259.81), "Colocar y girar: la espalda no quedó a 30° del costado.");
 

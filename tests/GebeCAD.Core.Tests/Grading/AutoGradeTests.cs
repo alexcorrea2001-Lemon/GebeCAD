@@ -130,15 +130,15 @@ public class AutoGradeTests : LinesFixture
     public void A_distancia_fija_por_la_linea()
     {
         var line = Line([new(0, 0), new(100, 0)]);
-        Grade(Doc.LineOf(line).EndPointId, 20, 0);
+        Grade(Doc.LineOf(line).EndPointId, 10, 0);
         Stack.Execute(LineEdits.InsertPoint(Doc, line, 30));
         var middle = At(30, 0);
-        Assert.Equal(6, Doc.PointOf(middle).Grade![0].X, 6);
+        Assert.Equal(3, Doc.PointOf(middle).Grade![0].X, 6);
         Stack.Execute(AutoGrade.AlongLine(Doc, middle, line, Doc.LineOf(line).StartPointId, null));
         Near(new Vec2(30, 0), In(middle, Base + 2), 1e-6);
         Stack.Execute(AutoGrade.AlongLine(Doc, middle, line, Doc.LineOf(line).EndPointId, Each(1)));
         // A 70 del final, y 1 más por talla.
-        Near(new Vec2(120 - 71, 0), In(middle, Base + 1), 1e-6);
+        Near(new Vec2(110 - 71, 0), In(middle, Base + 1), 1e-6);
     }
 
     [Fact]

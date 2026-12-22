@@ -117,6 +117,10 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Dibujar todas las tallas superpuestas (nido de escalado).</summary>
     public bool ShowGrading { get; set; }
 
+    /// <summary>Qué tallas se ven y en qué punto se apila cada pieza («Qué tallas se ven», 0.36).</summary>
+    public Func<SizeView> SizesShown { get; set; } = () => SizeView.All;
+    public Func<int, int?> StackPointOf { get; set; } = _ => null;
+
     private static readonly Color[] SizeColors =
     [
         Color.FromRgb(0xE0, 0x6C, 0x3C), Color.FromRgb(0x3C, 0x8D, 0xD9), Color.FromRgb(0x8E, 0x5C, 0xD6),
@@ -373,23 +377,31 @@ internal sealed class DrawingSurface : FrameworkElement
         var sizes = doc.Sizes;
         var colorIndex = 0;
         var legendY = 12.0;
+        var visible = SizesShown().Visible(doc).Append(sizes.BaseIndex).ToHashSet();
         for (var k = 0; k < sizes.Count; k++)
         {
             var isBase = k == sizes.BaseIndex;
             var slot = isBase ? -1 : colorIndex++ % SizeColors.Length;
             var swatch = isBase ? BaseSizeBrush : SizeBrushes[slot];
+            if (!visible.Contains(k)) continue;
             if (!isBase)
             {
                 var pen = SizePens[slot];
                 var sized = doc.ForSize(k);
                 var sizedHidden = sized.HiddenGeometry().Lines;
-                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, sized.LinePolyline(l), pen);
+                // Piezas apiladas en un punto: sus líneas y su corte, desplazados para que ese punto coincida.
+                var shifts = new Dictionary<int, Vec2>();
+                foreach (var piece in sized.PiecesOnTable)
+                    if (StackPointOf(piece.Id) is int stack)
+                        foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackOffset(doc, stack, k);
+                Vec2[] Moved(IEnumerable<Vec2> points, Vec2 by) => [.. points.Select(p => p + by)];
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
                 foreach (var piece in sized.PiecesOnTable)
                 {
                     try
                     {
                         var cut = sized.PieceCutLine(piece);
-                        Preview.Polyline(dc, View, [.. cut, cut[0]], pen);
+                        Preview.Polyline(dc, View, Moved([.. cut, cut[0]], StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero), pen);
                     }
                     catch (ArgumentException)
                     {

@@ -11,6 +11,28 @@ namespace GebeCAD.App.Tools;
 /// <summary>Lo común de las dos herramientas de piquete: la lista de números de la tabla y el dibujo de prueba.</summary>
 internal static class NotchHelp
 {
+    /// <summary>Piquete bajo el ratón: pieza e índice.</summary>
+    public static (PieceEntity Piece, int Index)? Hit(Editor editor, ViewTransform v, Vec2 screenPx)
+    {
+        (PieceEntity, int, double)? best = null;
+        foreach (var piece in editor.Document.PiecesOnTable)
+            for (var i = 0; i < piece.Notches.Count; i++)
+            {
+                double d;
+                try
+                {
+                    var (outer, inner) = editor.Document.NotchGeometry(piece, piece.Notches[i]);
+                    d = Polyline.Closest([v.WorldToScreen(outer), v.WorldToScreen(inner)], screenPx).Distance;
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+                if (d <= 6 && (best is null || d < best.Value.Item3)) best = (piece, i, d);
+            }
+        return best is { } b ? (b.Item1, b.Item2) : null;
+    }
+
     /// <summary>«1 · Recto · 0,50»: número, forma y profundidad de cada fila de la tabla.</summary>
     public static IReadOnlyList<string> Names(Editor editor) => editor.Document.NotchTypes
         .Select((t, i) => $"{i + 1} · {NotchType.NameOf(t.Shape)}{(t.DepthMm < 0 ? " hacia fuera" : "")} · {Units.Format(Math.Abs(t.DepthMm))} {Units.Symbol}").ToArray();
@@ -62,33 +84,10 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
         ? "Piquete en la mitad del ángulo: haz clic en una esquina del contorno de una pieza"
         : "Piquete: haz clic en el contorno de una pieza · clic en uno que ya está le pone este número · Mayús+clic lo quita";
 
-    /// <summary>Piquete bajo el ratón: pieza e índice.</summary>
-    private (PieceEntity Piece, int Index)? HitNotch(Vec2 screenPx)
-    {
-        (PieceEntity, int, double)? best = null;
-        var v = view();
-        foreach (var piece in editor.Document.PiecesOnTable)
-            for (var i = 0; i < piece.Notches.Count; i++)
-            {
-                double d;
-                try
-                {
-                    var (outer, inner) = editor.Document.NotchGeometry(piece, piece.Notches[i]);
-                    d = Polyline.Closest([v.WorldToScreen(outer), v.WorldToScreen(inner)], screenPx).Distance;
-                }
-                catch (ArgumentException)
-                {
-                    continue;
-                }
-                if (d <= 6 && (best is null || d < best.Value.Item3)) best = (piece, i, d);
-            }
-        return best is { } b ? (b.Item1, b.Item2) : null;
-    }
-
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
         if (!NotchHelp.TryAngle(Inputs, Tilt, report, out var angle)) return;
-        if (PopupLine is null && Inputs.IsEmpty(Place) && HitNotch(screenPx) is { } hit)
+        if (PopupLine is null && Inputs.IsEmpty(Place) && NotchHelp.Hit(editor, view(), screenPx) is { } hit)
         {
             var notch = hit.Piece.Notches[hit.Index];
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Run(new RemoveNotchCommand(hit.Piece.Id, hit.Index), hit.Piece.Id);
