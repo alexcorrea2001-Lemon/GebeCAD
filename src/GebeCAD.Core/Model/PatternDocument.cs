@@ -6,7 +6,7 @@ namespace GebeCAD.Core.Model;
 /// Documento de patronaje. Solo se modifica mediante comandos o el serializador,
 /// para que todo cambio sea deshacible y validado.
 /// </summary>
-public sealed class PatternDocument
+public sealed partial class PatternDocument
 {
     private readonly List<PointEntity> points = [];
     private readonly List<LineEntity> lines = [];
@@ -317,6 +317,7 @@ public sealed class PatternDocument
         copy.storedPieces = storedPieces;
         copy.notchTypes = notchTypes;
         copy.markedPoints = markedPoints;
+        copy.seamTable = seamTable;
         copy.marker = marker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
@@ -347,9 +348,10 @@ public sealed class PatternDocument
     public PatternDocument(SizeTable sizes) => Sizes = sizes;
 
     /// <summary>Documento nuevo con la tabla de tallas y la de piquetes de los ajustes del usuario.</summary>
-    public PatternDocument(SizeTable sizes, IReadOnlyList<NotchType> notches)
+    public PatternDocument(SizeTable sizes, IReadOnlyList<NotchType> notches, IReadOnlyList<SeamRow>? seams = null)
     {
         Sizes = sizes;
+        if (seams is not null && SeamRow.Validate(seams) is null) seamTable = seams;
         if (NotchType.Validate(notches) is null) notchTypes = notches;
     }
 
@@ -376,7 +378,8 @@ public sealed class PatternDocument
         Cached(cutLines, piece, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm,
             piece.Darts.Where(d => GebeCAD.Core.Construction.DartGeometry.Problem(this, piece, d) is null)
                 .Select(d => new DartFold(piece.EdgeIndexOf(d.LegALineId), d.Press == DartPress.TowardA)).ToArray(),
-            piece.Pleats.Select(p => GebeCAD.Core.Construction.Pleats.Fold(this, piece, p)).OfType<SeamFold>().ToArray()));
+            piece.Pleats.Select(p => GebeCAD.Core.Construction.Pleats.Fold(this, piece, p)).OfType<SeamFold>().ToArray(),
+            TapersOf(piece), CornerShapes(piece)));
 
     // La pieza es inmutable: solo se reutiliza si es la misma instancia que la del documento.
     private IReadOnlyList<Vec2> Cached(Dictionary<int, IReadOnlyList<Vec2>> cache, PieceEntity piece, Func<IReadOnlyList<Vec2>> build)
@@ -425,7 +428,11 @@ public sealed class PatternDocument
     public IReadOnlyList<IReadOnlyList<Vec2>> NotchLines(PieceEntity piece, Notch notch)
     {
         var (c, inward, along) = NotchFrame(piece, notch);
-        var t = NotchTypeOf(notch);
+        return NotchShapeLines(c, inward, along, NotchTypeOf(notch));
+    }
+
+    private static IReadOnlyList<IReadOnlyList<Vec2>> NotchShapeLines(Vec2 c, Vec2 inward, Vec2 along, NotchType t)
+    {
         var deep = c + inward * t.DepthMm;
         var edge = along * (t.EdgeMm / 2);
         var inside = along * (t.InsideMm / 2);
@@ -466,7 +473,7 @@ public sealed class PatternDocument
             var (point, tangent) = Polyline.AtDistance(poly, at);
             if (piece.Edges[edgeIndex].Reversed) tangent = tangent * -1;
             var outward = ccw ? new Vec2(tangent.Y, -tangent.X) : new Vec2(-tangent.Y, tangent.X);
-            center = point + outward * piece.SeamMm[edgeIndex];
+            center = point + outward * SeamAt(piece, edgeIndex, at / Math.Max(Polyline.Length(poly), 1e-9));
             inward = outward * -1;
         }
         // El borde, en el sentido en que se recorre la pieza: así la inclinación va con la pieza al voltearla.
@@ -564,8 +571,8 @@ public sealed class PatternDocument
         var tOut = (b[1] - b[0]).Normalized();
         var ccw = Polygon.SignedArea(PieceSewLine(piece)) >= 0;
         Vec2 Out(Vec2 t) => ccw ? new Vec2(t.Y, -t.X) : new Vec2(-t.Y, t.X);
-        var p1 = corner + Out(tIn) * piece.SeamMm[inEdge];
-        var p2 = corner + Out(tOut) * piece.SeamMm[outEdge];
+        var p1 = corner + Out(tIn) * SeamAt(piece, inEdge, piece.Edges[inEdge].Reversed ? 0 : 1);
+        var p2 = corner + Out(tOut) * SeamAt(piece, outEdge, piece.Edges[outEdge].Reversed ? 1 : 0);
         var cross = tIn.X * tOut.Y - tIn.Y * tOut.X;
         Vec2 outer;
         if (Math.Abs(cross) < 1e-9) outer = p1;
@@ -724,6 +731,8 @@ public sealed class PatternDocument
     {
         var i = pieces.FindIndex(x => x.Id == p.Id);
         if (i < 0) throw new ArgumentException($"La pieza {p.Id} no existe.");
+        // Una versión nueva de la pieza que no dice nada de esquinas ni cuñas conserva las que tenía.
+        if (!p.HasStyle && pieces[i].HasStyle) p = p.WithStyle(pieces[i].Style);
         pieces[i] = p;
         pieceIndex[p.Id] = p;
         InvalidateGeometry();

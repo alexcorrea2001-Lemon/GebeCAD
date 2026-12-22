@@ -73,6 +73,8 @@ public static class Plotting
                 {
                 }
             }
+            foreach (var n in sized.CornerNotches(piece))
+                foreach (var line in n.Lines) paths.Add(new PlotPath(PlotKind.Notch, line, false));
             foreach (var d in piece.Drills) paths.AddRange(Cross(d.Position, Math.Max(d.DiameterMm, 3)));
             foreach (var id in sized.MarksOf(piece))
             {

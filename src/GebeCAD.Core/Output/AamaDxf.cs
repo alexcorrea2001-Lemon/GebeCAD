@@ -134,6 +134,7 @@ public static class AamaDxf
             {
             }
         }
+        notches.AddRange(sized.CornerNotches(piece).Select(n => n.Outer));
         cut = WithVertices(cut, notches);
 
         w.Pair(0, "BLOCK");

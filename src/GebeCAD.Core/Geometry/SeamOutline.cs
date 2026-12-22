@@ -22,7 +22,7 @@ public static class SeamOutline
     /// <param name="seams">Margen de cada tramo en mm (0 = sin margen).</param>
     /// <returns>Polígono cerrado de la línea de corte (sin repetir el primer punto).</returns>
     public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<DartFold>? darts = null,
-        IReadOnlyList<SeamFold>? folds = null)
+        IReadOnlyList<SeamFold>? folds = null, IReadOnlyList<(double Start, double End)?>? tapers = null, IReadOnlyList<CornerShape>? corners = null)
     {
         var n = edges.Count;
         if (n == 0 || seams.Count != n) throw new ArgumentException("Cada tramo necesita su margen.");
@@ -31,23 +31,49 @@ public static class SeamOutline
         var outward = Polygon.SignedArea(sew) >= 0 ? -1.0 : 1.0; // antihorario: el exterior queda a la derecha
         var maxSeam = seams.Max();
 
-        var offsets = new List<Vec2>[n];
-        for (var i = 0; i < n; i++)
-        {
-            var clean = Polyline.Dedupe(edges[i]);
-            offsets[i] = seams[i] > 0 && clean.Count >= 2 ? Polyline.Offset(clean, outward * seams[i]).ToList() : clean;
-        }
+        var offsets = Offsets(edges, seams, tapers, outward);
 
         var all = new List<SeamFold>();
         if (darts is not null) all.AddRange(darts.Select(d => DartToFold(edges, d)).OfType<SeamFold>());
         if (folds is not null) all.AddRange(folds);
         if (all.Count > 0) (edges, offsets) = MergeFolds(edges, seams, offsets, all, maxSeam);
-        return Assemble(edges, offsets, maxSeam);
+        return Assemble(edges, offsets, maxSeam, outward, corners ?? []);
     }
 
-    private static IReadOnlyList<Vec2> Assemble(IReadOnlyList<IReadOnlyList<Vec2>> edges, List<Vec2>[] offsets, double maxSeam)
+    /// <summary>El corte de cada tramo sin recortar en las esquinas. En cuña, el margen va cambiando de un extremo a otro.</summary>
+    internal static List<Vec2>[] Offsets(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<(double Start, double End)?>? tapers, double outward)
+    {
+        var offsets = new List<Vec2>[edges.Count];
+        for (var i = 0; i < edges.Count; i++)
+        {
+            var clean = Polyline.Dedupe(edges[i]);
+            if (seams[i] <= 0 || clean.Count < 2) offsets[i] = clean;
+            else if (tapers?[i] is { } taper) offsets[i] = Tapered(clean, taper.Start, taper.End, outward);
+            else offsets[i] = Polyline.Offset(clean, outward * seams[i]).ToList();
+        }
+        return offsets;
+    }
+
+    private static List<Vec2> Tapered(List<Vec2> pts, double start, double end, double outward)
+    {
+        // El desplazamiento de 1 mm da hacia dónde va cada vértice (con su inglete); se escala con el margen de ese sitio.
+        var unit = Polyline.Offset(pts, outward);
+        var length = Polyline.Length(pts);
+        var walked = 0.0;
+        var result = new List<Vec2>(pts.Count);
+        for (var i = 0; i < pts.Count; i++)
+        {
+            if (i > 0) walked += pts[i - 1].DistanceTo(pts[i]);
+            result.Add(pts[i] + (unit[i] - pts[i]) * (start + (end - start) * (length > 0 ? walked / length : 0)));
+        }
+        return result;
+    }
+
+    private static IReadOnlyList<Vec2> Assemble(IReadOnlyList<IReadOnlyList<Vec2>> edges, List<Vec2>[] offsets, double maxSeam,
+        double outward, IReadOnlyList<CornerShape> corners)
     {
         var n = edges.Count;
+        var middle = new IReadOnlyList<Vec2>?[n];
         // Recorte de cada esquina con los tramos sin modificar.
         var endCut = new (Vec2 Point, int KeepUpTo)[n];
         var startCut = new (Vec2 Point, int KeepFrom)[n];
@@ -57,6 +83,13 @@ public static class SeamOutline
             var a = offsets[i];
             var b = offsets[j];
             var corner = edges[i][^1];
+            if (corners.FirstOrDefault(c => c.At.NearlyEquals(corner, 1e-6)) is { } shape && CornerCut.Build(edges[i], edges[j], a, b, outward, shape) is { } cut)
+            {
+                endCut[i] = (cut.P1, cut.KeepUpTo);
+                startCut[j] = (cut.P2, cut.KeepFrom);
+                middle[i] = cut.Middle;
+                continue;
+            }
             if (FindCrossing(a, b, corner, 3 * maxSeam + 1) is { } hit)
             {
                 endCut[i] = (hit.Point, hit.SegA);
@@ -83,6 +116,7 @@ public static class SeamOutline
             Add(result, startCut[i].Point);
             for (var k = startCut[i].KeepFrom; k <= endCut[i].KeepUpTo && k < pts.Count; k++) Add(result, pts[k]);
             Add(result, endCut[i].Point);
+            foreach (var p in middle[i] ?? []) Add(result, p);
         }
         if (result.Count > 1 && result[^1].NearlyEquals(result[0])) result.RemoveAt(result.Count - 1);
         return RemoveCollinear(result);

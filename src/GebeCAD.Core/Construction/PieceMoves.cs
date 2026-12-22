@@ -256,7 +256,7 @@ public static class PieceMoves
                     StartPointId = pointMap.GetValueOrDefault(g.StartPointId, g.StartPointId),
                     EndPointId = pointMap.GetValueOrDefault(g.EndPointId, g.EndPointId),
                     BastingLineIds = g.BastingLineIds.Select(l => lineMap.GetValueOrDefault(l, l)).ToArray(),
-                }).ToArray()));
+                }).ToArray(), piece.Style.Mapped(id => pointMap.GetValueOrDefault(id, id), id => lineMap.GetValueOrDefault(id, id))));
             return batch;
         });
 }

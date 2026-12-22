@@ -131,7 +131,7 @@ public class SeamCornerTests : LinesFixture
         Has(piece, 170, 10);
         Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Frame, size: 5));
         // Con 0,5 cm para coser la unión, el corte se separa eso de la esquina.
-        var d = 5; // en una esquina a escuadra, el vértice sale 5·√2 por la mitad del ángulo
+        var d = 5 / Math.Sqrt(2); // 5 mm por la mitad del ángulo
         Has(piece, 160 + d, -d);
     }
 
@@ -187,7 +187,7 @@ public class SeamCornerTests : LinesFixture
     {
         var (first, linesA) = Flared();
         var (second, linesB) = Box();
-        Stack.Execute(PieceMoves.Translate(Doc, second, new Vec2(400, 0)));
+        Stack.Execute(PieceMoves.Move(Doc, second, new Vec2(400, 0)));
         linesB = [.. Doc.PieceOf(second).Edges.Select(e => e.LineId)];
         // Lado de arriba de la caja, que va de (560, 100) a (400, 100): la esquina es (400, 100).
         var corner = Doc.LineOf(linesB[2]).EndPointId;
@@ -264,7 +264,7 @@ public class SeamCornerTests : LinesFixture
         Stack.Execute(LineEdits.Split(Doc, lines[0], true, 50));
         Assert.Equal(180 * 120 - 50, CutArea(piece), 6);
         Stack.Execute(new AddNotchCommand(piece, lines[2], 30));
-        Stack.Execute(PieceMoves.Translate(Doc, piece, new Vec2(30, 40)));
+        Stack.Execute(PieceMoves.Move(Doc, piece, new Vec2(30, 40)));
         Assert.Equal(180 * 120 - 50, CutArea(piece), 6);
         Stack.Execute(PieceEdits.Mirror(Doc, piece, lines[1]));
         Assert.Equal(180 * 120 - 50, CutArea(Doc.Pieces[1].Id), 4);

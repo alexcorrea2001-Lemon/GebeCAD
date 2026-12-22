@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 15;
+    public const int FormatVersion = 16;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -66,6 +66,18 @@ public static class GbcSerializer
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            if (doc.SeamTable.Count > 0)
+            {
+                w.WriteStartArray("seamTable");
+                foreach (var r in doc.SeamTable)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", r.Name);
+                    w.WriteNumber("seam", r.SeamMm);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             w.WriteStartArray("lines");
             foreach (var l in doc.Lines)
             {
@@ -150,6 +162,7 @@ public static class GbcSerializer
                 w.WriteStartArray("seams");
                 foreach (var sm in pc.SeamMm) w.WriteNumberValue(sm);
                 w.WriteEndArray();
+                WriteStyle(w, doc, pc);
                 w.WriteStartArray("notches");
                 foreach (var n in pc.Notches)
                 {
@@ -329,6 +342,12 @@ public static class GbcSerializer
             doc.SetNotchTypes(types);
             doc.SetMarked(Items(root, "marks").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPoint(id) is not null
                 ? id : throw Bad("marca en un punto que no existe")).ToArray());
+        }
+        if (version >= 16 && root.TryGetProperty("seamTable", out _))
+        {
+            var rows = Items(root, "seamTable").Select(r => new SeamRow(Str(r, "name"), Num(r, "seam"))).ToArray();
+            if (SeamRow.Validate(rows) is not null) throw Bad("tabla de costuras no válida");
+            doc.SetSeamTable(rows);
         }
         foreach (var e in Arr(root, "lines"))
         {
@@ -657,7 +676,69 @@ public static class GbcSerializer
             : [];
         if (gathers.Any(g => !double.IsFinite(g.FinalMm) || g.FinalMm <= 0)) throw Bad("fruncido no válido");
         piece = piece.WithGathers(gathers.Where(g => doc.GatherFits(piece, g)).ToArray());
-        return piece;
+        return ReadStyle(doc, e, piece);
+    }
+
+    private static void WriteStyle(Utf8JsonWriter w, PatternDocument doc, PieceEntity piece)
+    {
+        var s = piece.Style;
+        var corners = s.Corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray();
+        var tapers = s.Tapers.Where(t => piece.UsesLine(t.LineId)).ToArray();
+        if (s.CornersOff) w.WriteBoolean("cornersOff", true);
+        if (s.Hidden) w.WriteBoolean("seamHidden", true);
+        if (corners.Length > 0)
+        {
+            w.WriteStartArray("corners");
+            foreach (var c in corners)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("point", c.PointId);
+                w.WriteString("kind", c.Kind.ToString());
+                w.WriteNumber("size", c.SizeMm);
+                w.WriteNumber("size2", c.Size2Mm);
+                w.WriteNumber("line", c.LineId);
+                w.WriteString("notch", c.Notch.ToString());
+                w.WriteNumber("type", c.NotchType);
+                if (c.IsMatch)
+                {
+                    w.WriteNumber("matchPiece", c.MatchPieceId);
+                    w.WriteNumber("matchPoint", c.MatchPointId);
+                    w.WriteNumber("matchLine", c.MatchLineId);
+                }
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        if (tapers.Length == 0) return;
+        w.WriteStartArray("tapers");
+        foreach (var t in tapers)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("line", t.LineId);
+            w.WriteNumber("start", t.StartMm);
+            w.WriteNumber("end", t.EndMm);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    /// <summary>Esquinas y cuñas del margen (v16). Una esquina que ya no está en el contorno se descarta.</summary>
+    private static PieceEntity ReadStyle(PatternDocument doc, JsonElement e, PieceEntity piece)
+    {
+        bool Flag(string name) => e.TryGetProperty(name, out _) && Bool(e, name);
+        T Kind<T>(JsonElement x, string name) where T : struct, Enum => Enum.TryParse<T>(Str(x, name), out var v) && Enum.IsDefined(v) ? v : throw Bad("esquina del margen no válida");
+        int Match(JsonElement x, string name) => x.TryGetProperty(name, out _) ? Int(x, name) : 0;
+        var corners = e.TryGetProperty("corners", out _)
+            ? Items(e, "corners").Select(x => new SeamCorner(Int(x, "point"), Kind<CornerKind>(x, "kind"), Num(x, "size"), Num(x, "size2"), Int(x, "line"), Kind<CornerNotch>(x, "notch"), Int(x, "type"),
+                Match(x, "matchPiece"), Match(x, "matchPoint"), Match(x, "matchLine"))).ToArray()
+            : [];
+        if (corners.Any(c => !(c.SizeMm is >= 0 and <= PieceEntity.MaxSeamMm) || !(c.Size2Mm is >= 0 and <= PieceEntity.MaxSeamMm) || c.NotchType < 1 || c.NotchType > doc.NotchTypes.Count))
+            throw Bad("esquina del margen no válida");
+        var tapers = e.TryGetProperty("tapers", out _)
+            ? Items(e, "tapers").Select(x => new SeamTaper(Int(x, "line"), Num(x, "start"), Num(x, "end"))).ToArray() : [];
+        if (tapers.Any(t => (PieceEntity.ValidateSeam(t.StartMm) ?? PieceEntity.ValidateSeam(t.EndMm)) is not null)) throw Bad("margen en cuña no válido");
+        var style = new SeamStyle(corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray(), tapers.Where(t => piece.UsesLine(t.LineId)).ToArray(), Flag("cornersOff"), Flag("seamHidden"));
+        return style.Equals(SeamStyle.None) ? piece : piece.WithStyle(style);
     }
 
     private static Pleat[] ReadPleats(JsonElement e) =>

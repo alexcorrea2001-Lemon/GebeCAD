@@ -20,8 +20,8 @@ public class CommandCatalogTests
     ];
 
     [Fact]
-    public void Pieza_tiene_costuras_hilo_pieza_y_colocar() =>
-        Assert.Equal(["Costuras", "Hilo", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Pieza"));
+    public void Pieza_tiene_hilo_pieza_y_colocar() =>
+        Assert.Equal(["Hilo", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Pieza"));
 
     /// <summary>0.29: las marcas, juntas en su pestaña (antes, el piquete en Crear y el taladro en Pieza).</summary>
     [Fact]
@@ -44,8 +44,8 @@ public class CommandCatalogTests
     /// <summary>0.31: todo lo del margen, junto.</summary>
     [Fact]
     public void Costuras_tiene_margen_esquinas_y_tabla() =>
-        Assert.Equal(["seam", "seamSpan", "seamCorner", "seamTable", "seamSwap", "seamView"],
-            CommandCatalog.All.Where(c => c.Tab == "Pieza" && c.Group == "Costuras").Select(c => c.Id));
+        Assert.Equal(["seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView"],
+            CommandCatalog.All.Where(c => c.Tab == "Costuras").Select(c => c.Id));
 
     [Fact]
     public void Confeccion_tiene_pinzas_y_pliegues() =>
@@ -158,7 +158,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()

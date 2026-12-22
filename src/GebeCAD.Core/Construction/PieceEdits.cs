@@ -102,7 +102,8 @@ public static partial class PieceEdits
                 EndPointId = mirror.Point(g.StartPointId),
                 BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
             })).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers));
+            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers,
+                p.Style.Merged(p.Style.Mapped(mirror.Point, mirror.Line) is var half ? half with { Corners = half.Corners.Where(c => p.Style.Corners.All(x => x.PointId != c.PointId)).ToArray(), Tapers = half.Tapers.Where(t => p.Style.TaperOf(t.LineId) is null).ToArray() } : half)));
             return batch;
         });
     }
@@ -133,7 +134,7 @@ public static partial class PieceEdits
                     StartPointId = mirror.Point(g.StartPointId),
                     EndPointId = mirror.Point(g.EndPointId),
                     BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
-                }).ToArray()));
+                }).ToArray(), p.Style.Mapped(mirror.Point, mirror.Line)));
             return batch;
         });
     }

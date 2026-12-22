@@ -101,7 +101,7 @@ public static partial class LineEdits
         batch.AddedLines.Add(new LineEntity(secondId, sIds, sIds.Length == 2 ? LineKind.Straight : LineKind.Curve, sIds.Length == 2 ? null : sCorners));
         foreach (var piece in doc.Pieces.Where(p => p.UsesLine(line.Id) || p.UsesInternal(line.Id)))
         {
-            var updated = piece.UsesLine(line.Id) ? LineParts.SplitEdge(piece, line.Id, line.Id, secondId, along) : piece;
+            var updated = piece.UsesLine(line.Id) ? LineParts.SplitEdge(piece, line.Id, line.Id, secondId, along, Polyline.Length(poly)) : piece;
             if (updated.UsesInternal(line.Id)) updated = LineParts.SplitInternal(updated, line.Id, secondId);
             batch.ReplacedPieces.Add(updated);
         }

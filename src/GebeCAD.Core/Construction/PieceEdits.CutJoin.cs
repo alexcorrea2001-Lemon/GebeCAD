@@ -128,7 +128,7 @@ public static partial class PieceEdits
                 // Taladros y textos van a la parte en la que caen.
                 var drills = piece.Drills.Where(x => Polygon.Contains(sew, x.Position)).ToArray();
                 var notes = piece.Annotations.Where(x => Polygon.Contains(sew, x.Position)).ToArray();
-                return draft.WithInternals(internals).WithGrain(center - half, center + half).WithDrills(drills).WithAnnotations(notes).WithDarts(piece.Darts).WithPleats(piece.Pleats).WithGathers(piece.Gathers);
+                return draft.WithInternals(internals).WithGrain(center - half, center + half).WithDrills(drills).WithAnnotations(notes).WithDarts(piece.Darts).WithPleats(piece.Pleats).WithGathers(piece.Gathers).WithStyle(piece.Style);
             }
 
             batch.RemovedPieces.Add(piece.Id);
@@ -215,7 +215,7 @@ public static partial class PieceEdits
             b.GrainStart, b.GrainEnd, b.Internals, b.Drills, b.Annotations,
             b.Darts.Select(dt => dt with { ApexPointId = P(dt.ApexPointId), LegALineId = L(dt.LegALineId), LegBLineId = L(dt.LegBLineId) }).ToArray(),
             b.Pleats,
-            b.Gathers.Select(g => g with { StartPointId = P(g.StartPointId), EndPointId = P(g.EndPointId) }).ToArray()));
+            b.Gathers.Select(g => g with { StartPointId = P(g.StartPointId), EndPointId = P(g.EndPointId) }).ToArray(), b.Style.Mapped(P, L)));
         return batch;
     }
 
@@ -241,7 +241,7 @@ public static partial class PieceEdits
             .DistinctBy(i => i.LineId).ToArray();
         var batch = new EditBatch();
         batch.ReplacedPieces.Add(new PieceEntity(a.Id, a.Name, edges, seams, notches, a.GrainStart, a.GrainEnd, internals,
-            [.. a.Drills, .. b.Drills], [.. a.Annotations, .. b.Annotations], [.. a.Darts, .. b.Darts], [.. a.Pleats, .. b.Pleats], [.. a.Gathers, .. b.Gathers]));
+            [.. a.Drills, .. b.Drills], [.. a.Annotations, .. b.Annotations], [.. a.Darts, .. b.Darts], [.. a.Pleats, .. b.Pleats], [.. a.Gathers, .. b.Gathers], a.Style.Merged(b.Style)));
         batch.RemovedPieces.Add(b.Id);
         return batch;
     }

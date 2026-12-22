@@ -84,7 +84,7 @@ public static class LineParts
     }
 
     /// <summary>Sustituye en la pieza el tramo de una línea partida por sus dos mitades, con su margen y sus piquetes.</summary>
-    public static PieceEntity SplitEdge(PieceEntity piece, int lineId, int firstId, int secondId, double firstLengthMm)
+    public static PieceEntity SplitEdge(PieceEntity piece, int lineId, int firstId, int secondId, double firstLengthMm, double lengthMm = 0)
     {
         var edges = new List<PieceEdge>();
         var seams = new List<double>();
@@ -103,7 +103,17 @@ public static class LineParts
         }
         var notches = piece.Notches.Select(n => n.LineId != lineId ? n
             : n.AlongMm <= firstLengthMm ? n with { LineId = firstId } : n with { LineId = secondId, AlongMm = n.AlongMm - firstLengthMm }).ToArray();
-        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts, piece.Pleats, piece.Gathers);
+        return new PieceEntity(piece.Id, piece.Name, edges, seams, notches, piece.GrainStart, piece.GrainEnd, piece.Internals, piece.Drills, piece.Annotations, piece.Darts, piece.Pleats, piece.Gathers,
+            SplitTaper(piece.Style, lineId, firstId, secondId, lengthMm > 0 ? firstLengthMm / lengthMm : 0.5));
+    }
+
+    /// <summary>El margen en cuña de una línea partida se reparte: la segunda mitad sigue donde acaba la primera.</summary>
+    private static SeamStyle SplitTaper(SeamStyle style, int lineId, int firstId, int secondId, double t)
+    {
+        if (style.TaperOf(lineId) is not { } taper) return style;
+        var middle = taper.StartMm + (taper.EndMm - taper.StartMm) * t;
+        return (style with { Tapers = style.Tapers.Where(x => x.LineId != lineId).ToArray() })
+            .With(new SeamTaper(firstId, taper.StartMm, middle)).With(new SeamTaper(secondId, middle, taper.EndMm));
     }
 
     /// <summary>

@@ -231,7 +231,8 @@ public static class PieceClipboard
                     p.Annotations.Select(a => a with { Position = a.Position + offset }).ToArray(),
                     p.Darts.Where(x => pointMap.ContainsKey(x.ApexPointId)).Select(x => x with { ApexPointId = pointMap[x.ApexPointId], LegALineId = L(x.LegALineId), LegBLineId = L(x.LegBLineId) }).ToArray(),
                     p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(L).ToArray() }).ToArray(),
-                    gathers));
+                    gathers, (p.Style with { Corners = p.Style.Corners.Where(c => !c.IsMatch && pointMap.ContainsKey(c.PointId)).Select(c => c with { NotchType = Math.Min(c.NotchType, d.NotchTypes.Count) }).ToArray() })
+                        .Mapped(id => pointMap.GetValueOrDefault(id, id), id => lineMap.GetValueOrDefault(id, id))));
             }
             return batch;
         });

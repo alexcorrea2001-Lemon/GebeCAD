@@ -102,7 +102,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public PieceEntity(int id, string name, IReadOnlyList<PieceEdge> edges, IReadOnlyList<double> seamMm,
         IReadOnlyList<Notch> notches, Vec2 grainStart, Vec2 grainEnd, IReadOnlyList<InternalLine>? internals = null,
         IReadOnlyList<Drill>? drills = null, IReadOnlyList<Annotation>? annotations = null, IReadOnlyList<Dart>? darts = null,
-        IReadOnlyList<Pleat>? pleats = null, IReadOnlyList<Gather>? gathers = null)
+        IReadOnlyList<Pleat>? pleats = null, IReadOnlyList<Gather>? gathers = null, SeamStyle? style = null)
     {
         if (edges.Count == 0 || seamMm.Count != edges.Count)
             throw new ArgumentException("Cada tramo de la pieza necesita su margen.");
@@ -119,7 +119,18 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
         Darts = darts?.Where(IsDartShape).ToArray() ?? [];
         Pleats = pleats?.Where(p => p.LineIds.Count > 0 && p.LineIds.All(UsesInternal)).ToArray() ?? [];
         Gathers = gathers?.ToArray() ?? [];
+        this.style = style;
     }
+
+    private readonly SeamStyle? style;
+
+    /// <summary>Esquinas especiales del margen, márgenes en cuña y si se ven (0.31).</summary>
+    public SeamStyle Style => style ?? SeamStyle.None;
+
+    /// <summary>¿Se dijo su estilo al crearla? Si no, al sustituir a otra versión de la pieza conserva el de aquella.</summary>
+    internal bool HasStyle => style is not null;
+
+    public PieceEntity WithStyle(SeamStyle style) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers, style);
 
     /// <summary>¿Las patas son dos tramos seguidos del contorno (B justo después de A)?</summary>
     private bool IsDartShape(Dart d)
@@ -169,20 +180,23 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
 
     public int EdgeIndexOf(int lineId) => Edges.ToList().FindIndex(e => e.LineId == lineId);
 
-    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers);
-    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers);
-    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers);
-    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations, Darts, Pleats, Gathers);
-    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations, Darts, Pleats, Gathers);
+    public PieceEntity WithName(string name) => new(Id, name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers, style);
+    /// <summary>Con otros márgenes. Una línea que cambia de margen deja de ir en cuña.</summary>
+    public PieceEntity WithSeams(IReadOnlyList<double> seams) => new(Id, Name, Edges, seams, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers,
+        style is null || style.Tapers.Count == 0 ? style
+        : style with { Tapers = style.Tapers.Where(t => EdgeIndexOf(t.LineId) is var i && i >= 0 && seams.Count > i && seams[i] == SeamMm[i]).ToArray() });
+    public PieceEntity WithNotches(IReadOnlyList<Notch> notches) => new(Id, Name, Edges, SeamMm, notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, Gathers, style);
+    public PieceEntity WithGrain(Vec2 start, Vec2 end) => new(Id, Name, Edges, SeamMm, Notches, start, end, Internals, Drills, Annotations, Darts, Pleats, Gathers, style);
+    public PieceEntity WithInternals(IReadOnlyList<InternalLine> internals) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, internals, Drills, Annotations, Darts, Pleats, Gathers, style);
 
-    public PieceEntity WithDarts(IReadOnlyList<Dart> darts) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, darts, Pleats, Gathers);
+    public PieceEntity WithDarts(IReadOnlyList<Dart> darts) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, darts, Pleats, Gathers, style);
 
-    public PieceEntity WithPleats(IReadOnlyList<Pleat> pleats) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, pleats, Gathers);
+    public PieceEntity WithPleats(IReadOnlyList<Pleat> pleats) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, pleats, Gathers, style);
 
-    public PieceEntity WithGathers(IReadOnlyList<Gather> gathers) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, gathers);
+    public PieceEntity WithGathers(IReadOnlyList<Gather> gathers) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, Annotations, Darts, Pleats, gathers, style);
 
-    public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations, Darts, Pleats, Gathers);
-    public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations, Darts, Pleats, Gathers);
+    public PieceEntity WithDrills(IReadOnlyList<Drill> drills) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, drills, Annotations, Darts, Pleats, Gathers, style);
+    public PieceEntity WithAnnotations(IReadOnlyList<Annotation> annotations) => new(Id, Name, Edges, SeamMm, Notches, GrainStart, GrainEnd, Internals, Drills, annotations, Darts, Pleats, Gathers, style);
 
     /// <summary>Taladros y textos llevados con una transformación (mover, girar, reflejar). <paramref name="linear"/>: solo la parte lineal (para direcciones).</summary>
     /// <summary>Se dibuja el nombre automático: no hay textos propios (las notas de las herramientas no cuentan).</summary>
@@ -232,7 +246,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
         o is not null && Id == o.Id && Name == o.Name && Edges.SequenceEqual(o.Edges) && SeamMm.SequenceEqual(o.SeamMm)
         && Notches.SequenceEqual(o.Notches) && GrainStart == o.GrainStart && GrainEnd == o.GrainEnd
         && Internals.SequenceEqual(o.Internals) && Drills.SequenceEqual(o.Drills) && Annotations.SequenceEqual(o.Annotations)
-        && Darts.SequenceEqual(o.Darts) && Pleats.SequenceEqual(o.Pleats) && Gathers.SequenceEqual(o.Gathers);
+        && Style.Equals(o.Style) && Darts.SequenceEqual(o.Darts) && Pleats.SequenceEqual(o.Pleats) && Gathers.SequenceEqual(o.Gathers);
 
     public override bool Equals(object? obj) => Equals(obj as PieceEntity);
     public override int GetHashCode() => HashCode.Combine(Id, Name, Edges.Count);
