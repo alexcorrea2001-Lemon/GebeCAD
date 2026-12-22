@@ -1,5 +1,33 @@
 # Historial de versiones
 
+## [0.30.0]
+
+Líneas, con las mismas herramientas y los mismos datos que en el oficio. Pestaña nueva: **Líneas** (Dibujar, Contorno, Forma y Nombres).
+
+Nuevas:
+
+- **Cambiar contorno**: una línea de dentro pasa a ser el contorno. Si no llega, se alarga; si se pasa, se recorta. La vieja se borra o se queda dentro.
+- **Redondear esquina**: cambia una esquina por un arco del radio que quieras.
+- **Recortar línea**: quita el trozo que se sale de la pieza.
+- **Fijar y girar**: lleva un punto de una línea sobre otro punto y la gira ahí.
+- **Paralela desigual**: cada punto se desplaza lo suyo (positivo hacia fuera, negativo hacia dentro).
+- **Empalme**: copia el final de una línea y lo abre desde el punto donde empalma.
+- **Tangente**: desde un punto de la curva o desde un punto de fuera.
+- **Círculo**: por el centro, por dos puntos y el centro, por tres puntos, o tangente a una o a dos líneas. Por radio o por contorno, como línea interna o como pieza nueva, y con el centro sin marcar, con taladro o con X.
+- **Suavizar** y **Aplanar**: la línea entera o un tramo entre dos chinchetas.
+- **Nombre de línea** (hasta 10 letras) y **Copiar nombres**, de una línea a otra o de todo el contorno de una pieza a otra.
+
+Mejoradas:
+
+- **Paralela**: puede llegar hasta las líneas vecinas o reemplazar la original.
+- **Perpendicular**: también desde un punto de fuera y desde la mitad entre dos puntos; hacia un lado o hacia los dos.
+- **Copiar línea**: número de copias.
+- **Mover línea** y **Mover paralelo**: dos líneas a la vez. Mover línea, además, hasta topar con otra y con ancla (las vecinas acompañan y ella conserva su largo).
+- **Girar línea**: sobre cualquier punto, por ángulo o por distancia, o hasta topar con otra.
+- **Hacer paralela**: también al eje X o al eje Y, y desplazándola de paso.
+- **Línea espejo**: la copia lleva las reglas de escalado, reflejadas.
+- Un proyecto guardado con esta versión no se abre en las anteriores.
+
 ## [0.29.0]
 
 Puntos y piquetes, con los mismos datos que en el oficio. Pestaña nueva: **Marcas** (Piquetes, Taladros, Puntos y Texto).
