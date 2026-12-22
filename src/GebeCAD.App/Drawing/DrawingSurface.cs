@@ -259,18 +259,31 @@ internal sealed class DrawingSurface : FrameworkElement
     private static string NameOf(List<PointEntity> points) =>
         points.Count <= 3 ? string.Join(" · ", points.Select(p => p.Name)) : $"{points[0].Name} · {points[1].Name} +{points.Count - 2}";
 
+    internal bool ProfilePattern { get; set; }
+
     private void DrawPattern(DrawingContext dc, double dpi)
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var bytes = GC.GetAllocatedBytesForCurrentThread();
+        void Mark(string what)
+        {
+            if (!ProfilePattern) return;
+            Console.WriteLine($"Tiempo   pintar {what}: {watch.Elapsed.TotalMilliseconds:0.0} ms, {(GC.GetAllocatedBytesForCurrentThread() - bytes) / 1024} KB");
+            bytes = GC.GetAllocatedBytesForCurrentThread();
+            watch.Restart();
+        }
         var w = ActualWidth;
         var h = ActualHeight;
         written.Clear();
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
         if (ShowGrid) DrawGrid(dc, w, h);
+        Mark("1 rejilla");
         if (Editor is null) return;
 
         var doc = Editor.Document;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
         foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        Mark("2 piezas");
         // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
         var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
 
@@ -281,6 +294,7 @@ internal sealed class DrawingSurface : FrameworkElement
         foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
                 : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
+        Mark("3 líneas");
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
@@ -312,6 +326,7 @@ internal sealed class DrawingSurface : FrameworkElement
                 groups.Add((s, [p]));
             }
         }
+        Mark("4 puntos");
         var labels = new List<(TextShape Shape, string Text, List<GebeCAD.Core.Model.PointEntity>? Points)>();
         var requests = new List<LabelLayout.Request>();
         // Los puntos que salen solos de pliegues e hilvanes no se rotulan (solo si se eligen o se pasa por encima).
@@ -342,6 +357,7 @@ internal sealed class DrawingSurface : FrameworkElement
             TextShapes.Draw(dc, shape, at);
             foreach (var p in points ?? []) written[p.Id] = (text, at);
         }
+        Mark("5 textos");
     }
 
     /// <summary>

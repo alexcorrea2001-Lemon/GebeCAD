@@ -142,6 +142,24 @@ public partial class MainWindow
             Frame();
         });
         Execute("select");
+        var some = editor.Document.Pieces[3].Id;
+        editor.SelectPiece(some);
+        Time("(parte) copiar el documento", 10, 1000, _ => editor.Document.CloneForPreview());
+        Time("(parte) mover la pieza, solo el cálculo", 10, 1000, _ =>
+        {
+            var copy = editor.Document.CloneForPreview();
+            new KeepGrainInside(PieceMoves.Move(copy, some, new Vec2(1, 0))).Do(copy);
+        });
+        Time("(parte) paneles", 10, 1000, _ => UpdatePanels());
+        Time("(parte) botones de la cinta", 10, 1000, _ => CommandStateChanged?.Invoke());
+        Time("(parte) guía", 10, 1000, _ => UpdateHint());
+        Time("(parte) todo lo que se pone al día", 10, 1000, _ => OnEditorChanged());
+        Time("(parte) colocar la ventana", 10, 1000, _ => { InvalidateMeasure(); UpdateLayout(); });
+        Time("(parte) pintar el patrón", 10, 1000, _ => { Surface.InvalidateVisual(); UpdateLayout(); });
+        Surface.ProfilePattern = true;
+        Surface.InvalidateVisual();
+        UpdateLayout();
+        Surface.ProfilePattern = false;
         Time("copia de seguridad", 5, 1000, _ => GbcSerializer.Serialize(editor.Document));
         Time("pintar la ventana entera (sin tarjeta gráfica)", 5, 5000, _ =>
         {
