@@ -311,7 +311,11 @@ public static partial class Darts
                 batch.MovedPoints[dart.ApexPointId] = apex;
                 // Los piquetes de la boca siguen en ella aunque la pata cambie de largo.
                 var notches = LegNotches(cleaned.Notches, dart.LegALineId, s.Apex.DistanceTo(s.MouthA), apex.DistanceTo(newA));
-                batch.ReplacedPieces.Add(cleaned.WithNotches(LegNotches(notches, dart.LegBLineId, s.Apex.DistanceTo(s.MouthB), apex.DistanceTo(newB))));
+                // Y el taladro sigue a la punta.
+                var mover = new PartMover(dd, pc, batch, new HashSet<int>());
+                mover.FollowApex(dart, s, apex, s.MouthCenter);
+                batch.ReplacedPieces.Add(cleaned.WithNotches(LegNotches(notches, dart.LegBLineId, s.Apex.DistanceTo(s.MouthB), apex.DistanceTo(newB)))
+                    .WithDrills([.. mover.Drills, .. mover.Extra]));
                 return batch;
             }),
             d => new CheckDart(pieceId));

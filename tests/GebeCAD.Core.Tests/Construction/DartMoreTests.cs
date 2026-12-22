@@ -110,6 +110,63 @@ public class DartMoreTests : LinesFixture
     }
 
     [Fact]
+    public void Las_dos_mitades_con_la_punta_en_el_mismo_sitio_no_dependen_una_de_otra()
+    {
+        TopDart();
+        var area = Area(piece);
+        Stack.Execute(Darts.Transfer(Doc, piece, 0, lines[1], new Vec2(300, 150), 50));
+        Assert.NotEqual(P.Darts[0].ApexPointId, P.Darts[1].ApexPointId);
+        Assert.Single(P.Drills);
+        Stack.Execute(Darts.Adjust(Doc, piece, 1, null, 90));
+        AllValid();
+        Assert.Equal(90, Shape(1).LengthMm, 6);
+        Near(new(150, 250), Shape(0).Apex);
+        // Cada una con su taladro en su punta.
+        Assert.Equal(2, P.Drills.Count);
+        Assert.All(new[] { 0, 1 }, i => Assert.Contains(P.Drills, x => x.Position.NearlyEquals(Shape(i).Apex, 0.01)));
+        Stack.Undo();
+        Stack.Execute(Darts.Combine(Doc, piece, 1, 0, rotate: true, newLengthMm: 150));
+        Assert.Equal(40, Shape(0).MouthMm, 3);
+        Assert.Equal(area, Area(piece), 1);
+        Near(Shape(0).Apex, Assert.Single(P.Drills).Position);
+    }
+
+    [Fact]
+    public void Al_cambiar_el_largo_van_con_la_pinza_su_taladro_y_sus_piquetes()
+    {
+        TopDart();
+        Stack.Execute(Darts.Adjust(Doc, piece, 0, null, 120));
+        Near(new(150, 280), Assert.Single(P.Drills).Position);
+        var legB = P.Darts[0].LegBLineId;
+        Assert.Equal(Length(legB), P.Notches.Single(n => n.LineId == legB).AlongMm, 6);
+    }
+
+    [Fact]
+    public void En_un_borde_curvo_tambien_se_reparte_se_juntan_y_se_cierra()
+    {
+        Vec2[] arc = [.. Enumerable.Range(0, 9).Select(i => new Vec2(300 - i * 37.5, 400 + 30 * Math.Sin(Math.PI * i / 8)))];
+        var top = Line(arc);
+        var rest = Line([new(0, 400), new(0, 0), new(300, 0), new(300, 400)], 1, 2);
+        var create = new CreatePieceCommand([top, rest]);
+        Stack.Execute(create);
+        var id = create.CreatedId;
+        PieceEntity Q() => Doc.PieceOf(id);
+        Stack.Execute(Darts.Create(Doc, id, top, new Vec2(150, 430), new Vec2(150, 250), 40, 150, 0, DartPress.TowardA, true, DartAxis.Square));
+        var area = Area(id);
+        var edge = Q().Edges.Select(e => Polyline.Closest(Doc.LinePolyline(Doc.LineOf(e.LineId)), new Vec2(60, 420))).MinBy(x => x.Distance).Point;
+        Stack.Execute(Darts.Spread(Doc, id, 0, [edge], 20));
+        Assert.Equal(2, Q().Darts.Count);
+        Assert.All(Q().Darts, d => Assert.Null(DartGeometry.Problem(Doc, Q(), d)));
+        Stack.Execute(Darts.Combine(Doc, id, 1, 0, rotate: false));
+        Assert.Equal(40, DartGeometry.Shape(Doc, Q(), Q().Darts[0]).MouthMm, 3);
+        Assert.InRange(Area(id), area - 5, area + 5);
+        Stack.Execute(Darts.Fold(Doc, id, 0, DartPress.TowardA, true, true, true, 1));
+        Stack.Execute(Darts.Unfold(Doc, id, new Vec2(150, 300)));
+        Assert.Single(Q().Darts);
+        Assert.InRange(Area(id), area - 5, area + 5);
+    }
+
+    [Fact]
     public void Repartir_en_la_misma_linea_mueve_el_trozo_de_en_medio()
     {
         TopDart();

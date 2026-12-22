@@ -133,6 +133,26 @@ public static partial class Darts
                 if (Inside(piece.Annotations[i].Position)) notes[i] = turned.Annotations[i];
         }
 
+        /// <summary>Taladros nuevos: los de una pinza que se separa de otra con la que compartía punta.</summary>
+        public List<Drill> Extra { get; } = [];
+
+        /// <summary>El taladro de la pinza sigue a su punta. Si otra pinza tiene la punta en el mismo sitio, a ella le queda el suyo.</summary>
+        public void FollowApex(Dart dart, DartShape old, Vec2 apex, Vec2 center)
+        {
+            if (apex.NearlyEquals(old.Apex, 1e-9) && center.NearlyEquals(old.MouthCenter, 1e-9)) return;
+            var twin = piece.Darts.Any(x => x != dart && d.PointOf(x.ApexPointId).Position.NearlyEquals(old.Apex, 0.01));
+            foreach (var i in OwnDrills(dart))
+            {
+                var moved = piece.Drills[i] with { Position = WithAxis(piece.Drills[i].Position, old.Apex, old.MouthCenter, apex, center) };
+                if (!twin) drills[i] = moved;
+                else
+                {
+                    drills[i] = piece.Drills[i];
+                    if (!moved.Position.NearlyEquals(piece.Drills[i].Position, 0.01)) Extra.Add(moved);
+                }
+            }
+        }
+
         /// <summary>Taladros propios de una pinza (los que están junto a su ápice y no más cerca de otra).</summary>
         public int[] OwnDrills(Dart dart)
         {
@@ -273,11 +293,12 @@ public static partial class Darts
             var length = c.NewLengthMm ?? old.LengthMm;
             var apex = c.Slide ? center + (old.Apex - old.MouthCenter) * (length / old.LengthMm) : OnAxis(newA, newB, length, old.Apex);
             batch.MovedPoints[into.ApexPointId] = apex;
-            foreach (var i in mover.OwnDrills(into))
-                drills[i] = piece.Drills[i] with { Position = WithAxis(piece.Drills[i].Position, old.Apex, old.MouthCenter, apex, center) };
+            mover.FollowApex(into, old, apex, center);
             notches = LegNotches(notches, into.LegALineId, old.Apex.DistanceTo(old.MouthA), apex.DistanceTo(newA));
             notches = LegNotches(notches, into.LegBLineId, old.Apex.DistanceTo(old.MouthB), apex.DistanceTo(newB));
-            if (full && into.ApexPointId != from.ApexPointId) goneDrills.UnionWith(ownDrills);
+            // El taladro de la que se cierra sobra, salvo que las dos tuvieran la punta en el mismo sitio y fuera de las dos.
+            var together = old.Apex.NearlyEquals(shape.Apex, 0.01);
+            if (full && (!together || mover.Extra.Count > 0)) goneDrills.UnionWith(ownDrills);
         }
         else
         {
@@ -292,15 +313,16 @@ public static partial class Darts
                 apex = center + (pivot - center).Normalized() * length;
             }
             else apex = pivot;
+            // Cada pinza con su propia punta: aunque caigan en el mismo sitio, cambiar una no toca la otra.
             var apexId = from.ApexPointId;
+            if (full && !shared) batch.MovedPoints[apexId] = apex;
+            else
+            {
+                apexId = batch.NewId(d);
+                batch.AddedPoints.Add((apexId, apex, null));
+            }
             if (!apex.NearlyEquals(shape.Apex, 1e-9))
             {
-                if (full && !shared) batch.MovedPoints[apexId] = apex;
-                else
-                {
-                    apexId = batch.NewId(d);
-                    batch.AddedPoints.Add((apexId, apex, null));
-                }
                 var carried = ownDrills.Select(i => piece.Drills[i] with { Position = WithAxis(piece.Drills[i].Position, shape.Apex, shape.MouthCenter, apex, center) });
                 extraDrills.AddRange(carried);
                 if (full) goneDrills.UnionWith(ownDrills);
@@ -337,15 +359,14 @@ public static partial class Darts
             var center = (newA + newB) * 0.5;
             var apex = c.Slide ? center + (shape.Apex - shape.MouthCenter) : OnAxis(newA, newB, shape.LengthMm, shape.Apex);
             batch.MovedPoints[from.ApexPointId] = apex;
-            foreach (var i in ownDrills)
-                drills[i] = piece.Drills[i] with { Position = WithAxis(piece.Drills[i].Position, shape.Apex, shape.MouthCenter, apex, center) };
+            mover.FollowApex(from, shape, apex, center);
             notches = LegNotches(notches, from.LegALineId, shape.Apex.DistanceTo(shape.MouthA), apex.DistanceTo(newA));
             notches = LegNotches(notches, from.LegBLineId, shape.Apex.DistanceTo(shape.MouthB), apex.DistanceTo(newB));
         }
 
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
             [.. notches, .. added], piece.GrainStart, piece.GrainEnd, clean.Internals,
-            [.. drills.Where((_, i) => !goneDrills.Contains(i)), .. extraDrills], mover.Notes, darts, piece.Pleats, piece.Gathers));
+            [.. drills.Where((_, i) => !goneDrills.Contains(i)), .. extraDrills, .. mover.Extra], mover.Notes, darts, piece.Pleats, piece.Gathers));
         return batch;
     }
 
@@ -566,11 +587,10 @@ public static partial class Darts
         var (a, b) = (Affine2.Rotation(hinge, turnA).Apply(s.MouthA), Affine2.Rotation(hinge, turnB).Apply(s.MouthB));
         var apex = OnAxis(a, b, s.LengthMm, s.Apex);
         batch.MovedPoints[dart.ApexPointId] = apex;
-        foreach (var i in mover.OwnDrills(dart))
-            mover.Drills[i] = piece.Drills[i] with { Position = WithAxis(piece.Drills[i].Position, s.Apex, s.MouthCenter, apex, (a + b) * 0.5) };
+        mover.FollowApex(dart, s, apex, (a + b) * 0.5);
         var notches = LegNotches(piece.Notches, dart.LegALineId, s.Apex.DistanceTo(s.MouthA), apex.DistanceTo(a));
         notches = LegNotches(notches, dart.LegBLineId, s.Apex.DistanceTo(s.MouthB), apex.DistanceTo(b));
-        batch.ReplacedPieces.Add(clean.WithNotches(notches).WithDrills(mover.Drills).WithAnnotations(mover.Notes));
+        batch.ReplacedPieces.Add(clean.WithNotches(notches).WithDrills([.. mover.Drills, .. mover.Extra]).WithAnnotations(mover.Notes));
         return batch;
     }
 }

@@ -47,6 +47,8 @@ public partial class MainWindow
         DartShape Shape(int i) => DartGeometry.Shape(editor.Document, P(), P().Darts[i]);
         double Area() => Math.Abs(Polygon.SignedArea(editor.Document.PieceSewLine(P())));
         Surface.FitToDocument();
+        // Un poco más abajo, para que la guía no tape las pinzas en las capturas.
+        Surface.View.OffsetPx += new Vec2(0, 80);
 
         // Pinza con el sitio escrito en Ini (la línea de arriba va de derecha a izquierda; está en el medio).
         Execute("dart");
