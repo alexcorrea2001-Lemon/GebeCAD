@@ -388,4 +388,36 @@ public class ToolReviewTests
         var second = t.Doc.LineVertices(t.Doc.LineOf(pleat.LineIds[^1]))[0];
         Assert.Equal(towardGrain ? 100 : 140, second.X, 0.5);
     }
+
+    /// <summary>
+    /// Cortar por una línea que va por encima del borde no parte nada: antes salía una pieza sin tela y el archivo guardado no se podía volver a abrir.
+    /// </summary>
+    [Fact]
+    public void Cortar_por_encima_del_borde_avisa()
+    {
+        var t = new Table("de pie");
+        var before = Text(t.Doc);
+        // De punta a punta del centro, que es recto.
+        var e = Assert.Throws<ArgumentException>(() => t.Stack.Execute(PieceMaking.Split(t.Doc, t.A, CutPath.Through([t.At(0, 100), t.At(0, 200)]), 10, false, null, null, false)));
+        Assert.Contains("por dentro", e.Message);
+        Assert.Equal(before, Text(t.Doc));
+    }
+
+    /// <summary>Un proyecto con dos rectas entre los mismos puntos se abre: rechazarlo era perder el trabajo.</summary>
+    [Fact]
+    public void Un_archivo_con_una_recta_repetida_se_abre()
+    {
+        var doc = new PatternDocument();
+        var stack = new UndoStack(doc);
+        var draw = Construct.Rectangle(Vec2.Zero, 100, 50);
+        stack.Execute(draw);
+        var line = doc.LineOf(draw.CreatedLineIds[0]);
+        stack.Execute(new ApplyEditCommand("Repetida", d =>
+        {
+            var batch = new EditBatch();
+            batch.AddedLines.Add(new LineEntity(batch.NewId(d), [line.EndPointId, line.StartPointId], LineKind.Straight, null));
+            return batch;
+        }));
+        Assert.Equal(5, GbcSerializer.Deserialize(GbcSerializer.Serialize(doc)).Lines.Count);
+    }
 }

@@ -8,6 +8,9 @@ public static partial class PieceEdits
 {
     private const double Near = LineEdits.SameSpotMm;
 
+    /// <summary>Una parte con menos tela que esto no es una parte (mm²).</summary>
+    private const double MinPartMm2 = 25;
+
     /// <summary>
     /// Corta la pieza en dos por una línea que la atraviesa de lado a lado. Las líneas del contorno y la
     /// de corte se parten en los cruces; el tramo de corte lleva el margen <paramref name="seamMm"/>.
@@ -117,6 +120,8 @@ public static partial class PieceEdits
                 var draft = new PieceEntity(id, name, edges, seams, piece.Notches.Where(nt => lines.Contains(nt.LineId)).ToArray(),
                     piece.GrainStart, piece.GrainEnd);
                 var sew = d.PieceSewLine(draft);
+                // Un corte que va por encima del borde no parte nada: dejaba una pieza sin tela y un archivo que no se volvía a abrir.
+                if (sew.Count < 3 || Math.Abs(Polygon.SignedArea(sew)) < MinPartMm2) throw new ArgumentException("El corte va por el borde de la pieza: tiene que pasar por dentro.");
                 var internals = piece.Internals.Where(i =>
                 {
                     if (i.LineId == segment.Id) return false;

@@ -441,7 +441,7 @@ public static class GbcSerializer
             if (line.PointIds.Any(id => doc.FindPoint(id) is null)) throw Bad("una línea usa un punto que no existe");
             for (var i = 1; i < line.PointIds.Count; i++)
                 if (line.PointIds[i] == line.PointIds[i - 1]) throw Bad("una línea repite un punto seguido");
-            if (line.Kind == LineKind.Straight && doc.Lines.Any(l => l.Connects(line.StartPointId, line.EndPointId))) throw Bad("línea repetida");
+            // Dos rectas entre los mismos puntos no estorban: antes se rechazaba el archivo entero y el trabajo no se podía abrir (0.37.2).
             doc.InsertLine(line);
         }
 

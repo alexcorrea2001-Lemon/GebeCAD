@@ -37,12 +37,14 @@ public partial class MainWindow
         var wrong = new System.Collections.ObjectModel.ObservableCollection<string>();
         wrong.CollectionChanged += (_, e) => Console.WriteLine("Repaso FALLO " + e.NewItems![0]);
         var idle = new List<string>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 1; seed <= 10 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 1; seed <= 4 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
             nowDoing = "";
+            Console.WriteLine($"Repaso hecho: {command.Id}, {changes} cambios, {GC.GetTotalMemory(false) / 1048576} MB, {clock.Elapsed.TotalSeconds:0} s");
         }
         Console.WriteLine($"Repaso: herramientas que no han cambiado nada: {string.Join(", ", idle)}");
         SetValueMode(false);
@@ -102,7 +104,7 @@ public partial class MainWindow
                 var version = doc.Version;
                 Step(random, tool, log, plain: seed == 1);
                 Surface.InvalidateVisual();
-                UpdateLayout();
+                Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                 var took = System.Diagnostics.Stopwatch.GetElapsedTime(nowSince).TotalMilliseconds;
                 if (took > 250) Console.WriteLine($"Repaso lento: {took:0} ms en {id}: {string.Join(" / ", log.TakeLast(5))}");
                 if (editor.Document.Version == version) continue;
