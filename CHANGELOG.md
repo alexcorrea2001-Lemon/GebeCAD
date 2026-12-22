@@ -1,5 +1,24 @@
 # Historial de versiones
 
+## [0.40.0]
+
+Cuánta tela gasta el modelo y cuánto cuesta. Está en Tallas › Modelo y orden › Costo.
+
+**Nuevo**
+
+- **Costo**: por cada tejido (principal, forro, entretela…), la tela total, la de cada prenda, el desperdicio y lo que cuesta con su precio por metro. Se calcula mientras escribes.
+- **Con la marcada hecha, el dato es el de verdad**: su largo por las capas que pide la orden. Si la última capa no se llena, se gasta igual, y lo dice.
+- **Sin marcada, se estima** con el aprovechamiento que escribas, o con el 80 %. Al guardar, el aprovechamiento de la marcada se queda con su tejido y sirve para estimarlo cuando marques otro.
+- **Tela de más**: un tanto por ciento para puntas, taras o pruebas.
+- **Tela de una prenda en cada talla.**
+- **Hoja de costo** para imprimir o guardar en PDF.
+
+Las prendas son las de la orden de producción; sin orden, las de la marcada. Solo cuenta la tela: no lleva avíos, corte ni confección.
+
+**Arreglado**
+
+- **Marcada: piezas rectas que se montan.** Si dos piezas con lados rectos estaban alineadas y una pisaba a la otra, no lo avisaba, y al arrimarlas se podía meter una debajo de otra. Pasaba con cinturillas, tiras y bolsillos. Si tienes una marcada hecha con piezas así, ábrela y mira si ahora marca alguna en rojo.
+
 ## [0.39.0]
 
 Tus patrones ordenados en carpetas, con buscador. Está en Archivo › Mis patrones (Ctrl+Mayús+O).

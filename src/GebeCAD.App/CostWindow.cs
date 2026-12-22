@@ -54,7 +54,7 @@ internal sealed class CostWindow : Window
         });
 
         var table = new StackPanel();
-        table.Children.Add(Cells(["Tejido", $"Ancho ({Units.Symbol})", "Aprovecha- miento (%)", "Tela de más (%)", "Precio por metro", "Desperdicio", "Tela total", "Por prenda", "Costo"], Head));
+        table.Children.Add(Cells(["Tejido", $"Ancho ({Units.Symbol})", "Aprovech. (%)", "Tela de más (%)", "Precio por metro", "Desperdicio", "Tela total", "Por prenda", "Costo"], Head));
         foreach (var f in fabrics) AddRow(table, f);
         panel.Children.Add(Card(Column(Heading("Por tejido"), table,
             Hint("Aprovechamiento: parte de la tela que acaba en piezas. Vacío = 80 %. Tela de más: la que se pierde en puntas, taras o pruebas. Los tejidos y su ancho se cambian en «Modelo»."))));
@@ -71,7 +71,6 @@ internal sealed class CostWindow : Window
         panel.Children.Add(Card(Column(totals, missing)));
         panel.Children.Add(Card(Column(Heading("Tela de una prenda, por talla"), perSize)));
 
-        panel.Children.Add(message);
         var bar = new DockPanel { LastChildFill = false };
         var close = new Button { Content = "Cerrar", IsCancel = true, Padding = new Thickness(16, 5, 16, 5) };
         var save = PrimaryBtn("Guardar", () => Apply(), "Guarda los precios y lo demás en el proyecto (Ctrl+Z lo deshace)");
@@ -80,12 +79,17 @@ internal sealed class CostWindow : Window
         bar.Children.Add(close);
         bar.Children.Add(save);
         bar.Children.Add(Btn("Hoja de costo…", SavePage, "Guarda la hoja para imprimir (se abre en el navegador; desde ahí, Imprimir o Guardar como PDF)"));
-        panel.Children.Add(bar);
-        Content = new ScrollViewer
+        // Los botones y los avisos, siempre a la vista; con pantalla baja se desplaza lo de arriba.
+        var foot = new Border { Padding = new Thickness(18, 10, 18, 14), Child = Column(message, bar) };
+        DockPanel.SetDock(foot, Dock.Bottom);
+        Content = new DockPanel
         {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = SystemParameters.WorkArea.Height - 80,
-            Content = new Border { Padding = new Thickness(18), Child = panel },
+            Children =
+            {
+                foot,
+                new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 18, 18, 0), Child = panel } },
+            },
         };
         currency.TextChanged += (_, _) => Refresh();
         Refresh();
