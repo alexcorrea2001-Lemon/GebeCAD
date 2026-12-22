@@ -137,10 +137,12 @@ public partial class MainWindow : Window
             ["extractPiece"] = new ExtractPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
             ["foldPiece"] = new FoldPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
             ["shrinkPiece"] = new ShrinkPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
-            ["movePiece"] = new MovePieceTool(editor, ShowMessage),
-            ["rotatePiece"] = new RotatePieceTool(editor, ShowMessage, ShowResult),
-            ["flipPiece"] = new FlipPieceTool(editor, ShowMessage),
-            ["placePiece"] = new PlacePieceTool(editor, () => Surface.View, ShowMessage),
+            ["movePiece"] = new MovePieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["rotatePiece"] = new RotatePieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["flipPiece"] = new FlipPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["placePiece"] = new PlacePieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["positions"] = new PositionsTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["anchorPiece"] = new AnchorPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignGrain"] = new AlignGrainTool(editor, ShowMessage),
         };
 

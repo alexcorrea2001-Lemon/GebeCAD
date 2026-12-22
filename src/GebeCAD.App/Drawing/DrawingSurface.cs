@@ -343,6 +343,7 @@ internal sealed class DrawingSurface : FrameworkElement
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
         // Con textos propios, el nombre automático sobra (y se montaría encima). La nota de un fruncido no cuenta.
+        if (doc.IsAnchored(piece.Id)) DrawAnchor(dc, View.WorldToScreen(Polygon.Centroid(sew)));
         if (!piece.ShowsAutoName) return;
         var c = View.WorldToScreen(Polygon.Centroid(sew));
         var label = new FormattedText(piece.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 13, PieceLabelBrush, dpi);
@@ -356,6 +357,15 @@ internal sealed class DrawingSurface : FrameworkElement
         var mid = at.X + width / 2;
         dc.DrawText(label, new Point(mid - label.Width / 2, at.Y));
         if (cutLabel is not null) dc.DrawText(cutLabel, new Point(mid - cutLabel.Width / 2, at.Y + label.Height));
+    }
+
+    /// <summary>Pieza anclada (0.35): un ancla junto a su centro.</summary>
+    private void DrawAnchor(DrawingContext dc, Vec2 center)
+    {
+        if (TryFindResource("IconAnchorPiece") is not Geometry icon) return;
+        dc.PushTransform(new TranslateTransform(center.X - 32, center.Y + 26));
+        dc.DrawGeometry(null, new Pen(PieceLabelBrush, 1.8), icon);
+        dc.Pop();
     }
 
     private void DrawGradingNest(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, double dpi)

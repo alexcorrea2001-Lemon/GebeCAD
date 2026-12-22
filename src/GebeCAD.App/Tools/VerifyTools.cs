@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Windows.Media;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Verification;
 using GebeCAD.Core.View;
+using ICommand = GebeCAD.Core.Commands.ICommand;
 using Outline = GebeCAD.Core.Verification.Contour;
 
 namespace GebeCAD.App.Tools;
@@ -196,29 +200,62 @@ internal sealed class CompareSeamsTool(Editor editor, Func<ViewTransform> view, 
 /// </summary>
 internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
-    private (PieceEntity Piece, Vec2 At)? fixedStart;
-    private WalkPath? walk;
-    private int? walkerId;
+    private const int Dist = 0, Ini = 1, Fin = 2, OnClick = 3;
+    private const int SameWay = 0, OtherSide = 1;
+    private const int MarkFixed = 1, MarkWalker = 2, MarkBoth = 3;
+
+    private (int Piece, Vec2 At)? fixedStart;
+    private (int Piece, Vec2 At)? walkerStart;
+    private WalkPath? path;
+    private (int Version, bool SameWay) pathKey;
     private double s;
 
-    public ToolInputs Inputs { get; } = new("Caminar pieza", ("Recorrido (cm, vacío = con el ratón)", ""))
+    public ToolInputs Inputs { get; } = new("Caminar pieza",
+        ("Recorrido (cm, vacío = con el ratón)", ""),
+        ("Desde el principio de la línea (cm)", ""),
+        ("Hasta el final de la línea (cm)", ""),
+        ("Al hacer clic", "0"))
     {
-        Map = [(GebeCAD.Core.Input.DataField.Dist, "recorrido")],
-        OptionTexts = ["Recorrer la otra pieza en el mismo sentido"],
+        Map = [(DataField.Dist, "recorrido"), (DataField.Ini, "en la línea de la quieta"), (DataField.Fin, "en la línea de la quieta"), null],
+        Choices = [(OnClick, () => ["Terminar", "Piquete en la pieza quieta", "Piquete en la que camina", "Piquete en las dos"])],
+        OptionTexts = ["Recorrer la otra pieza en el mismo sentido", "Por el otro lado (la que camina, volteada)"],
         ButtonText = "Aplicar",
     };
 
-    public string Hint => walk is not null
-        ? "Caminar: mueve el ratón por el contorno de la pieza quieta (o escribe el recorrido) · clic o Esc: terminar"
+    private bool Marks => Inputs.Choice(OnClick) != 0;
+
+    private bool Typed => !Inputs.IsEmpty(Dist) || !Inputs.IsEmpty(Ini) || !Inputs.IsEmpty(Fin);
+
+    public string Hint => Walk is not null
+        ? "Caminar: mueve el ratón por el contorno de la pieza quieta (o escribe el recorrido y «Aplicar»)" + (Marks ? " · clic: pone el piquete · Esc: terminar" : " · clic o Esc: terminar")
         : fixedStart is null
             ? "Caminar pieza: haz clic en el punto de salida de la pieza que se queda quieta"
             : "Caminar pieza: haz clic en el punto de salida de la pieza que camina · Esc cancela";
 
+    /// <summary>El recorrido, al día con los piquetes que se van poniendo y con el sentido elegido.</summary>
+    private WalkPath? Walk
+    {
+        get
+        {
+            var doc = editor.Document;
+            if (fixedStart is not { } a || walkerStart is not { } b || doc.FindPiece(a.Piece) is not { } still || doc.FindPiece(b.Piece) is not { } walker) return null;
+            var key = (doc.Version, Inputs.Options[SameWay]);
+            if (path is null || key != pathKey) (path, pathKey) = (Outline.Walk(doc, still, a.At, walker, b.At, reverseB: !Inputs.Options[SameWay]), key);
+            return path;
+        }
+    }
+
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        if (walk is not null)
+        if (Walk is { } walk)
         {
-            Cancel();
+            if (!Marks)
+            {
+                Cancel();
+                return;
+            }
+            if (!Typed) s = Polyline.Closest(walk.PathA, worldMm).Along;
+            Mark(walk);
             return;
         }
         if (VerifyPick.Contour(editor, screenPx, worldMm, view()) is not { } hit)
@@ -226,56 +263,104 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
             report("Haz clic en el contorno de una pieza.");
             return;
         }
-        if (fixedStart is not { } a)
+        if (fixedStart is not { } a || editor.Document.FindPiece(a.Piece) is null)
         {
-            fixedStart = hit;
+            fixedStart = (hit.Piece.Id, hit.At);
+            walkerStart = null;
             return;
         }
-        if (hit.Piece.Id == a.Piece.Id)
+        if (hit.Piece.Id == a.Piece)
         {
             report("La que camina tiene que ser otra pieza.");
             return;
         }
-        walk = Outline.Walk(editor.Document, a.Piece, a.At, hit.Piece, hit.At, reverseB: !Inputs.Option);
-        walkerId = hit.Piece.Id;
+        walkerStart = (hit.Piece.Id, hit.At);
         s = 0;
     }
 
     public void Submit()
     {
-        if (walk is null)
+        if (Walk is not { } walk)
         {
             report("Primero elige las dos salidas.");
             return;
         }
-        if (!Inputs.TryGetMm(0, report, out var mm)) return;
-        s = Math.Clamp(mm, 0, walk.LengthA);
+        if (!Typed)
+        {
+            report("Escribe el recorrido, o mueve el ratón por el contorno.");
+            return;
+        }
+        try
+        {
+            s = Written(walk);
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+            return;
+        }
+        if (Marks) Mark(walk);
+    }
+
+    /// <summary>El recorrido escrito: directo, o contando desde el principio o el final de la línea por la que se va.</summary>
+    private double Written(WalkPath walk)
+    {
+        if (!Inputs.IsEmpty(Dist)) return Math.Clamp(EditRun.Mm(Inputs, Dist), 0, walk.LengthA);
+        var line = editor.Document.LinePolyline(editor.Document.FindLine(EdgeHere(walk).LineId)!);
+        var length = Polyline.Length(line);
+        var along = !Inputs.IsEmpty(Ini) ? EditRun.Mm(Inputs, Ini) : length - EditRun.Mm(Inputs, Fin);
+        if (along < 0 || along > length) throw new ArgumentException($"Esa línea mide {VerifyPick.Cm(length)}.");
+        return Polyline.Closest(walk.PathA, Polyline.AtDistance(line, along).Point).Along;
+    }
+
+    private (int LineId, double Along) EdgeHere(WalkPath walk) =>
+        PiecePlacing.EdgeAt(editor.Document, editor.Document.FindPiece(fixedStart!.Value.Piece)!, walk.PointA(s));
+
+    private void Mark(WalkPath walk)
+    {
+        var marks = new List<(int Piece, Vec2 At)>();
+        var mode = Inputs.Choice(OnClick);
+        if (mode is MarkFixed or MarkBoth) marks.Add((fixedStart!.Value.Piece, walk.PointA(s)));
+        if (mode is MarkWalker or MarkBoth) marks.Add((walkerStart!.Value.Piece, walk.PointB(s)));
+        EditRun.Run(editor, () => new SequenceCommand("Piquete al caminar", [.. marks.Select<(int Piece, Vec2 At), Func<PatternDocument, ICommand>>(m => d =>
+        {
+            var (line, along) = PiecePlacing.EdgeAt(d, d.FindPiece(m.Piece)!, m.At);
+            return new AddNotchCommand(m.Piece, line, along);
+        })]), report, _ => { });
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
-        if (walk is null || !Inputs.IsEmpty(0)) return;
-        s = Polyline.Closest(walk.PathA, worldMm).Along;
+        if (Walk is { } walk && !Typed) s = Polyline.Closest(walk.PathA, worldMm).Along;
     }
 
-    public void Cancel()
+    public double? Live(DataField field)
     {
-        fixedStart = null;
-        walk = null;
-        walkerId = null;
+        if (Walk is not { } walk) return null;
+        if (field == DataField.Dist) return s;
+        if (field is not (DataField.Ini or DataField.Fin)) return null;
+        var (line, along) = EdgeHere(walk);
+        return field == DataField.Ini ? along : Polyline.Length(editor.Document.LinePolyline(editor.Document.FindLine(line)!)) - along;
     }
+
+    public void Cancel() => (fixedStart, walkerStart, path) = (null, null, null);
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (fixedStart is { } a) Preview.Marker(dc, v, a.At);
-        if (walk is null || walkerId is not int id || editor.Document.FindPiece(id) is not { } walker) return;
+        if (Walk is not { } walk || editor.Document.FindPiece(walkerStart!.Value.Piece) is not { } walker) return;
         var t = walk.At(s);
+        var here = walk.PointA(s);
+        if (Inputs.Options[OtherSide])
+        {
+            var along = Polyline.AtDistance(walk.PathA, Math.Clamp(s, 0, walk.LengthA)).Tangent;
+            t = t.Then(Affine2.Reflection(here, here + along * 10));
+        }
         var sew = editor.Document.PieceSewLine(walker).Select(t.Apply).ToList();
         sew.Add(sew[0]);
         Preview.Polyline(dc, v, sew, Preview.Highlight);
         // Piquetes de la que camina, ya movidos, y los de la quieta, para ver si coinciden.
         foreach (var n in walk.NotchesB) Preview.Marker(dc, v, t.Apply(walk.PointB(n)));
-        var here = walk.PointA(s);
         Preview.Marker(dc, v, here);
         var nextA = walk.NotchesA.Where(n => n >= s - 0.01).Select(n => n - s).DefaultIfEmpty(double.NaN).Min();
         var nextB = walk.NotchesB.Where(n => n >= s - 0.01).Select(n => n - s).DefaultIfEmpty(double.NaN).Min();

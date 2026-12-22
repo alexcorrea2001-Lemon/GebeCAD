@@ -258,7 +258,11 @@ internal sealed class DataBox : StackPanel
                 box.SetResourceReference(Control.ForegroundProperty, typed is null ? "MutedTextBrush" : "TextBrush");
             }
             foreach (var (index, list) in lists)
+            {
+                // La lista puede cambiar mientras se usa (posiciones guardadas).
+                if (fields.ItemsOf(index)?.Invoke() is { } items && !items.SequenceEqual(list.Items.OfType<string>())) list.ItemsSource = items;
                 if (list.SelectedIndex != fields.Choice(index) && fields.Choice(index) < list.Items.Count) list.SelectedIndex = fields.Choice(index);
+            }
             foreach (var (index, box) in extra)
                 if (box.Text != fields.Values[index]) box.Text = fields.Values[index];
         }
