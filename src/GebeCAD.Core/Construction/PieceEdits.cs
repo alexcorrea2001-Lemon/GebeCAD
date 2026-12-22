@@ -182,7 +182,7 @@ public static partial class PieceEdits
             var ids = line.PointIds.Select(Point).ToArray();
             if (ids.SequenceEqual(line.PointIds)) return lines[id] = id;
             var newId = batch.NewId(doc);
-            batch.AddedLines.Add(new LineEntity(newId, ids, line.Kind, line.Corners, line.Name));
+            batch.AddedLines.Add(new LineEntity(newId, ids, line.Kind, line.Corners, line.Name, line.Label));
             return lines[id] = newId;
         }
     }

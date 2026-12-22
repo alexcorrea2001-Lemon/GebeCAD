@@ -49,6 +49,8 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
         foreach (var id in b.RemovedPoints) doc.RemovePoint(id);
         foreach (var (id, m) in b.Shrinks) doc.SetShrink(id, m);
         foreach (var (id, m) in b.Poses) doc.SetPose(id, m);
+        foreach (var (id, info) in b.PointInfos) doc.SetInfo(id, info);
+        foreach (var (id, info) in b.PieceInfos) doc.SetInfo(id, info);
     }
 
     private static void Validate(PatternDocument doc, EditBatch b)

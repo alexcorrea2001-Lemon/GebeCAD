@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 19;
+    public const int FormatVersion = 20;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -82,6 +82,29 @@ public static class GbcSerializer
             foreach (var p in doc.Pieces)
                 if (doc.IsAnchored(p.Id)) w.WriteNumberValue(p.Id);
             w.WriteEndArray();
+            // Desde v20: número y atributos de los puntos; categoría y descripción de las piezas.
+            w.WriteStartArray("pointInfos");
+            foreach (var p in doc.Points)
+                if (doc.InfoOfPoint(p.Id) is var info && info != PointInfo.None)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("id", p.Id);
+                    if (info.Number is int number) w.WriteNumber("number", number);
+                    if (info.Attributes.Length > 0) w.WriteString("attributes", info.Attributes);
+                    w.WriteEndObject();
+                }
+            w.WriteEndArray();
+            w.WriteStartArray("pieceInfos");
+            foreach (var p in doc.Pieces)
+                if (doc.InfoOfPiece(p.Id) is var info && info != PieceInfo.None)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("id", p.Id);
+                    w.WriteString("category", info.Category);
+                    w.WriteString("description", info.Description);
+                    w.WriteEndObject();
+                }
+            w.WriteEndArray();
             w.WriteStartArray("points");
             foreach (var p in doc.Points)
             {
@@ -124,6 +147,7 @@ public static class GbcSerializer
                 w.WriteNumber("id", l.Id);
                 w.WriteString("kind", l.Kind == LineKind.Curve ? "curve" : "straight");
                 if (l.Name is not null) w.WriteString("name", l.Name);
+                if (l.Label is not null) w.WriteString("label", l.Label);
                 w.WriteStartArray("points");
                 foreach (var id in l.PointIds) w.WriteNumberValue(id);
                 w.WriteEndArray();
@@ -407,6 +431,12 @@ public static class GbcSerializer
                 if (LineEntity.ValidateName(name) is not null) throw Bad("nombre de línea no válido");
                 line = line.WithName(name);
             }
+            if (e.TryGetProperty("label", out _))
+            {
+                var label = Str(e, "label");
+                if (label.Length != 1 || label[0] is < 'A' or > 'Z') throw Bad("etiqueta de línea no válida");
+                line = line.WithLabel(label);
+            }
             if (LineEntity.ValidatePointCount(line.Kind, line.PointIds.Count) is { } error) throw Bad(error.TrimEnd('.').ToLowerInvariant());
             if (line.PointIds.Any(id => doc.FindPoint(id) is null)) throw Bad("una línea usa un punto que no existe");
             for (var i = 1; i < line.PointIds.Count; i++)
@@ -539,6 +569,27 @@ public static class GbcSerializer
 
     private static void ReadProduction(PatternDocument doc, JsonElement root)
     {
+        if (root.TryGetProperty("pointInfos", out _))
+            foreach (var e in Items(root, "pointInfos"))
+            {
+                var number = e.TryGetProperty("number", out _) ? Int(e, "number") : (int?)null;
+                if (doc.FindPoint(Int(e, "id")) is not { } p || number is < 1 or > PointInfo.MaxNumber) throw Bad("datos de punto no válidos");
+                try
+                {
+                    doc.SetInfo(p.Id, new PointInfo(number, e.TryGetProperty("attributes", out _) ? PointInfo.Clean(Str(e, "attributes")) : ""));
+                }
+                catch (ArgumentException)
+                {
+                    throw Bad("atributos de punto no válidos");
+                }
+            }
+        if (root.TryGetProperty("pieceInfos", out _))
+            foreach (var e in Items(root, "pieceInfos"))
+            {
+                var (category, description) = (Str(e, "category"), Str(e, "description"));
+                if (doc.FindPiece(Int(e, "id")) is not { } p || PieceInfo.Validate(category, description) is not null) throw Bad("datos de pieza no válidos");
+                doc.SetInfo(p.Id, new PieceInfo(category, description));
+            }
         (int Id, Affine2 Pose) ReadPose(JsonElement e)
         {
             if (e.ValueKind != JsonValueKind.Array || e.GetArrayLength() != 7 || e.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number)) throw Bad("posición no válida");

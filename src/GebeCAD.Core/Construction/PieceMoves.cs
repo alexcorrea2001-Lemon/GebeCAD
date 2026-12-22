@@ -222,6 +222,7 @@ public static class PieceMoves
                 var newId = batch.NewId(d);
                 pointMap[id] = newId;
                 batch.AddedPoints.Add((newId, f.Apply(p.Position), Grade(p)));
+                batch.PointInfos[newId] = d.InfoOfPoint(id);
             }
             var lineMap = new Dictionary<int, int>();
             foreach (var l in lines)
@@ -234,7 +235,7 @@ public static class PieceMoves
                 }
                 var newId = batch.NewId(d);
                 lineMap[l.Id] = newId;
-                batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners, l.Name));
+                batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners, l.Name, l.Label));
             }
             foreach (var id in d.MarksOf(piece)) batch.MovedPoints[id] = f.Apply(d.PointOf(id).Position);
             var (movedDrills, movedNotes) = piece.MarksMoved(f.Apply, f.Linear);

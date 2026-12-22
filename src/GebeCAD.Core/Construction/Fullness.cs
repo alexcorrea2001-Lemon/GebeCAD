@@ -249,7 +249,7 @@ public static class Fullness
                 batch.AddedPoints[k] = (point, at, grade.Select(bend.At(where(source[spot])).Linear).ToArray());
             }
             if (ids.Length > l.PointIds.Count)
-                batch.ReplacedLines.Add(new LineEntity(l.Id, ids, ids.Length == 2 ? LineKind.Straight : LineKind.Curve, ids.Length == 2 ? null : corners, l.Name));
+                batch.ReplacedLines.Add(new LineEntity(l.Id, ids, ids.Length == 2 ? LineKind.Straight : LineKind.Curve, ids.Length == 2 ? null : corners, l.Name, l.Label));
             var shape = LineGeometry.Sample(ids.Select(x => batch.PositionOf(d, x)).ToArray(), corners);
             var old = d.LinePolyline(l);
             for (var k = 0; k < notches.Length; k++)

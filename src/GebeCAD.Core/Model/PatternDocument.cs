@@ -321,6 +321,8 @@ public sealed partial class PatternDocument
         copy.poses = poses;
         copy.positions = positions;
         copy.anchored = anchored;
+        copy.pointInfos = pointInfos;
+        copy.pieceInfos = pieceInfos;
         copy.seamTable = seamTable;
         copy.marker = marker;
         copy.dimensions = dimensions;
@@ -599,6 +601,27 @@ public sealed partial class PatternDocument
         Version++;
     }
 
+    private System.Collections.Immutable.ImmutableDictionary<int, PointInfo> pointInfos = System.Collections.Immutable.ImmutableDictionary<int, PointInfo>.Empty;
+    private System.Collections.Immutable.ImmutableDictionary<int, PieceInfo> pieceInfos = System.Collections.Immutable.ImmutableDictionary<int, PieceInfo>.Empty;
+
+    /// <summary>Número y atributos de un punto (0.37).</summary>
+    public PointInfo InfoOfPoint(int pointId) => pointInfos.GetValueOrDefault(pointId, PointInfo.None);
+
+    /// <summary>Categoría y descripción de una pieza (0.37).</summary>
+    public PieceInfo InfoOfPiece(int pieceId) => pieceInfos.GetValueOrDefault(pieceId, PieceInfo.None);
+
+    internal void SetInfo(int pointId, PointInfo info)
+    {
+        pointInfos = info == PointInfo.None ? pointInfos.Remove(pointId) : pointInfos.SetItem(pointId, info);
+        Version++;
+    }
+
+    internal void SetInfo(int pieceId, PieceInfo info)
+    {
+        pieceInfos = info == PieceInfo.None ? pieceInfos.Remove(pieceId) : pieceInfos.SetItem(pieceId, info);
+        Version++;
+    }
+
     private int[] markedPoints = [];
 
     /// <summary>Puntos marcados con una X (Marcar punto).</summary>
@@ -820,10 +843,11 @@ public sealed partial class PatternDocument
     /// <summary>Foto del contenido (para deshacer una edición por lotes exactamente).</summary>
     internal sealed record State(
         (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
-        LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Poses);
+        LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Poses,
+        System.Collections.Immutable.ImmutableDictionary<int, PointInfo> PointInfos, System.Collections.Immutable.ImmutableDictionary<int, PieceInfo> PieceInfos);
 
     internal State CaptureState() =>
-        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses);
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses, pointInfos, pieceInfos);
 
     internal void RestoreState(State s)
     {
@@ -855,6 +879,8 @@ public sealed partial class PatternDocument
         }
         shrinks = s.Shrinks;
         poses = s.Poses;
+        pointInfos = s.PointInfos;
+        pieceInfos = s.PieceInfos;
         InvalidateGeometry();
     }
 

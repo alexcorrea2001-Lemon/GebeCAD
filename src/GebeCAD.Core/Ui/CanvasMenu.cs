@@ -17,6 +17,9 @@ public sealed record CanvasMenuContext
     public string? LineLock { get; init; }
     public bool HasSelection { get; init; }
     public bool HasPiece { get; init; }
+
+    /// <summary>Hay un punto o una línea elegidos (sus datos se pueden ver).</summary>
+    public bool HasElement { get; init; }
     public bool CanUndo { get; init; }
     public bool CanRedo { get; init; }
 }
@@ -38,6 +41,7 @@ public static class CanvasMenu
         {
             Add("Historial", "undo", "Deshacer", c.CanUndo);
             Add("Historial", "redo", "Rehacer", c.CanRedo);
+            Add("Información", "info", "Ver y cambiar sus datos", c.HasPiece || c.HasElement);
             Add("Pieza", "storePiece", "Enviar pieza al menú", c.HasPiece);
             Add("Pieza", "removePiece", "Quitar pieza", c.HasPiece);
             Add("Selección", "deleteSelection", "Borrar selección", c.HasSelection);

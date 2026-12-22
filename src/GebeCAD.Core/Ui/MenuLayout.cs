@@ -20,6 +20,7 @@ public sealed record MenuTab(string Name, IReadOnlyList<MenuGroup> Groups);
 public static class MenuLayout
 {
     private static readonly MenuGroup Edit = G("Editar", "select", "delete", "copyPiece", "pastePiece", "undo", "redo");
+    private static readonly MenuGroup Info = G("Información", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo");
     private static readonly MenuGroup Pleats = G("Pliegues y holgura", "pleat", "gather", "ease", "slash", "fullness");
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
     private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
@@ -55,14 +56,14 @@ public static class MenuLayout
         ]),
         new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView")]),
         new("Confección", [NewDarts, ChangeDarts, Pleats]),
-        new("Medir", [Measure, Contour, Check]),
+        new("Medir", [Measure, Contour, Info, Check]),
         new("Tallas", [Sizes, Rules, AutoRules, Order]),
         new("Ver", [Zoom, Show, Help]),
     ];
 
     private static readonly IReadOnlyList<MenuTab> MenusLayout =
     [
-        new("Editar", [Edit]),
+        new("Editar", [Edit, Info]),
         new("Punto",
         [
             G("Crear", "point", "pointOnLine", "intersection", "markPoint", "spreadPoints"),

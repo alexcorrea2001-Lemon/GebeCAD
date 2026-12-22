@@ -206,13 +206,14 @@ public static class PieceClipboard
             var p = source.FindPoint(id)!;
             pointMap[id] = batch.NewId(d);
             batch.AddedPoints.Add((pointMap[id], p.Position + offset, p.Grade));
+            batch.PointInfos[pointMap[id]] = source.InfoOfPoint(id);
         }
         lineMap = [];
         foreach (var id in lines)
         {
             var l = source.FindLine(id)!;
             lineMap[id] = batch.NewId(d);
-            batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name));
+            batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name, l.Label));
         }
         var map = lineMap;
         int L(int id) => map[id];
@@ -226,7 +227,9 @@ public static class PieceClipboard
                     TargetLineId = g.TargetLineId is int t && map.TryGetValue(t, out var nt) ? nt : null,
                     BastingLineIds = g.BastingLineIds.Select(L).ToArray(),
                 }).ToArray();
-            batch.AddedPieces.Add(new PieceEntity(batch.NewId(d), p.Name,
+            var newPiece = batch.NewId(d);
+            batch.PieceInfos[newPiece] = source.InfoOfPiece(p.Id);
+            batch.AddedPieces.Add(new PieceEntity(newPiece, p.Name,
                 p.Edges.Select(e => e with { LineId = L(e.LineId) }).ToArray(), p.SeamMm,
                 p.Notches.Select(n => n with
                 {

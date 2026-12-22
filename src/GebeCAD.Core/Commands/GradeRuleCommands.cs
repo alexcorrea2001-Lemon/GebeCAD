@@ -94,6 +94,23 @@ public sealed class AssignGradeRuleCommand(IReadOnlyList<int> pointIds, int numb
     }
 }
 
+/// <summary>El punto se queda con su escalado, pero ya sin número de regla (0.37).</summary>
+public sealed class UnlinkGradeRuleCommand(int pointId) : ICommand
+{
+    private int? before;
+
+    public string Description => "Quitar número de regla";
+
+    public void Do(PatternDocument doc)
+    {
+        doc.PointOf(pointId);
+        before = doc.PointRules.TryGetValue(pointId, out var number) ? number : null;
+        doc.SetPointRule(pointId, null);
+    }
+
+    public void Undo(PatternDocument doc) => doc.SetPointRule(pointId, before);
+}
+
 /// <summary>Biblioteca de reglas: validar, poner una regla en puntos y exportarlas.</summary>
 public static class GradeRules
 {
