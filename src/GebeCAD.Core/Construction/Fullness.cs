@@ -82,7 +82,7 @@ public static class Fullness
     private static ICommand Nothing() => new ApplyEditCommand("", _ => new EditBatch());
 
     private static ICommand Whole(int pieceId, Affine2 m) =>
-        PieceMoves.Transform("Cortar y abrir", pieceId, _ => new PieceMoves.Affine(m.A, m.B, m.C, m.D, m.T));
+        PieceMoves.Transform("Cortar y abrir", pieceId, _ => new PieceMoves.Affine(m.A, m.B, m.C, m.D, m.T), evenAnchored: true);
 
     /// <summary>Por dónde entra y sale el corte de la pieza, en su sentido; null si no la cruza.</summary>
     private static (Vec2 Start, Vec2 End)? Crossing(IReadOnlyList<Vec2> sew, Vec2 from, Vec2 to)

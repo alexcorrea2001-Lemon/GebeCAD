@@ -62,15 +62,17 @@ public static class Shrinkage
     {
         Affine2? after = null;
         var notches = new List<Vec2>();
+        var pose = Affine2.Identity;
         yield return d =>
         {
             after = record(d);
+            pose = d.PoseOf(id);
             var center = PieceMoves.Center(d, id);
             var move = new PieceMoves.Affine(linear.A, linear.B, linear.C, linear.D, center - linear.Linear(center));
             var piece = d.PieceOf(id);
             notches.Clear();
             notches.AddRange(piece.Notches.Select(n => move.Apply(Polyline.AtDistance(d.LinePolyline(d.LineOf(n.LineId)), n.AlongMm).Point)));
-            return PieceMoves.Transform("Encoger o estirar", id, _ => move);
+            return PieceMoves.Transform("Encoger o estirar", id, _ => move, evenAnchored: true);
         };
         // Los piquetes, en el mismo sitio de la línea aunque haya cambiado de largo.
         yield return _ => new ApplyEditCommand("Encoger o estirar", d =>
@@ -80,6 +82,7 @@ public static class Shrinkage
             batch.ReplacedPieces.Add(piece.WithNotches(piece.Notches
                 .Select((n, i) => n with { AlongMm = Polyline.Closest(d.LinePolyline(d.LineOf(n.LineId)), notches[i]).Along }).ToArray()));
             batch.Shrinks[id] = after;
+            batch.Poses[id] = pose; // encoger no es moverla
             return batch;
         });
     }

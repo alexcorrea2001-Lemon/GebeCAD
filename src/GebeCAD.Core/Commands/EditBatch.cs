@@ -25,12 +25,15 @@ public sealed class EditBatch
     /// <summary>Piezas cuyo encogido cambia (0.34); null = ya no tienen.</summary>
     public Dictionary<int, Affine2?> Shrinks { get; } = [];
 
+    /// <summary>Piezas que se mueven enteras (0.35): su posición desde que se crearon.</summary>
+    public Dictionary<int, Affine2> Poses { get; } = [];
+
     /// <summary>Aviso para la barra de estado (por ejemplo, cuántos puntos se han quitado), o null.</summary>
     public string? Note { get; set; }
 
     public bool IsEmpty =>
         AddedPoints.Count == 0 && MovedPoints.Count == 0 && Regraded.Count == 0 && RemovedPoints.Count == 0 && AddedLines.Count == 0
-        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0 && Shrinks.Count == 0;
+        && ReplacedLines.Count == 0 && RemovedLines.Count == 0 && AddedPieces.Count == 0 && ReplacedPieces.Count == 0 && RemovedPieces.Count == 0 && Shrinks.Count == 0 && Poses.Count == 0;
 
     /// <summary>Reserva un identificador nuevo del documento.</summary>
     public int NewId(PatternDocument doc) => doc.AllocateId();

@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 17;
+    public const int FormatVersion = 18;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -53,6 +53,34 @@ public static class GbcSerializer
                     foreach (var v in new[] { m.A, m.B, m.C, m.D }) w.WriteNumberValue(v);
                     w.WriteEndArray();
                 }
+            w.WriteEndArray();
+            // Desde v18: cómo se ha movido cada pieza, posiciones guardadas y piezas ancladas.
+            void WritePose(int id, Affine2 m)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(id);
+                foreach (var v in new[] { m.A, m.B, m.C, m.D, m.T.X, m.T.Y }) w.WriteNumberValue(v);
+                w.WriteEndArray();
+            }
+            w.WriteStartArray("poses");
+            foreach (var p in doc.Pieces)
+                if (doc.PoseOf(p.Id) is var pose && pose != Affine2.Identity) WritePose(p.Id, pose);
+            w.WriteEndArray();
+            w.WriteStartArray("positions");
+            foreach (var saved in doc.Positions)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", saved.Name);
+                w.WriteStartArray("pieces");
+                foreach (var (id, m) in saved.Poses.OrderBy(x => x.Key))
+                    if (doc.FindPiece(id) is not null) WritePose(id, m);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("anchored");
+            foreach (var p in doc.Pieces)
+                if (doc.IsAnchored(p.Id)) w.WriteNumberValue(p.Id);
             w.WriteEndArray();
             w.WriteStartArray("points");
             foreach (var p in doc.Points)
@@ -503,6 +531,30 @@ public static class GbcSerializer
 
     private static void ReadProduction(PatternDocument doc, JsonElement root)
     {
+        (int Id, Affine2 Pose) ReadPose(JsonElement e)
+        {
+            if (e.ValueKind != JsonValueKind.Array || e.GetArrayLength() != 7 || e.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number)) throw Bad("posición no válida");
+            var v = e.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+            var m = new Affine2(v[1], v[2], v[3], v[4], new Vec2(v[5], v[6]));
+            // Solo giros y volteos: nada que deforme.
+            if (v.Any(x => !double.IsFinite(x)) || !m.T.IsWithinLimits || Math.Abs(Math.Abs(m.A * m.D - m.B * m.C) - 1) > 1e-3 || doc.FindPiece((int)v[0]) is null) throw Bad("posición no válida");
+            return ((int)v[0], m);
+        }
+        if (root.TryGetProperty("poses", out _))
+            foreach (var e in Items(root, "poses"))
+            {
+                var (id, pose) = ReadPose(e);
+                doc.SetPose(id, pose);
+            }
+        if (root.TryGetProperty("positions", out _))
+            doc.SetPositions(Items(root, "positions").Select(e =>
+            {
+                var name = Str(e, "name");
+                if (name.Length is 0 or > SavedPosition.MaxName) throw Bad("nombre de posición no válido");
+                return new SavedPosition(name, Items(e, "pieces").Select(ReadPose).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.Pose));
+            }).DistinctBy(p => p.Name).ToArray());
+        if (root.TryGetProperty("anchored", out _))
+            doc.SetAnchored(Items(root, "anchored").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPiece(id) is not null ? id : throw Bad("pieza anclada no válida")).ToArray());
         if (root.TryGetProperty("shrinks", out _))
             foreach (var e in Items(root, "shrinks"))
             {

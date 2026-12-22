@@ -318,6 +318,9 @@ public sealed partial class PatternDocument
         copy.notchTypes = notchTypes;
         copy.markedPoints = markedPoints;
         copy.shrinks = shrinks;
+        copy.poses = poses;
+        copy.positions = positions;
+        copy.anchored = anchored;
         copy.seamTable = seamTable;
         copy.marker = marker;
         copy.dimensions = dimensions;
@@ -548,6 +551,39 @@ public sealed partial class PatternDocument
         Version++;
     }
 
+    private System.Collections.Immutable.ImmutableDictionary<int, Affine2> poses = System.Collections.Immutable.ImmutableDictionary<int, Affine2>.Empty;
+
+    /// <summary>Cómo se ha movido, girado o volteado una pieza desde que se creó (0.35). Sin moverse, la identidad.</summary>
+    public Affine2 PoseOf(int pieceId) => poses.TryGetValue(pieceId, out var m) ? m : Affine2.Identity;
+
+    internal void SetPose(int pieceId, Affine2 m)
+    {
+        poses = m.NearlyEquals(Affine2.Identity, 1e-12) ? poses.Remove(pieceId) : poses.SetItem(pieceId, m);
+        Version++;
+    }
+
+    private SavedPosition[] positions = [];
+
+    /// <summary>Posiciones guardadas (0.35): dónde estaba cada pieza.</summary>
+    public IReadOnlyList<SavedPosition> Positions => positions;
+
+    internal void SetPositions(IEnumerable<SavedPosition> list)
+    {
+        positions = list.ToArray();
+        Version++;
+    }
+
+    private HashSet<int> anchored = [];
+
+    /// <summary>¿Está anclada (0.35)? No se deja mover, girar ni voltear hasta que se suelte.</summary>
+    public bool IsAnchored(int pieceId) => anchored.Contains(pieceId) && FindPiece(pieceId) is not null;
+
+    internal void SetAnchored(IEnumerable<int> ids)
+    {
+        anchored = [.. ids];
+        Version++;
+    }
+
     private int[] markedPoints = [];
 
     /// <summary>Puntos marcados con una X (Marcar punto).</summary>
@@ -769,10 +805,10 @@ public sealed partial class PatternDocument
     /// <summary>Foto del contenido (para deshacer una edición por lotes exactamente).</summary>
     internal sealed record State(
         (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
-        LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks);
+        LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Poses);
 
     internal State CaptureState() =>
-        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks);
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses);
 
     internal void RestoreState(State s)
     {
@@ -803,6 +839,7 @@ public sealed partial class PatternDocument
             pieceIndex[p.Id] = p;
         }
         shrinks = s.Shrinks;
+        poses = s.Poses;
         InvalidateGeometry();
     }
 

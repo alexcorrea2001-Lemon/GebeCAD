@@ -79,6 +79,8 @@
     <Geometry x:Key="IconExtractPiece">M3,8 L13,8 L13,21 L3,21 Z M3,14 L13,14 M15,3 L21,3 L21,9 L15,9 Z M10,11 L15,6 M12,6 L15,6 L15,9</Geometry>
     <Geometry x:Key="IconFoldPiece">M12,3 L12,21 M12,5 L4,8 L4,19 L12,19 M15,7 L20,8 M20,11 L20,13 M20,16 L20,19 L17,19</Geometry>
     <Geometry x:Key="IconShrinkPiece">M8,8 L16,8 L16,16 L8,16 Z M2,12 L6,12 M4,10 L6,12 L4,14 M22,12 L18,12 M20,10 L18,12 L20,14 M12,2 L12,6 M12,22 L12,18</Geometry>
+    <Geometry x:Key="IconPositions">M4,4 L11,4 L11,11 L4,11 Z M14,13 L20,13 L20,20 L14,20 Z M17,4 A3,3 0 1 1 16.9,4 M17,5.5 L17,7 L18.3,8 M4,17 L10,17 M8,15 L10,17 L8,19</Geometry>
+    <Geometry x:Key="IconAnchorPiece">M12,3 A2.2,2.2 0 1 1 11.9,3 M12,7.4 L12,21 M8,11 L16,11 M4,14 A8,7 0 0 0 20,14 M4,14 L3,17 M4,14 L7,15.5 M20,14 L21,17 M20,14 L17,15.5</Geometry>
     <Geometry x:Key="IconGrain">M12,3 L12,21 M12,3 L9,6.5 M12,3 L15,6.5 M12,21 L9,17.5 M12,21 L15,17.5</Geometry>
     <Geometry x:Key="IconCopyGrade">M4,20 L4,9 M4,20 L15,20 M4,20 L13,11 M13,11 L13,15 M13,11 L9,11 M15,4 L21,4 L21,10 M21,4 L17,8</Geometry>
     <Geometry x:Key="IconMoveParallel">M3,8 L21,8 M3,18 L21,18 M12,9.5 L12,16.5 M12,16.5 L9.5,14 M12,16.5 L14.5,14</Geometry>

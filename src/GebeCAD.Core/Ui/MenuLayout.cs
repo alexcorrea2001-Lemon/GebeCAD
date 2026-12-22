@@ -23,7 +23,7 @@ public static class MenuLayout
     private static readonly MenuGroup Pleats = G("Pliegues y holgura", "pleat", "gather", "ease", "slash", "fullness");
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
     private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
-    private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "storePiece");
+    private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "positions", "anchorPiece", "storePiece");
     private static readonly MenuGroup Change = G("Pieza", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece");
     private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
     private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "clearDimensions");

@@ -170,17 +170,19 @@ public static class PieceMoves
         return new Vec2((sew.Min(p => p.X) + sew.Max(p => p.X)) / 2, (sew.Min(p => p.Y) + sew.Max(p => p.Y)) / 2);
     }
 
-    internal static ApplyEditCommand Transform(string description, int pieceId, Func<PatternDocument, Affine> make) =>
+    internal static ApplyEditCommand Transform(string description, int pieceId, Func<PatternDocument, Affine> make, bool evenAnchored = false) =>
         new(description, d =>
         {
             var f = make(d);
             var piece = d.PieceOf(pieceId);
+            if (!evenAnchored && d.IsAnchored(pieceId)) throw new ArgumentException($"«{piece.Name}» está anclada: suéltala con «Anclar pieza» para moverla.");
             var lineIds = piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).ToHashSet();
             var lines = lineIds.Select(d.LineOf).ToArray();
             var pointIds = lines.SelectMany(l => l.PointIds).ToHashSet();
             var shared = d.Pieces.Any(p => p.Id != pieceId && lineIds.Any(id => p.UsesLine(id) || p.UsesInternal(id)))
                 || d.Lines.Any(l => !lineIds.Contains(l.Id) && l.PointIds.Any(pointIds.Contains));
             var batch = new EditBatch();
+            batch.Poses[pieceId] = d.PoseOf(pieceId).Then(new Affine2(f.A, f.B, f.C, f.D, f.T));
             if (d.ShrinkOf(pieceId) is { } shrunk) batch.Shrinks[pieceId] = shrunk.Then(new Affine2(f.A, f.B, f.C, f.D, Vec2.Zero)) with { T = Vec2.Zero };
             // Un piquete en el cruce con una línea que no es de la pieza deja de seguirla: la pieza se va y la línea se queda.
             Notch Settle(Notch n) => n.CrossLineId == 0 || lineIds.Contains(n.CrossLineId) ? n : n with { CrossLineId = 0 };
