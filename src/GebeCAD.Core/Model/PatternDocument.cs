@@ -715,6 +715,8 @@ public sealed partial class PatternDocument
 
     private void AddPieceDirect(PieceEntity p)
     {
+        // Las piezas del documento siempre dicen su estilo: así deshacer devuelve justo el que tenían.
+        if (!p.HasStyle) p = p.WithStyle(SeamStyle.None);
         pieces.Add(p);
         pieceIndex[p.Id] = p;
         InvalidateGeometry();
@@ -732,7 +734,7 @@ public sealed partial class PatternDocument
         var i = pieces.FindIndex(x => x.Id == p.Id);
         if (i < 0) throw new ArgumentException($"La pieza {p.Id} no existe.");
         // Una versión nueva de la pieza que no dice nada de esquinas ni cuñas conserva las que tenía.
-        if (!p.HasStyle && pieces[i].HasStyle) p = p.WithStyle(pieces[i].Style);
+        if (!p.HasStyle) p = p.WithStyle(pieces[i].Style);
         pieces[i] = p;
         pieceIndex[p.Id] = p;
         InvalidateGeometry();

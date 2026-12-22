@@ -127,12 +127,25 @@ public class SeamCornerTests : LinesFixture
         var (piece, lines) = Box();
         Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Frame));
         Has(piece, 150, -10);
-        Has(piece, 160, 0);
         Has(piece, 170, 10);
+        // A escuadra, las dos rectas del marco quedan seguidas y pasan por la esquina de la costura.
+        Assert.Equal(180 * 120 - 200, CutArea(piece), 4);
         Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Frame, size: 5));
         // Con 0,5 cm para coser la unión, el corte se separa eso de la esquina.
-        var d = 5 / Math.Sqrt(2); // 5 mm por la mitad del ángulo
-        Has(piece, 160 + d, -d);
+        var h = 10 * Math.Sqrt(2) - 5;
+        Assert.Equal(180 * 120 - h * h, CutArea(piece), 4);
+    }
+
+    [Fact]
+    public void Marco_en_una_punta_entra_hasta_la_costura()
+    {
+        var add = new AddGeometryCommand([new(0, 0), new(100, 0), new(0, 100)],
+            [.. Enumerable.Range(0, 3).Select(i => (LineKind.Straight, (IReadOnlyList<VertexRef>)[VertexRef.New(i), VertexRef.New((i + 1) % 3)]))], "x");
+        Stack.Execute(add);
+        var piece = new CreatePieceCommand(add.CreatedLineIds, null, 10);
+        Stack.Execute(piece);
+        Stack.Execute(SeamEdits.Corner(Doc, piece.CreatedId, add.CreatedPointIds[1], CornerKind.Frame));
+        Has(piece.CreatedId, 100, 0);
     }
 
     [Theory]
@@ -185,15 +198,13 @@ public class SeamCornerTests : LinesFixture
     [Fact]
     public void Casar_copia_la_forma_de_la_otra_pieza()
     {
-        var (first, linesA) = Flared();
+        var (first, linesA) = Flared(-600);
         var (second, linesB) = Box();
-        Stack.Execute(PieceMoves.Move(Doc, second, new Vec2(400, 0)));
-        linesB = [.. Doc.PieceOf(second).Edges.Select(e => e.LineId)];
-        // Lado de arriba de la caja, que va de (560, 100) a (400, 100): la esquina es (400, 100).
+        // Lado de arriba de la caja, que va de (160, 100) a (0, 100): la esquina es (0, 100).
         var corner = Doc.LineOf(linesB[2]).EndPointId;
         Stack.Execute(SeamEdits.Match(Doc, first, Corner(linesA), linesA[0], second, corner, linesB[2], squared: false, CornerNotch.None, 1));
-        Has(second, 400 - (Side - 2), 110);
-        HasNot(second, 390, 110);
+        Has(second, -(Side - 2), 110);
+        HasNot(second, -10, 110);
     }
 
     [Fact]
