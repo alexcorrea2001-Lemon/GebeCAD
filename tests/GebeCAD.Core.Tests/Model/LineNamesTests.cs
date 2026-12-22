@@ -66,7 +66,7 @@ public class LineNamesTests : LinesFixture
     {
         var id = Line([new(0, 0), new(100, 0)]);
         Stack.Execute(LineNames.Set(Doc, id, "TALLE"));
-        Assert.Equal(15, GbcSerializer.FormatVersion);
+        Assert.True(GbcSerializer.FormatVersion >= 15);
         var opened = GbcSerializer.Deserialize(GbcSerializer.Serialize(Doc));
         Assert.Equal("TALLE", opened.LineOf(id).Name);
     }

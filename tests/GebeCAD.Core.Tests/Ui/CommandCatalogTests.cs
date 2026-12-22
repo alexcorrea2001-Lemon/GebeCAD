@@ -16,6 +16,7 @@ public class CommandCatalogTests
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
         "dartCap", "removeDart", "diamondDart", "dartSeries",
         "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
+        "seamCorner", "seamView", "seamSwap",
     ];
 
     [Fact]
@@ -39,6 +40,12 @@ public class CommandCatalogTests
         Assert.Equal(["offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"],
             CommandCatalog.All.Where(c => c.Tab == "Líneas").Select(c => c.Id));
     }
+
+    /// <summary>0.31: todo lo del margen, junto.</summary>
+    [Fact]
+    public void Costuras_tiene_margen_esquinas_y_tabla() =>
+        Assert.Equal(["seam", "seamSpan", "seamCorner", "seamTable", "seamSwap", "seamView"],
+            CommandCatalog.All.Where(c => c.Tab == "Pieza" && c.Group == "Costuras").Select(c => c.Id));
 
     [Fact]
     public void Confeccion_tiene_pinzas_y_pliegues() =>
