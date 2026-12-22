@@ -70,6 +70,9 @@ public partial class MainWindow
             case "productionOrder":
                 new OrderWindow(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell) { Owner = this }.ShowDialog();
                 break;
+            case "costs":
+                NewCostWindow().ShowDialog();
+                break;
             case "notchTable": EditNotchTable(); break;
             case "seamTable": EditSeamTable(); break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
@@ -96,6 +99,15 @@ public partial class MainWindow
         }
         CommandStateChanged?.Invoke();
     }
+
+    /// <summary>Ventana del costo (0.40), con la moneda que se usó la última vez o la de Windows.</summary>
+    private CostWindow NewCostWindow() => new(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell,
+        settings.Currency ?? System.Globalization.CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol, currency =>
+        {
+            if (settings.Currency == currency) return;
+            settings.Currency = currency.Length > 0 ? currency : null;
+            if (!smokeTest) settings.Save();
+        }) { Owner = this };
 
     /// <summary>¿Se puede usar ahora? Deshacer y Rehacer solo si hay algo que deshacer o rehacer.</summary>
     internal bool CanRun(string id) => id switch

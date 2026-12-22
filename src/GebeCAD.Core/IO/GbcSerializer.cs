@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 21;
+    public const int FormatVersion = 22;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -519,6 +519,10 @@ public static class GbcSerializer
             w.WriteStartObject();
             w.WriteString("name", f.Name);
             w.WriteNumber("width", f.WidthMm);
+            // Desde v22: datos para el costo.
+            if (f.PricePerMetre is double price) w.WriteNumber("price", price);
+            if (f.EfficiencyPct is double efficiency) w.WriteNumber("efficiency", efficiency);
+            if (f.ExtraPct is double extra) w.WriteNumber("extra", extra);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -654,7 +658,8 @@ public static class GbcSerializer
             }
         if (root.TryGetProperty("model", out var me))
         {
-            var fabrics = Items(me, "fabrics").Select(f => new GebeCAD.Core.Production.Fabric(Str(f, "name"), Num(f, "width"))).ToArray();
+            var fabrics = Items(me, "fabrics").Select(f => new GebeCAD.Core.Production.Fabric(Str(f, "name"), Num(f, "width"),
+                Maybe(f, "price"), Maybe(f, "efficiency"), Maybe(f, "extra"))).ToArray();
             var cuts = new Dictionary<int, GebeCAD.Core.Production.PieceCut>();
             foreach (var c in Items(me, "cuts"))
             {
@@ -970,6 +975,8 @@ public static class GbcSerializer
         Prop(e, name) is { ValueKind: JsonValueKind.Number } v && v.TryGetInt32(out var i) ? i : throw Bad($"«{name}» no es un entero");
 
     private static int Id(JsonElement e) => Int(e, "id") is var id and > 0 ? id : throw Bad("identificador no válido");
+
+    private static double? Maybe(JsonElement e, string name) => e.TryGetProperty(name, out _) ? Num(e, name) : null;
 
     private static double Num(JsonElement e, string name) =>
         Prop(e, name) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) && double.IsFinite(d) && Math.Abs(d) <= Vec2.MaxAbsCoordinate

@@ -60,7 +60,7 @@ internal sealed class ModelWindow : Window
         panel.Children.Add(Card(Stack(Heading("Modelo"), head)));
 
         // Tejidos.
-        foreach (var f in model.Fabrics) AddFabricRow(f.Name, f.WidthMm);
+        foreach (var f in model.Fabrics) AddFabricRow(f.Name, f.WidthMm, f);
         if (model.Fabrics.Count == 0) AddFabricRow("Principal", 1500);
         var addFabric = Btn("Añadir tejido", () =>
         {
@@ -121,9 +121,10 @@ internal sealed class ModelWindow : Window
         return row;
     }
 
-    private void AddFabricRow(string name, double widthMm)
+    private void AddFabricRow(string name, double widthMm, Fabric? known = null)
     {
         var nameBox = new ComboBox { IsEditable = true, Width = 190, Margin = new Thickness(0, 0, 10, 4), Text = name };
+        nameBox.Tag = known; // el precio y lo demás del costo van con el tejido, aunque se le cambie el nombre
         foreach (var n in Fabric.CommonNames) nameBox.Items.Add(n);
         nameBox.Text = name;
         var widthBox = new ComboBox { IsEditable = true, Width = 110, Margin = new Thickness(0, 0, 10, 4) };
@@ -222,7 +223,7 @@ internal sealed class ModelWindow : Window
                 Note(message, $"El ancho de «{name}» no es un número. Escribe, por ejemplo, 150", error: true);
                 return false;
             }
-            fabrics.Add(new Fabric(name, width));
+            fabrics.Add(nameBox.Tag is Fabric known ? known with { Name = name, WidthMm = width } : new Fabric(name, width));
         }
         var cuts = new Dictionary<int, PieceCut>();
         foreach (var (pieceId, fabricBox, qtyBox, pairsBox, sizesBox) in Pieces)

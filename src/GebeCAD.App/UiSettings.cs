@@ -50,6 +50,9 @@ internal sealed class UiSettings
     /// <summary>Carpeta de los patrones (0.39), la que enseña «Mis patrones»; null = todavía sin elegir.</summary>
     public string? PatternFolder { get; set; }
 
+    /// <summary>Moneda del costo (0.40); null = la de Windows.</summary>
+    public string? Currency { get; set; }
+
     // Medidas
     public string Unit { get; set; } = "cm";
 
@@ -136,6 +139,7 @@ internal sealed class UiSettings
         if (RecentTools is not null) RecentTools = GebeCAD.Core.Ui.RecentTools.Normalize(RecentTools);
         if (RibbonTab is not null && GebeCAD.Core.Ui.MenuLayout.Of(GebeCAD.Core.Ui.MenuStyle.Tabs).All(t => t.Name != RibbonTab)) RibbonTab = null;
         RecentFiles = GebeCAD.Core.Ui.RecentFiles.Remove(RecentFiles, "").Take(GebeCAD.Core.Ui.RecentFiles.Max).ToArray();
+        Currency = Currency?.Trim() is { Length: > 0 and <= 8 } currency && !currency.Any(char.IsControl) ? currency : null;
         if (string.IsNullOrWhiteSpace(PatternFolder)) PatternFolder = null;
         return this;
     }

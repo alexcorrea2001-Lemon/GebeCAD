@@ -92,6 +92,48 @@ public partial class MainWindow
         var html = GebeCAD.Core.Production.OrderSheet.Html(doc, doc.Order!, DateTime.Now);
         if (!html.Contains("Orden OP-1", StringComparison.Ordinal)) Fail("Hoja de orden: falta el número.");
 
+        // Costo (0.40): estimado mientras la marcada no está hecha; con todas las piezas puestas, el de verdad.
+        Must(new SetModelCommand(editor.Document.Model with { Reference = "313", Fabrics = [.. editor.Document.Model.Fabrics, new GebeCAD.Core.Production.Fabric("Forro", 1400)] }));
+        var lining = Piece(new Vec2(900, 0), "Forro delantero");
+        Must(new SetModelCommand(editor.Document.Model.WithCut(lining, new GebeCAD.Core.Production.PieceCut("Forro", 2, true, null))));
+        var currencyBefore = settings.Currency;
+        settings.Currency = "€";
+        var costs = NewCostWindow();
+        costs.ShowActivated = false;
+        costs.Show();
+        costs.UpdateLayout();
+        costs.Rows[0].Price.Text = "9,50";
+        costs.Rows[1].Price.Text = "tres";
+        if (!costs.Says.Contains("no es un número", StringComparison.Ordinal) || costs.Apply()) Fail("Costo: dejó pasar un precio que no es un número.");
+        costs.Rows[1].Price.Text = "3.2";
+        costs.Rows[1].Extra.Text = "5";
+        if (!costs.TotalText.Contains('€') || costs.Rows[0].Efficiency.IsReadOnly) Fail($"Costo: no se calculó ({costs.TotalText}).");
+        if (!costs.Apply()) Fail("Costo: no se guardó. " + costs.Says);
+        if (shot("costo.png") is { } c1) SaveWindowImage(costs, c1);
+        costs.Close();
+        if (editor.Document.Model.Fabrics[1].PricePerMetre != 3.2 || editor.Document.Model.Fabrics[1].ExtraPct != 5) Fail("Costo: el precio no quedó en el proyecto.");
+        // Cambiar el modelo no pierde los precios.
+        var again = new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this, ShowActivated = false };
+        again.Show();
+        again.Fabrics[1].Name.Text = "Forro raso";
+        if (again.Pieces.Single(p => p.PieceId == lining) is var liningRow) liningRow.Fabric.SelectedItem = "Principal";
+        again.Apply();
+        again.Close();
+        if (editor.Document.Model.Fabrics[1] is not { Name: "Forro raso", PricePerMetre: 3.2 }) Fail("Modelo: al guardarlo se perdió el precio.");
+        editor.Undo.Undo();
+        var marker = editor.Document.Marker;
+        Must(new SetMarkerCommand(marker with { PieceCopies = new Dictionary<int, int>(marker.PieceCopies) { [lining] = 0 } }, "Marcada"));
+        var left = GebeCAD.Core.Markers.MarkerGeometry.RequiredInstances(editor.Document, editor.Document.Marker);
+        Must(new SetMarkerCommand(editor.Document.Marker with { Placements = [.. left.Select((x, i) => new GebeCAD.Core.Markers.Placement(x, new Vec2(i / 3 * 440, i % 3 * 480), false, false))] }, "Marcada"));
+        costs = NewCostWindow();
+        costs.ShowActivated = false;
+        costs.Show();
+        costs.UpdateLayout();
+        if (!costs.Rows[0].Efficiency.IsReadOnly || !costs.Rows[0].Note.Text.StartsWith("De la marcada", StringComparison.Ordinal)) Fail($"Costo: no usó la marcada ({costs.Rows[0].Note.Text}).");
+        if (shot("costo-marcada.png") is { } c2) SaveWindowImage(costs, c2);
+        costs.Close();
+        settings.Currency = currencyBefore;
+
         Execute("select");
         editor.Reset(saved);
     }

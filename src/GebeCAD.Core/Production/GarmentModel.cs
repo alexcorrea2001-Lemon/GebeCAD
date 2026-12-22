@@ -2,9 +2,14 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Production;
 
-/// <summary>Tejido del modelo: nombre («Principal», «Forro», «Entretela»…) y ancho útil en mm.</summary>
-public sealed record Fabric(string Name, double WidthMm)
+/// <summary>
+/// Tejido del modelo: nombre («Principal», «Forro», «Entretela»…) y ancho útil en mm. Para el costo (0.40), si se han escrito: precio del metro,
+/// aprovechamiento con el que se estima (%) y tela de más por puntas, taras o pruebas (%).
+/// </summary>
+public sealed record Fabric(string Name, double WidthMm, double? PricePerMetre = null, double? EfficiencyPct = null, double? ExtraPct = null)
 {
+    public const double MaxPrice = 1_000_000_000;
+
     public const int MaxNameLength = 60;
     public const double MinWidthMm = 100;
     public const double MaxWidthMm = 10_000;
@@ -108,6 +113,9 @@ public sealed record GarmentModel(
             if (f.Name.Length > Fabric.MaxNameLength) return $"El nombre del tejido puede tener como mucho {Fabric.MaxNameLength} letras.";
             if (!double.IsFinite(f.WidthMm) || f.WidthMm < Fabric.MinWidthMm || f.WidthMm > Fabric.MaxWidthMm)
                 return $"El ancho de «{f.Name}» debe estar entre {Fabric.MinWidthMm / 10:0} y {Fabric.MaxWidthMm / 10:0} cm.";
+            if (f.PricePerMetre is double price && !(price >= 0 && price <= Fabric.MaxPrice)) return $"El precio de «{f.Name}» no es válido.";
+            if (f.EfficiencyPct is double used && !(used > 0 && used <= 100)) return $"El aprovechamiento de «{f.Name}» debe estar entre 1 y 100 %.";
+            if (f.ExtraPct is double extra && !(extra >= 0 && extra <= 100)) return $"La tela de más de «{f.Name}» debe estar entre 0 y 100 %.";
         }
         if (Fabrics.Select(f => f.Name.Trim().ToLowerInvariant()).Distinct().Count() != Fabrics.Count) return "Hay dos tejidos con el mismo nombre.";
         foreach (var (pieceId, cut) in Cuts)
