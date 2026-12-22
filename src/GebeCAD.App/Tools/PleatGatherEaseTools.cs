@@ -23,6 +23,7 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
         ("Profundidad al otro extremo (cm, vacío = igual)", ""),
         ("Cosido desde el borde (cm, vacío = no va cosido)", ""))
     {
+        Map = [(DataField.Dist, "profundidad"), null, null],
         OptionTexts = ["Hueco (tabla hacia fuera)", "Encontrado (tabla hacia dentro)", "Solo marcar (no añade tela)", "Planchar hacia el otro lado"],
     };
 
@@ -124,6 +125,7 @@ internal sealed class GatherTool(Editor editor, Func<ViewTransform> view, Action
         ("Medida final (cm, o Mayús+clic en la línea donde se cose)", ""),
         ("Cortes (vacío = uno cada 5 cm)", ""))
     {
+        Map = [(DataField.Dist, "largo a fruncir"), null, null],
         OptionTexts = ["En abanico (solo se abre el borde fruncido)", "Líneas de hilván en el margen"],
     };
 
@@ -212,6 +214,7 @@ internal sealed class EaseTool(Editor editor, Func<ViewTransform> view, Action<s
         ("Holgura total de contorno (cm, negativa para quitar)", ""),
         ("% de la primera pieza (vacío = a partes iguales)", ""))
     {
+        Map = [(DataField.Dist, "holgura total"), null],
         OptionTexts =
         [
             "Igual en todo el costado (sin degradado)", "Solo en un tramo del costado (Mayús+clic en los dos sitios)",

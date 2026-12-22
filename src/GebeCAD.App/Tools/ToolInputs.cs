@@ -12,6 +12,34 @@ internal sealed class ToolInputs
         Values = fields.Select(f => f.Default).ToArray();
     }
 
+    /// <summary>
+    /// Modo de la caja de datos, común a todas las herramientas y hasta que se cambie: true = Valor (manda lo escrito),
+    /// false = Cursor (mandan los clics).
+    /// </summary>
+    public static bool ValueMode { get; set; }
+
+    /// <summary>Qué campo fijo de la caja (Ini, Fin, Dist, X, Y, Ang) es cada valor, y qué significa aquí. Null = valor propio.</summary>
+    public (DataField Field, string Meaning)?[] Map { get; init; } = [];
+
+    public DataField? FieldOf(int index) => index >= 0 && index < Map.Length ? Map[index]?.Field : null;
+
+    /// <summary>Índice del valor que va en ese campo fijo, o -1.</summary>
+    public int IndexOf(DataField field) => Array.FindIndex(Map, m => m?.Field == field);
+
+    /// <summary>¿Ese valor también lo puede dar el ratón (vacío = con el ratón)?</summary>
+    public bool IsMouseField(int index) => index >= 0 && index < Labels.Length
+        && (Labels[index].Contains("ratón", StringComparison.Ordinal) || Labels[index].Contains("donde hagas clic", StringComparison.Ordinal) || Labels[index].StartsWith('Δ'));
+
+    /// <summary>¿Hay escrita alguna medida que también puede dar el ratón?</summary>
+    public bool HasTyped => Enumerable.Range(0, Values.Length).Any(i => IsMouseField(i) && !IsEmpty(i));
+
+    /// <summary>Vacía las medidas que puede dar el ratón (al pasar a Cursor).</summary>
+    public void ClearTyped()
+    {
+        for (var i = 0; i < Values.Length; i++)
+            if (IsMouseField(i)) Values[i] = "";
+    }
+
     public string Title { get; }
     public string[] Labels { get; }
     public string[] Values { get; }

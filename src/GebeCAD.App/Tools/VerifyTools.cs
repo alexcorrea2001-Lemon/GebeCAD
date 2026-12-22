@@ -203,6 +203,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public ToolInputs Inputs { get; } = new("Caminar pieza", ("Recorrido (cm, vacío = con el ratón)", ""))
     {
+        Map = [(GebeCAD.Core.Input.DataField.Dist, "recorrido")],
         OptionTexts = ["Recorrer la otra pieza en el mismo sentido"],
         ButtonText = "Aplicar",
     };

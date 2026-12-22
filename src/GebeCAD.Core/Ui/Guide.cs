@@ -18,8 +18,9 @@ public static class Guide
     /// <summary>Leyenda del ratón y el teclado, solo con lo que sirve en la herramienta actual.</summary>
     public static string Legend(bool finish, bool popup)
     {
-        var parts = new List<string>(3);
-        if (finish) parts.Add("Clic derecho: terminar");
+        var parts = new List<string>(4);
+        if (finish) parts.Add("Intro: terminar");
+        parts.Add("Clic derecho: menú");
         if (popup) parts.Add("Izq.+Der. o Tab: valores exactos");
         parts.Add("Esc: cancelar");
         return string.Join(" · ", parts);

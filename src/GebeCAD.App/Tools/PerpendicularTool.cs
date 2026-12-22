@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -17,7 +18,7 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
     private int? basePointId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm, vacío = con el ratón)", ""));
+    public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm, vacío = con el ratón)", "")) { Map = [(DataField.Dist, "largo")] };
 
     public bool DragAsTwoClicks => lineId is null;
 

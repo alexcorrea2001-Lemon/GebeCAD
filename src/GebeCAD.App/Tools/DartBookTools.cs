@@ -128,6 +128,7 @@ internal sealed class DiamondDartTool(Editor editor, Action<string> report) : IT
             ("Largo hacia arriba (cm, vacío = con el ratón)", ""),
             ("Largo hacia abajo (cm, vacío = con el ratón)", ""))
         {
+            Map = [(DataField.Dist, "vaciado"), null, null],
             OptionTexts = ["Marcas (taladro en cada vértice)"],
         };
         inputs.Options[0] = true;
@@ -194,6 +195,7 @@ internal sealed class DartSeriesTool(Editor editor, Func<ViewTransform> view, Ac
         ("Largo (cm, vacío = con el ratón)", ""))
     {
         OptionTexts = ["Marcas de pinza", "Eje paralelo al hilo (sin marcar: perpendicular al borde)"],
+        Map = [null, null, (DataField.Dist, "largo")],
     };
 
     public string Hint => first is null

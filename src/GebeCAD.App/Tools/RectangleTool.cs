@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
@@ -16,19 +17,20 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     public Vec2? Anchor => first?.Position;
 
-    /// <summary>¿Se han escrito ancho y alto? Si no, el tamaño lo marca el ratón (esquina y esquina opuesta).</summary>
-    private bool Sized => !Inputs.IsEmpty(0) && !Inputs.IsEmpty(1);
+    /// <summary>¿Se han escrito dos de las tres medidas (ancho, alto, diagonal)? Si no, el tamaño lo marca el ratón.</summary>
+    private bool Sized => (Inputs.IsEmpty(0) ? 0 : 1) + (Inputs.IsEmpty(1) ? 0 : 1) + (Inputs.IsEmpty(4) ? 0 : 1) >= 2;
 
-    public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm, vacío = con el ratón)", ""), ("Alto (cm, vacío = con el ratón)", ""), ("Esquina X (cm)", "0"), ("Esquina Y (cm)", "0"))
+    public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm, vacío = con el ratón)", ""), ("Alto (cm, vacío = con el ratón)", ""), ("Esquina X (cm)", "0"), ("Esquina Y (cm)", "0"), ("Diagonal (cm, vacío = con el ratón)", ""))
     {
+        Map = [(DataField.X, "ancho"), (DataField.Y, "alto"), null, null, (DataField.Dist, "diagonal")],
         ButtonText = "Aplicar",
         PositionField = 2,
     };
 
     public string Hint => Sized
-        ? "Rectángulo: haz clic en la esquina inferior izquierda, o escribe X e Y y pulsa «Crear»"
+        ? "Rectángulo: haz clic en la esquina inferior izquierda, o escribe la posición de la esquina y pulsa «Aplicar»"
         : first is null
-            ? "Rectángulo: haz clic en una esquina (o escribe ancho y alto a la derecha)"
+            ? "Rectángulo: haz clic en una esquina (o escribe dos medidas a la derecha: ancho, alto o diagonal)"
             : "Rectángulo: haz clic en la esquina opuesta (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
@@ -63,13 +65,26 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     public void Cancel() => first = null;
 
+    public double? Live(DataField field)
+    {
+        Vec2 d;
+        if (Sized)
+        {
+            if (!Size(_ => { }, out var w, out var h)) return null;
+            d = new Vec2(w, h);
+        }
+        else if (first is { } a) d = cursor - a.Position;
+        else return null;
+        return field switch { DataField.X => Math.Abs(d.X), DataField.Y => Math.Abs(d.Y), DataField.Dist => d.Length, _ => null };
+    }
+
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = Snap(screenPx, worldMm);
 
     public void Submit()
     {
         if (!Sized)
         {
-            report("Para crear con X e Y, escribe también el ancho y el alto.");
+            report("Escribe dos de las tres medidas: ancho (X), alto (Y) o diagonal (Dist).");
             return;
         }
         if (Inputs.TryGetMm(2, report, out var x) && Inputs.TryGetMm(3, report, out var y)) Create(new Vec2(x, y), null);
@@ -108,8 +123,20 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
 
     private bool Size(Action<string> onError, out double w, out double h)
     {
-        h = 0;
-        return Inputs.TryGetMm(0, onError, out w) & Inputs.TryGetMm(1, onError, out h);
+        (w, h) = (0, 0);
+        if (!Inputs.TryGetOptionalMm(0, onError, out var width) || !Inputs.TryGetOptionalMm(1, onError, out var height)
+            || !Inputs.TryGetOptionalMm(4, onError, out var diagonal)) return false;
+        try
+        {
+            if (DataEntry.RectangleSize(width, height, diagonal) is not { } size) return false;
+            (w, h) = size;
+            return true;
+        }
+        catch (ArgumentException e)
+        {
+            onError(e.Message);
+            return false;
+        }
     }
 
     private Vec2 Snap(Vec2 screenPx, Vec2 worldMm) => editor.HitPoint(screenPx, view())?.Position ?? worldMm;

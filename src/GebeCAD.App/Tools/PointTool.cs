@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
@@ -13,12 +14,19 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
 {
     private Vec2? preview;
 
-    public ToolInputs Inputs { get; } = new("Coordenadas del Punto", ("X (cm)", "0"), ("Y (cm)", "0")) { ButtonText = "Aplicar", PositionField = 0 };
+    public double? Live(DataField field) => field switch { DataField.X => preview?.X, DataField.Y => preview?.Y, _ => null };
+
+    public ToolInputs Inputs { get; } = new("Coordenadas del Punto", ("X (cm, vacío = con el ratón)", ""), ("Y (cm, vacío = con el ratón)", "")) { Map = [(DataField.X, "posición"), (DataField.Y, "posición")], ButtonText = "Aplicar", PositionField = 0 };
 
     public string Hint => "Punto: clic donde quieras (sobre una línea queda en ella), o escribe X e Y a la derecha y pulsa Intro";
 
     public void Submit()
     {
+        if (Inputs.IsEmpty(0) || Inputs.IsEmpty(1))
+        {
+            report("Escribe X e Y, o haz clic donde quieres el punto.");
+            return;
+        }
         if (!Inputs.TryGetMm(0, report, out var x) || !Inputs.TryGetMm(1, report, out var y)) return;
         var command = new AddPointCommand(new Vec2(x, y));
         if (editor.TryExecute(command) is { } error) report(error);

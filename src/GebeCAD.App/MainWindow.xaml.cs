@@ -134,6 +134,7 @@ public partial class MainWindow : Window
         Surface.ActionStarting += toast.Hide;
         ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(toast);
         Surface.PopupRequested += OnPopupRequested;
+        SetupCanvas();
         editor.Changed += OnEditorChanged;
         editor.Reset(new PatternDocument(settings.DefaultSizeTable));
 
@@ -400,6 +401,7 @@ public partial class MainWindow : Window
         }
         var tool = tools[currentTool];
         guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup);
+        dataBox?.Sync();
     }
 
     private void UpdateZoomText() => ZoomText.Text = $"Zoom: {Surface.View.ZoomPercent:0} %";
@@ -589,76 +591,6 @@ public partial class MainWindow : Window
     }
 
     private void Shortcuts_Click(object? sender, RoutedEventArgs e) => Execute("shortcuts");
-
-    /// <summary>Muestra en el panel derecho los campos numéricos de la herramienta activa.</summary>
-    private void BuildToolInputs(ToolInputs? inputs)
-    {
-        ToolInputsPanel.Children.Clear();
-        ToolInputsBox.Visibility = inputs is null ? Visibility.Collapsed : Visibility.Visible;
-        if (inputs is null) return;
-        ToolInputsTitle.Text = inputs.Title;
-        var labelStyle = (Style)FindResource("FieldLabel");
-        for (var i = 0; i < inputs.Labels.Length; i++)
-        {
-            var index = i;
-            ToolInputsPanel.Children.Add(new TextBlock { Text = Units.Text(inputs.Labels[i]), Style = labelStyle });
-            var box = new TextBox { Text = inputs.Values[i], Margin = new Thickness(0, 0, 0, 8) };
-            box.TextChanged += (_, _) =>
-            {
-                inputs.Values[index] = box.Text;
-                Surface.InvalidateVisual();
-            };
-            box.KeyDown += (_, e) =>
-            {
-                if (e.Key != Key.Enter) return;
-                e.Handled = true;
-                RunToolAction(() => tools[currentTool].Submit());
-            };
-            ToolInputsPanel.Children.Add(box);
-        }
-        for (var i = 0; i < inputs.OptionTexts.Length; i++)
-        {
-            var index = i;
-            // Opciones excluyentes (0.26, Arco): botones de opción, siempre una elegida. Cambiar de modo empieza de nuevo.
-            System.Windows.Controls.Primitives.ToggleButton check = inputs.ExclusiveOptions
-                ? new RadioButton { GroupName = "opciones-" + inputs.Title }
-                : new CheckBox();
-            check.Content = new TextBlock { Text = inputs.OptionTexts[i], TextWrapping = TextWrapping.Wrap };
-            check.IsChecked = inputs.Options[i];
-            check.Margin = new Thickness(0, 0, 0, 8);
-            check.Checked += (_, _) =>
-            {
-                if (inputs.ExclusiveOptions && !inputs.Options[index]) tools[currentTool].Cancel();
-                inputs.SelectOption(index);
-                UpdateHint();
-                Surface.InvalidateVisual();
-            };
-            check.Unchecked += (_, _) =>
-            {
-                if (inputs.ExclusiveOptions) return;
-                inputs.Options[index] = false;
-                UpdateHint();
-                Surface.InvalidateVisual();
-            };
-            ToolInputsPanel.Children.Add(check);
-        }
-        if (inputs.ButtonText is { } text)
-        {
-            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 4, 0, 0) };
-            // Rediseño 0.25: el botón de aplicar, azul.
-            if (TryFindResource("AccentButtonStyle") is Style accent) button.Style = accent;
-            button.Click += (_, _) => RunToolAction(() => tools[currentTool].Submit());
-            ToolInputsPanel.Children.Add(button);
-        }
-    }
-
-    private void RunToolAction(Action action)
-    {
-        MessageText.Text = "";
-        action();
-        UpdateHint();
-        Surface.InvalidateVisual();
-    }
 
     // ── Entrada numérica ────────────────────────────────────────────────
 

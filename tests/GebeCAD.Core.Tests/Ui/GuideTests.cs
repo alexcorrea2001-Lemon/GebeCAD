@@ -15,8 +15,8 @@ public class GuideTests
     [Fact]
     public void Legend_ListsOnlyWhatApplies()
     {
-        Assert.Equal("Clic derecho: terminar · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: true, popup: true));
-        Assert.Equal("Esc: cancelar", Guide.Legend(finish: false, popup: false));
-        Assert.Equal("Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: false, popup: true));
+        Assert.Equal("Intro: terminar · Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: true, popup: true));
+        Assert.Equal("Clic derecho: menú · Esc: cancelar", Guide.Legend(finish: false, popup: false));
+        Assert.Equal("Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: false, popup: true));
     }
 }

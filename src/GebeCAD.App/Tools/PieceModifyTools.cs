@@ -26,13 +26,13 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
 
     public string Hint => (choosingInternals, contour.Count) switch
     {
-        (true, _) => $"Crear trazo: contorno cerrado. Elige las líneas internas si las hay ({internals.Count}) y clic derecho otra vez para crear la pieza",
+        (true, _) => $"Crear trazo: contorno cerrado. Elige las líneas internas si las hay ({internals.Count}) y pulsa Intro otra vez para crear la pieza",
         (false, 0) => Fold
             ? "Crear trazo: haz clic primero en la recta del lomo y después en las demás líneas del contorno"
             : "Crear trazo: haz clic en las líneas del contorno, en cualquier orden",
         _ => Loose().Count switch
         {
-            0 => $"Crear trazo: contorno cerrado ({contour.Count} líneas). Clic derecho para seguir con las líneas internas",
+            0 => $"Crear trazo: contorno cerrado ({contour.Count} líneas). Intro para seguir con las líneas internas",
             var n => $"Crear trazo: {contour.Count} líneas; faltan por unir {n} extremos (en rojo). Elige las líneas que los cierran",
         },
     };

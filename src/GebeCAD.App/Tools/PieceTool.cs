@@ -19,7 +19,7 @@ internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<
 
     public string Hint => chosen.Count == 0
         ? "Crear pieza: clic dentro de un contorno cerrado (o en sus líneas una a una)"
-        : $"Crear pieza: {chosen.Count} línea(s) elegidas. Sigue, o pulsa Intro / clic derecho para crear la pieza (Esc cancela)";
+        : $"Crear pieza: {chosen.Count} línea(s) elegidas. Sigue, o pulsa Intro para crear la pieza (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {

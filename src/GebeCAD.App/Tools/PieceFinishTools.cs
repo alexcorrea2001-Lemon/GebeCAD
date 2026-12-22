@@ -3,6 +3,7 @@ using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 using ICommand = GebeCAD.Core.Commands.ICommand;
@@ -85,7 +86,7 @@ internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, A
 /// <summary>Taladro: marca circular con cruz dentro de la pieza.</summary>
 internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<string> report) : PieceMarkTool(editor, view, report), ITool
 {
-    public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3"));
+    public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3")) { Map = [(DataField.Dist, "diámetro")] };
 
     protected override string Noun => "Taladro";
 
@@ -122,7 +123,7 @@ internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Ac
         ("Texto ({pieza} = nombre, {talla} = talla base)", DefaultText),
         ("Alto del texto (cm)", "1"),
         ("Ángulo desde la horizontal (°, vacío = horizontal)", ""))
-    { TextFields = [0] };
+    { TextFields = [0], Map = [null, null, (DataField.Ang, "ángulo")] };
 
     protected override string Noun => "Anotación";
 
@@ -192,7 +193,7 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
     private (int PieceId, int LineId, double Along)? first;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2"));
+    public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2")) { Map = [(DataField.Dist, "margen")] };
 
     public string Hint => first is null
         ? "Margen en un tramo: haz clic en el contorno de una pieza, donde empieza el tramo"

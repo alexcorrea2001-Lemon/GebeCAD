@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -14,7 +15,7 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
 
     public ToolInputs Inputs { get; } = new("Paralela",
         ("Distancia (cm, vacío = con el ratón)", ""),
-        ("Número de copias (vacío = 1)", ""));
+        ("Número de copias (vacío = 1)", "")) { Map = [(DataField.Dist, "distancia"), null] };
 
     /// <summary>Copias escritas (1 si está vacío). Cada una a la distancia de la anterior.</summary>
     private int? Copies(Action<string> onError)

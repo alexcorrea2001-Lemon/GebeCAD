@@ -11,7 +11,10 @@ internal interface ITool
     void OnMouseMove(Vec2 screenPx, Vec2 worldMm) { }
     void OnMouseUp(Vec2 screenPx, Vec2 worldMm) { }
 
-    /// <summary>Intro, doble clic o clic derecho: terminar lo que se está construyendo.</summary>
+    /// <summary>Lo que mide el ratón ahora mismo para ese campo de la caja de datos (mm o grados), o null si nada.</summary>
+    double? Live(GebeCAD.Core.Input.DataField field) => null;
+
+    /// <summary>Intro, doble clic o «Aceptar» del botón derecho: terminar lo que se está construyendo.</summary>
     void Finish() { }
 
     /// <summary>Botón del panel o Intro en un campo numérico.</summary>

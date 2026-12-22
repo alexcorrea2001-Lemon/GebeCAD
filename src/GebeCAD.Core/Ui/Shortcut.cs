@@ -53,7 +53,8 @@ public static class ShortcutList
     private static readonly (string Keys, string What)[] Mouse =
     [
         ("Clic izquierdo", "Elegir o marcar"),
-        ("Clic derecho, Intro o doble clic", "Terminar lo que estás dibujando"),
+        ("Intro o doble clic", "Terminar lo que estás dibujando"),
+        ("Clic derecho", "Menú: aceptar, cancelar, situar el punto (medio, cruce…) y tipo de tramo"),
         ("Izquierdo y derecho a la vez, o Tab", "Escribir valores exactos junto al cursor"),
         ("Esc", "Cancelar"),
         ("F2", "Saltar del dibujo a los valores de la herramienta, y volver"),

@@ -2,6 +2,7 @@ using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
@@ -36,6 +37,7 @@ internal sealed class ArcTool : ITool
         OptionTexts = ["Por tres puntos (inicio, un punto de paso y fin)", "Por inicio, centro y fin", "Circunferencia completa"],
         ExclusiveOptions = true,
         ButtonText = "Aplicar",
+        Map = [(DataField.Dist, "radio"), (DataField.Ang, "giro")],
     };
 
     private int Mode => Math.Max(0, Inputs.SelectedOption);

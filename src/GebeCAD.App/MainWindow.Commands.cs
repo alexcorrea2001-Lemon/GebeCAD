@@ -138,6 +138,8 @@ public partial class MainWindow
         if (key != currentTool || Surface.Tool is null)
         {
             tools[currentTool].Cancel();
+            ResetPointMode();
+            Unpin();
             currentTool = key;
             Surface.Tool = tools[key];
             MessageText.Text = "";

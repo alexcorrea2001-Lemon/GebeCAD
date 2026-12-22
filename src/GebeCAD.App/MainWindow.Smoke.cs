@@ -56,7 +56,9 @@ public partial class MainWindow
         Click(System.Windows.Input.MouseButton.Left, a + new GebeCAD.Core.Geometry.Vec2(-25, 90));
         Click(System.Windows.Input.MouseButton.Left, a + new GebeCAD.Core.Geometry.Vec2(0, 70));
         Click(System.Windows.Input.MouseButton.Right, a + new GebeCAD.Core.Geometry.Vec2(0, 70));
-        if (editor.Document.Lines.Count != lines + 1) throw new InvalidOperationException("La curva no se creó con el clic derecho.");
+        if (editor.Document.Lines.Count != lines || menuItems.Count == 0 || menuItems[0].Id != "ok") throw new InvalidOperationException("El botón derecho no abrió su menú con Aceptar.");
+        RunCanvasMenu("ok");
+        if (editor.Document.Lines.Count != lines + 1) throw new InvalidOperationException("La curva no se creó con Aceptar del botón derecho.");
         editor.Undo.Undo();
         editor.Undo.Undo();
         Execute("select");
@@ -89,6 +91,7 @@ public partial class MainWindow
         var expected = ends[1] + (ends[0] - ends[1]) * 0.25;
         var created = editor.Document.Points.Skip(before).SingleOrDefault()
             ?? throw new InvalidOperationException("Aceptar el pop-up no creó el punto.");
+        SetValueMode(false);
         if (!created.Position.NearlyEquals(expected)) throw new InvalidOperationException($"Punto en {created.Position}, se esperaba {expected}.");
         editor.Undo.Undo();
 

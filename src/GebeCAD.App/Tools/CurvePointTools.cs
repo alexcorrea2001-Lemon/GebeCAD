@@ -4,6 +4,7 @@ using System.Windows.Media;
 using ICommand = GebeCAD.Core.Commands.ICommand;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -206,7 +207,7 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
 {
     private readonly List<int> selected = [];
 
-    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
+    public ToolInputs Inputs { get; } = new("Mover puntos", ("Δx (cm)", ""), ("Δy (cm)", "")) { Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical")], ButtonText = "Aplicar" };
 
     private Vec2? grabWorld;
     private Vec2 dragWorld;
@@ -315,7 +316,7 @@ internal sealed class AlignPointsTool(Editor editor, Func<ViewTransform> view, A
         ? "Alinear puntos: haz clic en el primer punto de la recta"
         : second is null
             ? "Alinear puntos: haz clic en el segundo punto de la recta (Mayús: horizontal o vertical)"
-            : $"Alinear puntos: elige los puntos que se alinean ({selected.Count}); clic derecho para alinearlos";
+            : $"Alinear puntos: elige los puntos que se alinean ({selected.Count}); Intro para alinearlos";
 
     public bool UsesFinish => true;
 

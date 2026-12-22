@@ -80,6 +80,7 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
             ("Largo (cm, vacío = con el ratón)", ""),
             ("Retroceso del ápice (cm, vacío = 0)", ""))
         {
+            Map = [null, (DataField.Dist, "largo"), null],
             OptionTexts =
             [
                 "Marcas de pinza (piquetes en la boca y taladro en el vértice)",
@@ -242,6 +243,7 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
     {
         OptionTexts = ["Cambiar el lado de planchado", "Ver la pinza cerrada al pasar por encima"],
         ButtonText = "Aplicar",
+        Map = [null, (DataField.Dist, "largo")],
     };
 
     private bool Changes => !Inputs.IsEmpty(0) || !Inputs.IsEmpty(1) || Inputs.Options[0];

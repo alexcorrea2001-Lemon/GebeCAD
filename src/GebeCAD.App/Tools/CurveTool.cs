@@ -17,7 +17,7 @@ internal sealed class CurveTool(Editor editor, Func<ViewTransform> view, Action<
     {
         0 => "Curva: haz clic en el primer punto",
         1 => "Curva: haz clic en el siguiente punto",
-        _ => "Curva: sigue haciendo clic; Intro, doble clic o clic derecho para terminar (Esc cancela)",
+        _ => "Curva: sigue haciendo clic; Intro o doble clic para terminar (Esc cancela)",
     };
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)

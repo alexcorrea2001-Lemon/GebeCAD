@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
@@ -21,6 +22,7 @@ internal sealed class Curve2PointsTool(Editor editor, Func<ViewTransform> view, 
         ("Flecha: lo que se abomba en el centro (cm, + a la izquierda, − a la derecha; vacío = con el ratón)", ""))
     {
         ButtonText = "Aplicar",
+        Map = [(DataField.Dist, "largo"), (DataField.Ang, "ángulo"), null],
     };
 
     public string Hint => (start, end) switch

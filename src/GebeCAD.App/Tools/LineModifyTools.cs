@@ -3,6 +3,7 @@ using System.Windows.Media;
 using ICommand = GebeCAD.Core.Commands.ICommand;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -64,6 +65,12 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
     protected virtual string Key(LineEntity line, bool fromStart) =>
         $"{line.Id}|{fromStart}|{string.Join("|", Inputs.Values)}|{string.Join("|", Inputs.Options)}";
 
+    public bool MeasuresFromStart => FromStartOverride ?? hoverFromStart;
+
+    public virtual double? Live(GebeCAD.Core.Input.DataField field) => OptionIsPercent
+        ? LineLive.Of(Editor.Document, PopupLine ?? hover, MeasuresFromStart, Inputs, PopupLine is null ? View().ScreenToWorld(HoverScreen) : null, field)
+        : null;
+
     public bool? FromStartOverride { get; set; }
     public LineEntity? PopupLine { get; set; }
     public LineEntity? LineAt(Vec2 screenPx) => Editor.HitLine(screenPx, view());
@@ -81,7 +88,7 @@ internal abstract class LineEndTool(Editor editor, Func<ViewTransform> view, Act
 
     public virtual void Cancel()
     {
-        FromStartOverride = null;
+        if (Inputs.IsEmpty(0)) FromStartOverride = null;
         PopupLine = null;
         Previews.Clear();
     }
@@ -132,7 +139,7 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
     private (int LineId, bool AtStart)? pending;
     private Vec2 cursorWorld;
 
-    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", "")) { OptionTexts = ["Es el largo total de la línea"] };
+    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", "")) { OptionTexts = ["Es el largo total de la línea"], Map = [(DataField.Dist, "cantidad")] };
 
     public override bool DragAsTwoClicks => pending is null;
 
@@ -215,7 +222,7 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
     private int? lineId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover paralelo", ("Distancia (cm, vacío = con el ratón)", ""));
+    public ToolInputs Inputs { get; } = new("Mover paralelo", ("Distancia (cm, vacío = con el ratón)", "")) { Map = [(DataField.Dist, "distancia")] };
 
     public bool DragAsTwoClicks => lineId is null;
 
@@ -405,7 +412,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
     private bool hoverAtStart;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { ButtonText = "Aplicar" };
+    public ToolInputs Inputs { get; } = new("Girar línea", ("Ángulo (°, vacío = con el ratón)", "")) { Map = [(DataField.Ang, "giro")], ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => lineId is null;
 
@@ -571,7 +578,7 @@ internal sealed class JoinLinesTool(Editor editor, Func<ViewTransform> view, Act
 
     public string Hint => picked.Count == 0
         ? "Unir líneas: haz clic en la primera línea"
-        : $"Unir líneas: haz clic en la siguiente línea seguida ({picked.Count} elegidas); clic derecho para unir";
+        : $"Unir líneas: haz clic en la siguiente línea seguida ({picked.Count} elegidas); Intro para unir";
 
     public bool UsesFinish => true;
 

@@ -237,6 +237,7 @@ internal sealed class DrawingSurface : FrameworkElement
         }
 
         Tool?.Render(dc, View);
+        Overlay?.Invoke(dc);
     }
 
     /// <summary>
@@ -543,6 +544,23 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Doble botón (izquierdo + derecho) o Tab: abrir los valores exactos en esa posición.</summary>
     public event Action<Vec2, Vec2>? PopupRequested;
 
+    /// <summary>Esc en el lienzo.</summary>
+    public event Action? Cancelled;
+
+    /// <summary>Clic derecho en el lienzo: abrir su menú (0.28).</summary>
+    public event Action<Vec2, Vec2>? MenuRequested;
+
+    /// <summary>
+    /// Cambia el sitio de un clic antes de dárselo a la herramienta (punto medio, cruce…), o se lo queda (null).
+    /// </summary>
+    public Func<Vec2, Vec2, (Vec2 Screen, Vec2 World)?>? ClickFilter { get; set; }
+
+    /// <summary>Lo mismo para el movimiento, para que la vista previa salga donde irá el clic.</summary>
+    public Func<Vec2, Vec2, (Vec2 Screen, Vec2 World)>? MoveFilter { get; set; }
+
+    /// <summary>Dibujo por encima de todo (flechas de la caja de datos, marcas para situar un punto).</summary>
+    public Action<DrawingContext>? Overlay { get; set; }
+
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
@@ -600,6 +618,7 @@ internal sealed class DrawingSurface : FrameworkElement
             var events = chord.Move(screenPx);
             if (events.Count > 0) Dispatch(events);
         }
+        if (MoveFilter is { } filter) (screenPx, world) = filter(screenPx, world);
         Tool.OnMouseMove(screenPx, world);
     }
 
@@ -673,11 +692,16 @@ internal sealed class DrawingSurface : FrameworkElement
                     Tool.OnMouseDown(ev.Position, world);
                     break;
                 case MouseAction.Click:
-                    Tool.OnMouseDown(ev.Position, world);
-                    Tool.OnMouseUp(ev.Position, world);
+                    var at = ClickFilter is { } filter ? filter(ev.Position, world) : (ev.Position, world);
+                    if (at is not { } place) break;
+                    Tool.OnMouseDown(place.Screen, place.World);
+                    Tool.OnMouseUp(place.Screen, place.World);
                     break;
-                case MouseAction.DoubleClick or MouseAction.Finish:
+                case MouseAction.DoubleClick:
                     Tool.Finish();
+                    break;
+                case MouseAction.Finish:
+                    MenuRequested?.Invoke(ev.Position, world);
                     break;
                 case MouseAction.CancelPress:
                     pressActive = false;
@@ -745,6 +769,7 @@ internal sealed class DrawingSurface : FrameworkElement
         else if (e.Key == Key.Escape)
         {
             Tool?.Cancel();
+            Cancelled?.Invoke();
             Editor?.ClearSelection();
             ToolStateChanged?.Invoke();
             InvalidateVisual();

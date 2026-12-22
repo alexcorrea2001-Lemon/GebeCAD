@@ -113,6 +113,11 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
         return null;
     }
 
+    public bool MeasuresFromStart => FromStartOverride ?? hoverFromStart;
+
+    public double? Live(GebeCAD.Core.Input.DataField field) =>
+        LineLive.Of(editor.Document, PopupLine ?? hover, MeasuresFromStart, Inputs, PopupLine is null ? hoverWorld : null, field);
+
     public bool? FromStartOverride { get; set; }
 
     public LineEntity? PopupLine { get; set; }
@@ -127,7 +132,7 @@ internal sealed class PointOnLineTool(Editor editor, Func<ViewTransform> view, A
 
     public void Cancel()
     {
-        FromStartOverride = null;
+        if (Inputs.IsEmpty(0)) FromStartOverride = null;
         PopupLine = null;
     }
 

@@ -2,6 +2,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -15,11 +16,27 @@ internal sealed class MovePieceTool(Editor editor, Action<string> report) : IToo
     private Vec2 grab;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
+    public ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", "")) { Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical")], ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => Piece is null;
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
+
+    public Vec2? Anchor => Piece is null ? null : grab;
+
+    public double? Live(DataField field)
+    {
+        if (Piece is null) return null;
+        var d = Target(cursor) - grab;
+        return field switch
+        {
+            DataField.X => d.X,
+            DataField.Y => d.Y,
+            DataField.Dist => d.Length,
+            DataField.Ang => Math.Atan2(d.Y, d.X) * 180 / Math.PI,
+            _ => null,
+        };
+    }
 
     public string Hint => Piece is null
         ? "Mover pieza: haz clic dentro de la pieza (o arrástrala)"
@@ -106,6 +123,7 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report, Acti
 
     public ToolInputs Inputs { get; } = new("Girar pieza", ("Ángulo (°, + antihorario, − horario; vacío = con el ratón)", ""))
     {
+        Map = [(DataField.Ang, "giro")],
         OptionTexts = ["El ángulo es dónde queda el hilo (desde la horizontal), no cuánto gira"],
         ButtonText = "Aplicar",
     };
@@ -116,6 +134,10 @@ internal sealed class RotatePieceTool(Editor editor, Action<string> report, Acti
     public bool DragAsTwoClicks => Piece is null;
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
+
+    public Vec2? Anchor => Piece is null ? null : pivot;
+
+    public double? Live(DataField field) => Piece is not null && field == DataField.Ang ? Angle(cursor) : null;
 
     public string Hint => Piece is null
         ? "Girar pieza: haz clic dentro de la pieza"

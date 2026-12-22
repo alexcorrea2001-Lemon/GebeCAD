@@ -1,19 +1,15 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Media.Effects;
 using GebeCAD.App.Tools;
 using GebeCAD.Core.Geometry;
-using GebeCAD.Core.Input;
 
 namespace GebeCAD.App.Chrome;
 
 /// <summary>
-/// Valores exactos junto al cursor (doble botón o Tab): «el clic que harías aquí, pero con valores
-/// escritos». Muestra los mismos campos que el panel de la herramienta y, si mide sobre una línea,
-/// Ini/Fin, cm/% y la flecha de dirección.
+/// La caja de datos junto al cursor (los dos botones del ratón, o Tab): «el clic que harías aquí, pero con valores
+/// escritos». Es la misma caja del panel derecho (<see cref="DataBox"/>).
 /// </summary>
 internal sealed class ValuePopup
 {
@@ -21,22 +17,22 @@ internal sealed class ValuePopup
     private readonly Action changed;
     private readonly Action<string> report;
     private readonly Func<int> errorCount;
+    private readonly Action<bool> setMode;
     private readonly Popup popup;
-    private readonly List<TextBox> boxes = [];
+    private DataBox? box;
     private ITool? tool;
     private ToolInputs? inputs;
     private Vec2 screen;
     private Vec2 world;
-    private ToggleButton? ini, fin, cm, pct;
+    private bool modeBefore;
+    private bool accepted;
 
     /// <param name="changed">Algo cambió (repintar el lienzo y el panel).</param>
     /// <param name="errorCount">Número de errores mostrados hasta ahora (para saber si la herramienta rechazó los valores).</param>
-    public ValuePopup(UIElement placementTarget, Action changed, Action<string> report, Func<int> errorCount)
+    /// <param name="setMode">Pasar a Valor (true) o a Cursor (false).</param>
+    public ValuePopup(UIElement placementTarget, Action changed, Action<string> report, Func<int> errorCount, Action<bool> setMode)
     {
-        this.placementTarget = placementTarget;
-        this.changed = changed;
-        this.report = report;
-        this.errorCount = errorCount;
+        (this.placementTarget, this.changed, this.report, this.errorCount, this.setMode) = (placementTarget, changed, report, errorCount, setMode);
         popup = new Popup
         {
             PlacementTarget = placementTarget,
@@ -61,10 +57,8 @@ internal sealed class ValuePopup
         var line = lineTool?.LineAt(screenPx);
         if (lineTool is not null && line is null) return "Abre los valores exactos sobre una línea.";
 
-        tool = activeTool;
-        inputs = fields;
-        screen = screenPx;
-        world = worldMm;
+        (tool, inputs, screen, world) = (activeTool, fields, screenPx, worldMm);
+        (modeBefore, accepted) = (ToolInputs.ValueMode, false);
         if (fields.PositionField is int pf)
         {
             fields.Values[pf] = Units.Format(snap.Position.X);
@@ -76,7 +70,7 @@ internal sealed class ValuePopup
             lineTool.PopupLine = line;
         }
 
-        popup.Child = Build(fields, lineTool);
+        popup.Child = Build(activeTool, fields);
         // Junto al cursor pero separado, y del lado contrario a la línea que se dibuja: no tapa ni el punto ni la línea.
         var child = (FrameworkElement)popup.Child;
         child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -86,79 +80,48 @@ internal sealed class ValuePopup
         popup.VerticalOffset = at.Y;
         popup.IsOpen = true;
         changed();
-        popup.Dispatcher.BeginInvoke(() =>
-        {
-            if (boxes.Count == 0) return;
-            boxes[0].Focus();
-            Keyboard.Focus(boxes[0]);
-            boxes[0].SelectAll();
-        });
+        var opened = box;
+        popup.Dispatcher.BeginInvoke(() => opened?.FocusFirst());
         return null;
     }
 
     /// <summary>Elige el extremo desde el que se mide (Ini = true).</summary>
-    public void SetFromStart(bool fromStart)
-    {
-        if (tool is not ILineMeasureTool lt) return;
-        lt.FromStartOverride = fromStart;
-        if (ini is not null) ini.IsChecked = fromStart;
-        if (fin is not null) fin.IsChecked = !fromStart;
-        changed();
-    }
+    public void SetFromStart(bool fromStart) => box?.SetFromStart(fromStart);
 
-    public void SetValue(int index, string text) => boxes[index].Text = text;
+    public void SetValue(int index, string text) => box?.SetValue(index, text);
 
     /// <summary>Botón «Mitad»: 50 % de la línea y aceptar.</summary>
-    public bool Half()
-    {
-        if (inputs is not { } fields || boxes.Count == 0 || fields.Options.Length == 0) return false;
-        SetPercent(fields, true);
-        boxes[0].Text = "50";
-        return Accept();
-    }
+    public bool Half() => box?.Half() ?? false;
 
     /// <summary>Aceptar: valida, aplica y cierra. False si algún campo no es válido (el pop-up sigue abierto).</summary>
-    public bool Accept()
+    public bool Accept() => Commit(false);
+
+    private bool Commit(bool keepOpen)
     {
-        if (tool is null || inputs is null) return false;
-        var ok = true;
-        for (var bi = 0; bi < boxes.Count; bi++)
-        {
-            var box = boxes[bi];
-            var valid = inputs.TextFields.Contains(bi) || string.IsNullOrWhiteSpace(box.Text) || Calculator.TryEvaluate(box.Text, out _, out _);
-            if (valid) box.ClearValue(Control.BorderBrushProperty);
-            else
-            {
-                box.BorderBrush = DialogParts.Res("ErrorBrush");
-                if (ok)
-                {
-                    box.Focus();
-                    box.SelectAll();
-                }
-                ok = false;
-            }
-        }
-        if (!ok)
+        if (tool is null || inputs is null || box is null) return false;
+        if (!box.Validate())
         {
             report("Hay un valor que no es un número ni una operación válida (por ejemplo 12,5 o 40/4).");
             return false;
         }
-        var (t, s, w) = (tool, screen, world);
-        var positional = inputs.PositionField is not null;
         var errors = errorCount();
         // La herramienta actúa con el extremo elegido.
-        if (positional) t.Submit();
-        else t.ApplyAt(s, w);
+        if (inputs.PositionField is not null) tool.Submit();
+        else tool.ApplyAt(screen, world);
         if (errorCount() != errors)
         {
             // La herramienta no pudo con esos valores (y ya dijo por qué): se corrigen aquí mismo.
             changed();
-            if (boxes.Count > 0)
-            {
-                boxes[0].Focus();
-                boxes[0].SelectAll();
-            }
+            box?.FocusFirst();
             return false;
+        }
+        accepted = true;
+        // «Aplicar» deja el recuadro abierto para seguir, si la línea en la que se mide sigue ahí.
+        if (keepOpen && (tool is not ILineMeasureTool { PopupLine: { } line } lt || (lt.LineAt(screen) is { } now && now.Id == line.Id)))
+        {
+            box?.Sync();
+            changed();
+            return true;
         }
         popup.IsOpen = false;
         changed();
@@ -169,112 +132,21 @@ internal sealed class ValuePopup
 
     private void Cleanup()
     {
-        if (tool is ILineMeasureTool lt)
-        {
-            lt.FromStartOverride = null;
-            lt.PopupLine = null;
-        }
-        tool = null;
-        inputs = null;
-        boxes.Clear();
-        ini = fin = cm = pct = null;
+        if (tool is ILineMeasureTool lt) lt.PopupLine = null;
+        // Si se cierra sin aceptar, el modo (y los valores) quedan como estaban.
+        var mode = accepted ? ToolInputs.ValueMode : modeBefore;
+        (tool, inputs, box) = (null, null, null);
+        setMode(mode);
         changed();
         placementTarget.Focus();
     }
 
-    private Border Build(ToolInputs fields, ILineMeasureTool? lineTool)
+    private Border Build(ITool activeTool, ToolInputs fields)
     {
-        boxes.Clear();
-        var stack = new StackPanel { Margin = new Thickness(12, 10, 12, 10), Width = 230 };
-        stack.Children.Add(new TextBlock { Text = fields.Title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
-
-        if (lineTool is not null)
-        {
-            stack.Children.Add(Caption(lineTool.EndCaption));
-            ini = Toggle("Ini", "Desde el inicio de la línea", () => SetFromStart(true));
-            fin = Toggle("Fin", "Desde el final de la línea", () => SetFromStart(false));
-            ini.IsChecked = lineTool.FromStartOverride == true;
-            fin.IsChecked = lineTool.FromStartOverride == false;
-            stack.Children.Add(Segmented(ini, fin));
-        }
-
-        for (var i = 0; i < fields.Labels.Length; i++)
-        {
-            var index = i;
-            stack.Children.Add(Caption(lineTool is not null && i == 0 ? "Valor" : Units.Text(fields.Labels[i])));
-            var box = new TextBox { Text = fields.Values[i], Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(4, 3, 4, 3) };
-            box.TextChanged += (_, _) =>
-            {
-                fields.Values[index] = box.Text;
-                if (lineTool is { OptionIsPercent: true } && index == 0 && fields.Options.Length > 0)
-                {
-                    var isPct = box.Text.Trim().EndsWith('%');
-                    if (isPct && !fields.Options[0]) SetPercent(fields, true);
-                }
-                changed();
-            };
-            box.PreviewKeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Enter)
-                {
-                    Accept();
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Escape)
-                {
-                    Close();
-                    e.Handled = true;
-                }
-            };
-            boxes.Add(box);
-            stack.Children.Add(box);
-        }
-
-        if (lineTool is { OptionIsPercent: true } && fields.Options.Length > 0)
-        {
-            cm = Toggle(Units.Symbol, "El valor es una distancia", () => SetPercent(fields, false));
-            pct = Toggle("%", "El valor es un porcentaje del largo de la línea", () => SetPercent(fields, true));
-            cm.IsChecked = !fields.Options[0];
-            pct.IsChecked = fields.Options[0];
-            var half = new Button { Content = "Mitad", ToolTip = "A la mitad de la línea", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 8), VerticalAlignment = VerticalAlignment.Top };
-            half.Click += (_, _) => Half();
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Segmented(cm, pct), half } };
-            stack.Children.Add(row);
-        }
-        else
-        {
-            for (var i = 0; i < fields.OptionTexts.Length; i++)
-            {
-                var index = i;
-                System.Windows.Controls.Primitives.ToggleButton check = fields.ExclusiveOptions
-                    ? new RadioButton { GroupName = "popup-" + fields.Title }
-                    : new CheckBox();
-                check.Content = new TextBlock { Text = fields.OptionTexts[i], TextWrapping = TextWrapping.Wrap };
-                check.IsChecked = fields.Options[i];
-                check.Margin = new Thickness(0, 0, 0, 8);
-                check.Checked += (_, _) => { fields.SelectOption(index); changed(); };
-                check.Unchecked += (_, _) =>
-                {
-                    if (fields.ExclusiveOptions) return;
-                    fields.Options[index] = false;
-                    changed();
-                };
-                stack.Children.Add(check);
-            }
-        }
-
-        var accept = new Button { Content = "Aceptar", Padding = new Thickness(14, 3, 14, 3), Margin = new Thickness(0, 4, 6, 0) };
-        accept.Click += (_, _) => Accept();
-        var cancel = new Button { Content = "Cancelar", Padding = new Thickness(14, 3, 14, 3), Margin = new Thickness(0, 4, 0, 0) };
-        cancel.Click += (_, _) => Close();
-        stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { accept, cancel } });
-        stack.Children.Add(new TextBlock
-        {
-            Text = "Intro: aceptar · Esc: cancelar · admite operaciones (12,5+3)",
-            FontSize = 10.5, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
-            Foreground = DialogParts.Res("MutedTextBrush"),
-        });
-
+        box = new DataBox(activeTool, fields, new DataBoxHost("recuadro", changed, Commit, Close, setMode, EnterKeepsOpen: false));
+        var stack = new StackPanel { Margin = new Thickness(12, 10, 12, 12), Width = 244 };
+        stack.Children.Add(new TextBlock { Text = fields.Title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        stack.Children.Add(box);
         return new Border
         {
             Background = DialogParts.Res("PopupBackBrush"),
@@ -285,34 +157,5 @@ internal sealed class ValuePopup
             Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Direction = 270, Opacity = 0.18 },
             Child = stack,
         };
-    }
-
-    private void SetPercent(ToolInputs fields, bool percent)
-    {
-        if (fields.Options.Length == 0) return;
-        fields.Options[0] = percent;
-        if (cm is not null) cm.IsChecked = !percent;
-        if (pct is not null) pct.IsChecked = percent;
-        changed();
-    }
-
-    private static TextBlock Caption(string text) => new()
-    {
-        Text = text, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 3), TextWrapping = TextWrapping.Wrap,
-        Foreground = DialogParts.Res("MutedTextBrush"),
-    };
-
-    private static ToggleButton Toggle(string text, string tip, Action onClick)
-    {
-        var t = new ToggleButton { Content = text, ToolTip = tip, Style = (Style)Application.Current.FindResource("ModeToggle"), MinWidth = 54 };
-        t.Click += (_, _) => onClick();
-        return t;
-    }
-
-    private static Border Segmented(params ToggleButton[] items)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var i in items) row.Children.Add(i);
-        return new Border { Background = DialogParts.Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
     }
 }

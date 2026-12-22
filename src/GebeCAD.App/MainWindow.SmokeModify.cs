@@ -97,6 +97,7 @@ public partial class MainWindow
         Render();
         if (Shot("modificar-cortar.png") is { } cutShot) SaveScreenshot(cutShot);
         if (!Values.Half()) Fail("El botón Mitad no cortó la línea.");
+        SetValueMode(false);
         if (editor.Document.Lines.Count != lines + 1) Fail("Cortar línea no creó la segunda línea.");
         if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(1100, 0), 1e-6))) Fail("El corte no está a la mitad.");
 
@@ -105,6 +106,7 @@ public partial class MainWindow
         Click(MouseButton.Left, Screen(1050, 0));
         Click(MouseButton.Left, Screen(1150, 0));
         Click(MouseButton.Right, Screen(1150, 0));
+        RunCanvasMenu("ok");
         if (editor.Document.Lines.Count != lines) Fail($"Unir líneas dejó {editor.Document.Lines.Count} líneas (se esperaban {lines}).");
 
         // Subir el bajo 3 cm con Mover paralelo: los costados se acortan.
@@ -209,7 +211,9 @@ public partial class MainWindow
         Click(MouseButton.Left, Screen(2145, 150));
         Click(MouseButton.Left, Screen(2070, 300));
         Click(MouseButton.Right, Screen(2070, 300));
+        RunCanvasMenu("ok");
         Click(MouseButton.Right, Screen(2070, 300));
+        RunCanvasMenu("ok");
         tools["trace"].Inputs!.Options[0] = false;
         if (editor.Document.Pieces.Count != pieces + 1) Fail($"Crear trazo en lomo no creó la pieza: {MessageText.Text}");
         var skirt = editor.Document.Pieces[^1];
@@ -237,6 +241,7 @@ public partial class MainWindow
         RunDartsSmokeTest(name => Shot(name));
         RunDartBookSmokeTest(name => Shot(name));
         RunThemeSmokeTest(name => Shot(name));
+        RunDataBoxSmokeTest(name => Shot(name));
         RunLineChainSmokeTest(name => Shot(name));
         RunProductionSmokeTest(name => Shot(name));
         RunWorkAreaSmokeTest(name => Shot(name));

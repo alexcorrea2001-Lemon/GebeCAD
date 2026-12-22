@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
@@ -21,6 +22,7 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
     {
         OptionTexts = ["Invertir X (hacia la izquierda)", "Invertir Y (hacia abajo)"],
         ButtonText = "Aplicar",
+        Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical")],
     };
 
     public string Hint => start is null

@@ -141,6 +141,44 @@ internal static class Preview
         Label(dc, view.WorldToScreen(pts[0]), $"{(fromStart ? "Ini" : "Fin")} · largo {Units.Format(total)} {Units.Symbol}", PixelsPerDip);
     }
 
+    /// <summary>
+    /// Flecha de cota (0.28): desde <paramref name="from"/>, hacia dónde es positivo el campo en el que se escribe
+    /// (X a la derecha, Y hacia arriba, Ang en sentido antihorario desde la horizontal).
+    /// </summary>
+    public static void FieldArrow(DrawingContext dc, ViewTransform view, Vec2 from, GebeCAD.Core.Input.DataField field)
+    {
+        const double size = 48;
+        var o = view.WorldToScreen(from);
+        Vec2 tip, dir;
+        if (field is GebeCAD.Core.Input.DataField.X or GebeCAD.Core.Input.DataField.Y)
+        {
+            dir = field == GebeCAD.Core.Input.DataField.X ? new Vec2(1, 0) : new Vec2(0, -1);
+            tip = o + dir * size;
+            dc.DrawLine(ArrowPen, P(o), P(tip));
+        }
+        else if (field == GebeCAD.Core.Input.DataField.Ang)
+        {
+            dc.DrawLine(ArrowPen, P(o), P(o + new Vec2(size, 0)));
+            var end = 60 * Math.PI / 180;
+            tip = o + new Vec2(Math.Cos(end), -Math.Sin(end)) * (size * 0.75);
+            dir = new Vec2(-Math.Sin(end), -Math.Cos(end));
+            var arc = new StreamGeometry();
+            using (var g = arc.Open())
+            {
+                g.BeginFigure(P(o + new Vec2(size * 0.75, 0)), false, false);
+                g.ArcTo(P(tip), new Size(size * 0.75, size * 0.75), 0, false, SweepDirection.Counterclockwise, true, false);
+            }
+            arc.Freeze();
+            dc.DrawGeometry(null, ArrowPen, arc);
+        }
+        else return;
+        var n = new Vec2(-dir.Y, dir.X);
+        dc.DrawLine(ArrowPen, P(tip), P(tip - dir * 10 + n * 5));
+        dc.DrawLine(ArrowPen, P(tip), P(tip - dir * 10 - n * 5));
+        dc.DrawEllipse(ArrowPen.Brush, null, P(o), 3, 3);
+        Label(dc, tip, $"+ {GebeCAD.Core.Input.DataEntry.Name(field)}", PixelsPerDip);
+    }
+
     public static Point P(Vec2 v) => new(v.X, v.Y);
 
     public static double PixelsPerDip =>

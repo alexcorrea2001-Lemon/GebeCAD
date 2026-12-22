@@ -183,10 +183,15 @@ internal sealed class Editor
         return from + dir * length;
     }
 
+    /// <summary>
+    /// El siguiente clic va a un sitio calculado (punto medio, cruce…): el imán no lo mueve a otro punto o línea cercanos.
+    /// </summary>
+    public bool ExactClick { get; set; }
+
     public PointEntity? HitPoint(Vec2 screenPx, ViewTransform view, double? radiusPx = null)
     {
         PointEntity? best = null;
-        var bestDist = radiusPx ?? SnapRadiusPx;
+        var bestDist = ExactClick ? 0.25 : radiusPx ?? SnapRadiusPx;
         var hidden = Document.HiddenGeometry().Points;
         foreach (var p in Document.Points)
         {
@@ -204,7 +209,7 @@ internal sealed class Editor
     public LineEntity? HitLine(Vec2 screenPx, ViewTransform view, double tolerancePx = 6)
     {
         LineEntity? best = null;
-        var bestDist = tolerancePx;
+        var bestDist = ExactClick ? 0.25 : tolerancePx;
         var hidden = Document.HiddenGeometry().Lines;
         foreach (var l in Document.Lines)
         {

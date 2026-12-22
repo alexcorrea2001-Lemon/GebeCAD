@@ -2,6 +2,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
 
@@ -16,7 +17,7 @@ internal sealed class MoveTool(Editor editor, Func<ViewTransform> view, Action<s
     private int? pointId;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Mover punto", ("Δx (cm)", ""), ("Δy (cm)", "")) { ButtonText = "Aplicar" };
+    public ToolInputs Inputs { get; } = new("Mover punto", ("Δx (cm)", ""), ("Δy (cm)", "")) { Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical")], ButtonText = "Aplicar" };
 
     public bool DragAsTwoClicks => pointId is null;
 
