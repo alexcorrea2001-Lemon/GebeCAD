@@ -18,6 +18,7 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
     private readonly PreviewCache previews = new();
     private (int PieceId, int LineId)? first;
     private (int PieceId, int LineId)? hover;
+    private Vec2 mouse;
 
     public ToolInputs Inputs { get; } = new("Casar bordes") { OptionTexts = ["Unir las piezas después"] };
 
@@ -25,7 +26,7 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
 
     public string Hint => first is null
         ? "Casar bordes: haz clic en el borde de la pieza que vas a mover"
-        : "Casar bordes: haz clic en el borde de la otra pieza donde tiene que casar · Esc cancela";
+        : "Casar bordes: haz clic en el borde de la otra pieza, cerca de la punta por donde tienen que coincidir · Esc cancela";
 
     private (int PieceId, int LineId)? Hit(Vec2 screenPx, Vec2 worldMm) =>
         editor.HitPieceEdge(screenPx, worldMm, view()) is { } h ? (h.Piece.Id, h.Line.Id) : null;
@@ -51,10 +52,10 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
         }
         double Len(int lineId) => Polyline.Length(doc.LinePolyline(doc.FindLine(lineId)!));
         var (la, lb) = (Len(a.LineId), Len(hit.LineId));
-        if (!EditRun.Run(editor, () => PieceMoves.MatchEdge(editor.Document, a.PieceId, a.LineId, hit.LineId), report, _ => { })) return;
+        if (!EditRun.Run(editor, () => PieceMoves.MatchEdge(editor.Document, a.PieceId, a.LineId, hit.LineId, worldMm), report, _ => { })) return;
         var differ = Math.Abs(la - lb) > 0.5;
         var text = differ
-            ? $"Bordes casados por un extremo. Ojo: miden {Units.Format(la)} y {Units.Format(lb)} {Units.Symbol} (diferencia {Units.Format(Math.Abs(la - lb))} {Units.Symbol})."
+            ? $"Bordes casados por la punta más cercana al clic. Ojo: miden {Units.Format(la)} y {Units.Format(lb)} {Units.Symbol} (diferencia {Units.Format(Math.Abs(la - lb))} {Units.Symbol})."
             : $"Bordes casados ({Units.Format(lb)} {Units.Symbol}).";
         if (Inputs.Option)
         {
@@ -65,7 +66,7 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
         Cancel();
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hover = Hit(screenPx, worldMm);
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => (hover, mouse) = (Hit(screenPx, worldMm), worldMm);
 
     public void Cancel()
     {
@@ -80,6 +81,7 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
         if (hover is not { } h || doc.FindLine(h.LineId) is not { } hl) return;
         Preview.Polyline(dc, v, doc.LinePolyline(hl), Preview.Highlight);
         if (first is { } f && f.PieceId != h.PieceId)
-            previews.Draw(dc, v, doc, $"{f.LineId}|{h.LineId}", d => PieceMoves.MatchEdge(d, f.PieceId, f.LineId, h.LineId));
+            previews.Draw(dc, v, doc, $"{f.LineId}|{h.LineId}|{mouse.DistanceTo(doc.LinePolyline(hl)[0]) <= mouse.DistanceTo(doc.LinePolyline(hl)[^1])}",
+                d => PieceMoves.MatchEdge(d, f.PieceId, f.LineId, h.LineId, mouse));
     }
 }

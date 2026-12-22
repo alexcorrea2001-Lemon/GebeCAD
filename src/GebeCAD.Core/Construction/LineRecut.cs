@@ -68,6 +68,13 @@ internal static class LineRecut
     }
 
     /// <summary>Regla de un punto nuevo en ese sitio de la línea: repartida entre sus vecinos; prolongada, la del extremo.</summary>
+    /// <summary>Lo que crece ese sitio del contorno de la pieza en cada talla.</summary>
+    internal static IReadOnlyList<Vec2>? GradeOnContour(PatternDocument doc, PieceEntity piece, Vec2 at)
+    {
+        var line = piece.Edges.Select(e => doc.LineOf(e.LineId)).MinBy(l => Polyline.Closest(doc.LinePolyline(l), at).Distance)!;
+        return GradeAt(doc, line, LineGeometry.VertexAlongs(doc.LineVertices(line), line.Corners), Polyline.Closest(doc.LinePolyline(line), at).Along);
+    }
+
     private static IReadOnlyList<Vec2>? GradeAt(PatternDocument doc, LineEntity line, double[] alongs, double along)
     {
         if (along <= 0) return doc.PointOf(line.StartPointId).Grade;

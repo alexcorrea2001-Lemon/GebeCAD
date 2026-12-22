@@ -148,7 +148,8 @@ public class AutoGradeTests : LinesFixture
         Grade(At(160, 0), 10, 0);
         Stack.Execute(new AddNotchCommand(piece, lines[0], 40));
         Notch In(int k) => Doc.ForSize(k).PieceOf(piece).Notches[0];
-        Assert.Equal(40, In(Base + 1).AlongMm, 6);
+        // Sin regla crece con la línea: a la misma parte del camino (0.37.2).
+        Assert.Equal(42.5, In(Base + 1).AlongMm, 6);
         Stack.Execute(AutoGrade.NotchAlong(Doc, piece, 0, fromEnd: true, Each(0)));
         Assert.Equal(40, Doc.PieceOf(piece).Notches[0].AlongMm, 6);
         Assert.Equal(50, In(Base + 1).AlongMm, 6);

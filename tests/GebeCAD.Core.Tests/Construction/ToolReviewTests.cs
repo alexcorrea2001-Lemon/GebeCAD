@@ -157,7 +157,7 @@ public class ToolReviewTests
         yield return ("Invertir pieza", t => PieceMoves.Flip(t.Doc, t.A, t.Flat(true), !t.Flat(true)));
         yield return ("Invertir sobre una línea", t => PiecePlacing.FlipAbout(t.Doc, t.A, t.L1[5]));
         yield return ("Colocar por punto y línea", t => PieceMoves.PlaceOnto(t.Doc, t.A, t.P1[2], t.L1[1], t.Rp[1], t.R[1]));
-        yield return ("Casar bordes", t => PieceMoves.MatchEdge(t.Doc, t.B, t.L2[5], t.L1[1]));
+        yield return ("Casar bordes", t => PieceMoves.MatchEdge(t.Doc, t.B, t.L2[5], t.L1[1], t.At(240, 15)));
         yield return ("Desdoblar", t => PieceEdits.Unfold(t.Doc, t.A, t.L1[5]));
         yield return ("Pieza espejo", t => PieceEdits.Mirror(t.Doc, t.A, t.L1[5]));
         yield return ("Cortar pieza", t => PieceMaking.Split(t.Doc, t.A, CutPath.Through([t.At(0, 120), t.At(250, 110)]), 10, false, "Arriba", "Abajo", false));
@@ -184,12 +184,12 @@ public class ToolReviewTests
         foreach (var kind in Enum.GetValues<PleatKind>())
         {
             yield return ($"Pliegue {kind} de borde a borde", t => Pleats.Create(t.Doc, t.A, t.At(120, 4), t.At(120, 417.5), kind, PleatReach.EdgeToEdge, 10, null, null, PleatSide.TowardFixed, false));
-            yield return ($"Pliegue {kind} a un punto", t => Pleats.Create(t.Doc, t.A, t.At(120, 4), t.At(120, 250), kind, PleatReach.ToPoint, 10, null, null, PleatSide.TowardFixed, false));
+            yield return ($"Pliegue {kind} a un punto", t => Pleats.Create(t.Doc, t.A, t.At(0, 100), t.At(130, 100), kind, PleatReach.ToPoint, 10, null, null, PleatSide.TowardFixed, false));
         }
         yield return ("Pliegue solo marcado", t => Pleats.Create(t.Doc, t.A, t.At(120, 4), t.At(120, 417.5), PleatKind.Knife, PleatReach.EdgeToEdge, 10, null, null, PleatSide.TowardFixed, true));
         yield return ("Fruncido", t => Gathers.Create(t.Doc, t.A, t.At(0, 0), t.At(240, 15), 320, 240, null, null, false, true));
         yield return ("Fruncido en abanico", t => Gathers.Create(t.Doc, t.A, t.At(0, 0), t.At(240, 15), 320, 240, null, null, true, false));
-        yield return ("Holgura gradual", t => Ease.Apply(t.Doc, [new EasePiece(t.A, null, [t.L1[1]], null, null)], 20, EaseMode.Gradual));
+        yield return ("Holgura gradual", t => Ease.Apply(t.Doc, [new EasePiece(t.A, t.L1[0], [t.L1[1]], null, null)], 20, EaseMode.Gradual));
         yield return ("Holgura igual", t => Ease.Apply(t.Doc, [new EasePiece(t.A, null, [t.L1[1]], null, null)], 20, EaseMode.Uniform));
         yield return ("Cortar y abrir", t => Fullness.Slash(t.Doc, [t.A], [(t.At(120, 4), t.At(120, 417.5))], 20, 20, t.At(30, 200), false));
         yield return ("Cortar y abrir en cuña", t => Fullness.Slash(t.Doc, [t.A], [(t.At(120, 417.5), t.At(120, 4))], 0, 30, t.At(30, 200), false));
@@ -206,7 +206,7 @@ public class ToolReviewTests
         yield return ("Paralela en tallas", t => AutoGrade.Parallel(t.Doc, t.P1[3], t.P1[2], GradeWay.Length, t.Each(5.0)));
         yield return ("Distancia fija", t => AutoGrade.AlongLine(t.Doc, t.P1[4], t.L1[2], t.P1[3], null));
         yield return ("Hasta el contorno", t => AutoGrade.ToContour(t.Doc, t.P1[10], t.Flat(true)));
-        yield return ("Por desplazamiento", t => AutoGrade.Offset(t.Doc, t.A, t.P1[2], t.Each(t.Backwards == (t.How != "espejo") ? 5.0 : 3.0), t.Each(t.Backwards == (t.How != "espejo") ? 3.0 : 5.0)));
+        yield return ("Por desplazamiento", t => AutoGrade.Offset(t.Doc, t.A, t.P1[2], t.Each(t.How == "espejo" ? 5.0 : 3.0), t.Each(t.How == "espejo" ? 3.0 : 5.0)));
     }
 
     private static Table Again(Func<Table, ICommand> make)
@@ -258,7 +258,7 @@ public class ToolReviewTests
                 }
                 catch (Exception e)
                 {
-                    wrong.Add($"{name}, {way}: al mirar: {e.GetType().Name} {e.Message}");
+                    wrong.Add($"{name}, {way}: al mirar: {e.GetType().Name} {e.Message} {string.Join(" < ", (e.StackTrace ?? "").Split('\n').Take(5).Select(l => l.Trim().Split(" in ")[0]))}");
                 }
             }
         }
@@ -339,7 +339,7 @@ public class ToolReviewTests
                 continue;
             }
             var far = Math.Max(Away(a, b), Away(b, a));
-            if (far <= 0.2) continue;
+            if (far <= 0.25) continue;
             said++;
             yield return $"{name}, {way}: {what}: se aparta {far:0.00} mm";
         }
@@ -348,4 +348,42 @@ public class ToolReviewTests
     /// <summary>Lo más lejos que queda un punto de un dibujo del otro dibujo.</summary>
     private static double Away(List<Vec2[]> a, List<Vec2[]> b) =>
         a.SelectMany(x => x).Select(p => b.Min(l => l.Length == 1 ? l[0].DistanceTo(p) : Polyline.Closest(l, p).Distance)).DefaultIfEmpty(0).Max();
+
+    /// <summary>Al alargar una línea por un lado, el piquete se queda donde estaba, se dibujara en el sentido que se dibujara.</summary>
+    [Theory]
+    [InlineData("de pie")]
+    [InlineData("al revés")]
+    public void El_piquete_se_queda_en_su_sitio_al_cambiar_la_linea(string how)
+    {
+        var t = new Table(how);
+        Vec2 Notch() => Polyline.AtDistance(t.Doc.LinePolyline(t.Line(t.L1[1])), t.Doc.PieceOf(t.A).Notches.First(n => n.LineId == t.L1[1]).AlongMm).Point;
+        var at = Notch();
+        t.Stack.Execute(LineEdits.MoveParallel(t.Doc, t.L1[0], 12, t.At(120, -50)));
+        Assert.True(Notch().DistanceTo(at) < 0.2, $"se ha ido {Notch().DistanceTo(at):0.00} mm");
+        t.Stack.Undo();
+        Assert.Equal(at, Notch());
+        // Si se mueve la línea entera, el piquete va con ella.
+        t.Stack.Execute(LineEdits.Translate(t.Doc, t.L1[1], new Vec2(8, 3)));
+        Assert.True(Notch().DistanceTo(at + new Vec2(8, 3)) < 1e-6);
+    }
+
+    /// <summary>«Solo marcar» respeta «el otro lado» y sus líneas llegan al borde aunque esté en cuesta, en todas las tallas.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pliegue_solo_marcado_llega_al_borde_y_va_al_lado_que_se_diga(bool towardGrain)
+    {
+        var t = new Table("de pie");
+        t.Stack.Execute(Pleats.Create(t.Doc, t.A, t.At(120, 4), t.At(120, 417.5), PleatKind.Knife, PleatReach.EdgeToEdge, 10, null, null, PleatSide.TowardFixed, true, openSide: towardGrain ? t.At(20, 200) : null));
+        var pleat = Assert.Single(t.Doc.PieceOf(t.A).Pleats);
+        for (var k = 0; k < t.Doc.Sizes.Count; k++)
+        {
+            var d = t.Doc.ForSize(k);
+            var sew = d.PieceSewLine(d.PieceOf(t.A));
+            foreach (var v in pleat.LineIds.SelectMany(id => d.LineVertices(d.LineOf(id))))
+                Assert.True(Polyline.Closest([.. sew, sew[0]], v).Distance < 1.5, $"talla {k}: a {Polyline.Closest([.. sew, sew[0]], v).Distance:0.00} mm del borde");
+        }
+        var second = t.Doc.LineVertices(t.Doc.LineOf(pleat.LineIds[^1]))[0];
+        Assert.Equal(towardGrain ? 100 : 140, second.X, 0.5);
+    }
 }

@@ -120,9 +120,9 @@ public static class PieceMoves
     /// <summary>
     /// Casar bordes (#52): lleva la pieza, sin deformarla, hasta que su borde <paramref name="lineId"/> quede sobre el
     /// borde <paramref name="targetLineId"/> de otra pieza, extremo con extremo y por fuera de ella (no encima). Si los
-    /// bordes no miden lo mismo, coinciden por el primer extremo y la diferencia queda en el otro.
+    /// bordes no miden lo mismo, coinciden por el extremo del destino más cercano a <paramref name="near"/> y la diferencia queda en el otro.
     /// </summary>
-    public static ApplyEditCommand MatchEdge(PatternDocument doc, int pieceId, int lineId, int targetLineId)
+    public static ApplyEditCommand MatchEdge(PatternDocument doc, int pieceId, int lineId, int targetLineId, Vec2? near = null)
     {
         var piece = doc.PieceOf(pieceId);
         if (!piece.UsesLine(lineId)) throw new ArgumentException("Haz clic primero en un borde de la pieza que se mueve.");
@@ -130,7 +130,7 @@ public static class PieceMoves
         var target = doc.Pieces.FirstOrDefault(p => p.UsesLine(targetLineId)) ?? throw new ArgumentException("El segundo borde tiene que ser de otra pieza.");
         var pm = doc.LinePolyline(doc.LineOf(lineId));
         var pt = doc.LinePolyline(doc.LineOf(targetLineId));
-        var (t0, t1) = (pt[0], pt[^1]);
+        var (t0, t1) = near is { } n && n.DistanceTo(pt[^1]) < n.DistanceTo(pt[0]) ? (pt[^1], pt[0]) : (pt[0], pt[^1]);
         if (pm[0].DistanceTo(pm[^1]) < 1 || t0.DistanceTo(t1) < 1) throw new ArgumentException("Elige bordes con sus dos extremos separados.");
         var fixedSide = Side(t0, t1, Center(doc, target.Id));
         var center = Center(doc, pieceId);

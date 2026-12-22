@@ -123,7 +123,7 @@ public static class Pleats
             var sew = doc.PieceSewLine(piece);
             if (reach == PleatReach.Floating && (!Polygon.Contains(sew, p1) || !Polygon.Contains(sew, p2)))
                 throw new ArgumentException("Un pliegue flotante tiene que estar entero dentro de la pieza.");
-            return new ApplyEditCommand("Pliegue", d => MarkOnly(d, pieceId, p1, p2, startWidth, endWidth, pleat));
+            return new ApplyEditCommand("Pliegue", d => MarkOnly(d, pieceId, p1, p2, startWidth, endWidth, pleat, openSide));
         }
 
         OpenResult? opened = null;
@@ -196,18 +196,33 @@ public static class Pleats
     }
 
     /// <summary>Solo las líneas del pliegue, sobre la tela que ya hay: una franja junto a la recta de <paramref name="p1"/> a <paramref name="p2"/>.</summary>
-    private static EditBatch MarkOnly(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double startWidth, double endWidth, Pleat pleat)
+    private static EditBatch MarkOnly(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double startWidth, double endWidth, Pleat pleat, Vec2? openSide)
     {
         var piece = d.PieceOf(pieceId);
         var batch = new EditBatch();
         var axis = p2 - p1;
         var normal = new Vec2(-axis.Y, axis.X) * (1 / axis.Length);
+        // Hacia el mismo lado que si se abriera: el que se diga o, si no, el que no lleva el hilo.
+        var toward = openSide is { } o ? (o - p1).Dot(normal) : -((piece.GrainStart + piece.GrainEnd) * 0.5 - p1).Dot(normal);
+        if (toward < 0) normal = normal * -1;
+        // Las puntas que van al borde llegan al borde, aunque esté en cuesta, y crecen con él.
+        IReadOnlyList<Vec2> sew = [.. d.PieceSewLine(piece), d.PieceSewLine(piece)[0]];
+        (Vec2 At, IReadOnlyList<Vec2>? Grade) End(Vec2 at, Vec2 other, bool onEdge)
+        {
+            if (!onEdge) return (at, null);
+            var u = (at - other).Normalized();
+            var hits = Polyline.Intersections([at - u * (at.DistanceTo(other) * 0.5), at + u * LineRecut.Far], sew);
+            var place = hits.Count == 0 ? at : hits.MinBy(h => h.DistanceTo(at));
+            return (place, LineRecut.GradeOnContour(d, piece, place));
+        }
         var lines = new List<int>();
         int? sharedEnd = null;
         foreach (var f in Fractions(pleat.Kind))
         {
             var a = batch.NewId(d);
-            batch.AddedPoints.Add((a, p1 + normal * (startWidth * f), null));
+            var (from, to) = (p1 + normal * (startWidth * f), p2 + normal * (endWidth * f));
+            var start = End(from, to, pleat.Reach != PleatReach.Floating);
+            batch.AddedPoints.Add((a, start.At, start.Grade));
             int b;
             if (pleat.Reach == PleatReach.ToPoint)
             {
@@ -221,7 +236,8 @@ public static class Pleats
             else
             {
                 b = batch.NewId(d);
-                batch.AddedPoints.Add((b, p2 + normal * (endWidth * f), null));
+                var stop = End(to, from, pleat.Reach != PleatReach.Floating);
+                batch.AddedPoints.Add((b, stop.At, stop.Grade));
             }
             var line = new LineEntity(batch.NewId(d), [a, b], LineKind.Straight, null);
             batch.AddedLines.Add(line);
