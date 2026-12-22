@@ -57,9 +57,9 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
                     var along = EditRun.OptionalMm(Inputs, Ini) ?? Polyline.Length(poly) - EditRun.OptionalMm(Inputs, Fin) ?? Polyline.Closest(poly, worldMm).Along;
                     first = (hit.Piece.Id, Polyline.AtDistance(poly, along).Point, true);
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException wrong)
                 {
-                    report(e.Message);
+                    report(wrong.Message);
                     return;
                 }
             }
@@ -67,13 +67,13 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
             {
                 try
                 {
-                    var (from, to) = Pleats.AcrossPiece(editor.Document, owner.Id, inner.Id);
-                    first = (owner.Id, from, true);
-                    fold = (inner.Id, to);
+                    var (enter, exit) = Pleats.AcrossPiece(editor.Document, owner.Id, inner.Id);
+                    first = (owner.Id, enter, true);
+                    fold = (inner.Id, exit);
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException wrong)
                 {
-                    report(e.Message);
+                    report(wrong.Message);
                     return;
                 }
             }
