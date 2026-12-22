@@ -333,7 +333,8 @@ public sealed class FoldedView
             if (length < 1e-3) return;
             var middle = Polyline.AtDistance(run, length / 2).Point;
             // Lo que queda dentro de la pinza cerrada no se ve.
-            if (parts.Any(p => p.Hidden && Away(p.Loop, middle) == 0) && Panels.All(p => Away(p.Loop, middle) > On)) return;
+            // El corte, tampoco si va pegado a la pata: es la salida de la pinza.
+            if (parts.Any(p => p.Hidden && Away(p.Loop, middle) <= (part == FoldedPart.Cut ? On : 0)) && (part == FoldedPart.Cut || Panels.All(p => Away(p.Loop, middle) > On))) return;
             var move = MoveAt(middle);
             lines.Add(new FoldedLine(part, [.. run.Select(move.Apply)], move != Affine2.Identity));
         }
