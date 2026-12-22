@@ -1,5 +1,25 @@
 # Historial de versiones
 
+## [0.33.0]
+
+Menú de arriba nuevo, y pliegues y holgura con los datos del oficio.
+
+**Menú de arriba**
+
+- 6 pestañas en vez de 13 (Dibujar, Modificar, Pieza, Confección, Medir y tallas, Ver), con los botones en tres filas para ver muchas más herramientas a la vez.
+- Con la ventana estrecha, los grupos que no caben se pliegan en un botón que los abre debajo. Ya no hay que desplazar la franja.
+- **Otra forma, en Ajustes › Interfaz › Menú de arriba**: menús por temas (Punto, Línea, Pieza, Pinza…) que se despliegan al pasar el ratón o con un clic. Debajo, una fila con las últimas herramientas usadas.
+- El buscador, los atajos y «Personalizar barra» dicen dónde está cada herramienta en el menú que uses.
+
+**Nuevas herramientas** (Confección › Pliegues y holgura)
+
+- **Cortar y abrir**: corta la pieza y la abre igual en las dos puntas, girando en una o distinto en cada una. Con uno o varios cortes, en una pieza o en todas las que cruce el corte, hacia un lado o hacia los dos.
+- **Holgura en línea**: alarga o acorta una línea del contorno (por ejemplo, el bajo) repartiéndolo por igual; la de enfrente no cambia de largo. Entera o desde un punto.
+
+**Mejoras**
+
+- **Pliegue**: varios iguales de una vez, con su distancia; sobre una línea de dentro ya dibujada; eligiendo hacia qué lado se abre la pieza; y el sitio también con Ini y Fin.
+
 ## [0.32.0]
 
 Pinzas, con las mismas operaciones y los mismos datos que en el oficio. En Confección hay un grupo nuevo: **Cambiar pinzas**.

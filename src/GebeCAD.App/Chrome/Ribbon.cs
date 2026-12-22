@@ -33,7 +33,8 @@ internal sealed class Ribbon
     private readonly List<(string Id, Button Button)> buttons = [];
     private readonly List<(string Id, Button Button)> recentButtons = [];
     private readonly Grid strip = new() { ClipToBounds = true };
-    private readonly StackPanel recentRow = new() { Orientation = Orientation.Horizontal };
+    /// <summary>De una sola fila: las que no caben pasan a la segunda, que no se ve (así ninguna sale cortada).</summary>
+    private readonly WrapPanel recentRow = new() { Height = RowHeight, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private string selectedTab = "";
     private string? openMenu;

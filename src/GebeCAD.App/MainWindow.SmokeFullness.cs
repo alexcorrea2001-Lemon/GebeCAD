@@ -117,6 +117,25 @@ public partial class MainWindow
         Expect(editor.Document.Pieces[0].Pleats.Count == 3 && Math.Abs(Area(0) - 72000) < 1, $"Pliegues en serie: {editor.Document.Pieces[0].Pleats.Count}, área {Area(0):0}.");
         Picture("pliegues-serie-hechos.png");
 
+        editor.Undo.Undo();
+
+        // Pliegue sobre una línea de dentro: el segundo clic dice hacia dónde se abre.
+        var inner = AddGeometryCommand.WithCorners([new(150, 60), new(150, 140)], [(LineKind.Straight, [VertexRef.New(0), VertexRef.New(1)], [])], "x");
+        Must(inner);
+        var skirt = editor.Document.Pieces[0].Id;
+        Must(new ApplyEditCommand("x", d =>
+        {
+            var b = new EditBatch();
+            b.ReplacedPieces.Add(d.FindPiece(skirt)!.WithInternals([new InternalLine(inner.CreatedLineIds[0], false)]));
+            return b;
+        }));
+        pleat.Values[0] = "1";
+        Click(150, 100);
+        Click(50, 100);
+        pleat.Values[0] = "";
+        Expect(editor.Document.Pieces[0].Pleats.Count == 1 && editor.Document.PieceSewLine(editor.Document.Pieces[0]).Any(p => p.NearlyEquals(new Vec2(-20, 0), 0.01)),
+            "Pliegue sobre una línea de dentro: no se abrió hacia el lado del clic.");
+
         Execute("select");
         editor.Reset(saved);
     }
