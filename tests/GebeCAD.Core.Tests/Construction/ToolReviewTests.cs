@@ -169,6 +169,19 @@ public class ToolReviewTests
         yield return ("Encoger", t => Shrinkage.Percent(t.Doc, [t.A], t.Flat(true) ? 5 : -3, t.Flat(true) ? -3 : 5));
         yield return ("Encoger en medida", t => Shrinkage.Linear(t.Doc, [t.A], t.Flat(true) ? 10 : -5, t.Flat(true) ? -5 : 10));
 
+        // ---------- Plegar (0.38) ----------
+        yield return ("Plegar por una línea", t => Folding.ByLine(t.Doc, t.A, t.L1[6], t.At(100, 60)));
+        yield return ("Plegar por el hilo", t => Folding.ByGrain(t.Doc, t.A, t.At(200, 200)));
+        yield return ("Plegar línea con línea", t => Folding.LineToLine(t.Doc, t.A, t.L1[5], t.L1[1], t.At(230, 100)));
+        yield return ("Plegar punto con punto", t => Folding.MatchPoints(t.Doc, t.A, new(t.At(0, 0), t.P1[0]), new(t.At(240, 15), t.P1[2])));
+        yield return ("Plegar por dos puntos", t => Folding.ByEdge(t.Doc, t.A, new(t.At(0, 350), t.P1[8]), new(t.At(260, 180), t.P1[3]), t.At(100, 380)));
+        yield return ("Plegar una pinza", t => new SequenceCommand("Plegar",
+            d => Darts.Create(d, t.A, t.L1[0], t.At(120, 4), t.At(120, 130), 30, 110, 0, DartPress.TowardA, true, DartAxis.Square), d => Folding.Dart(d, t.A, 0)));
+        yield return ("Plegar un pliegue", t => Folding.Pleats(t.Doc, t.A, [new(t.At(90, 60)), new(t.At(120, 60))]));
+        yield return ("Plegar dos pliegues", t => Folding.Pleats(t.Doc, t.A, [new(t.At(60, 60)), new(t.At(80, 60)), new(t.At(170, 60)), new(t.At(150, 60))]));
+        yield return ("Desplegar con línea", t => new SequenceCommand("Desplegar",
+            d => Folding.ByEdge(d, t.A, new(t.At(0, 350), t.P1[8]), new(t.At(260, 180), t.P1[3]), t.At(100, 380)), d => Folding.Unfold(d, t.A, true)));
+
         // ---------- Costuras ----------
         yield return ("Margen de un lado", t => new SetSeamCommand(t.A, t.Edge(t.A, t.L1[1]), 25));
         yield return ("Margen en cuña", t => new SetSeamTaperCommand(t.A, t.L1[1], t.Backwards ? 25 : 5, t.Backwards ? 5 : 25));
@@ -321,6 +334,12 @@ public class ToolReviewTests
                 foreach (var n in p.Notches) Add($"{size}, piquetes de {p.Name}", [doc.NotchGeometry(p, n).Outer]);
                 foreach (var d in p.Drills) Add($"{size}, taladros de {p.Name}", [d.Position]);
                 Add($"{size}, hilo de {p.Name}", [p.GrainStart, p.GrainEnd]);
+                if (doc.FoldOf(p.Id) is null) continue;
+                // Plegada: tiene que verse, y verse igual.
+                var folded = FoldedView.Of(doc, p);
+                Add($"{size}, {p.Name} se ve plegada", [new Vec2(folded is null ? 1000 : 0, 0)]);
+                foreach (var l in folded?.Lines ?? []) if (l.Part is not FoldedPart.Notch) Add($"{size}, {p.Name} plegada: {l.Part}", l.Points);
+                foreach (var f in folded?.FoldLines ?? []) Add($"{size}, {p.Name}: dobleces", [f.A, f.B]);
             }
             foreach (var l in doc.Lines) Add($"{size}, líneas", doc.LinePolyline(l));
         }

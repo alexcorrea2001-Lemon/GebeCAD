@@ -20,6 +20,7 @@ public class CommandCatalogTests
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
+        "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep",
         "positions", "anchorPiece", "measureAngle", "measureSizes", "sizesView", "turnGrade", "addGradePoint", "saveRules", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo",
     ];
 
@@ -43,6 +44,16 @@ public class CommandCatalogTests
         Assert.Equal(["Dibujar", "Contorno", "Forma", "Nombres"], CommandCatalog.GroupsOf("Líneas"));
         Assert.Equal(["offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"],
             CommandCatalog.All.Where(c => c.Tab == "Líneas").Select(c => c.Id));
+    }
+
+    /// <summary>0.38: lo de ver una pieza plegada, junto, en el menú Pieza de las dos formas.</summary>
+    [Fact]
+    public void Plegar_esta_junto()
+    {
+        string[] all = ["foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep"];
+        Assert.Equal(all, CommandCatalog.All.Where(c => c.Tab == "Plegar").Select(c => c.Id));
+        foreach (var style in Enum.GetValues<MenuStyle>())
+            Assert.All(all, id => Assert.Equal("Pieza › Plegar para ver", MenuLayout.PlaceOf(style, id)));
     }
 
     /// <summary>0.31: todo lo del margen, junto.</summary>
@@ -169,7 +180,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()
