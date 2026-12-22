@@ -94,13 +94,13 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
 
     private CornerKind? Kind => CornerNames.List[Math.Min(Inputs.Choice(Shape), CornerNames.List.Length - 1)].Kind;
     private string Name => CornerNames.List[Math.Min(Inputs.Choice(Shape), CornerNames.List.Length - 1)].Name.Split(" (")[0];
-    private bool All => Inputs.Options[Whole] && Kind is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame && Inputs.Options[Whole];
+    private bool All => Kind is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame && Inputs.Options[Whole];
     private bool IsMatch => Kind is CornerKind.MatchSeam or CornerKind.MatchSquared;
     private bool IsStep => Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep;
     private bool NeedsLine => Kind is { } k && SeamCorner.UsesLine(k);
 
     /// <summary>Le falta una medida que puede dar el ratón.</summary>
-    private bool NeedsSize => Inputs.IsEmpty(Size) && Kind is CornerKind.Miter or CornerKind.Tab or CornerKind.Extension && Inputs.IsEmpty(Size);
+    private bool NeedsSize => Kind is CornerKind.Miter or CornerKind.Tab or CornerKind.Extension && Inputs.IsEmpty(Size);
 
     public override string Hint => $"Esquina del margen, {Name.ToLowerInvariant()}: " + (Kind, corner is not null, lineId is not null) switch
     {
@@ -297,7 +297,7 @@ internal abstract class OnePieceTool(Editor editor, Func<ViewTransform> view, Ac
 /// <summary>Costura por corte (0.31): lo dibujado era el corte, o se quiere dibujar el corte.</summary>
 internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : OnePieceTool(editor, view, report, note)
 {
-    public override ToolInputs Inputs { get; } = new("Costura por corte", ("Qué se hace", "0"), ("Margen (cm, vacío = el que ya tiene cada línea)", ""))
+    public override ToolInputs Inputs { get; } = new("Cambiar costura y corte", ("Qué se hace", "0"), ("Margen (cm, vacío = el que ya tiene cada línea)", ""))
     {
         Map = [null, (DataField.Dist, "margen (solo al sacar la costura)")],
         Choices = [(0, () => ["Lo dibujado es el corte: sacar la costura por dentro", "Dibujar el corte: la costura queda dentro"])],
@@ -306,8 +306,8 @@ internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Acti
     private bool ToCut => Inputs.Choice(0) == 1;
 
     public override string Hint => ToCut
-        ? "Costura por corte: haz clic en la pieza; el contorno pasa a ser el corte, sin margen, y la costura queda como línea de dentro"
-        : "Costura por corte: haz clic en la pieza; el corte queda donde está ahora el dibujo y la costura va por dentro";
+        ? "Cambiar costura y corte: haz clic en la pieza; el contorno pasa a ser el corte, sin margen, y la costura queda como línea de dentro"
+        : "Cambiar costura y corte: haz clic en la pieza; el corte queda donde está ahora el dibujo y la costura va por dentro";
 
     protected override ICommand Make(PatternDocument doc, PieceEntity piece) =>
         ToCut ? SeamEdits.DrawTheCut(doc, piece.Id) : SeamEdits.DrawnIsCut(doc, piece.Id, EditRun.OptionalMm(Inputs, 1));

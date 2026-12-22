@@ -120,7 +120,7 @@ public static class SeamEdits
         if (seamMm is double mm && PieceEntity.ValidateSeam(mm) is { } error) throw new ArgumentException(error);
         if (seamMm is null or 0 && piece.SeamMm.All(s => s <= 0)) throw new ArgumentException("Escribe el margen: esa pieza no tiene ninguno.");
         ICommand Inset(PatternDocument d) => new ApplyEditCommand("", x => Shift(x, x.PieceOf(pieceId), -1));
-        return seamMm is double all ? new SequenceCommand("Costura por corte", _ => new SetSeamCommand(pieceId, null, all), Inset) : new SequenceCommand("Costura por corte", Inset);
+        return seamMm is double all ? new SequenceCommand("Cambiar costura y corte", _ => new SetSeamCommand(pieceId, null, all), Inset) : new SequenceCommand("Cambiar costura y corte", Inset);
     }
 
     /// <summary>Lo dibujado pasa a ser el corte: el contorno sale hasta él, la pieza se queda sin margen y la costura, como línea de dentro.</summary>
@@ -128,7 +128,7 @@ public static class SeamEdits
     {
         var piece = doc.PieceOf(pieceId);
         if (piece.SeamMm.All(s => s <= 0)) throw new ArgumentException("Esa pieza no tiene margen: lo dibujado ya es el corte.");
-        return new ApplyEditCommand("Costura por corte", d =>
+        return new ApplyEditCommand("Cambiar costura y corte", d =>
         {
             var p = d.PieceOf(pieceId);
             var batch = Shift(d, p, 1);

@@ -98,7 +98,7 @@ public static class CommandCatalog
         new("seamSpan", "Margen en un tramo", "Costuras", "Margen", null, "IconSeamSpan", "costura margen distinto zona parte cremallera", "Cambia el margen solo entre dos sitios de una línea del contorno", T),
         new("seamTable", "Tabla de costuras…", "Costuras", "Margen", null, "IconSeamTable", "tabla margen nombre linea etiqueta costura", "Margen de cada línea según su nombre, para ponerlo de una vez en todas las piezas", A),
         new("seamCorner", "Esquina del margen", "Costuras", "Esquinas", null, "IconSeamCorner", "esquina inglete biselada pestaña espejo vuelta marco escalon cuadrada casar pique", "Forma del margen en las esquinas: biselada, inglete, pestaña, espejo, vuelta, marco, escalón, cuadrada o casada con otra pieza", T),
-        new("seamSwap", "Costura por corte", "Costuras", "Contorno", null, "IconSeamSwap", "cambiar corte costura dibujado strip swap", "Lo dibujado era el corte y la costura va por dentro, o al revés", T),
+        new("seamSwap", "Cambiar costura y corte", "Costuras", "Contorno", null, "IconSeamSwap", "cambiar corte costura dibujado strip swap", "Lo dibujado era el corte y la costura va por dentro, o al revés", T),
         new("seamView", "Ver margen", "Costuras", "Contorno", null, "IconSeamView", "ocultar quitar margen esquinas ver mostrar", "Oculta el margen de una pieza, quita sus esquinas especiales o el margen entero", T),
 
         new("dart", "Pinza", "Confección", "Pinzas", null, "IconDart", "pinza dart entalle volumen apice profundidad", "Crea una pinza como el libro: profundidad repartida a cada lado del eje, paralelo al hilo", T),
