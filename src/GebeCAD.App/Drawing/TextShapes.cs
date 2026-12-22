@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace GebeCAD.App.Drawing;
 
 /// <summary>Un texto ya montado, listo para ponerlo en cualquier sitio del dibujo.</summary>
-internal sealed record TextShape(Drawing Drawing, double Width, double Height);
+internal sealed record TextShape(System.Windows.Media.Drawing Glyphs, double Width, double Height);
 
 /// <summary>
 /// Textos del dibujo ya montados (0.37.2). Montar un texto es lo más lento de pintar el patrón, y casi siempre son los mismos: nombres de
@@ -38,7 +38,7 @@ internal sealed class TextShapes(Typeface font)
     public static void Draw(DrawingContext dc, TextShape shape, Point at)
     {
         dc.PushTransform(new TranslateTransform(at.X, at.Y));
-        dc.DrawDrawing(shape.Drawing);
+        dc.DrawDrawing(shape.Glyphs);
         dc.Pop();
     }
 }
