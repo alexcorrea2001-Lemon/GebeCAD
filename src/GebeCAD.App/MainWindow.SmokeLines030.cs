@@ -98,10 +98,11 @@ public partial class MainWindow
         Expect(P().Internals.Count == 2 && P().Drills.Count == 1, "Círculo con taladro: no salió dentro de la pieza.");
         (circle.Values[0], circle.Values[2]) = ("", "0");
         circle.Values[1] = "4";
-        Click(240, 60);
-        Click(240, 90);
-        Click(240, 75);
-        Expect(Doc().Lines.Count(l => l.PointIds.Any(id => Math.Abs(Doc().FindPoint(id)!.Position.Y - 90) < 0.05)) >= 2, "Círculo tangente a dos líneas: no las toca.");
+        Click(60, 0);
+        Click(0, 30);
+        Click(15, 15);
+        var touching = Doc().LinePolyline(Doc().Lines[^1]).Concat(Doc().LinePolyline(Doc().Lines[^2])).ToArray();
+        Expect(Math.Abs(touching.Min(p => p.X)) < 0.1 && Math.Abs(touching.Min(p => p.Y)) < 0.1, "Círculo tangente a dos líneas: no las toca.");
         editor.Undo.Undo();
         circle.Values[1] = "0";
 
