@@ -344,6 +344,7 @@ public static class SeamOutline
 
     private static Vec2? ExtendToMeet(List<Vec2> a, List<Vec2> b, Vec2 corner, double maxReach)
     {
+        if (a.Count < 2 || b.Count < 2) return null; // un tramo que no mide nada
         var p = a[^2];
         var r = a[^1] - p;
         var q = b[0];

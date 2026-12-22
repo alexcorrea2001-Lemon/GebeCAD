@@ -62,7 +62,7 @@ public class ToolReviewTests
             Stack.Execute(new SetGrainCommand(piece, At(x + 20, 60), At(x + 20, 300)));
             foreach (var i in new[] { 2, 3, 4, 5, 6 }) Stack.Execute(new SetGradeCommand(points[i], Each(new Vec2(p[i].X / 25, p[i].Y / 45))));
             Stack.Execute(new AddNotchCommand(piece, lines[1], Along(lines[1], 60)));
-            Stack.Execute(new AddNotchCommand(piece, lines[2], Along(lines[2], 90)));
+            Stack.Execute(new AddNotchCommand(piece, lines[2], Along(lines[2], 65)));
             Stack.Execute(new AddDrillCommand(piece, At(x + 180, 330), 3));
             return (piece, lines, points);
         }
@@ -202,7 +202,7 @@ public class ToolReviewTests
         yield return ("Copiar regla", t => GradeEdits.Copy(t.Doc, t.P1[3], [t.P1[8]], GradePart.Both, false, false));
         yield return ("Punto escalado", t => GradeEdits.AddGradePoint(t.Doc, t.L1[0], t.P1[1]));
         yield return ("Igualar largo", t => AutoGrade.MatchLine(t.Doc, t.L1[1], t.P1[3], [t.L2[2]], t.Flat(false)));
-        yield return ("Mantener ángulo de la esquina", t => AutoGrade.KeepAngleEdge(t.Doc, t.P1[8], t.P1[0], t.P1[2], t.Flat(false) ? GradeWay.X : GradeWay.Y, null));
+        yield return ("Mantener ángulo de la esquina", t => AutoGrade.KeepAngleEdge(t.Doc, t.P1[8], t.P1[0], t.P1[2], t.Flat(true) ? GradeWay.X : GradeWay.Y, null));
         yield return ("Paralela en tallas", t => AutoGrade.Parallel(t.Doc, t.P1[3], t.P1[2], GradeWay.Length, t.Each(5.0)));
         yield return ("Distancia fija", t => AutoGrade.AlongLine(t.Doc, t.P1[4], t.L1[2], t.P1[3], null));
         yield return ("Hasta el contorno", t => AutoGrade.ToContour(t.Doc, t.P1[10], t.Flat(true)));

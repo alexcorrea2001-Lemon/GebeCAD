@@ -176,7 +176,8 @@ public static class AutoGrade
             var (start, u, now) = (In(doc, fromId, k), direction(k), In(doc, pointId, k));
             if (way == GradeWay.Length) return length + totals[k] > 0 ? start + u * (length + totals[k]) : throw new ArgumentException($"En la talla {doc.Sizes.Names[k]} la línea se quedaría sin largo.");
             var across = way == GradeWay.X ? u.Y : u.X;
-            if (Math.Abs(across) < 1e-6)
+            // Casi a lo largo de la línea, el punto se iría lejísimos o encima de la esquina.
+            if (Math.Abs(across) < 0.02)
                 throw new ArgumentException(way == GradeWay.X ? "Esa línea es horizontal: moviendo el punto en horizontal no cambia de ángulo. Prueba en vertical." : "Esa línea es vertical: moviendo el punto en vertical no cambia de ángulo. Prueba en horizontal.");
             return way == GradeWay.X ? new Vec2(start.X + u.X * (now.Y - start.Y) / u.Y, now.Y) : new Vec2(now.X, start.Y + u.Y * (now.X - start.X) / u.X);
         });

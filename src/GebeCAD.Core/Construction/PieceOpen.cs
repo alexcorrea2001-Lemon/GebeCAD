@@ -46,6 +46,9 @@ public static class PieceOpen
     private const double NearBorderMm = 30;
     private const double BigTurnDeg = 30;
 
+    /// <summary>Lo más que se corre la punta de un borde para juntar las dos partes (mm).</summary>
+    private const double MaxJoinMm = 15;
+
     private const string DeformTooMuch = "El abanico deforma demasiado esa zona: usa «Solo marcar».";
 
     /// <summary>
@@ -163,8 +166,17 @@ public static class PieceOpen
                     if (dist > SnapMm && (best is null || dist < best.Value.Distance)) best = (hit, dist);
                 }
         }
-        if (best is not { } x) throw new ArgumentException(DeformTooMuch);
-        return (x.Point, turn.Inverse().Apply(x.Point));
+        if (best is { } x) return (x.Point, turn.Inverse().Apply(x.Point));
+
+        // El borde de enfrente está en cuesta y las dos partes se montan sin llegar a cruzarse (0.37.2): se juntan donde menos se separan,
+        // y el final de uno de los dos bordes se corre ese poco. Antes no se podía hacer con casi ninguna pieza de verdad.
+        Vec2 Nearest(IEnumerable<IReadOnlyList<Vec2>> lines, Vec2 p) => lines.Select(l => Polyline.Closest(l, p)).MinBy(c => c.Distance).Point;
+        var turnedQ = turn.Apply(q);
+        var onFixed = Nearest(fixedNear.Select(f => polys[f]), turnedQ);
+        var onMoving = Nearest(movingNear.Select(m => (IReadOnlyList<Vec2>)polys[m].Select(turn.Apply).ToArray()), q);
+        var (moveIt, moveOther) = (onFixed.DistanceTo(turnedQ), onMoving.DistanceTo(q));
+        if (Math.Min(moveIt, moveOther) > MaxJoinMm) throw new ArgumentException(DeformTooMuch);
+        return moveIt <= moveOther ? (onFixed, q) : (q, turn.Inverse().Apply(onMoving));
     }
 
     private static EditBatch Fan(PatternDocument d, int pieceId, Vec2 p1, Vec2 q, Vec2 pivot, double angle, (Vec2 Fixed, Vec2 Moving) trim,
@@ -189,7 +201,7 @@ public static class PieceOpen
             (movingOverlap, movingKept) = (sides.Run(iq, ixm), sides.Run(ixm, ia));
             (fixedKept, fixedOverlap) = (sides.Run(ia, ixf), sides.Run(ixf, iq));
         }
-        if (movingKept.Count == 0 || fixedKept.Count == 0 || movingOverlap.Count == 0 || fixedOverlap.Count == 0)
+        if (movingKept.Count == 0 || fixedKept.Count == 0 || movingOverlap.Count + fixedOverlap.Count == 0)
             throw new ArgumentException(DeformTooMuch);
         var removedLines = movingOverlap.Concat(fixedOverlap).Select(i => directed[i].Edge.LineId).ToHashSet();
         var keptMovingLines = movingKept.Select(i => directed[i].Edge.LineId).ToHashSet();
