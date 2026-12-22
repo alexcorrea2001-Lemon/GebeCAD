@@ -70,7 +70,7 @@ internal sealed class CostWindow : Window
         var totals = new Grid();
         double[] columns = [120, 130, 130];
         foreach (var w in columns) totals.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
-        FrameworkElement[] cells = [new Border(), Right(Caption("Cada prenda")), Right(Caption("Todas")), Name("Tela"), clothEach, clothAll, Name("Otros gastos"), othersEach, othersAll, Name("Total", true), perGarment, total];
+        FrameworkElement[] cells = [new Border(), Right(Caption("Cada prenda")), Right(Caption("Todas")), Label("Tela"), clothEach, clothAll, Label("Otros gastos"), othersEach, othersAll, Label("Total", true), perGarment, total];
         for (var i = 0; i < cells.Length; i++)
         {
             if (i % 3 == 0) totals.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -132,7 +132,7 @@ internal sealed class CostWindow : Window
     private static TextBlock Amount(bool strong = false) =>
         new() { TextAlignment = TextAlignment.Right, FontSize = strong ? 18 : 13, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center };
 
-    private static TextBlock Name(string text, bool strong = false) => new() { Text = text, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
+    private static TextBlock Label(string text, bool strong = false) => new() { Text = text, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
 
     private static TextBlock Right(TextBlock text)
     {
