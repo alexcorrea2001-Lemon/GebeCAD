@@ -1,5 +1,24 @@
 # Historial de versiones
 
+## [0.35.0]
+
+Colocar piezas: moverlas, girarlas, voltearlas y caminarlas con las opciones del oficio.
+
+Nuevas (Pieza › Colocar):
+
+- **Posiciones guardadas**: guarda con un nombre cómo están colocadas las piezas y vuelve a ponerlas así cuando quieras. Todas, o solo las que elijas.
+- **Anclar pieza**: la pieza no se mueve, ni se gira, ni se voltea hasta que la sueltes. Se ve con un ancla.
+
+Mejoras:
+
+- **Mover pieza**: además de libre o por medidas, un punto suyo contra otro punto, o un punto suyo a la rejilla o a unas coordenadas. Puede mover varias a la vez y girarlas después alrededor de ese punto.
+- **Girar pieza**: alrededor de su centro o del punto que elijas; por ángulo, por distancia, a pasos fijos (15, 30, 45, 90 o 180°) o hasta dejar un punto en horizontal o en vertical. Una o varias.
+- **Invertir pieza**: también sobre una de sus líneas.
+- **Colocar y girar**: en cualquier sitio de la línea, no solo en las puntas, y con el ángulo o la distancia que escribas, con el ratón, o dejando su línea horizontal o vertical.
+- **Realinear hilo**: puede dejar la pieza como estaba al crearla, deshaciendo sus giros y volteos.
+- **Caminar pieza**: enseña a la vez el recorrido y lo que hay al principio y al final de la línea, y también se pueden escribir. Pone piquetes en una pieza, en la otra o en las dos, y puede caminar por el otro lado.
+- Un proyecto guardado con esta versión no se abre en las anteriores. En los proyectos de antes, «como estaba al crearla» cuenta desde que se abren en esta versión.
+
 ## [0.34.0]
 
 Piezas: crearlas, partirlas, juntarlas y cambiarlas, con las opciones del oficio.
