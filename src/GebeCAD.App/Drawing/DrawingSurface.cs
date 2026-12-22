@@ -260,6 +260,7 @@ internal sealed class DrawingSurface : FrameworkElement
         points.Count <= 3 ? string.Join(" · ", points.Select(p => p.Name)) : $"{points[0].Name} · {points[1].Name} +{points.Count - 2}";
 
     internal bool ProfilePattern { get; set; }
+    internal string Skip { get; set; } = "";
 
     private void DrawPattern(DrawingContext dc, double dpi)
     {
@@ -276,13 +277,13 @@ internal sealed class DrawingSurface : FrameworkElement
         var h = ActualHeight;
         written.Clear();
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
-        if (ShowGrid) DrawGrid(dc, w, h);
+        if (ShowGrid && Skip != "rejilla") DrawGrid(dc, w, h);
         Mark("1 rejilla");
         if (Editor is null) return;
 
         var doc = Editor.Document;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
-        foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+        if (Skip != "piezas") foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
         Mark("2 piezas");
         // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
         var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
@@ -291,7 +292,7 @@ internal sealed class DrawingSurface : FrameworkElement
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
         var contour = doc.PiecesOnTable.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
-        foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
+        if (Skip != "líneas") foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
             Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
                 : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
         Mark("3 líneas");
@@ -307,7 +308,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var marked = doc.MarkedPoints.ToHashSet();
         foreach (var p in doc.Points)
         {
-            if (hiddenPoints.Contains(p.Id)) continue;
+            if (hiddenPoints.Contains(p.Id) || Skip == "puntos") continue;
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
@@ -354,7 +355,7 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(placed.X - 3, placed.Y - 1, placed.Width + 6, placed.Height + 2), 3, 3);
             var (shape, text, points) = labels[placed.Index];
             var at = new Point(placed.X, placed.Y);
-            TextShapes.Draw(dc, shape, at);
+            if (Skip != "textos") TextShapes.Draw(dc, shape, at);
             foreach (var p in points ?? []) written[p.Id] = (text, at);
         }
         Mark("5 textos");

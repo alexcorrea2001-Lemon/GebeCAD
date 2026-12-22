@@ -18,9 +18,13 @@ public partial class MainWindow
 {
     private void RunSpeedSmokeTest()
     {
+        var byKind = new Dictionary<string, (int Times, double Ms)>();
         void Must(GebeCAD.Core.Commands.ICommand command)
         {
+            var watch = Stopwatch.StartNew();
             if (editor.TryExecute(command) is { } error) throw new InvalidOperationException(error);
+            var (times, ms) = byKind.GetValueOrDefault(command.GetType().Name + " " + command.Description);
+            byKind[command.GetType().Name + " " + command.Description] = (times + 1, ms + watch.Elapsed.TotalMilliseconds);
         }
         var slow = new List<string>();
         void Time(string what, int times, double limitMs, Action<int> run)
@@ -69,6 +73,8 @@ public partial class MainWindow
             Must(Darts.Create(editor.Document, create.CreatedId, draw.CreatedLineIds[0], new Vec2(120, 4) + by, new Vec2(120, 120) + by, 25, 110, 0, DartPress.TowardA, true, DartAxis.Square));
         }
         Console.WriteLine($"Tiempo crear el proyecto: {clock.ElapsedMilliseconds} ms, {editor.Document.Points.Count} puntos y {editor.Document.Lines.Count} líneas");
+        foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (crear) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
+        byKind.Clear();
         Surface.FitToDocument();
         Execute("select");
         Frame();
@@ -110,6 +116,7 @@ public partial class MainWindow
             });
             editor.ClearSelection();
         }
+        foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (mover) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
         Surface.ShowGrading = false;
 
         // Las vistas previas que se calculan enteras con cada movimiento del ratón.
@@ -156,6 +163,22 @@ public partial class MainWindow
         Time("(parte) todo lo que se pone al día", 10, 1000, _ => OnEditorChanged());
         Time("(parte) colocar la ventana", 10, 1000, _ => { InvalidateMeasure(); UpdateLayout(); });
         Time("(parte) pintar el patrón", 10, 1000, _ => { Surface.InvalidateVisual(); UpdateLayout(); });
+        double Paint(System.Windows.Media.Visual what)
+        {
+            var watch = Stopwatch.StartNew();
+            new RenderTargetBitmap((int)Surface.ActualWidth, (int)Surface.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32).Render(what);
+            return watch.Elapsed.TotalMilliseconds;
+        }
+        foreach (var skip in new[] { "nada", "rejilla", "piezas", "líneas", "puntos", "textos", "" })
+        {
+            Surface.Skip = skip;
+            Surface.InvalidateVisual();
+            UpdateLayout();
+            Paint(Surface);
+            Console.WriteLine($"Tiempo (trazar) sin {skip}: {Paint(Surface):0.0} ms");
+        }
+        Surface.InvalidateVisual();
+        UpdateLayout();
         Surface.ProfilePattern = true;
         Surface.InvalidateVisual();
         UpdateLayout();
