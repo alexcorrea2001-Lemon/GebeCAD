@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## [0.28.0]
+
+Caja de datos común y menú del botón derecho: la base para que cada herramienta pida lo mismo que en el oficio.
+
+- **Caja de datos común**: todas las herramientas con valores usan la misma, con seis campos fijos: **Ini, Fin, Dist, X, Y y Ang**. En gris los que no sirven en esa herramienta. Encima, qué toca hacer y las opciones; debajo, Cursor | Valor y Aceptar, Cancelar y Aplicar. Es la misma en el panel derecho y en el recuadro que sale junto al cursor con los dos botones del ratón.
+- **Ini y Fin**: en Punto en línea, Añadir punto y Cortar línea se mide desde el inicio o desde el final de la línea. Al escribir uno, el otro enseña lo que falta. Una flecha marca desde dónde se mide.
+- **Cursor | Valor**: en Cursor mandan los clics y los campos enseñan en directo lo que mide el ratón (en Punto, Punto en línea, Cortar línea, Línea, Rectángulo, Mover pieza y Girar pieza). En Valor manda lo escrito, y un clic en una línea la deja elegida para escribir la medida. Escribir una medida pasa solo a Valor; pasar a Cursor vacía las medidas.
+- **Botón derecho**: abre un menú (antes terminaba el dibujo; ahora eso es «Aceptar», Intro o doble clic). Para situar el siguiente punto: punto medio, dividir en partes iguales, marcas cada cierta distancia, cruce de dos líneas, por la perpendicular, por la tangente y a una distancia de un punto o piquete. Con Seleccionar: deshacer, rehacer, enviar pieza al menú, quitar pieza, borrar, seleccionar todo y ajustes.
+- **Línea**: cada punto se puede dar con Dist y Ang, con X e Y desde el anterior, o con Ini o Fin sobre otra línea. Con «Seguir dibujando tramos» se encadenan tramos rectos y curvos; el botón derecho ofrece recta, curva, horizontal, vertical, perpendicular al último, seguir el último, borrar el último punto, cerrar y terminar.
+- **Rectángulo**: con dos de las tres medidas (ancho, alto o diagonal).
+- La guía de encima del lienzo pone la leyenda del ratón debajo del paso.
+
 ## [0.27.0]
 
 Arreglos de lo visto el 19 de diciembre.
