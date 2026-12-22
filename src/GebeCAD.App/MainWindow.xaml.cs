@@ -99,6 +99,11 @@ public partial class MainWindow : Window
             ["seamSwap"] = new SeamSwapTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamView"] = new SeamViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
+            ["pointInfo"] = new PointInfoTool(editor, () => Surface.View, ShowMessage, ShowResult, Reveal),
+            ["lineInfo"] = new LineInfoTool(editor, () => Surface.View, ShowMessage, ShowResult, Reveal),
+            ["pieceInfo"] = new PieceInfoTool(editor, () => Surface.View, ShowMessage, ShowResult, Reveal),
+            ["copyPointNumbers"] = new CopyPointNumbersTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["showInfo"] = new ShowInfoTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureAngle"] = new MeasureAngleTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureSizes"] = new MeasureSizesTool(editor, () => Surface.View, ShowMessage, ShowResult, ShowLineSizes),
             ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -160,6 +165,8 @@ public partial class MainWindow : Window
         var sizesView = (SizesViewTool)tools["sizesView"];
         Surface.SizesShown = () => sizesView.Chosen;
         Surface.StackPointOf = sizesView.StackOf;
+        var showInfo = (ShowInfoTool)tools["showInfo"];
+        Surface.InfoShown = () => showInfo.Chosen;
 
         BuildRibbon();
         BuildQuickBar();
@@ -347,6 +354,7 @@ public partial class MainWindow : Window
             return;
         }
         MarkerPanel.Visibility = Visibility.Collapsed;
+        infoPanel?.Refresh();
         EmptyHint.Visibility = Visibility.Visible;
 
         var point = editor.SelectedPoint;

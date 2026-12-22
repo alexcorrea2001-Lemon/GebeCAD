@@ -74,6 +74,7 @@ public partial class MainWindow
             },
             HasSelection = CanDelete,
             HasPiece = editor.SelectedPiece is not null,
+            HasElement = editor.SelectedPoint is not null || editor.SelectedLine is not null,
             CanUndo = editor.Undo.CanUndo,
             CanRedo = editor.Undo.CanRedo,
         };
@@ -122,6 +123,7 @@ public partial class MainWindow
                 break;
             case "cancel": CancelValues(); break;
             case "undo" or "redo" or "storePiece" or "settings": Execute(id); break;
+            case "info": ShowInfoOfSelection(); break;
             case "removePiece" or "deleteSelection": Execute("delete"); break;
             case "selectAll": SelectAll(); break;
             case "point.divide": AskPointValue(id, "Dividir una línea en partes iguales", "¿En cuántas partes?", "2", false); break;

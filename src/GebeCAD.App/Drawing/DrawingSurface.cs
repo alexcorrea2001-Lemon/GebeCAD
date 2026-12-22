@@ -119,6 +119,8 @@ internal sealed class DrawingSurface : FrameworkElement
 
     /// <summary>Qué tallas se ven y en qué punto se apila cada pieza («Qué tallas se ven», 0.36).</summary>
     public Func<SizeView> SizesShown { get; set; } = () => SizeView.All;
+    /// <summary>Datos de puntos y líneas que se ven escritos («Datos en el dibujo», 0.37).</summary>
+    public Func<GebeCAD.Core.Verification.InfoShow> InfoShown { get; set; } = () => GebeCAD.Core.Verification.InfoShow.None;
     public Func<int, int?> StackPointOf { get; set; } = _ => null;
 
     private static readonly Color[] SizeColors =
@@ -240,6 +242,14 @@ internal sealed class DrawingSurface : FrameworkElement
                 important ? LabelStrongBrush : LabelBrush, dpi);
             texts.Add(label);
             requests.Add(new LabelLayout.Request(s, label.Width, label.Height, important));
+        }
+        foreach (var (at, text) in GebeCAD.Core.Verification.InfoLabels.Of(doc, InfoShown()))
+        {
+            var s = View.WorldToScreen(at);
+            if (!visible.Contains(s.X, s.Y)) continue;
+            var label = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFont, 11, LabelStrongBrush, dpi);
+            texts.Add(label);
+            requests.Add(new LabelLayout.Request(s, label.Width, label.Height, true));
         }
         foreach (var placed in LabelLayout.Place(requests))
         {

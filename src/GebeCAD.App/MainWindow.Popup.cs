@@ -42,6 +42,7 @@ public partial class MainWindow
     {
         ToolInputsPanel.Children.Clear();
         dataBox = null;
+        if (BuildInfoPanel()) return;
         ToolInputsBox.Visibility = inputs is null ? Visibility.Collapsed : Visibility.Visible;
         if (inputs is null) return;
         ToolInputsTitle.Text = inputs.Title;
