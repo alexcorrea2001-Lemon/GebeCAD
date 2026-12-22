@@ -46,6 +46,15 @@ public class CommandCatalogTests
             CommandCatalog.All.Where(c => c.Tab == "Líneas").Select(c => c.Id));
     }
 
+    /// <summary>0.40: el costo, con el modelo y la orden.</summary>
+    [Fact]
+    public void Costo_esta_con_el_modelo_y_la_orden()
+    {
+        Assert.Equal("Tallas › Modelo y orden", MenuLayout.PlaceOf(MenuStyle.Tabs, "costs"));
+        Assert.Contains(CommandSearch.Find("precio"), c => c.Id == "costs");
+        Assert.Contains(CommandSearch.Find("consumo"), c => c.Id == "costs");
+    }
+
     /// <summary>0.39: la carpeta de los patrones, junto a Abrir.</summary>
     [Fact]
     public void Mis_patrones_esta_en_archivo()
