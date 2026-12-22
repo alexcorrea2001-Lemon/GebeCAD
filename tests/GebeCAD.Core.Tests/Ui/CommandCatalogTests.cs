@@ -12,7 +12,7 @@ public class CommandCatalogTests
         "addPoint", "removePoint", "toggleCorner", "reducePoints", "movePoints", "alignPoints", "copyLine", "mirrorLine", "offsetLine",
         "trace", "unfold", "mirrorPiece", "cutPiece", "joinPieces",
         "movePiece", "rotatePiece", "flipPiece", "placePiece", "alignGrain",
-        "seamSpan", "biasGrain", "drill", "annotation",
+        "seamSpan", "biasGrain", "drill", "drillRow", "markPoint", "notchCross", "spreadPoints", "annotation",
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
         "dartCap", "removeDart", "diamondDart", "dartSeries",
     ];
