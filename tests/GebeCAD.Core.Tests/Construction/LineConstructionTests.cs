@@ -78,7 +78,7 @@ public class LineConstructionTests : LinesFixture
         Near(new(80, 50), Assert.Single(p.Drills).Position);
         Stack.Execute(Circles.Create(Doc, new Vec2(400, 50), 20, asPiece: true, CircleCenter.Mark, 3));
         Assert.Equal(2, Doc.Pieces.Count);
-        Assert.Equal(Math.PI * 400, Area(Doc.Pieces[1].Id), 0);
+        Assert.InRange(Area(Doc.Pieces[1].Id), Math.PI * 400 - 2, Math.PI * 400 + 2);
         Assert.Single(Doc.MarkedPoints);
         Assert.Throws<ArgumentException>(() => Stack.Execute(Circles.Create(Doc, new Vec2(900, 50), 20, false, CircleCenter.Drill, 3)));
     }

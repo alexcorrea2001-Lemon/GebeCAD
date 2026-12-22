@@ -20,9 +20,9 @@ public sealed class AddGeometryCommand(
     public static AddGeometryCommand WithCorners(
         IReadOnlyList<Vec2> newPoints,
         IReadOnlyList<(LineKind Kind, IReadOnlyList<VertexRef> Vertices, IReadOnlyCollection<int> Corners)> lines,
-        string description)
+        string description, IReadOnlyList<IReadOnlyList<Vec2>?>? grades = null)
     {
-        var command = new AddGeometryCommand(newPoints, lines.Select(l => (l.Kind, l.Vertices)).ToArray(), description);
+        var command = new AddGeometryCommand(newPoints, lines.Select(l => (l.Kind, l.Vertices)).ToArray(), description) { Grades = grades ?? [] };
         for (var i = 0; i < lines.Count; i++) command.lineSpecs[i].Corners = lines[i].Corners.ToArray();
         return command;
     }

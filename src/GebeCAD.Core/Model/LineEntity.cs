@@ -9,8 +9,9 @@ public sealed class LineEntity : IEquatable<LineEntity>
 {
     private static readonly IReadOnlySet<int> NoCorners = new HashSet<int>();
 
-    public LineEntity(int id, IReadOnlyList<int> pointIds, LineKind kind, IReadOnlyCollection<int>? corners = null)
+    public LineEntity(int id, IReadOnlyList<int> pointIds, LineKind kind, IReadOnlyCollection<int>? corners = null, string? name = null)
     {
+        Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         Id = id;
         PointIds = pointIds.ToArray();
         Kind = kind;
@@ -32,6 +33,12 @@ public sealed class LineEntity : IEquatable<LineEntity>
     /// <summary>Índices de los puntos intermedios que son esquina (los demás intermedios son curva).</summary>
     public IReadOnlySet<int> Corners { get; }
 
+    /// <summary>Letras como mucho de un nombre de línea (las mismas que en AccuMark).</summary>
+    public const int MaxNameLength = 10;
+
+    /// <summary>Nombre de la línea (SISA, BAJO…), o null si no tiene.</summary>
+    public string? Name { get; }
+
     public int StartPointId => PointIds[0];
     public int EndPointId => PointIds[^1];
 
@@ -41,7 +48,14 @@ public sealed class LineEntity : IEquatable<LineEntity>
 
     /// <summary>Misma línea (mismo id) con otros puntos. Dos puntos = recta; más = curva.</summary>
     public LineEntity WithPoints(IReadOnlyList<int> pointIds, IReadOnlyCollection<int> corners) =>
-        new(Id, pointIds, pointIds.Count == 2 ? LineKind.Straight : LineKind.Curve, pointIds.Count == 2 ? null : corners);
+        new(Id, pointIds, pointIds.Count == 2 ? LineKind.Straight : LineKind.Curve, pointIds.Count == 2 ? null : corners, Name);
+
+    public LineEntity WithName(string? name) => new(Id, PointIds, Kind, Corners, name);
+
+    /// <summary>Qué le pasa a ese nombre, o null si vale (vacío = sin nombre).</summary>
+    public static string? ValidateName(string? name) =>
+        name is not null && name.Trim().Length > MaxNameLength ? $"El nombre de la línea tiene como mucho {MaxNameLength} letras."
+        : name is not null && name.Any(char.IsControl) ? "El nombre de la línea no es válido." : null;
 
     /// <summary>Nombre del tipo para la interfaz.</summary>
     public string KindLabel =>
@@ -54,7 +68,7 @@ public sealed class LineEntity : IEquatable<LineEntity>
         Kind == LineKind.Straight && ((StartPointId == a && EndPointId == b) || (StartPointId == b && EndPointId == a));
 
     public bool Equals(LineEntity? other) =>
-        other is not null && Id == other.Id && Kind == other.Kind && PointIds.SequenceEqual(other.PointIds)
+        other is not null && Id == other.Id && Name == other.Name && Kind == other.Kind && PointIds.SequenceEqual(other.PointIds)
         && Corners.SetEquals(other.Corners);
 
     public override bool Equals(object? obj) => Equals(obj as LineEntity);

@@ -59,7 +59,7 @@ public static partial class LineEdits
     }
 
     /// <summary>Comprueba que las líneas van seguidas y dice cuáles hay que recorrer al revés.</summary>
-    private static (LineEntity[] Lines, bool[] Reversed) Chain(PatternDocument doc, IReadOnlyList<int> lineIds)
+    internal static (LineEntity[] Lines, bool[] Reversed) Chain(PatternDocument doc, IReadOnlyList<int> lineIds)
     {
         if (lineIds.Count < 2) throw new ArgumentException("Elige al menos dos líneas para unir.");
         if (lineIds.Distinct().Count() != lineIds.Count) throw new ArgumentException("Has elegido la misma línea dos veces.");

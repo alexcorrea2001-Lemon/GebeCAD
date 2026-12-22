@@ -204,7 +204,7 @@ public static class PieceClipboard
             {
                 var l = source.FindLine(id)!;
                 lineMap[id] = batch.NewId(d);
-                batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners));
+                batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name));
             }
             int L(int id) => lineMap[id];
             foreach (var p in pieces)

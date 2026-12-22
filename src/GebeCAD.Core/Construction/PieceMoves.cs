@@ -231,7 +231,7 @@ public static class PieceMoves
                 }
                 var newId = batch.NewId(d);
                 lineMap[l.Id] = newId;
-                batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners));
+                batch.AddedLines.Add(new LineEntity(newId, ids, l.Kind, l.Corners, l.Name));
             }
             foreach (var id in d.MarksOf(piece)) batch.MovedPoints[id] = f.Apply(d.PointOf(id).Position);
             var (movedDrills, movedNotes) = piece.MarksMoved(f.Apply, f.Linear);

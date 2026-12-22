@@ -16,6 +16,25 @@ public static partial class LineEdits
             [(line.Kind, moved.Select((_, i) => VertexRef.New(i)).ToArray(), line.Corners.ToArray())], "Copiar línea");
     }
 
+    /// <summary>Varias copias, cada una desplazada lo mismo que la anterior (0.30).</summary>
+    public static AddGeometryCommand CopyMany(PatternDocument doc, int lineId, Vec2 delta, int count)
+    {
+        if (count is < 1 or > 100) throw new ArgumentException("El número de copias debe estar entre 1 y 100.");
+        if (count == 1) return Copy(doc, lineId, delta);
+        if (!delta.IsFinite || delta.Length <= SameSpotMm) throw new ArgumentException("Indica cuánto desplazar la copia.");
+        var line = doc.LineOf(lineId);
+        var vertices = doc.LineVertices(line);
+        var points = new List<Vec2>();
+        var lines = new List<(LineKind Kind, IReadOnlyList<VertexRef> Vertices, IReadOnlyCollection<int> Corners)>();
+        for (var k = 1; k <= count; k++)
+        {
+            var first = points.Count;
+            points.AddRange(vertices.Select(v => v + delta * k));
+            lines.Add((line.Kind, vertices.Select((_, i) => VertexRef.New(first + i)).ToArray(), line.Corners.ToArray()));
+        }
+        return AddGeometryCommand.WithCorners(points, lines, $"{count} copias de línea");
+    }
+
     /// <summary>Copia la línea reflejada respecto a una recta. Los puntos que caen sobre el eje se reutilizan.</summary>
     public static AddGeometryCommand Mirror(PatternDocument doc, int lineId, int axisLineId)
     {
@@ -28,6 +47,7 @@ public static partial class LineEdits
         var u = dir * (1 / dir.Length);
         var newPoints = new List<Vec2>();
         var refs = new List<VertexRef>();
+        var grades = new List<IReadOnlyList<Vec2>?>();
         foreach (var id in line.PointIds)
         {
             var p = doc.PointOf(id).Position;
@@ -39,10 +59,12 @@ public static partial class LineEdits
             {
                 refs.Add(VertexRef.New(newPoints.Count));
                 newPoints.Add(reflected);
+                // Como en AccuMark, la copia lleva las reglas de escalado, también reflejadas (0.30).
+                grades.Add(doc.PointOf(id).Grade?.Select(g => u * (2 * g.Dot(u)) - g).ToArray());
             }
         }
         if (newPoints.Count == 0) throw new ArgumentException("La línea está sobre el eje; su espejo sería ella misma.");
-        return AddGeometryCommand.WithCorners(newPoints, [(line.Kind, refs, line.Corners.ToArray())], "Línea espejo");
+        return AddGeometryCommand.WithCorners(newPoints, [(line.Kind, refs, line.Corners.ToArray())], "Línea espejo", grades);
     }
 
     /// <summary>

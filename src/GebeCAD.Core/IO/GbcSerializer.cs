@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 14;
+    public const int FormatVersion = 15;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -72,6 +72,7 @@ public static class GbcSerializer
                 w.WriteStartObject();
                 w.WriteNumber("id", l.Id);
                 w.WriteString("kind", l.Kind == LineKind.Curve ? "curve" : "straight");
+                if (l.Name is not null) w.WriteString("name", l.Name);
                 w.WriteStartArray("points");
                 foreach (var id in l.PointIds) w.WriteNumberValue(id);
                 w.WriteEndArray();
@@ -334,6 +335,12 @@ public static class GbcSerializer
             var line = version == 1
                 ? new LineEntity(Id(e), Int(e, "start"), Int(e, "end"))
                 : ReadLine(e, version);
+            if (version >= 15 && e.TryGetProperty("name", out _))
+            {
+                var name = Str(e, "name");
+                if (LineEntity.ValidateName(name) is not null) throw Bad("nombre de línea no válido");
+                line = line.WithName(name);
+            }
             if (LineEntity.ValidatePointCount(line.Kind, line.PointIds.Count) is { } error) throw Bad(error.TrimEnd('.').ToLowerInvariant());
             if (line.PointIds.Any(id => doc.FindPoint(id) is null)) throw Bad("una línea usa un punto que no existe");
             for (var i = 1; i < line.PointIds.Count; i++)

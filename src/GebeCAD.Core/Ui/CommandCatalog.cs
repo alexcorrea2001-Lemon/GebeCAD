@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Ui;
 public static class CommandCatalog
 {
     public static IReadOnlyList<string> Tabs { get; } =
-        ["Archivo", "Crear", "Editar", "Modificar", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
+        ["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
 
     private const UiCommandKind T = UiCommandKind.Tool;
     private const UiCommandKind A = UiCommandKind.Action;
@@ -63,6 +63,19 @@ public static class CommandCatalog
         new("move", "Mover punto", "Modificar", "Puntos", "X", "IconMove", "desplazar trasladar exacto", "Mueve el punto seleccionado una distancia exacta", T),
         new("movePoints", "Mover puntos", "Modificar", "Puntos", null, "IconMovePoints", "varios desplazar seleccion", "Mueve juntos varios puntos", T),
         new("alignPoints", "Alinear puntos", "Modificar", "Puntos", null, "IconAlignPoints", "recta nivelar horizontal vertical", "Pone varios puntos en la recta que marcan otros dos", T),
+
+        new("offsetUneven", "Paralela desigual", "Líneas", "Dibujar", null, "IconOffsetUneven", "desplazar distinto cada punto vista abrir", "Copia una línea desplazando cada punto una distancia distinta", T),
+        new("blend", "Empalme", "Líneas", "Dibujar", null, "IconBlend", "copiar final abrir transicion suave", "Copia el final de una línea desde el punto donde empalma y lo abre girando", T),
+        new("tangent", "Tangente", "Líneas", "Dibujar", null, "IconTangent", "tangente curva rozar prolongar", "Recta que roza una curva: en un sitio de ella o desde un punto de fuera", T),
+        new("circle", "Círculo", "Líneas", "Dibujar", null, "IconCircle", "circulo circunferencia radio centro tangente redondo pieza", "Círculo por centro, por dos o tres puntos, o tangente a una o dos líneas; dentro de una pieza o como pieza nueva", T),
+        new("setRotate", "Fijar y girar", "Líneas", "Contorno", null, "IconSetRotate", "encajar punto con punto girar linea casar", "Lleva un punto de una línea sobre un punto de otra y la gira alrededor de él", T),
+        new("clipLine", "Recortar línea", "Líneas", "Contorno", null, "IconClipLine", "recortar cortar sobrante sale contorno clip", "Quita el trozo de una línea que se sale de la pieza", T),
+        new("replaceLine", "Cambiar contorno", "Líneas", "Contorno", null, "IconReplaceLine", "reemplazar intercambiar sustituir swap replace linea interna", "Una línea de dentro pasa a ser el contorno; la vieja se borra o se queda dentro", T),
+        new("roundCorner", "Redondear esquina", "Líneas", "Contorno", null, "IconRoundCorner", "esquina redonda radio curva bolsillo cuello", "Cambia una esquina por un arco del radio que quieras", T),
+        new("smoothLine", "Suavizar", "Líneas", "Forma", null, "IconSmoothLine", "alisar curva picos limpiar", "Alisa una línea o un tramo de ella sin mover sus extremos", T),
+        new("flattenLine", "Aplanar", "Líneas", "Forma", null, "IconFlattenLine", "recta enderezar quitar puntos", "Deja recta una línea o un tramo de ella", T),
+        new("lineName", "Nombre de línea", "Líneas", "Nombres", null, "IconLineName", "nombrar etiqueta sisa bajo costado", "Pone nombre a una línea (hasta 10 letras)", T),
+        new("copyLineNames", "Copiar nombres", "Líneas", "Nombres", null, "IconCopyLineNames", "copiar nombres lineas pieza", "Copia el nombre de una línea a otra, o los de todo el contorno de una pieza a otra", T),
 
         new("notch", "Piquete", "Marcas", "Piquetes", "N", "IconNotch", "aplomo marca", "Pone un piquete en el contorno de una pieza, con su número de la tabla; también lo cambia o lo quita", T),
         new("notchCross", "Piquete en cruce", "Marcas", "Piquetes", null, "IconNotchCross", "interseccion cruce lomo linea piquete", "Pone un piquete donde una línea cruza el contorno, o lo cruzaría si se alargara, y la sigue si se mueve", T),
@@ -148,7 +161,7 @@ public static class CommandCatalog
         ["saveAs"] = "Guardar como", ["pointOnLine"] = "En línea", ["intersection"] = "Cruce", ["line"] = "Línea",
         ["piece"] = "Pieza", ["move"] = "Mover", ["seam"] = "Margen", ["grain"] = "Hilo", ["seamSpan"] = "Margen tramo", ["biasGrain"] = "Bies",
         ["measure"] = "Medir", ["sizes"] = "Tallas", ["showGrading"] = "Ver tallas", ["showPointNames"] = "Nombres",
-        ["search"] = "Buscar", ["notchCross"] = "Piquete cruce", ["notchTable"] = "T. piquetes", ["drillRow"] = "Fila taladros", ["markPoint"] = "Marcar X", ["spreadPoints"] = "Repartir", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["dartCap"] = "Salida", ["diamondDart"] = "Doble punta", ["dartSeries"] = "Refrenado", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",
+        ["search"] = "Buscar", ["notchCross"] = "Piquete cruce", ["offsetUneven"] = "P. desigual", ["clipLine"] = "Recortar", ["replaceLine"] = "C. contorno", ["roundCorner"] = "Redondear", ["lineName"] = "Nombre línea", ["copyLineNames"] = "Copiar nom.", ["notchTable"] = "T. piquetes", ["drillRow"] = "Fila taladros", ["markPoint"] = "Marcar X", ["spreadPoints"] = "Repartir", ["moveParallel"] = "Paralelo", ["toggleCorner"] = "Esquina", ["reducePoints"] = "Reducir", ["changeLength"] = "Largo", ["alignPoints"] = "Alinear", ["makeParallel"] = "H. paralela", ["placePiece"] = "Colocar", ["alignGrain"] = "Realinear", ["flipPiece"] = "Invertir", ["shortcuts"] = "Atajos", ["update"] = "Actualizar", ["transferDart"] = "Trasladar", ["dartCap"] = "Salida", ["diamondDart"] = "Doble punta", ["dartSeries"] = "Refrenado", ["perpendicular"] = "Escuadra", ["offsetLine"] = "Línea X/Y", ["curve2"] = "Curva 2 ptos", ["productionOrder"] = "Orden", ["matchLine"] = "Casado", ["storePiece"] = "Al menú", ["importDxf"] = "Importar DXF", ["exportDxf"] = "Exportar DXF", ["printScale"] = "Imprimir", ["exportPlt"] = "Plotter", ["perimeter2"] = "Perímetro 2", ["notchGaps"] = "Piquetes", ["compareSeams"] = "Casar", ["copyPiece"] = "Copiar", ["pastePiece"] = "Pegar",
     };
 
     /// <summary>Nombre corto para la barra rápida (como mucho 13 letras).</summary>

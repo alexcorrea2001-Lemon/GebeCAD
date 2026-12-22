@@ -177,7 +177,7 @@ public static class Construct
 
     private static Vec2 Dir(double deg) => new(Math.Cos(deg * Math.PI / 180), Math.Sin(deg * Math.PI / 180));
 
-    private static void CheckRadius(Vec2 center, double radiusMm)
+    internal static void CheckRadius(Vec2 center, double radiusMm)
     {
         if (!center.IsFinite) throw new ArgumentException("Haz clic en el centro.");
         if (!double.IsFinite(radiusMm) || radiusMm <= 0.5) throw new ArgumentException("Escribe un radio mayor que 0 (cm).");
@@ -185,7 +185,7 @@ public static class Construct
     }
 
     /// <summary>Puntos del arco (incluidos los extremos), uno cada <see cref="ArcStepDeg"/> como mucho.</summary>
-    private static List<Vec2> ArcPoints(Vec2 center, double r, double a0, double sweep)
+    internal static List<Vec2> ArcPoints(Vec2 center, double r, double a0, double sweep)
     {
         var n = Math.Max(2, (int)Math.Ceiling(Math.Abs(sweep) * 180 / Math.PI / ArcStepDeg));
         return Enumerable.Range(0, n + 1).Select(i =>
