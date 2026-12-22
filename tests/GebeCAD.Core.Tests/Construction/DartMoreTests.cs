@@ -144,8 +144,8 @@ public class DartMoreTests : LinesFixture
     [Fact]
     public void En_un_borde_curvo_tambien_se_reparte_se_juntan_y_se_cierra()
     {
-        Vec2[] arc = [.. Enumerable.Range(0, 9).Select(i => new Vec2(300 - i * 37.5, 400 + 30 * Math.Sin(Math.PI * i / 8)))];
-        var add = new AddGeometryCommand([.. arc, new(0, 0), new(300, 0)],
+        Vec2[] arc = [.. Enumerable.Range(0, 9).Select(i => new Vec2(1300 - i * 37.5, 400 + 30 * Math.Sin(Math.PI * i / 8)))];
+        var add = new AddGeometryCommand([.. arc, new(1000, 0), new(1300, 0)],
         [
             (LineKind.Curve, [.. Enumerable.Range(0, 9).Select(VertexRef.New)]),
             (LineKind.Straight, [VertexRef.New(8), VertexRef.New(9)]),
@@ -158,9 +158,9 @@ public class DartMoreTests : LinesFixture
         Stack.Execute(create);
         var id = create.CreatedId;
         PieceEntity Q() => Doc.PieceOf(id);
-        Stack.Execute(Darts.Create(Doc, id, top, new Vec2(150, 430), new Vec2(150, 250), 40, 150, 0, DartPress.TowardA, true, DartAxis.Square));
+        Stack.Execute(Darts.Create(Doc, id, top, new Vec2(1150, 430), new Vec2(1150, 250), 40, 150, 0, DartPress.TowardA, true, DartAxis.Square));
         var area = Area(id);
-        var edge = Q().Edges.Select(e => Polyline.Closest(Doc.LinePolyline(Doc.LineOf(e.LineId)), new Vec2(60, 420))).MinBy(x => x.Distance).Point;
+        var edge = Q().Edges.Select(e => Polyline.Closest(Doc.LinePolyline(Doc.LineOf(e.LineId)), new Vec2(1060, 420))).MinBy(x => x.Distance).Point;
         Stack.Execute(Darts.Spread(Doc, id, 0, [edge], 20));
         Assert.Equal(2, Q().Darts.Count);
         Assert.All(Q().Darts, d => Assert.Null(DartGeometry.Problem(Doc, Q(), d)));
@@ -168,7 +168,7 @@ public class DartMoreTests : LinesFixture
         Assert.Equal(40, DartGeometry.Shape(Doc, Q(), Q().Darts[0]).MouthMm, 3);
         Assert.InRange(Area(id), area - 5, area + 5);
         Stack.Execute(Darts.Fold(Doc, id, 0, DartPress.TowardA, true, true, true, 1));
-        Stack.Execute(Darts.Unfold(Doc, id, new Vec2(150, 300)));
+        Stack.Execute(Darts.Unfold(Doc, id, new Vec2(1150, 300)));
         Assert.Single(Q().Darts);
         Assert.InRange(Area(id), area - 5, area + 5);
     }
