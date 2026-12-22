@@ -169,7 +169,7 @@ public sealed class GradeNotchCommand(int pieceId, int index, NotchGrade? grade)
 {
     public override string Description => "Escalar piquete";
 
-    protected override PieceEntity Edit(PatternDocument doc, PieceEntity piece)
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
     {
         if (index < 0 || index >= piece.Notches.Count) throw new ArgumentException("Ese piquete ya no existe.");
         return piece.WithNotches([.. piece.Notches.Select((n, i) => i == index ? n with { Grade = grade } : n)]);

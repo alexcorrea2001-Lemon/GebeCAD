@@ -116,7 +116,7 @@ public static class AutoGrade
         var (pa, pb) = (doc.PointOf(a).Position, doc.PointOf(b).Position);
         var side = pb - pa;
         if (side.Length < 0.1) throw new ArgumentException("Las dos líneas de ese punto van al mismo sitio: no hay ángulo que mantener.");
-        var (u, v) = ((at - pa).Dot(side) / side.LengthSquared(), Cross(side, at - pa) / side.LengthSquared());
+        var (u, v) = ((at - pa).Dot(side) / side.Dot(side), Cross(side, at - pa) / side.Dot(side));
         return Rule(doc, pointId, k =>
         {
             var start = In(doc, a, k);
