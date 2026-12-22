@@ -1,5 +1,20 @@
 # Historial de versiones
 
+## [0.29.0]
+
+Puntos y piquetes, con los mismos datos que en el oficio. Pestaña nueva: **Marcas** (Piquetes, Taladros, Puntos y Texto).
+
+- **Tabla de piquetes**: cada número tiene su forma y sus medidas (ancho en el borde, ancho por dentro y profundidad; negativa, hacia fuera). De serie: 1 Recto, 2 T, 3 V, 4 Cuadrado, 5 V inclinada a la izquierda, 6 V inclinada a la derecha y 7 U, todas de 0,5 cm. Se cambian, se añaden hasta 99 y se pueden dejar para los proyectos nuevos.
+- **Piquete**: se elige el número, la inclinación (Ang) y el sitio, con un clic o con Ini, Fin o un porcentaje. Se ve con su forma en el lienzo y en el plotter. Clic en uno que ya está le pone el número elegido; Mayús+clic lo quita.
+- **Piquete en cruce**: donde una línea corta el contorno, o lo cortaría si se alargara. Si la línea se mueve, el piquete la sigue.
+- **Repartir en línea**: piquetes, marcas X, taladros o puntos en un tramo de una línea, por cantidad o cada cierta distancia. Dos chinchetas marcan el tramo y se elige qué extremos cuentan.
+- **Fila de taladros**: del primero al último, por cantidad o por distancia.
+- **Marcar punto X**: una referencia que se ve siempre, sobre una línea o en cualquier sitio.
+- **Punto** dentro de una pieza pone un taladro (se puede desmarcar).
+- **Mover punto**: libre, por la línea (con Ini, Fin o Dist), en horizontal o en vertical. «Suave» hace que la curva acompañe al punto. «Mover juntos los extremos unidos» viene marcada.
+- Los proyectos anteriores se abren igual, y sus piquetes salen como Recto. Un proyecto guardado con esta versión no se abre en las anteriores.
+- En DXF se guarda dónde va cada piquete, no su forma, y las marcas X no se exportan.
+
 ## [0.28.0]
 
 Caja de datos común y menú del botón derecho: la base para que cada herramienta pida lo mismo que en el oficio.

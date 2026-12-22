@@ -25,7 +25,7 @@ internal sealed class NotchTableWindow : Window
     public NotchTableWindow(IReadOnlyList<NotchType> current)
     {
         types = [.. current];
-        DialogParts.Setup(this, "Tabla de piquetes", 660);
+        DialogParts.Setup(this, "Tabla de piquetes", 730);
         Foreground = DialogParts.Res("TextBrush");
         var card = new StackPanel();
         card.Children.Add(Row(DialogParts.Caption("Nº"), DialogParts.Caption("Forma"), DialogParts.Caption($"Ancho en el borde ({Units.Symbol})"),
@@ -59,7 +59,7 @@ internal sealed class NotchTableWindow : Window
     private static Grid Row(params UIElement[] cells)
     {
         var grid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        double[] widths = [32, 190, 100, 100, 100, 56];
+        double[] widths = [32, 240, 104, 104, 104, 52];
         for (var i = 0; i < cells.Length; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths[i]) });
@@ -155,7 +155,7 @@ internal sealed class NotchTableWindow : Window
         protected override void OnRender(DrawingContext dc)
         {
             if (NotchType.Validate([type]) is not null) return;
-            // Un rectángulo grande con el piquete en medio de su lado de abajo: la misma geometría que en la pieza.
+            // Un rectángulo grande con el piquete en medio de su lado de abajo: la misma geometría y del mismo lado que en la pieza.
             var doc = new PatternDocument();
             var stack = new UndoStack(doc);
             var rect = Construct.Rectangle(new Vec2(-100, 0), 200, 200);
@@ -168,8 +168,8 @@ internal sealed class NotchTableWindow : Window
             var owner = doc.Pieces[0];
             var biggest = Math.Max(Math.Max(type.EdgeMm, type.InsideMm), Math.Abs(type.DepthMm));
             var scale = PreviewSize * 0.62 / biggest;
-            var baseY = type.DepthMm > 0 ? PreviewSize * 0.2 : PreviewSize * 0.8;
-            Point At(Vec2 p) => new(PreviewSize / 2 + p.X * scale, baseY + p.Y * scale);
+            var baseY = type.DepthMm > 0 ? PreviewSize * 0.8 : PreviewSize * 0.2;
+            Point At(Vec2 p) => new(PreviewSize / 2 + p.X * scale, baseY - p.Y * scale);
             var edge = new Pen(DialogParts.Res("MutedTextBrush"), 1);
             var ink = new Pen(DialogParts.Res("AccentBrush"), 1.6);
             dc.DrawLine(edge, new Point(0, baseY), new Point(PreviewSize, baseY));
