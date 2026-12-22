@@ -32,7 +32,7 @@ jobs:
           $exe = Resolve-Path "out/app-check/GebeCAD.App.exe"
           $env:GEBECAD_SCREENSHOTS = "$PWD\capturas"
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 5 minutos" }
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }
           Get-Content out.txt, err.txt
           if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
           foreach ($f in Get-ChildItem capturas -Filter *.png -ErrorAction SilentlyContinue) {
@@ -41,6 +41,16 @@ jobs:
             for ($i = 0; $i -lt $b64.Length; $i += 3000) { "B64 " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)) }
             "CAPTURA-FIN"
           }
+      - name: Repaso de todas las herramientas (uso al azar)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "out/app-check/GebeCAD.App.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "--todas-las-herramientas" -PassThru -RedirectStandardOutput out2.txt -RedirectStandardError err2.txt
+          $ok = $p.WaitForExit(420000)
+          if (-not $ok) { $p.Kill() }
+          Get-Content out2.txt, err2.txt
+          if (-not $ok) { throw "El repaso no terminó en 7 minutos" }
+          if ($p.ExitCode -ne 0) { throw "El repaso de herramientas falló (código $($p.ExitCode))" }
       - name: Guardar capturas de la ventana
         if: always()
         uses: actions/upload-artifact@v4

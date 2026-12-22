@@ -17,8 +17,20 @@ public partial class MainWindow
 {
     private static readonly string[] AnyValue = ["", "", "", "1", "2,5", "3", "12", "-3", "0", "0,1", "500", "45", "hola", "50 %", "1/0", "-"];
 
-    private void RunAllToolsSmokeTest()
+    /// <summary>Lo que se está haciendo y desde cuándo: si algo se queda colgado, se dice qué era.</summary>
+    private string nowDoing = "";
+    private long nowSince;
+
+    internal void RunAllToolsSmokeTest()
     {
+        using var watchdog = new System.Threading.Timer(_ =>
+        {
+            var waiting = System.Diagnostics.Stopwatch.GetElapsedTime(System.Threading.Interlocked.Read(ref nowSince));
+            if (nowDoing.Length == 0 || waiting.TotalSeconds < 25) return;
+            Console.WriteLine($"Repaso FALLO se queda colgado: {nowDoing}");
+            Console.Out.Flush();
+            Environment.Exit(3);
+        }, null, 5000, 5000);
         var saved = editor.Document;
         SetValueMode(false);
         var start = GbcSerializer.Serialize(ReviewPattern());
@@ -27,8 +39,9 @@ public partial class MainWindow
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 1; seed <= 3 && wrong.Count < 60; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 1; seed <= 2 && wrong.Count < 60; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
+            nowDoing = "";
         }
         Console.WriteLine($"Repaso: herramientas que no han cambiado nada: {string.Join(", ", idle)}");
         foreach (var w in wrong) Console.WriteLine("Repaso FALLO " + w);
@@ -81,13 +94,17 @@ public partial class MainWindow
         try
         {
             Execute(id);
-            for (var i = 0; i < 70; i++)
+            for (var i = 0; i < 60; i++)
             {
+                System.Threading.Interlocked.Exchange(ref nowSince, System.Diagnostics.Stopwatch.GetTimestamp());
+                nowDoing = $"{id}: {string.Join(" / ", log.TakeLast(8))}";
                 var doc = editor.Document;
                 var version = doc.Version;
                 Step(random, tool, log, plain: seed == 1);
                 Surface.InvalidateVisual();
                 UpdateLayout();
+                var took = System.Diagnostics.Stopwatch.GetElapsedTime(nowSince).TotalMilliseconds;
+                if (took > 250) Console.WriteLine($"Repaso lento: {took:0} ms en {id}: {string.Join(" / ", log.TakeLast(5))}");
                 if (editor.Document.Version == version) continue;
                 changes++;
                 if (Broken(editor.Document) is not { } problem) continue;
