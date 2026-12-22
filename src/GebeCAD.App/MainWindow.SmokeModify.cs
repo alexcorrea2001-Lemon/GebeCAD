@@ -258,6 +258,7 @@ public partial class MainWindow
         RunGradingSmokeTest(name => Shot(name));
         RunInfoSmokeTest(name => Shot(name));
         RunFoldSmokeTest(name => Shot(name));
+        RunLibrarySmokeTest(name => Shot(name));
         RunSpeedSmokeTest();
 
         // Avisos con el diseño de la app (0.12.1).

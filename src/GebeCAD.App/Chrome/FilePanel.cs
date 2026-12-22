@@ -44,7 +44,7 @@ internal sealed class FilePanel(Action<string> execute, Func<IReadOnlyList<strin
         {
             if (command.Id == "settings" || command.Id == "exit")
                 actions.Children.Add(new Separator { Margin = new Thickness(6, 4, 6, 4) });
-            actions.Children.Add(Row(Ribbon.Icon(command, 18), command.Name, command.Key, () => execute(command.Id)));
+            actions.Children.Add(Row(Ribbon.Icon(command, 18), command.Name, Ribbon.Keys(command), () => execute(command.Id)));
         }
         grid.Children.Add(actions);
 

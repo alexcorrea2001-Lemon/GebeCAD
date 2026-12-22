@@ -185,6 +185,12 @@ public static class PieceClipboard
         }
         var pieces = ids.Select(source.FindPiece).OfType<PieceEntity>().ToArray();
         if (pieces.Length == 0) throw new ArgumentException("Las piezas copiadas ya no están.");
+        // De un proyecto con otras tallas: se pasan a las de aquí (la talla base de aquí y los saltos de las que se llaman igual).
+        if (!source.Sizes.Equals(doc.Sizes))
+        {
+            new SetSizeTableCommand(doc.Sizes.Names, doc.Sizes.BaseIndex, keepShapes: true).Do(source);
+            pieces = pieces.Select(p => source.PieceOf(p.Id)).ToArray();
+        }
         return new ApplyEditCommand(pieces.Length == 1 ? "Pegar pieza" : "Pegar piezas", d =>
         {
             var batch = new EditBatch();

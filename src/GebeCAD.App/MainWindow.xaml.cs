@@ -1086,7 +1086,7 @@ public partial class MainWindow : Window
     private void Open_Executed(object? sender, ExecutedRoutedEventArgs e)
     {
         if (!ConfirmDiscardChanges()) return;
-        var dialog = new OpenFileDialog { Filter = FileFilter, CheckFileExists = true };
+        var dialog = new OpenFileDialog { Filter = FileFilter, CheckFileExists = true, InitialDirectory = filePath is null ? PatternFolder : "" };
         if (dialog.ShowDialog(this) == true) OpenFile(dialog.FileName);
     }
 
@@ -1127,6 +1127,7 @@ public partial class MainWindow : Window
             DefaultExt = ".gbc",
             AddExtension = true,
             OverwritePrompt = true,
+            InitialDirectory = filePath is null ? PatternFolder : "",
             FileName = filePath is null ? "Sin título.gbc" : Path.GetFileName(filePath),
         };
         return dialog.ShowDialog(this) == true && SaveTo(dialog.FileName);

@@ -59,6 +59,7 @@ public partial class MainWindow
             case "cleanup": CleanUp(); break;
             case "copyPiece": CopyPieces(); break;
             case "pastePiece": PastePieces(); break;
+            case "library": OpenLibrary(); break;
             case "importDxf": ImportDxf(); break;
             case "exportDxf": ExportDxf(); break;
             case "exportPlt": ExportPlt(); break;

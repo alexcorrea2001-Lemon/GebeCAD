@@ -17,6 +17,7 @@ public static class CommandCatalog
     [
         new("new", "Nuevo", "Archivo", "", "Ctrl+N", "", "proyecto vacio empezar", "Empieza un proyecto nuevo", A),
         new("open", "Abrir…", "Archivo", "", "Ctrl+O", "", "cargar proyecto archivo", "Abre un proyecto .gbc", A),
+        new("library", "Mis patrones…", "Archivo", "", null, "IconLibrary", "carpetas temporada cliente marca modelo buscar piezas categoria descripcion traer biblioteca", "Tus patrones ordenados en carpetas: búscalos por nombre, categoría o descripción, ábrelos o trae sus piezas", A) { AltKey = "Ctrl+Mayús+O" },
         new("save", "Guardar", "Archivo", "", "Ctrl+S", "", "grabar", "Guarda el proyecto", A),
         new("saveAs", "Guardar como…", "Archivo", "", "Ctrl+Mayús+S", "", "grabar copia nombre", "Guarda el proyecto con otro nombre", A),
         new("importDxf", "Importar DXF…", "Archivo", "", null, "IconImportDxf", "dxf aama astm abrir importar accumark lectra optitex", "Abre un patrón en DXF AAMA o ASTM (talla base)", A),
