@@ -62,9 +62,8 @@ internal static class DialogParts
     public static Button PrimaryBtn(string text, Action action, string? tip = null)
     {
         var b = Btn(text, action, tip);
-        b.Background = Res("AccentBrush");
-        b.Foreground = Res("OnAccentBrush");
-        b.BorderBrush = Res("AccentBrush");
+        // El estilo del tema conserva el color también al pasar el ratón y al pulsar; con colores puestos a mano se quedaba blanco.
+        if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) b.Style = accent;
         b.FontWeight = FontWeights.SemiBold;
         b.IsDefault = true;
         return b;

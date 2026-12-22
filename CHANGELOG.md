@@ -23,6 +23,7 @@ Las prendas son las de la orden de producción; sin orden, las de la marcada.
 **Arreglado**
 
 - **Marcada: piezas rectas que se montan.** Si dos piezas con lados rectos estaban alineadas y una pisaba a la otra, no lo avisaba, y al arrimarlas se podía meter una debajo de otra. Pasaba con cinturillas, tiras y bolsillos. Si tienes una marcada hecha con piezas así, ábrela y mira si ahora marca alguna en rojo.
+- **Botón principal de las ventanas**: al pasar el ratón por encima se quedaba blanco. Ahora conserva su color.
 
 ## [0.39.0]
 
