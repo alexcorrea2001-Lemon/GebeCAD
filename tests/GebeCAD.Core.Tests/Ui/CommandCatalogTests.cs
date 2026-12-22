@@ -20,6 +20,7 @@ public class CommandCatalogTests
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
+        "positions", "anchorPiece",
     ];
 
     [Fact]
