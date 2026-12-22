@@ -11,24 +11,36 @@ namespace GebeCAD.App.Tools;
 
 /// <summary>
 /// Pliegue: clic en el borde por donde entra y clic en el borde opuesto (de borde a borde, o cosido si se escribe) o
-/// dentro de la pieza (hasta un punto). Empezando dentro de la pieza, es un pliegue flotante (solo se marca).
+/// dentro de la pieza (hasta un punto). Empezando dentro de la pieza, es un pliegue flotante (solo se marca). Empezando en una
+/// línea de dentro (0.33), el pliegue va por ella y el segundo clic dice hacia qué lado se abre. Pueden hacerse varios iguales.
 /// </summary>
 internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> showResult) : ITool
 {
     private (int PieceId, Vec2 At, bool OnEdge)? first;
     private Vec2 cursor;
 
+    /// <summary>Línea de dentro elegida como doblez, y por dónde cruza la pieza.</summary>
+    private (int LineId, Vec2 To)? fold;
+
+    private readonly PreviewCache previews = new();
+    private const int Count = 3, Spacing = 4, Ini = 5, Fin = 6, OtherSide = 4;
+
     public ToolInputs Inputs { get; } = new("Pliegue",
         ("Profundidad (cm)", ""),
         ("Profundidad al otro extremo (cm, vacío = igual)", ""),
-        ("Cosido desde el borde (cm, vacío = no va cosido)", ""))
+        ("Cosido desde el borde (cm, vacío = no va cosido)", ""),
+        ("Número de pliegues (vacío = 1)", ""),
+        ("Distancia entre pliegues (cm)", ""),
+        ("Ini: por dónde entra (cm, vacío = con el ratón)", ""),
+        ("Fin: por dónde entra (cm, vacío = con el ratón)", ""))
     {
-        Map = [(DataField.Dist, "profundidad"), null, null],
-        OptionTexts = ["Hueco (tabla hacia fuera)", "Encontrado (tabla hacia dentro)", "Solo marcar (no añade tela)", "Planchar hacia el otro lado"],
+        Map = [(DataField.Dist, "profundidad"), null, null, null, null, (DataField.Ini, "por dónde entra"), (DataField.Fin, "")],
+        OptionTexts = ["Hueco (tabla hacia fuera)", "Encontrado (tabla hacia dentro)", "Solo marcar (no añade tela)", "Planchar hacia el otro lado", "Abrir la pieza (y poner los demás) hacia el otro lado"],
     };
 
     public string Hint => first is null
-        ? "Pliegue: haz clic en el borde por donde entra (o dentro de la pieza para un pliegue flotante)"
+        ? "Pliegue: haz clic en el borde por donde entra, o en una línea de dentro (o dentro de la pieza: pliegue flotante)"
+        : fold is not null ? "Pliegue: haz clic hacia el lado al que se abre la pieza (Esc cancela)"
         : Inputs.IsEmpty(0)
             ? "Pliegue: falta la profundidad. Escríbela en el panel y haz clic en el borde opuesto (Esc cancela)"
             : "Pliegue: haz clic en el borde opuesto, o dentro de la pieza donde termina (Esc cancela)";
@@ -38,7 +50,33 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
         if (first is not { } a)
         {
             if (editor.HitPieceEdge(screenPx, worldMm, view()) is { } hit)
-                first = (hit.Piece.Id, Polyline.Closest(editor.Document.LinePolyline(hit.Line), worldMm).Point, true);
+            {
+                try
+                {
+                    var poly = editor.Document.LinePolyline(hit.Line);
+                    var along = EditRun.OptionalMm(Inputs, Ini) ?? Polyline.Length(poly) - EditRun.OptionalMm(Inputs, Fin) ?? Polyline.Closest(poly, worldMm).Along;
+                    first = (hit.Piece.Id, Polyline.AtDistance(poly, along).Point, true);
+                }
+                catch (ArgumentException e)
+                {
+                    report(e.Message);
+                    return;
+                }
+            }
+            else if (editor.HitLine(screenPx, view()) is { } inner && editor.Document.PiecesOnTable.FirstOrDefault(p => p.UsesInternal(inner.Id)) is { } owner)
+            {
+                try
+                {
+                    var (from, to) = Pleats.AcrossPiece(editor.Document, owner.Id, inner.Id);
+                    first = (owner.Id, from, true);
+                    fold = (inner.Id, to);
+                }
+                catch (ArgumentException e)
+                {
+                    report(e.Message);
+                    return;
+                }
+            }
             else if (editor.Document.PieceAt(worldMm) is { } inside)
                 first = (inside.Id, worldMm, false);
             else
@@ -53,39 +91,68 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
                 : "Inicio del pliegue marcado. Ahora haz clic en el borde opuesto, o dentro de la pieza donde termina.");
             return;
         }
-        if (editor.Document.FindPiece(a.PieceId) is null)
+        if (editor.Document.FindPiece(a.PieceId) is null || (fold is { } chosen && editor.Document.FindLine(chosen.LineId) is null))
         {
-            first = null;
+            Cancel();
+            return;
+        }
+        if (fold is { } line)
+        {
+            if (EditRun.Run(editor, () => Make(editor.Document, a, line.To, true, worldMm), report, _ => { }))
+            {
+                editor.SelectPiece(a.PieceId);
+                Cancel();
+            }
             return;
         }
         var edge = editor.HitPieceEdge(screenPx, worldMm, view());
         var onEdge = edge is { } e && e.Piece.Id == a.PieceId;
         var to = onEdge ? Polyline.Closest(editor.Document.LinePolyline(edge!.Value.Line), worldMm).Point : worldMm;
-        if (EditRun.Run(editor, () => Make(a, to, onEdge), report, _ => { }))
+        if (EditRun.Run(editor, () => Make(editor.Document, a, to, onEdge, null), report, _ => { }))
         {
             editor.SelectPiece(a.PieceId);
             first = null;
         }
     }
 
-    private ICommand Make((int PieceId, Vec2 At, bool OnEdge) a, Vec2 to, bool toEdge)
+    private ICommand Make(PatternDocument doc, (int PieceId, Vec2 At, bool OnEdge) a, Vec2 to, bool toEdge, Vec2? openSide)
     {
+        var count = EditRun.Copies(Inputs, Count);
+        var spacing = count > 1 ? EditRun.OptionalMm(Inputs, Spacing) ?? 0 : 0;
         var depth = Inputs.IsEmpty(0) ? double.NaN : EditRun.Mm(Inputs, 0);
         double? depthEnd = Inputs.IsEmpty(1) ? null : EditRun.Mm(Inputs, 1);
         double? sewn = Inputs.IsEmpty(2) ? null : EditRun.Mm(Inputs, 2);
         var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
         var reach = !a.OnEdge ? PleatReach.Floating : !toEdge ? PleatReach.ToPoint : sewn is not null ? PleatReach.Sewn : PleatReach.EdgeToEdge;
-        return Pleats.Create(editor.Document, a.PieceId, a.At, to, kind, reach, depth, depthEnd, sewn,
-            Inputs.Options[3] ? PleatSide.TowardMoved : PleatSide.TowardFixed, Inputs.Options[2]);
+        if (openSide is null && Inputs.Options[OtherSide] && doc.FindPiece(a.PieceId) is { } piece)
+        {
+            // El otro lado: el del hilo, que es el que se queda si no se dice nada.
+            openSide = (piece.GrainStart + piece.GrainEnd) * 0.5;
+        }
+        return Pleats.Create(doc, a.PieceId, a.At, to, kind, reach, depth, depthEnd, sewn,
+            Inputs.Options[3] ? PleatSide.TowardMoved : PleatSide.TowardFixed, Inputs.Options[2], count, spacing, openSide, fold?.LineId);
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
 
-    public void Cancel() => first = null;
+    public void Cancel()
+    {
+        (first, fold) = (null, null);
+        previews.Clear();
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (first is not { } a) return;
+        if (fold is { } line && editor.Document.FindLine(line.LineId) is not null)
+        {
+            Preview.Polyline(dc, v, [a.At, line.To], Preview.Highlight);
+            var side = cursor;
+            var right = (line.To - a.At).Cross(side - a.At) < 0;
+            if (Inputs.IsEmpty(0)) Preview.LabelAt(dc, v, cursor, "Escribe la profundidad para ver el pliegue");
+            else previews.Draw(dc, v, editor.Document, $"{a}|{line}|{right}|{string.Join("|", Inputs.Values)}|{string.Join("|", Inputs.Options)}", d => Make(d, a, line.To, true, side));
+            return;
+        }
         // #33: el inicio bien visible (anillo grande con cruz), no un punto que pase desapercibido.
         var s = v.WorldToScreen(a.At);
         dc.DrawEllipse(null, Preview.Highlight, Preview.P(s), 9, 9);
@@ -100,6 +167,13 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
             return;
         }
         // #36: vista previa en vivo de la tela que se añade y de las líneas que quedarán (doblez, colocación, centro).
+        if (a.OnEdge && !Inputs.IsEmpty(Count) && editor.HitPieceEdge(v.WorldToScreen(cursor), cursor, v) is { } opposite)
+        {
+            // Varios: se enseña la pieza como va a quedar.
+            var to = Polyline.Closest(editor.Document.LinePolyline(opposite.Line), cursor).Point;
+            previews.Draw(dc, v, editor.Document, $"{a}|{to}|{string.Join("|", Inputs.Values)}|{string.Join("|", Inputs.Options)}", d => Make(d, a, to, true, null));
+            return;
+        }
         var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
         var unit = new Vec2(-axis.Y, axis.X) * (1 / axis.Length);
         var width = Pleats.Factor(kind) * depth;

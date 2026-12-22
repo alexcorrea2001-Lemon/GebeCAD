@@ -93,6 +93,8 @@ public partial class MainWindow : Window
             ["pleat"] = new PleatTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["gather"] = new GatherTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["ease"] = new EaseTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["slash"] = new SlashTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["fullness"] = new FullnessTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamCorner"] = new SeamCornerTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSwap"] = new SeamSwapTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamView"] = new SeamViewTool(editor, () => Surface.View, ShowMessage, ShowResult),

@@ -42,7 +42,7 @@ public class ShortcutTests
         foreach (var c in CommandCatalog.All.Where(c => c.Key is not null || c.AltKey is not null))
             Assert.Contains(all, r => r.Name == c.Name);
         Assert.Contains(all, r => r.Section == "Ratón" && r.Keys.Contains("Esc"));
-        Assert.Equal(CommandCatalog.Tabs.Where(t => all.Any(r => r.Section == t)).Append("Ratón"), all.Select(r => r.Section).Distinct());
+        Assert.Equal(MenuLayout.Names.Where(t => all.Any(r => r.Section == t)).Append("Ratón"), all.Select(r => r.Section).Distinct());
     }
 
     [Fact]
