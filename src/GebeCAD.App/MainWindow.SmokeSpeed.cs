@@ -88,6 +88,19 @@ public partial class MainWindow
         }
 
         Mouse(0);
+        Console.WriteLine($"Tiempo nivel de la tarjeta gráfica: {System.Windows.Media.RenderCapability.Tier >> 16}");
+        foreach (var round in new[] { 1, 2 })
+            foreach (var nest in new[] { false, true })
+                foreach (var cache in new[] { false, true })
+                {
+                    Surface.ShowGrading = nest;
+                    Surface.CachePattern = cache;
+                    Surface.InvalidateVisual();
+                    Frame();
+                    var tag = $" (vuelta {round}{(nest ? ", tallas" : "")}{(cache ? ", con imagen" : ", sin imagen")})";
+                    Time("mover el ratón" + tag, 40, 1000, Mouse);
+                    Time("repintar" + tag, 20, 1000, i => { Surface.InvalidateVisual(); Frame(); });
+                }
         foreach (var nest in new[] { false, true })
         {
             Surface.ShowGrading = nest;
