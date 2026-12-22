@@ -18,8 +18,17 @@ public class CommandCatalogTests
     ];
 
     [Fact]
-    public void Pieza_tiene_costuras_hilo_marcas_pieza_y_colocar() =>
-        Assert.Equal(["Costuras", "Hilo", "Marcas", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Pieza"));
+    public void Pieza_tiene_costuras_hilo_pieza_y_colocar() =>
+        Assert.Equal(["Costuras", "Hilo", "Pieza", "Colocar"], CommandCatalog.GroupsOf("Pieza"));
+
+    /// <summary>0.29: las marcas, juntas en su pestaña (antes, el piquete en Crear y el taladro en Pieza).</summary>
+    [Fact]
+    public void Marcas_tiene_piquetes_taladros_puntos_y_texto()
+    {
+        Assert.Equal(["Piquetes", "Taladros", "Puntos", "Texto"], CommandCatalog.GroupsOf("Marcas"));
+        Assert.Equal(["notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"],
+            CommandCatalog.All.Where(c => c.Tab == "Marcas").Select(c => c.Id));
+    }
 
     [Fact]
     public void Confeccion_tiene_pinzas_y_pliegues() =>
@@ -132,7 +141,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()
@@ -153,7 +162,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void GroupsOf_KeepCatalogOrder() =>
-        Assert.Equal(["Punto", "Línea", "Pieza", "Piquete"], CommandCatalog.GroupsOf("Crear"));
+        Assert.Equal(["Punto", "Línea", "Pieza"], CommandCatalog.GroupsOf("Crear"));
 
     [Fact]
     public void Search_IgnoresCaseAndAccents() => Assert.Equal("line", CommandSearch.Find("linea")[0].Id);
