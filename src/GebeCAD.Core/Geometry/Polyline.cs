@@ -52,13 +52,23 @@ public static class Polyline
         return (first, [pts[^1]]);
     }
 
-    /// <summary>Punto de la polilínea más cercano a <paramref name="p"/>: distancia a lo largo, punto y separación.</summary>
-    public static (double Along, Vec2 Point, double Distance) Closest(IReadOnlyList<Vec2> pts, Vec2 p)
+    /// <summary>Los puntos seguidos en memoria (sin copiarlos si se puede), para recorrerlos deprisa.</summary>
+    internal static ReadOnlySpan<Vec2> AsSpan(IReadOnlyList<Vec2> pts) => pts switch
     {
-        if (pts.Count == 0) throw new ArgumentException("La línea no tiene puntos.");
+        Vec2[] array => array,
+        List<Vec2> list => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list),
+        _ => pts.ToArray(),
+    };
+
+    /// <summary>Punto de la polilínea más cercano a <paramref name="p"/>: distancia a lo largo, punto y separación.</summary>
+    public static (double Along, Vec2 Point, double Distance) Closest(IReadOnlyList<Vec2> pts, Vec2 p) => Closest(AsSpan(pts), p);
+
+    private static (double Along, Vec2 Point, double Distance) Closest(ReadOnlySpan<Vec2> pts, Vec2 p)
+    {
+        if (pts.Length == 0) throw new ArgumentException("La línea no tiene puntos.");
         (double Along, Vec2 Point, double Distance) best = (0, pts[0], pts[0].DistanceTo(p));
         double walked = 0;
-        for (var i = 1; i < pts.Count; i++)
+        for (var i = 1; i < pts.Length; i++)
         {
             var a = pts[i - 1];
             var seg = pts[i] - a;

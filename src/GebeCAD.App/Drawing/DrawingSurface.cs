@@ -259,32 +259,18 @@ internal sealed class DrawingSurface : FrameworkElement
     private static string NameOf(List<PointEntity> points) =>
         points.Count <= 3 ? string.Join(" · ", points.Select(p => p.Name)) : $"{points[0].Name} · {points[1].Name} +{points.Count - 2}";
 
-    internal bool ProfilePattern { get; set; }
-    internal string Skip { get; set; } = "";
-
     private void DrawPattern(DrawingContext dc, double dpi)
     {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var bytes = GC.GetAllocatedBytesForCurrentThread();
-        void Mark(string what)
-        {
-            if (!ProfilePattern) return;
-            Console.WriteLine($"Tiempo   pintar {what}: {watch.Elapsed.TotalMilliseconds:0.0} ms, {(GC.GetAllocatedBytesForCurrentThread() - bytes) / 1024} KB");
-            bytes = GC.GetAllocatedBytesForCurrentThread();
-            watch.Restart();
-        }
         var w = ActualWidth;
         var h = ActualHeight;
         written.Clear();
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
-        if (ShowGrid && Skip != "rejilla") DrawGrid(dc, w, h);
-        Mark("1 rejilla");
+        if (ShowGrid) DrawGrid(dc, w, h);
         if (Editor is null) return;
 
         var doc = Editor.Document;
         if (ShowGrading) DrawGradingNest(dc, doc, dpi);
-        if (Skip != "piezas") foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
-        Mark("2 piezas");
+        foreach (var piece in doc.PiecesOnTable) DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
         // Lo que solo es de piezas guardadas aparte («Enviar al menú») no se dibuja.
         var (hiddenLines, hiddenPoints) = doc.HiddenGeometry();
 
@@ -292,10 +278,12 @@ internal sealed class DrawingSurface : FrameworkElement
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
         var contour = doc.PiecesOnTable.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
-        if (Skip != "líneas") foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
-            Preview.Polyline(dc, View, doc.LinePolyline(l), l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
-                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen);
-        Mark("3 líneas");
+        // Todas las líneas del mismo color van en una sola figura: se pintan bastante antes. Lo elegido, lo último.
+        var strokes = new LineBatch(View);
+        foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
+            strokes.Add(l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id) ? SelectedPen
+                : folds.Contains(l.Id) ? FoldPen : selectedContour.Contains(l.Id) ? CutPenSelected : contour.Contains(l.Id) ? CutPen : LinePen, doc.LinePolyline(l), Vec2.Zero);
+        strokes.Draw(dc, LinePen, FoldPen, CutPen, CutPenSelected, SelectedPen);
         for (var i = 0; i < doc.Dimensions.Count; i++) DrawDimension(dc, doc, doc.Dimensions[i], Editor.SelectedDimensions.Contains(i), dpi);
         var showLabels = ShowPointNames && View.PixelsPerMm >= MinPixelsPerMmForLabels;
 
@@ -308,7 +296,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var marked = doc.MarkedPoints.ToHashSet();
         foreach (var p in doc.Points)
         {
-            if (hiddenPoints.Contains(p.Id) || Skip == "puntos") continue;
+            if (hiddenPoints.Contains(p.Id)) continue;
             var s = View.WorldToScreen(p.Position);
             if (!visible.Contains(s.X, s.Y)) continue;
             var selected = p.Id == Editor.SelectedPointId || Editor.SelectedPoints.Contains(p.Id);
@@ -327,7 +315,6 @@ internal sealed class DrawingSurface : FrameworkElement
                 groups.Add((s, [p]));
             }
         }
-        Mark("4 puntos");
         var labels = new List<(TextShape Shape, string Text, List<GebeCAD.Core.Model.PointEntity>? Points)>();
         var requests = new List<LabelLayout.Request>();
         // Los puntos que salen solos de pliegues e hilvanes no se rotulan (solo si se eligen o se pasa por encima).
@@ -355,10 +342,9 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(placed.X - 3, placed.Y - 1, placed.Width + 6, placed.Height + 2), 3, 3);
             var (shape, text, points) = labels[placed.Index];
             var at = new Point(placed.X, placed.Y);
-            if (Skip != "textos") TextShapes.Draw(dc, shape, at);
+            TextShapes.Draw(dc, shape, at);
             foreach (var p in points ?? []) written[p.Id] = (text, at);
         }
-        Mark("5 textos");
     }
 
     /// <summary>
@@ -504,19 +490,20 @@ internal sealed class DrawingSurface : FrameworkElement
                 foreach (var piece in sized.PiecesOnTable)
                     if (StackPointOf(piece.Id) is int stack)
                         foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackOffset(doc, stack, k);
-                Vec2[] Moved(IEnumerable<Vec2> points, Vec2 by) => [.. points.Select(p => p + by)];
-                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
+                var strokes = new LineBatch(View);
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id))) strokes.Add(pen, sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id));
                 foreach (var piece in sized.PiecesOnTable)
                 {
                     try
                     {
                         var cut = sized.PieceCutLine(piece);
-                        Preview.Polyline(dc, View, Moved([.. cut, cut[0]], StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero), pen);
+                        strokes.Add(pen, cut, StackPointOf(piece.Id) is int stack ? SizeView.StackOffset(doc, stack, k) : Vec2.Zero, close: true);
                     }
                     catch (ArgumentException)
                     {
                     }
                 }
+                strokes.Draw(dc, pen);
             }
 
             dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);

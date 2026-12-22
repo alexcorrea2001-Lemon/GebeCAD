@@ -18,8 +18,13 @@ public static class Polygon
 
     public static bool Contains(IReadOnlyList<Vec2> pts, Vec2 p)
     {
+        return Contains(Polyline.AsSpan(pts), p);
+    }
+
+    private static bool Contains(ReadOnlySpan<Vec2> pts, Vec2 p)
+    {
         var inside = false;
-        for (int i = 0, j = pts.Count - 1; i < pts.Count; j = i++)
+        for (int i = 0, j = pts.Length - 1; i < pts.Length; j = i++)
         {
             var a = pts[i];
             var b = pts[j];

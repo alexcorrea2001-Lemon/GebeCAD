@@ -73,43 +73,6 @@ public partial class MainWindow
             Must(Darts.Create(editor.Document, create.CreatedId, draw.CreatedLineIds[0], new Vec2(120, 4) + by, new Vec2(120, 120) + by, 25, 110, 0, DartPress.TowardA, true, DartAxis.Square));
         }
         Console.WriteLine($"Tiempo crear el proyecto: {clock.ElapsedMilliseconds} ms, {editor.Document.Points.Count} puntos y {editor.Document.Lines.Count} líneas");
-        void Breakdown(string tag)
-        {
-            var some = editor.Document.Pieces[3].Id;
-        for (var k = 0; k < 3; k++)
-        {
-            var watch = Stopwatch.StartNew();
-            var step = new List<string>();
-            void Lap(string what)
-            {
-                step.Add($"{what} {watch.Elapsed.TotalMilliseconds:0.0}");
-                watch.Restart();
-            }
-            var move = new KeepGrainInside(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
-            move.Do(editor.Document);
-            Lap("hacer");
-            Title = "x" + k;
-            Lap("título");
-            FileNameText.Text = "x" + k;
-            Lap("nombre");
-            UpdatePanels();
-            Lap("paneles");
-            CommandStateChanged?.Invoke();
-            Lap("cinta");
-            UpdateHint();
-            Lap("guía");
-            Surface.InvalidateVisual();
-            Lap("lienzo");
-            CommandManager.InvalidateRequerySuggested();
-            Lap("órdenes");
-            move.Undo(editor.Document);
-            Lap("deshacer");
-            Must(PieceMoves.Move(editor.Document, some, new Vec2(1, 0)));
-            Lap("de verdad");
-            Console.WriteLine($"Tiempo (desglose) {tag}: {string.Join(", ", step)}");
-        }
-        }
-        Breakdown("al crear");
         foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (crear) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
         byKind.Clear();
         Surface.FitToDocument();
@@ -124,37 +87,34 @@ public partial class MainWindow
             Frame();
         }
 
-        Breakdown("con seleccionar");
         Mouse(0);
-        Breakdown("tras el ratón");
         foreach (var nest in new[] { false, true })
         {
             Surface.ShowGrading = nest;
             var tag = nest ? " con todas las tallas" : "";
-            Time("mover el ratón" + tag, 60, 1000, Mouse);
-            Time("acercar y alejar" + tag, 20, 1000, i =>
+            Time("mover el ratón" + tag, 60, 12, Mouse);
+            Time("acercar y alejar" + tag, 20, 200, i =>
             {
                 Surface.ZoomCentered(i % 2 == 0 ? 1.2 : 1 / 1.2);
                 Frame();
             });
             Surface.FitToDocument();
-            Time("elegir una pieza" + tag, 20, 1000, i =>
+            Time("elegir una pieza" + tag, 20, 200, i =>
             {
                 editor.SelectPiece(editor.Document.Pieces[(i + 1) % 24].Id);
                 Frame();
             });
             var moved = editor.Document.Pieces[3].Id;
-            Time("mover una pieza" + tag, 10, 1000, i =>
+            Time("mover una pieza" + tag, 10, 200, i =>
             {
                 Must(PieceMoves.Move(editor.Document, moved, new Vec2(1, 0)));
                 Frame();
             });
-            Time("deshacer" + tag, 10, 1000, i =>
+            Time("deshacer" + tag, 10, 200, i =>
             {
                 editor.Undo.Undo();
                 Frame();
             });
-            Breakdown("tras mover");
             editor.ClearSelection();
         }
         foreach (var (kind, (times, ms)) in byKind) Console.WriteLine($"Tiempo (mover) {kind}: {ms / times:0.0} ms cada uno, {times} veces");
@@ -176,7 +136,7 @@ public partial class MainWindow
             if (!tools.ContainsKey(id)) continue;
             Execute(id);
             foreach (var c in clicks) Click(c);
-            Time($"ratón con «{id}»", 30, 1000, i =>
+            Time($"ratón con «{id}»", 30, 20, i =>
             {
                 Surface.SimulateMove(In(255, 110) + new Vec2(-0.35, 0.2) * Math.Max(i, 0));
                 Frame();
@@ -184,7 +144,7 @@ public partial class MainWindow
             tools[id].Cancel();
         }
         Execute("select");
-        Time("cambiar de herramienta", 20, 1000, i =>
+        Time("cambiar de herramienta", 20, 200, i =>
         {
             Execute(i % 2 == 0 ? "line" : "adjustDart");
             Frame();
@@ -192,40 +152,8 @@ public partial class MainWindow
         Execute("select");
         var some = editor.Document.Pieces[3].Id;
         editor.SelectPiece(some);
-        Time("(parte) copiar el documento", 10, 1000, _ => editor.Document.CloneForPreview());
-        Time("(parte) mover la pieza, solo el cálculo", 10, 1000, _ =>
-        {
-            var copy = editor.Document.CloneForPreview();
-            new KeepGrainInside(PieceMoves.Move(copy, some, new Vec2(1, 0))).Do(copy);
-        });
-        Time("(parte) paneles", 10, 1000, _ => UpdatePanels());
-        Time("(parte) botones de la cinta", 10, 1000, _ => CommandStateChanged?.Invoke());
-        Time("(parte) guía", 10, 1000, _ => UpdateHint());
-        Time("(parte) todo lo que se pone al día", 10, 1000, _ => OnEditorChanged());
-        Time("(parte) colocar la ventana", 10, 1000, _ => { InvalidateMeasure(); UpdateLayout(); });
-        Time("(parte) pintar el patrón", 10, 1000, _ => { Surface.InvalidateVisual(); UpdateLayout(); });
-        Breakdown("final");
-        double Paint(System.Windows.Media.Visual what)
-        {
-            var watch = Stopwatch.StartNew();
-            new RenderTargetBitmap((int)Surface.ActualWidth, (int)Surface.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32).Render(what);
-            return watch.Elapsed.TotalMilliseconds;
-        }
-        foreach (var skip in new[] { "nada", "rejilla", "piezas", "líneas", "puntos", "textos", "" })
-        {
-            Surface.Skip = skip;
-            Surface.InvalidateVisual();
-            UpdateLayout();
-            Paint(Surface);
-            Console.WriteLine($"Tiempo (trazar) sin {skip}: {Paint(Surface):0.0} ms");
-        }
-        Surface.InvalidateVisual();
-        UpdateLayout();
-        Surface.ProfilePattern = true;
-        Surface.InvalidateVisual();
-        UpdateLayout();
-        Surface.ProfilePattern = false;
-        Time("copia de seguridad", 5, 1000, _ => GbcSerializer.Serialize(editor.Document));
+        Time("preparar el dibujo", 10, 40, _ => { Surface.InvalidateVisual(); UpdateLayout(); });
+        Time("copia de seguridad", 5, 50, _ => GbcSerializer.Serialize(editor.Document));
         Time("pintar la ventana entera (sin tarjeta gráfica)", 5, 5000, _ =>
         {
             var image = new RenderTargetBitmap((int)Surface.ActualWidth, (int)Surface.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);

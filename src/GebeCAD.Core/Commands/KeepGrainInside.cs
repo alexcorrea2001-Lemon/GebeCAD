@@ -18,12 +18,14 @@ public sealed class KeepGrainInside(ICommand inner) : ICommand
 
     public void Do(PatternDocument doc)
     {
-        var inside = doc.Pieces.Where(p => IsInside(doc, p)).ToDictionary(p => p.Id, p => (Start: p.GrainStart, End: p.GrainEnd));
+        // Solo se miran las piezas cuyo contorno cambia de verdad (0.37.2): mirarlas todas era casi todo lo que tardaba un cambio.
+        var before = doc.Pieces.ToDictionary(p => p.Id, p => (Sew: SewOf(doc, p), Start: p.GrainStart, End: p.GrainEnd));
         inner.Do(doc);
         moved.Clear();
         foreach (var piece in doc.Pieces.ToArray())
         {
-            if (!inside.TryGetValue(piece.Id, out var old) || old.Start != piece.GrainStart || old.End != piece.GrainEnd) continue;
+            if (!before.TryGetValue(piece.Id, out var old) || old.Start != piece.GrainStart || old.End != piece.GrainEnd) continue;
+            if (old.Sew is not { } sew || ReferenceEquals(sew, SewOf(doc, piece)) || !SegmentInside(sew, old.Start, old.End)) continue;
             if (IsInside(doc, piece) || Fit(doc, piece) is not { } fit) continue;
             moved.Add((piece.Id, piece.GrainStart, piece.GrainEnd));
             doc.ReplacePiece(piece.WithGrain(fit.Start, fit.End));
@@ -38,15 +40,18 @@ public sealed class KeepGrainInside(ICommand inner) : ICommand
     }
 
     /// <summary>¿La línea de hilo está entera dentro de la pieza?</summary>
-    public static bool IsInside(PatternDocument doc, PieceEntity piece)
+    public static bool IsInside(PatternDocument doc, PieceEntity piece) =>
+        SewOf(doc, piece) is { } sew && SegmentInside(sew, piece.GrainStart, piece.GrainEnd);
+
+    private static IReadOnlyList<Vec2>? SewOf(PatternDocument doc, PieceEntity piece)
     {
         try
         {
-            return SegmentInside(doc.PieceSewLine(piece), piece.GrainStart, piece.GrainEnd);
+            return doc.PieceSewLine(piece);
         }
         catch (ArgumentException)
         {
-            return false;
+            return null;
         }
     }
 
