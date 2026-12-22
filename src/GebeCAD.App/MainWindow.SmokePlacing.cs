@@ -46,7 +46,7 @@ public partial class MainWindow
             }
             Surface.FitToDocument();
             // Sitio para que las piezas se muevan sin salirse.
-            Surface.View.Scale *= 0.7;
+            Surface.View.ZoomAt(Vec2.Zero, 0.6);
             Surface.View.OffsetPx = new Vec2(Surface.ActualWidth * 0.35, Surface.ActualHeight * 0.75);
         }
 
