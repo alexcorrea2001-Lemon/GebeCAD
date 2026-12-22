@@ -10,6 +10,9 @@ namespace GebeCAD.Core.Commands;
 /// </summary>
 public sealed class KeepNotches(ICommand inner) : ICommand
 {
+    /// <summary>El comando con los piquetes en su sitio; varios seguidos ya lo hacen en cada paso.</summary>
+    public static ICommand Around(ICommand command) => command is SequenceCommand or KeepNotches ? command : new KeepNotches(command);
+
     /// <summary>Más cerca que esto de una punta de la línea, el piquete es de esa punta (mm).</summary>
     private const double AtEndMm = 0.01;
 
