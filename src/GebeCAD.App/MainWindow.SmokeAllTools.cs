@@ -41,7 +41,7 @@ public partial class MainWindow
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 1; seed <= 4 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 5; seed <= 11 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
             nowDoing = "";
             Console.WriteLine($"Repaso hecho: {command.Id}, {changes} cambios, {GC.GetTotalMemory(false) / 1048576} MB, {clock.Elapsed.TotalSeconds:0} s");
