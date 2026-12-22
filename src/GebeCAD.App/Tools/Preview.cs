@@ -79,8 +79,9 @@ internal static class Preview
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
-            ctx.BeginFigure(P(view.WorldToScreen(worldPts[0])), false, false);
-            for (var i = 1; i < worldPts.Count; i++) ctx.LineTo(P(view.WorldToScreen(worldPts[i])), true, false);
+            var path = ScreenPath.Of(worldPts, view);
+            ctx.BeginFigure(P(path[0]), false, false);
+            for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
         }
         g.Freeze();
         dc.DrawGeometry(null, pen, g);

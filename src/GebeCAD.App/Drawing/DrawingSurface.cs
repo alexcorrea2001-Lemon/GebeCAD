@@ -214,14 +214,11 @@ internal sealed class DrawingSurface : FrameworkElement
         dc.DrawRectangle(Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         // El patrón ya pintado se guarda como imagen: al mover el ratón no hay que volver a trazar sus líneas.
-        if (!CachePattern) patternLayer.CacheMode = null;
-        else if (patternLayer.CacheMode is not BitmapCache { } cache || cache.RenderAtScale != dpi)
+        if (patternLayer.CacheMode is not BitmapCache { } cache || cache.RenderAtScale != dpi)
             patternLayer.CacheMode = new BitmapCache(dpi) { EnableClearType = true, SnapsToDevicePixels = true };
         using (var layer = patternLayer.RenderOpen()) DrawPattern(layer, dpi);
         DrawMouseLayer();
     }
-
-    internal bool CachePattern { get; set; } = true;
 
     private void DrawMouseLayer()
     {
@@ -393,8 +390,9 @@ internal sealed class DrawingSurface : FrameworkElement
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
-            ctx.BeginFigure(P(View.WorldToScreen(cut[0])), true, true);
-            for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(View.WorldToScreen(cut[i])), true, false);
+            var path = ScreenPath.Of(cut, View);
+            ctx.BeginFigure(P(path[0]), true, true);
+            for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
         }
         g.Freeze();
         dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
