@@ -6,7 +6,7 @@ Cuánta tela gasta el modelo y cuánto cuesta cada prenda. Está en Tallas › M
 
 **Nuevo**
 
-- **Costo**: por cada tejido (principal, forro, entretela…), la tela total, la de cada prenda, el desperdicio y lo que cuesta con su precio por metro. Se calcula mientras escribes.
+- **Costo**: arriba, lo que cuesta cada prenda y de qué se compone. Debajo, por cada tejido (principal, forro, entretela…), la tela que gasta, la parte que acaba en piezas y la que se tira, y lo que cuesta con su precio por metro. Se calcula mientras escribes.
 - **Con la marcada hecha, el dato es el de verdad**: su largo por las capas que pide la orden. Si la última capa no se llena, se gasta igual, y lo dice.
 - **Sin marcada, se estima** con el aprovechamiento que escribas, o con el 80 %. Al guardar, el aprovechamiento de la marcada se queda con su tejido y sirve para estimarlo cuando marques otro.
 - **Tela de más**: un tanto por ciento para puntas, taras o pruebas.

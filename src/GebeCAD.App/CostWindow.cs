@@ -54,6 +54,7 @@ internal sealed class CostWindow : Window
         marker = Costing.Measure(doc);
         currency.Text = currencyNow;
         currency.TextAlignment = TextAlignment.Center;
+        currency.VerticalContentAlignment = VerticalAlignment.Center;
 
         var top = ResultBand();
         DockPanel.SetDock(top, Dock.Top);
@@ -161,6 +162,7 @@ internal sealed class CostWindow : Window
             return head;
         }
         var part = Column(TableRow(Heading("Telas"), Head("Precio por metro"), Head("Aprovechamiento", used), Head("Tela de más", more), Head("Se gasta"), Head("Cuesta")));
+        ((FrameworkElement)part.Children[0]).Margin = new Thickness(0, 0, 0, 6);
         foreach (var f in fabrics) part.Children.Add(FabricRow(f));
         var hint = Hint($"Aprovechamiento: {char.ToLower(used[0], Es)}{used[1..]} Tela de más: {char.ToLower(more[0], Es)}{more[1..]}");
         hint.Margin = new Thickness(0, 10, 0, 0);
@@ -173,6 +175,7 @@ internal sealed class CostWindow : Window
     {
         box.Width = 72;
         box.TextAlignment = TextAlignment.Right;
+        box.VerticalContentAlignment = VerticalAlignment.Center;
         var hint = new TextBlock { Text = ghost, Foreground = Res("MutedTextBrush"), Opacity = 0.65, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         void Show() => hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         box.TextChanged += (_, _) => Show();
@@ -212,11 +215,12 @@ internal sealed class CostWindow : Window
             row.Efficiency.IsReadOnly = true;
             var real = Strong();
             real.Text = marker.EfficiencyPct.ToString("0.#", Es) + " %";
-            real.Margin = new Thickness(0, 4, 0, 0);
-            efficiency = Column(real, Muted("de la marcada", TextAlignment.Right));
+            var both = Column(real, Muted("de la marcada", TextAlignment.Right));
+            both.Margin = new Thickness(0, 0, 24, 0);
+            efficiency = both;
         }
         var name = new DockPanel();
-        var width = Muted($"{Units.Format(Costing.Of(Doc, fabrics, marker).Fabrics[rows.Count].WidthMm)} {Units.Symbol} de ancho", TextAlignment.Right);
+        var width = Muted($"{(Costing.Of(Doc, fabrics, marker).Fabrics[rows.Count].WidthMm / Units.Current.MmPerUnit).ToString("0.##", Es)} {Units.Symbol} de ancho", TextAlignment.Right);
         width.VerticalAlignment = VerticalAlignment.Bottom;
         DockPanel.SetDock(width, Dock.Right);
         name.Children.Add(width);
@@ -326,7 +330,7 @@ internal sealed class CostWindow : Window
         {
             var (r, f) = (rows[i], sheet.Fabrics[i]);
             var used = f.Pieces > 0;
-            r.Strip.Show(used ? 100 - f.WastePct : null);
+            r.Strip.Show(used ? 100 - f.WastePct : null, Tone("AccentBrush", i));
             r.Used.Text = used ? (100 - f.WastePct).ToString("0", Es) + " % acaba en piezas" : "";
             r.Waste.Text = used ? f.WastePct.ToString("0", Es) + " % se tira" : "";
             r.Each.Text = used ? Costing.Metres(f.PerGarmentMm) : "—";
@@ -351,17 +355,10 @@ internal sealed class CostWindow : Window
         var parts = new List<(string Name, double Amount, Brush Brush)>();
         void Add(IEnumerable<(string Name, double Amount)> items, string color)
         {
-            double[] tones = [1, 0.66, 0.42, 0.26];
-            var k = 0;
-            foreach (var (name, amount) in items.Where(x => x.Amount > 0))
-            {
-                var brush = Res(color).CloneCurrentValue();
-                brush.Opacity = tones[k++ % tones.Length];
-                brush.Freeze();
-                parts.Add((name, amount, brush));
-            }
+            // El tono va con el puesto en la lista: así cada tela lleva el mismo en su tira.
+            foreach (var (item, k) in items.Select((x, k) => (x, k)).Where(x => x.x.Amount > 0)) parts.Add((item.Name, item.Amount, Tone(color, k)));
         }
-        Add(sheet.Fabrics.Where(f => f.CostPerGarment is not null).Select(f => (f.Fabric, f.CostPerGarment!.Value)), "AccentBrush");
+        Add(sheet.Fabrics.Select(f => (f.Fabric, f.CostPerGarment ?? 0)), "AccentBrush");
         Add(sheet.Expenses.Select(e => (e.Name, e.Amount)), "TealBrush");
         priceBar.Show([.. parts.Select(p => (p.Amount, p.Brush))]);
         legend.Children.Clear();
@@ -377,6 +374,15 @@ internal sealed class CostWindow : Window
                     new TextBlock { Text = money(amount), FontSize = 12, FontWeight = FontWeights.SemiBold },
                 },
             });
+    }
+
+    private static Brush Tone(string color, int place)
+    {
+        double[] tones = [1, 0.66, 0.42, 0.26];
+        var brush = Res(color).CloneCurrentValue();
+        brush.Opacity = tones[place % tones.Length];
+        brush.Freeze();
+        return brush;
     }
 
     private void ShowSizes(CostSheet sheet)
@@ -447,10 +453,11 @@ internal sealed class CostWindow : Window
 internal sealed class ClothStrip : FrameworkElement
 {
     private double? used;
+    private Brush color = Brushes.Transparent;
 
-    public void Show(double? usedPct)
+    public void Show(double? usedPct, Brush brush)
     {
-        used = usedPct;
+        (used, color) = (usedPct, brush);
         InvalidateVisual();
     }
 
@@ -467,7 +474,9 @@ internal sealed class ClothStrip : FrameworkElement
             dc.PushClip(new RectangleGeometry(new Rect(split, 0, w - split, h)));
             for (var x = split - h; x < w; x += 6) dc.DrawLine(scrap, new Point(x, h), new Point(x + h, 0));
             dc.Pop();
-            dc.DrawRectangle(Res("AccentBrush"), null, new Rect(0, 0, split, h));
+            // Sobre el color de la ficha, para que el tono sea el mismo que en la barra de arriba.
+            dc.DrawRectangle(Res("CardBrush"), null, new Rect(0, 0, split, h));
+            dc.DrawRectangle(color, null, new Rect(0, 0, split, h));
         }
         dc.Pop();
     }

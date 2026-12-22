@@ -135,6 +135,15 @@ public partial class MainWindow
         if (!costs.Rows[0].Efficiency.IsReadOnly || !costs.Rows[0].Note.Text.StartsWith("De la marcada", StringComparison.Ordinal)) Fail($"Costo: no usó la marcada ({costs.Rows[0].Note.Text}).");
         if (shot("costo-marcada.png") is { } c2) SaveWindowImage(costs, c2);
         costs.Close();
+        // En oscuro también se tiene que leer.
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+        costs = NewCostWindow();
+        costs.ShowActivated = false;
+        costs.Show();
+        costs.UpdateLayout();
+        if (shot("costo-oscuro.png") is { } c3) SaveWindowImage(costs, c3);
+        costs.Close();
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
         settings.Currency = currencyBefore;
 
         Execute("select");
