@@ -1,5 +1,25 @@
 # Historial de versiones
 
+## [0.38.0]
+
+Plegar una pieza como si fuera papel, para comprobarla.
+
+**Nuevo**, en Pieza › Plegar para ver. La pieza se ve doblada, con la parte plegada encima y el doblez marcado, pero no cambia: se corta, se imprime y se marca siempre entera.
+
+- **Plegar por una línea**: por una línea de dentro o por el hilo. Se alarga sola hasta el borde, y eliges el lado que se pliega.
+- **Plegar línea con línea**: una línea queda encima de otra, para ver si casan. Por ejemplo, la raya de una pierna.
+- **Plegar punto con punto**: el primero se queda quieto y el segundo va encima.
+- **Plegar por dos puntos** del borde: por ejemplo, la vuelta de un puño.
+- **Plegar una pinza**: la pieza se ve con la pinza ya cosida, para comprobar las patas y cómo queda el borde.
+- **Plegar un pliegue**: uno o dos a la vez, para ver si la tela de dentro es la justa.
+- **Desplegar** la extiende sin dejar nada. **Desplegar con línea** deja dibujado el doblez dentro de la pieza.
+
+Con la pieza plegada:
+
+- **Medir** coge los puntos de la parte plegada donde se ven.
+- Donde estaba la parte plegada queda un dibujo muy claro. Ahí se pueden seguir cambiando sus líneas y puntos, y el plegado se pone al día.
+- Se ve plegada en todas las tallas, se mueve y se gira con su doblez, y se guarda así en el proyecto.
+
 ## [0.37.2]
 
 Más rápido, y repaso de todas las herramientas.

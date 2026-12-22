@@ -55,7 +55,7 @@ public static class MenuLayout
             G("Líneas", "moveLine", "moveParallel", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines", "setRotate", "clipLine"),
             G("Forma y nombres", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"),
         ]),
-        new("Pieza", [Change, Folds, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView")]),
+        new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView"), Folds]),
         new("Confección", [NewDarts, ChangeDarts, Pleats]),
         new("Medir", [Measure, Contour, Info, Check]),
         new("Tallas", [Sizes, Rules, AutoRules, Order]),

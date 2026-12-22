@@ -199,7 +199,11 @@ internal sealed class DrawingSurface : FrameworkElement
             ResetView();
             return;
         }
-        View.FitTo(bounds.Min, bounds.Max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
+        // Lo plegado (0.38) puede salirse por el otro lado.
+        var (min, max) = bounds;
+        foreach (var at in Editor.Document.PiecesOnTable.Select(Editor.Folded).OfType<GebeCAD.Core.Construction.FoldedView>().SelectMany(f => f.Panels).SelectMany(p => p.Seen))
+            (min, max) = (new Vec2(Math.Min(min.X, at.X), Math.Min(min.Y, at.Y)), new Vec2(Math.Max(max.X, at.X), Math.Max(max.Y, at.Y)));
+        View.FitTo(min, max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
         AfterViewChange();
     }
 

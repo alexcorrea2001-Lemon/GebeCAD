@@ -80,6 +80,7 @@ public partial class MainWindow
         Click(70, 430);
         Click(190, 400);
         Expect(Seen("Plegar punto con punto").Points.Values.Any(p => p.DistanceTo(new Vec2(70, 430)) < 0.01), "Plegar punto con punto: no caen juntos.");
+        Surface.FitToDocument();
         Move(-60, -60);
         Picture("plegar-puntos.png");
 
@@ -88,6 +89,7 @@ public partial class MainWindow
         Click(240, 15);
         Click(150, 350);
         Expect(Seen("Plegar por dos puntos").FoldLines.Count == 1, "Plegar por dos puntos: faltan dobleces.");
+        Surface.FitToDocument();
         Move(-60, -60);
         Picture("plegar-borde.png");
 
