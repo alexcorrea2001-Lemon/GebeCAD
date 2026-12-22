@@ -17,6 +17,7 @@ public class CommandCatalogTests
         "dartCap", "removeDart", "diamondDart", "dartSeries",
         "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
         "seamCorner", "seamView", "seamSwap",
+        "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
     ];
 
     [Fact]
@@ -49,7 +50,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Confeccion_tiene_pinzas_y_pliegues() =>
-        Assert.Equal(["Pinzas", "Pliegues y holgura"], CommandCatalog.GroupsOf("Confección"));
+        Assert.Equal(["Pinzas", "Cambiar pinzas", "Pliegues y holgura"], CommandCatalog.GroupsOf("Confección"));
 
     [Fact]
     public void Ninguna_pestana_esta_abarrotada()
@@ -70,13 +71,18 @@ public class CommandCatalogTests
 
     [Theory]
     [InlineData("dart", "Pinzas")]
-    [InlineData("transferDart", "Pinzas")]
-    [InlineData("adjustDart", "Pinzas")]
+    [InlineData("transferDart", "Cambiar pinzas")]
+    [InlineData("adjustDart", "Cambiar pinzas")]
     [InlineData("dartFromMarks", "Pinzas")]
-    [InlineData("dartCap", "Pinzas")]
-    [InlineData("removeDart", "Pinzas")]
+    [InlineData("dartCap", "Cambiar pinzas")]
+    [InlineData("removeDart", "Cambiar pinzas")]
     [InlineData("diamondDart", "Pinzas")]
     [InlineData("dartSeries", "Pinzas")]
+    [InlineData("dartFullness", "Pinzas")]
+    [InlineData("equalDart", "Cambiar pinzas")]
+    [InlineData("spreadDart", "Cambiar pinzas")]
+    [InlineData("combineDart", "Cambiar pinzas")]
+    [InlineData("foldDart", "Cambiar pinzas")]
     [InlineData("pleat", "Pliegues y holgura")]
     [InlineData("gather", "Pliegues y holgura")]
     [InlineData("ease", "Pliegues y holgura")]
