@@ -19,10 +19,11 @@ public static class PieceOpen
     /// <summary>
     /// Abre la pieza por la recta <paramref name="from"/>–<paramref name="to"/> (las dos en el borde): la parte que no
     /// lleva el hilo se separa <paramref name="amountStartMm"/> en el primer extremo y <paramref name="amountEndMm"/>
-    /// en el segundo (iguales: en paralelo; distintas: girando; una a 0: con bisagra en ese extremo).
+    /// en el segundo (iguales: en paralelo; distintas: girando; una a 0: con bisagra en ese extremo). Con
+    /// <paramref name="moveOther"/> se mueve la otra parte.
     /// </summary>
     public static SequenceCommand Open(PatternDocument doc, int pieceId, Vec2 from, Vec2 to, double amountStartMm, double amountEndMm,
-        Action<OpenResult>? done = null)
+        Action<OpenResult>? done = null, bool moveOther = false)
     {
         if (!double.IsFinite(amountStartMm) || !double.IsFinite(amountEndMm) || amountStartMm < 0 || amountEndMm < 0 || amountStartMm + amountEndMm <= 0)
             throw new ArgumentException("Escribe cuánto se abre la pieza (cm).");
@@ -38,7 +39,7 @@ public static class PieceOpen
         return new SequenceCommand("Abrir pieza",
             d => SplitAt(d, pieceId, p1),
             d => SplitAt(d, pieceId, p2),
-            d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done)));
+            d => new ApplyEditCommand("Abrir pieza", dd => Separate(dd, pieceId, p1, p2, amountStartMm, amountEndMm, done, moveOther)));
     }
 
     /// <summary>Por debajo de esto (mm de distancia al borde o grados de giro) el abanico avisa de que puede deformar.</summary>
@@ -315,7 +316,7 @@ public static class PieceOpen
             return (e, e.Reversed ? l.EndPointId : l.StartPointId, e.Reversed ? l.StartPointId : l.EndPointId);
         }).ToArray();
 
-    private static EditBatch Separate(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double aStart, double aEnd, Action<OpenResult>? done)
+    private static EditBatch Separate(PatternDocument d, int pieceId, Vec2 p1, Vec2 p2, double aStart, double aEnd, Action<OpenResult>? done, bool moveOther)
     {
         var piece = d.PieceOf(pieceId);
         var directed = Directed(d, piece);
@@ -341,6 +342,7 @@ public static class PieceOpen
         var in1 = Polygon.Contains(Outline(chain1), center);
         var in2 = Polygon.Contains(Outline(chain2), center);
         var moveFirst = in1 == in2 ? Length(chain1) <= Length(chain2) : in2;
+        if (moveOther) moveFirst = !moveFirst;
         var moving = moveFirst ? chain1 : chain2;
         var movingOutline = Outline(moving);
         var movingLines = moving.Select(i => directed[i].Edge.LineId).ToHashSet();
