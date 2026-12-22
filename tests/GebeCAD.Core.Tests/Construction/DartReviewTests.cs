@@ -411,7 +411,7 @@ public class DartReviewTests
     public void Quitar_sin_mas_deja_el_borde_recto()
     {
         Bodice("de pie", false);
-        var area = Area;
+        var (area, edges) = (Area, P.Edges.Count);
         stack.Execute(Darts.Create(doc, piece, waist, At(120, 4), At(120, 130), 30, 120, 0, DartPress.TowardA, true, DartAxis.Square));
         Assert.True(Area < area - 1000);
         stack.Execute(Darts.Delete(doc, piece, 0));
@@ -419,6 +419,9 @@ public class DartReviewTests
         Assert.Empty(P.Notches);
         Assert.Empty(P.Drills);
         Assert.Equal(area, Area, 30.0);
+        // El borde vuelve a ser una sola línea, sin puntos sueltos donde estaba la pinza.
+        Assert.Equal(edges, P.Edges.Count);
+        Assert.DoesNotContain(doc.Points, q => Math.Abs(q.Position.X - 105) < 0.5 || Math.Abs(q.Position.X - 135) < 0.5);
         stack.Undo();
         Assert.Single(P.Darts);
         Assert.Throws<ArgumentException>(() => Darts.Delete(doc, piece, 3));

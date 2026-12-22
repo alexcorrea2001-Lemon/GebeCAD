@@ -508,7 +508,45 @@ public static partial class Darts
     public static ICommand Delete(PatternDocument doc, int pieceId, int dartIndex)
     {
         var dart = DartAt(doc, doc.PieceOf(pieceId), dartIndex);
-        return new ApplyEditCommand("Quitar pinza", d => CloseFlat(d, pieceId, dart));
+        ApplyEditCommand? flat = null;
+        return new SequenceCommand("Quitar pinza",
+            _ => flat = new ApplyEditCommand("Quitar pinza", d => CloseFlat(d, pieceId, dart)),
+            d => Rejoin(d, pieceId, flat!.Batch!.AddedLines[0].Id));
+    }
+
+    /// <summary>
+    /// Donde estaba la pinza el borde vuelve a ser una sola línea, sin los dos puntos de la boca, si sigue en la misma dirección. Si hace esquina
+    /// (la pinza se había trasladado ahí) o no se puede unir, se queda como está.
+    /// </summary>
+    private static ICommand Rejoin(PatternDocument doc, int pieceId, int bridgeId)
+    {
+        var nothing = new ApplyEditCommand("Quitar pinza", _ => new EditBatch());
+        var piece = doc.PieceOf(pieceId);
+        var (n, i) = (piece.Edges.Count, piece.EdgeIndexOf(bridgeId));
+        var (before, after) = ((i - 1 + n) % n, (i + 1) % n);
+        if (before == after) return nothing;
+        var legs = piece.Darts.SelectMany(x => new[] { x.LegALineId, x.LegBLineId }).ToHashSet();
+        var lines = new[] { piece.Edges[before].LineId, bridgeId, piece.Edges[after].LineId };
+        if (lines.Any(legs.Contains) || new[] { before, after }.Any(k => Math.Abs(piece.SeamMm[k] - piece.SeamMm[i]) > 1e-9)) return nothing;
+        var polys = doc.PieceEdgePolylines(piece);
+        var bridge = (polys[i][^1] - polys[i][0]).Normalized();
+        bool Follows(Vec2 way) => way.Normalized().Dot(bridge) > Math.Cos(15 * Math.PI / 180);
+        if (!Follows(polys[before][^1] - polys[before][^2]) || !Follows(polys[after][1] - polys[after][0])) return nothing;
+        var (a, b) = (doc.LineOf(bridgeId).StartPointId, doc.LineOf(bridgeId).EndPointId);
+        SequenceCommand Rejoined() => new("Quitar pinza",
+            d => LineEdits.Join(d, lines),
+            d => LineEdits.RemovePoint(d, lines[0], a),
+            d => LineEdits.RemovePoint(d, lines[0], b));
+        try
+        {
+            // Se prueba en una copia: si algo lo impide (otra pieza, un pliegue…), el borde se queda en tres tramos.
+            Rejoined().Do(doc.CloneForPreview());
+            return Rejoined();
+        }
+        catch (ArgumentException)
+        {
+            return nothing;
+        }
     }
 
     /// <summary>Las dos líneas del contorno que llegan a la esquina: la de cintura (hacia la pinza) y la del costado.</summary>
