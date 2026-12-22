@@ -159,13 +159,16 @@ public class DartMoreTests : LinesFixture
         var id = create.CreatedId;
         PieceEntity Q() => Doc.PieceOf(id);
         Stack.Execute(Darts.Create(Doc, id, top, new Vec2(1150, 430), new Vec2(1150, 250), 40, 150, 0, DartPress.TowardA, true, DartAxis.Square));
+        // En una curva la boca no mide 40 clavados (el corte de la curva se aproxima): se compara con la de partida.
+        var mouth = DartGeometry.Shape(Doc, Q(), Q().Darts[0]).MouthMm;
+        Assert.Equal(40, mouth, 1);
         var area = Area(id);
         var edge = Q().Edges.Select(e => Polyline.Closest(Doc.LinePolyline(Doc.LineOf(e.LineId)), new Vec2(1060, 420))).MinBy(x => x.Distance).Point;
         Stack.Execute(Darts.Spread(Doc, id, 0, [edge], 20));
         Assert.Equal(2, Q().Darts.Count);
         Assert.All(Q().Darts, d => Assert.Null(DartGeometry.Problem(Doc, Q(), d)));
         Stack.Execute(Darts.Combine(Doc, id, 1, 0, rotate: false));
-        Assert.Equal(40, DartGeometry.Shape(Doc, Q(), Q().Darts[0]).MouthMm, 3);
+        Assert.Equal(mouth, DartGeometry.Shape(Doc, Q(), Q().Darts[0]).MouthMm, 6);
         Assert.InRange(Area(id), area - 5, area + 5);
         Stack.Execute(Darts.Fold(Doc, id, 0, DartPress.TowardA, true, true, true, 1));
         Stack.Execute(Darts.Unfold(Doc, id, new Vec2(1150, 300)));
