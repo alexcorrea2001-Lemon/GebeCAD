@@ -400,7 +400,7 @@ public partial class MainWindow : Window
             return;
         }
         var tool = tools[currentTool];
-        guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", Chrome.DataBox.StepOf(tool), tool.UsesFinish, tool.HasPopup);
+        guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", tool is ILineMeasureTool { PopupLine: not null } ? Chrome.DataBox.StepOf(tool) : Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup);
         dataBox?.Sync();
     }
 
