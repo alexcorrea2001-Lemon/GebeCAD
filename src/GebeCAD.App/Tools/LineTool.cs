@@ -48,7 +48,7 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
     public string Hint => chain.Count == 0
         ? "Línea: haz clic en el inicio (sobre un punto, sobre una línea o en cualquier sitio)"
         : Continuous
-            ? $"Línea: haz clic en el siguiente punto (tramo {(chain.Curve ? "curvo" : "recto")}{LockText}) · Intro o doble clic termina · clic derecho: más opciones · Esc cancela"
+            ? $"Línea: haz clic en el siguiente punto (tramo {(chain.Curve ? "curvo" : "recto")}{LockText})"
             : $"Línea: haz clic en el final{LockText} (Mayús: ángulos de 45° · Esc cancela)";
 
     private string LockText => chain.Lock switch

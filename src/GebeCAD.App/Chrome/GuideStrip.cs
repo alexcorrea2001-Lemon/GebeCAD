@@ -12,8 +12,8 @@ internal sealed class GuideStrip : Border
 {
     private readonly TextBlock tool = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock dot = new() { Text = " · ", VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
-    private readonly TextBlock legend = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+    private readonly TextBlock step = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock legend = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) };
     private readonly Button close = new()
     {
         Content = "✕",
@@ -44,7 +44,7 @@ internal sealed class GuideStrip : Border
     {
         // Rediseño 0.25: tarjeta flotante sobre el lienzo, con esquinas redondas y sombra.
         MinHeight = 34;
-        Padding = new Thickness(12, 2, 8, 2);
+        Padding = new Thickness(12, 5, 8, 5);
         CornerRadius = new CornerRadius(8);
         Background = DialogParts.Res("GuideBackBrush");
         BorderBrush = DialogParts.Res("CardBorderBrush");
@@ -58,8 +58,11 @@ internal sealed class GuideStrip : Border
         close.Foreground = DialogParts.Res("MutedTextBrush");
         close.Click += (_, _) => CloseGuide();
         DockPanel.SetDock(close, Dock.Right);
-        DockPanel.SetDock(legend, Dock.Right);
-        Child = new DockPanel { LastChildFill = true, Children = { close, legend, tool, dot, step } };
+        // La leyenda va debajo (0.28): al lado del paso, con el menú del botón derecho ya no cabía y el paso quedaba en
+        // una columna de una palabra que tapaba el lienzo.
+        tool.VerticalAlignment = dot.VerticalAlignment = VerticalAlignment.Top;
+        var now = new DockPanel { LastChildFill = true, Children = { tool, dot, step } };
+        Child = new DockPanel { LastChildFill = true, Children = { close, new StackPanel { Children = { now, legend } } } };
     }
 
     private void Reopen()

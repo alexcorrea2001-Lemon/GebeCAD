@@ -54,6 +54,11 @@ internal sealed class DataBox : StackPanel
         Sync();
     }
 
+    /// <summary>Qué toca hacer ahora. Con la línea ya elegida, escribir la medida (no volver a hacer clic).</summary>
+    public static string StepOf(ITool tool) => tool is ILineMeasureTool { OptionIsPercent: true, PopupLine: not null }
+        ? "Escribe la medida en Ini (desde el inicio de la línea) o en Fin (desde el final) y pulsa Aplicar"
+        : GebeCAD.Core.Ui.Guide.StepOf(Units.Text(tool.Hint));
+
     /// <summary>Campo en el que se está escribiendo (para dibujar en el lienzo hacia dónde se mide).</summary>
     public static DataField? Focused { get; private set; }
 
@@ -198,7 +203,7 @@ internal sealed class DataBox : StackPanel
     }
 
     private string LiveText(DataField field) =>
-        tool.Live(field) is not double v ? "" : field == DataField.Ang ? $"{v:0.#}" : Units.Format(v);
+        tool.Live(field) is not double v ? "" : field == DataField.Ang ? $"{v:0.#}".Replace('.', ',') : Units.Format(v);
 
     private void Typed(DataField field, string text)
     {
@@ -223,7 +228,7 @@ internal sealed class DataBox : StackPanel
         syncing = true;
         try
         {
-            var now = GebeCAD.Core.Ui.Guide.StepOf(Units.Text(tool.Hint));
+            var now = StepOf(tool);
             if (step.Text != now) step.Text = now;
             (cursorMode.IsChecked, valueMode.IsChecked) = (!ToolInputs.ValueMode, ToolInputs.ValueMode);
             if (cm is not null) cm.IsChecked = !fields.Option;

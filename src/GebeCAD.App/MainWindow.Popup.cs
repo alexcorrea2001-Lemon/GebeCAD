@@ -93,7 +93,7 @@ public partial class MainWindow
         }
         else if (!keepGoing && tool.UsesFinish && tool.Inputs?.HasTyped != true) tool.Finish();
         else if (tool.Inputs?.ButtonText is not null) tool.Submit();
-        else ShowMessage(GebeCAD.Core.Ui.Guide.StepOf(Units.Text(tool.Hint)));
+        else ShowMessage(DataBox.StepOf(tool));
         var ok = messagesShown == errors;
         if (ok && !keepGoing) Surface.Focus();
         OnDataChanged();

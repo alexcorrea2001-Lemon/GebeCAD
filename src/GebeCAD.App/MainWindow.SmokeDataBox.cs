@@ -36,8 +36,10 @@ public partial class MainWindow
         // Todas las herramientas con valores enseñan la misma caja.
         foreach (var (key, tool) in tools)
         {
-            if (tool.Inputs is not { } inputs) continue;
             Execute(key);
+            Render();
+            if (GuideHost.ActualHeight > 90) Fail($"{key}: la guía mide {GuideHost.ActualHeight:0} px de alto y tapa el lienzo.");
+            if (tool.Inputs is not { } inputs) continue;
             if (dataBox is null) Fail($"{key}: sin caja de datos.");
             for (var i = 0; i < inputs.Map.Length; i++)
                 if (inputs.FieldOf(i) is { } f && inputs.IndexOf(f) != i) Fail($"{key}: dos valores en el campo {f}.");
@@ -109,7 +111,9 @@ public partial class MainWindow
         Click(240, 130);
         Click(220, 200);
         Surface.SimulateMove(S(150, 210));
+        OnDataChanged();
         Render();
+        if (GuideHost.ActualHeight > 90) Fail($"Línea por tramos: la guía mide {GuideHost.ActualHeight:0} px y tapa el lienzo.");
         if (shot("linea-tramos.png") is { } chainShot) SaveScreenshot(chainShot);
         RunCanvasMenu("line.straight");
         RunCanvasMenu("line.close");
