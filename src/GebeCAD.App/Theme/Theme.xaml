@@ -350,13 +350,14 @@
     <Style x:Key="RibbonTab" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Padding" Value="11,4,11,5" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid Background="Transparent">
-                        <Border x:Name="Back" CornerRadius="5,5,0,0" Padding="11,4,11,5" Background="Transparent">
+                        <Border x:Name="Back" CornerRadius="5,5,0,0" Padding="{TemplateBinding Padding}" Background="Transparent">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <Rectangle x:Name="Line" Height="2" VerticalAlignment="Bottom" Margin="8,0" Fill="{DynamicResource AccentBrush}" Visibility="Hidden" RadiusX="1" RadiusY="1" />

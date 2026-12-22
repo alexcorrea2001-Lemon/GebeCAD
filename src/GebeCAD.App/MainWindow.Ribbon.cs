@@ -32,6 +32,9 @@ public partial class MainWindow
     /// </summary>
     private void RibbonBorder_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        // Con la ventana estrecha las pestañas se juntan un poco, para que quepan todas.
+        var side = RibbonBorder.ActualWidth < 980 ? 7 : 11;
+        foreach (var tab in ribbon.TabsBar.Children.OfType<System.Windows.Controls.Control>().Skip(1)) tab.Padding = new Thickness(side, 4, side, 5);
         if (ribbon is null) return;
         QuickIcons.Visibility = Visibility.Visible;
         var right = (FrameworkElement)QuickIcons.Parent;
