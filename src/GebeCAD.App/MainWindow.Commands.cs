@@ -68,6 +68,7 @@ public partial class MainWindow
                 new OrderWindow(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell) { Owner = this }.ShowDialog();
                 break;
             case "notchTable": EditNotchTable(); break;
+            case "seamTable": EditSeamTable(); break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
             case "fit": Fit_Click(this, new RoutedEventArgs()); break;
             case "zoomIn": ZoomActive(1.25); break;

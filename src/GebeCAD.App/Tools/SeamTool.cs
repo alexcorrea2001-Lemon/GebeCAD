@@ -12,18 +12,23 @@ namespace GebeCAD.App.Tools;
 internal sealed class SeamTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
     private (int PieceId, int LineId)? hover;
+    private Vec2 mouse;
 
-    public ToolInputs Inputs { get; } = new("Margen de costura", ("Margen (cm)", "1"), ("Solo tallas (vacío = todas; p. ej. 44-48)", ""))
+    public ToolInputs Inputs { get; } = new("Margen de costura", ("Margen (cm)", "1"), ("Solo tallas (vacío = todas; p. ej. 44-48)", ""),
+        ("En cuña: margen en la otra punta (cm, vacío = igual en toda la línea)", ""))
     {
         OptionTexts = ["Aplicar a todo el contorno"],
         TextFields = [1],
-        Map = [(GebeCAD.Core.Input.DataField.Dist, "margen"), null],
+        Map = [(GebeCAD.Core.Input.DataField.Dist, "margen"), null, null],
     };
+
+    private bool Taper => !Inputs.IsEmpty(2);
 
     private string Sizes => Inputs.Values[1].Trim();
 
     public string Hint => (Inputs.Option
         ? "Margen: haz clic en el contorno de una pieza para aplicarlo a todos sus tramos"
+        : Taper ? "Margen en cuña: haz clic en el tramo, cerca de la punta que lleva el primer margen"
         : "Margen: haz clic en el tramo del contorno de una pieza")
         + (Sizes.Length > 0 ? $" (solo tallas {Sizes})" : "");
 
@@ -35,6 +40,20 @@ internal sealed class SeamTool(Editor editor, Func<ViewTransform> view, Action<s
             return;
         }
         if (!Inputs.TryGetMm(0, report, out var mm)) return;
+        if (Taper)
+        {
+            if (Inputs.Option || Sizes.Length > 0)
+            {
+                report("En cuña se pone de una línea en una y para todas las tallas: quita «todo el contorno» y «Solo tallas».");
+                return;
+            }
+            if (!Inputs.TryGetMm(2, report, out var far)) return;
+            var poly = editor.Document.LinePolyline(hit.Line);
+            var atStart = Polyline.Closest(poly, worldMm).Along <= Polyline.Length(poly) / 2;
+            if (editor.TryExecute(new SetSeamTaperCommand(hit.Piece.Id, hit.Line.Id, atStart ? mm : far, atStart ? far : mm)) is { } wedge) report(wedge);
+            else editor.SelectPiece(hit.Piece.Id);
+            return;
+        }
         var edge = Inputs.Option ? (int?)null : hit.Piece.EdgeIndexOf(hit.Line.Id);
         if (Sizes.Length > 0)
         {
@@ -61,14 +80,22 @@ internal sealed class SeamTool(Editor editor, Func<ViewTransform> view, Action<s
         else editor.SelectPiece(hit.Piece.Id);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) =>
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
+    {
+        mouse = worldMm;
         hover = editor.HitPieceEdge(screenPx, worldMm, view()) is { } h ? (h.Piece.Id, h.Line.Id) : null;
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (hover is not { } h || editor.Document.FindPiece(h.PieceId) is not { } piece) return;
         if (Inputs.Option) Preview.Polyline(dc, v, Closed(editor.Document.PieceSewLine(piece)), Preview.Highlight);
         else if (editor.Document.FindLine(h.LineId) is { } line) Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
+        if (Taper && editor.Document.FindLine(h.LineId) is { } wedge)
+        {
+            var ends = editor.Document.LinePolyline(wedge);
+            Preview.Marker(dc, v, Polyline.Closest(ends, mouse).Along <= Polyline.Length(ends) / 2 ? ends[0] : ends[^1]);
+        }
     }
 
     private static IReadOnlyList<Vec2> Closed(IReadOnlyList<Vec2> pts) => [.. pts, pts[0]];

@@ -88,6 +88,9 @@ public partial class MainWindow : Window
             ["pleat"] = new PleatTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["gather"] = new GatherTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["ease"] = new EaseTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["seamCorner"] = new SeamCornerTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["seamSwap"] = new SeamSwapTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["seamView"] = new SeamViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["offsetUneven"] = new OffsetUnevenTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -152,7 +155,7 @@ public partial class MainWindow : Window
         Surface.PopupRequested += OnPopupRequested;
         SetupCanvas();
         editor.Changed += OnEditorChanged;
-        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes));
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes, settings.DefaultSeamTable));
 
         autosaveTimer.Tick += (_, _) => WriteRecoveryCopy();
         ApplySettings(settings, LengthUnit.Cm);
@@ -356,6 +359,8 @@ public partial class MainWindow : Window
                     $"Perímetro de corte: {Units.Format(Polygon.Perimeter(cut))} {Units.Symbol}\n" +
                     $"Área (con margen): {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} cm²\n" +
                     $"Margen: {string.Join(" / ", seams)} {Units.Symbol}\n" +
+                    (piece.Style.Tapers.Count > 0 ? $"En cuña: {piece.Style.Tapers.Count(t => piece.UsesLine(t.LineId))}\n" : "") +
+                    (Tools.CornerNames.Summary(editor.Document, piece) is { } corners ? $"Esquinas: {corners}\n" : "") +
                     $"Tramos: {piece.Edges.Count} · Piquetes: {piece.Notches.Count}"
                     + (piece.Drills.Count + piece.Annotations.Count > 0 ? $"\nTaladros: {piece.Drills.Count} · Textos: {piece.Annotations.Count}" : "")
                     + (piece.Darts.Count > 0 ? $"\nPinzas: {piece.Darts.Count}" + string.Concat(piece.Darts
@@ -1017,7 +1022,7 @@ public partial class MainWindow : Window
     {
         if (!ConfirmDiscardChanges()) return;
         filePath = null;
-        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes));
+        editor.Reset(new PatternDocument(settings.DefaultSizeTable, settings.DefaultNotchTypes, settings.DefaultSeamTable));
         recovery.Clear();
         Surface.ResetView();
     }

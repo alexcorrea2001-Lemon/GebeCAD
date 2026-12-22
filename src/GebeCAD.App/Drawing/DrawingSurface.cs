@@ -284,6 +284,7 @@ internal sealed class DrawingSurface : FrameworkElement
         {
             cut = doc.PieceCutLine(piece);
             sew = doc.PieceSewLine(piece);
+            if (piece.Style.Hidden) cut = sew;
         }
         catch (ArgumentException)
         {
@@ -298,12 +299,16 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         g.Freeze();
         dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
-        if (selected) DrawSeamCallout(dc, piece, sew, dpi);
+        if (selected && !piece.Style.Hidden) DrawSeamCallout(dc, piece, sew, dpi);
 
         foreach (var notch in piece.Notches)
         {
             foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, NotchPen);
         }
+
+        if (!piece.Style.Hidden)
+            foreach (var notch in doc.CornerNotches(piece))
+                foreach (var line in notch.Lines) Preview.Polyline(dc, View, line, NotchPen);
 
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), dpi);
 
@@ -492,7 +497,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var normal = new Vec2(-t.Y, t.X);
         if (normal.Dot(mid - Polygon.Centroid(sew)) < 0) normal = normal * -1;
         var inner = View.WorldToScreen(mid);
-        var outer = View.WorldToScreen(mid + normal * piece.SeamMm[best]);
+        var outer = View.WorldToScreen(mid + normal * doc.SeamAt(piece, best, 0.5));
         var dir = outer - inner;
         if (dir.Length < 0.5) return;
         var u = dir * (1 / dir.Length);
@@ -502,7 +507,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var nn = new Vec2(-u.Y, u.X);
         dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 + nn * 3));
         dc.DrawLine(DimensionPen, P(outer), P(outer + u * 5 - nn * 3));
-        var text = new FormattedText($"Margen: {Units.Format(piece.SeamMm[best])} {Units.Symbol}", CultureInfo.CurrentUICulture,
+        var text = new FormattedText($"Margen: {Units.Format(doc.SeamAt(piece, best, 0.5))} {Units.Symbol}", CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight, LabelFont, 12, DimensionBrush, dpi);
         var x = u.X >= 0 ? labelAt.X + 4 : labelAt.X - text.Width - 4;
         x = Math.Clamp(x, 4, Math.Max(4, ActualWidth - text.Width - 8)); // que no se salga del lienzo

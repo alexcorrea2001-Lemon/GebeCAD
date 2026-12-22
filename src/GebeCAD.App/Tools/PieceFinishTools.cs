@@ -193,10 +193,14 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
     private (int PieceId, int LineId, double Along)? first;
     private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2")) { Map = [(DataField.Dist, "margen")] };
+    public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2"), ("Ini (cm, vacío = con el ratón)", ""), ("Fin (cm, vacío = con el ratón)", ""))
+    {
+        Map = [(DataField.Dist, "margen"), (DataField.Ini, "dónde empieza el tramo"), (DataField.Fin, "dónde acaba")],
+    };
 
     public string Hint => first is null
-        ? "Margen en un tramo: haz clic en el contorno de una pieza, donde empieza el tramo"
+        ? !Inputs.IsEmpty(1) && !Inputs.IsEmpty(2) ? "Margen en un tramo: haz clic en la línea; el tramo va de Ini a Fin"
+            : "Margen en un tramo: haz clic en el contorno de una pieza, donde empieza el tramo"
         : "Margen en un tramo: haz clic en la misma línea, donde acaba el tramo (Esc cancela)";
 
     private (int PieceId, int LineId, double Along, Vec2 Point)? Locate(Vec2 screenPx, Vec2 worldMm)
@@ -217,7 +221,21 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
                 report("Haz clic sobre el contorno de una pieza.");
                 return;
             }
-            first = (at.PieceId, at.LineId, at.Along);
+            if (!Inputs.TryGetOptionalMm(1, report, out var ini) || !Inputs.TryGetOptionalMm(2, report, out var fin)) return;
+            var length = editor.Document.LineLength(editor.Document.FindLine(at.LineId)!);
+            if ((ini ?? 0) < 0 || (fin ?? 0) < 0 || (ini ?? 0) + (fin ?? 0) >= length)
+            {
+                report($"La línea mide {Units.Format(length)} {Units.Symbol}: ese tramo no cabe.");
+                return;
+            }
+            // Un extremo escrito es fijo; el que falta lo da el clic.
+            double? from = ini ?? (fin is null ? null : at.Along), to = fin is double f ? length - f : null;
+            if (from is double a1 && to is double b1)
+            {
+                if (EditRun.Run(editor, () => PieceEdits.SeamOnSpan(editor.Document, at.PieceId, at.LineId, a1, b1, EditRun.Mm(Inputs, 0)), report, _ => { })) editor.SelectPiece(at.PieceId);
+                return;
+            }
+            first = (at.PieceId, at.LineId, from ?? at.Along);
             editor.SelectPiece(at.PieceId);
             return;
         }

@@ -60,6 +60,12 @@ internal sealed class UiSettings
     /// <summary>Tabla de piquetes de los proyectos nuevos (0.29); null = la de serie.</summary>
     public string[]? NotchTable { get; set; }
 
+    /// <summary>Tabla de costuras de los proyectos nuevos (0.31); null = vacía.</summary>
+    public string[]? SeamTable { get; set; }
+
+    [JsonIgnore]
+    public IReadOnlyList<SeamRow> DefaultSeamTable => SeamRow.Parse(SeamTable);
+
     [JsonIgnore]
     public IReadOnlyList<NotchType> DefaultNotchTypes => NotchType.Parse(NotchTable);
 
