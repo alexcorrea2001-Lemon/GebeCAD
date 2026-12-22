@@ -3,6 +3,7 @@ using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.IO;
 using GebeCAD.Core.Model;
+using GebeCAD.Core.Verification;
 
 namespace GebeCAD.Core.Tests.Construction;
 
