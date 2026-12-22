@@ -1,5 +1,24 @@
 # Historial de versiones
 
+## [0.39.0]
+
+Tus patrones ordenados en carpetas, con buscador. Está en Archivo › Mis patrones (Ctrl+Mayús+O).
+
+**Nuevo**
+
+- **Mis patrones** enseña todos los proyectos de la carpeta que elijas y de las de dentro. Puedes ordenarlos como quieras, por ejemplo: temporada › cliente o marca › modelo. No mueve ni cambia ningún archivo.
+- **Buscar** por el nombre del proyecto, la referencia, la descripción o la carpeta, y también por el nombre, la categoría o la descripción de sus piezas. Da igual con mayúsculas o tildes. Con «*» vale cualquier texto y con «?» una letra: «cam*», «3??».
+- **Ver antes de abrir**: al elegir un proyecto sale su dibujo y la lista de sus piezas. Las que coinciden con lo que buscas salen marcadas.
+- **Traer piezas**: copia las piezas marcadas al proyecto que tienes abierto, sin cambiar el otro. Se puede poner el nombre del modelo delante del de cada pieza: «313 Delantero».
+- **Carpeta nueva** y **Guardar aquí el de ahora**, desde la misma ventana.
+- «Abrir» y «Guardar como» empiezan en esa carpeta cuando el proyecto aún no está guardado.
+
+La categoría y la descripción de cada pieza se escriben en «Datos de la pieza», como hasta ahora.
+
+**Arreglado**
+
+- **Pegar una pieza de un proyecto con otras tallas**: el proyecto se guardaba, pero después no se podía abrir. Ahora la pieza llega en la talla base de aquí y con los saltos de las tallas que se llaman igual.
+
 ## [0.38.0]
 
 Plegar una pieza como si fuera papel, para comprobarla.

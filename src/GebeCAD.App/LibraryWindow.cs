@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Geometry;
@@ -37,8 +38,8 @@ internal sealed class LibraryWindow : Window
         Text = "Buscar por nombre, categoría o descripción…", IsHitTestVisible = false, Margin = new Thickness(11, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center, Foreground = Res("MutedTextBrush"),
     };
-    private readonly ComboBox category = new() { Width = 150, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Solo los proyectos con piezas de esa categoría" };
-    private readonly ComboBox order = new() { Width = 150, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Cómo se ordena la lista" };
+    private readonly ComboBox category = new() { ToolTip = "Solo los proyectos con piezas de esa categoría" };
+    private readonly ComboBox order = new() { ToolTip = "Cómo se ordena la lista" };
     private readonly ListBox folders = PlainList();
     private readonly ListBox files = PlainList();
     private readonly TextBlock countText = new() { Foreground = Res("MutedTextBrush"), FontSize = 12, Margin = new Thickness(4, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
@@ -50,7 +51,8 @@ internal sealed class LibraryWindow : Window
     private readonly TextBlock about = Caption("");
     private readonly CheckBox prefix = new() { Content = new TextBlock { Text = "Poner el nombre del modelo delante del de cada pieza", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock message = Message();
-    private readonly Button open, bring, saveHere;
+    private readonly Button open, bring, saveHere, inWindows;
+    private Button make = null!;
     private readonly List<(CheckBox Box, int Id)> pieceBoxes = [];
     private readonly Grid body = new();
     private readonly Border start;
@@ -103,10 +105,11 @@ internal sealed class LibraryWindow : Window
             bottom.Children.Add(button);
         }
         bottom.Children.Add(saveHere);
-        bottom.Children.Add(Btn("Ver la carpeta en Windows", ShowInWindows, "Para cambiar nombres, mover o borrar archivos"));
+        inWindows = Btn("Ver la carpeta en Windows", ShowInWindows, "Para cambiar nombres, mover o borrar archivos");
+        bottom.Children.Add(inWindows);
 
         BuildBody();
-        var rootGrid = new Grid { Margin = new Thickness(18, 14, 18, 14) };
+        var rootGrid = new Grid();
         foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) rootGrid.RowDefinitions.Add(new RowDefinition { Height = height });
         UIElement[] rows = [top, body, message, bottom];
         for (var i = 0; i < rows.Length; i++)
@@ -116,7 +119,7 @@ internal sealed class LibraryWindow : Window
         }
         Grid.SetRow(start, 1);
         rootGrid.Children.Add(start);
-        Content = rootGrid;
+        Content = new Border { Padding = new Thickness(18, 14, 18, 14), Child = rootGrid };
 
         search.TextChanged += (_, _) =>
         {
@@ -233,12 +236,10 @@ internal sealed class LibraryWindow : Window
         left.Children.Add(folders);
 
         var middle = new DockPanel();
-        var filters = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        DockPanel.SetDock(order, Dock.Right);
-        DockPanel.SetDock(category, Dock.Right);
-        filters.Children.Add(order);
-        filters.Children.Add(category);
-        filters.Children.Add(new Grid { Children = { search, searchHint } });
+        var choices = new UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 0), Children = { category, order } };
+        category.Margin = new Thickness(0, 0, 4, 0);
+        order.Margin = new Thickness(4, 0, 0, 0);
+        var filters = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Children = { new Grid { Children = { search, searchHint } }, choices } };
         DockPanel.SetDock(filters, Dock.Top);
         DockPanel.SetDock(countText, Dock.Bottom);
         middle.Children.Add(filters);
@@ -264,12 +265,11 @@ internal sealed class LibraryWindow : Window
     /// <summary>La primera vez, o si la carpeta ya no está: elegirla o crear una en Documentos.</summary>
     private Border StartCard()
     {
-        var make = PrimaryBtn("Crear «Patrones GEBECAD» en Documentos", () =>
+        make = PrimaryBtn("Crear «Patrones GEBECAD» en Documentos", () =>
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Patrones GEBECAD");
             if (Try(() => Directory.CreateDirectory(path))) UseRoot(path);
         });
-        make.IsDefault = false;
         return new Border
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520, Visibility = Visibility.Collapsed,
@@ -346,6 +346,7 @@ internal sealed class LibraryWindow : Window
             RefreshButtons();
             return;
         }
+        RefreshButtons();
         if (library is null) countText.Text = "Leyendo la carpeta…";
         reading = true;
         try
@@ -518,7 +519,10 @@ internal sealed class LibraryWindow : Window
         open.IsEnabled = ChosenFile is { Problem: null };
         bring.IsEnabled = shown is not null && Marked.Length > 0;
         prefix.Visibility = shown is { Doc.Pieces.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        saveHere.IsEnabled = library is not null;
+        saveHere.IsEnabled = inWindows.IsEnabled = library is not null;
+        // Intro: abrir el elegido, o crear la carpeta si aún no hay.
+        make.IsDefault = start.Visibility == Visibility.Visible;
+        open.IsDefault = !make.IsDefault;
     }
 
     // ---------- Para la prueba de humo ----------
