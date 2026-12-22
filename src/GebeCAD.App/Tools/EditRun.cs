@@ -26,9 +26,28 @@ internal static class EditRun
             report(error);
             return false;
         }
-        if (command is ApplyEditCommand { Batch.Note: { } text }) note(text);
+        if (NoteOf(command) is { } text) note(text);
         return true;
     }
+
+    private static string? NoteOf(ICommand command) => command switch
+    {
+        ApplyEditCommand { Batch: { } b } => b.Note,
+        SequenceCommand s => s.Steps.Select(NoteOf).FirstOrDefault(n => n is not null),
+        _ => null,
+    };
+
+    /// <summary>Número entero de copias (vacío = 1).</summary>
+    public static int Copies(ToolInputs inputs, int index)
+    {
+        if (inputs.IsEmpty(index)) return 1;
+        var n = Number(inputs, index);
+        return n is >= 1 and <= 100 && Math.Abs(n - Math.Round(n)) < 1e-9 ? (int)Math.Round(n)
+            : throw new ArgumentException("El número de copias debe ser un número entero entre 1 y 100.");
+    }
+
+    /// <summary>Campo en cm como mm, o null si está vacío.</summary>
+    public static double? OptionalMm(ToolInputs inputs, int index) => inputs.IsEmpty(index) ? null : Mm(inputs, index);
 
     /// <summary>Campo en cm como mm; si no es válido lanza ArgumentException con el mensaje para el usuario.</summary>
     public static double Mm(ToolInputs inputs, int index)
@@ -80,8 +99,16 @@ internal sealed class PreviewCache
             var command = make(copy);
             command.Do(copy);
             var ids = new HashSet<int>();
-            switch (command)
+            Collect(command);
+            return (copy, copy.Lines.Where(l => ids.Contains(l.Id)).ToArray());
+
+            void Collect(ICommand one)
             {
+            switch (one)
+            {
+                case SequenceCommand s:
+                    foreach (var step in s.Steps) Collect(step);
+                    break;
                 case ApplyEditCommand { Batch: { } b }:
                     foreach (var l in b.ReplacedLines) ids.Add(l.Id);
                     foreach (var l in b.AddedLines) ids.Add(l.Id);
@@ -92,7 +119,7 @@ internal sealed class PreviewCache
                     foreach (var id in add.CreatedLineIds) ids.Add(id);
                     break;
             }
-            return (copy, copy.Lines.Where(l => ids.Contains(l.Id)).ToArray());
+            }
         }
         catch (ArgumentException)
         {

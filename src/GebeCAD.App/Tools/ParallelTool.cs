@@ -4,89 +4,77 @@ using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.View;
+using ICommand = GebeCAD.Core.Commands.ICommand;
 
 namespace GebeCAD.App.Tools;
 
-/// <summary>Paralela: clic en la línea y luego clic en el lado donde quieres la paralela.</summary>
-internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+/// <summary>
+/// Paralela: clic en la línea y luego clic en el lado donde la quieres. Con varias copias, hasta las líneas vecinas o en lugar
+/// de la original (0.30).
+/// </summary>
+internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
     private int? lineId;
-    private Vec2 cursor;
 
-    public ToolInputs Inputs { get; } = new("Paralela",
+    public override ToolInputs Inputs { get; } = new("Paralela",
         ("Distancia (cm, vacío = con el ratón)", ""),
-        ("Número de copias (vacío = 1)", "")) { Map = [(DataField.Dist, "distancia"), null] };
-
-    /// <summary>Copias escritas (1 si está vacío). Cada una a la distancia de la anterior.</summary>
-    private int? Copies(Action<string> onError)
+        ("Número de copias (vacío = 1)", ""))
     {
-        if (Inputs.IsEmpty(1)) return 1;
-        if (Inputs.TryGetNumber(1, onError, out var n) && n >= 1 && n <= 100 && Math.Abs(n - Math.Round(n)) < 1e-9) return (int)Math.Round(n);
-        onError("El número de copias debe ser un número entero entre 1 y 100.");
-        return null;
-    }
+        Map = [(DataField.Dist, "distancia"), null],
+        OptionTexts = ["Llegar hasta las líneas vecinas", "Reemplazar la línea (no copiarla)"],
+    };
 
-    public bool DragAsTwoClicks => lineId is null;
+    protected override bool AtStart => Find(lineId) is null;
 
-    /// <summary>Distancia: la escrita o, si no hay, la del ratón a la línea.</summary>
-    private double? Distance(LineEntity line, Vec2 at, Action<string> onError)
-    {
-        if (Inputs.IsEmpty(0)) return Polyline.Closest(editor.Document.LinePolyline(line), at).Distance;
-        return Inputs.TryGetMm(0, onError, out var d) ? d : null;
-    }
-
-    private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
-
-    public string Hint => Line is null
+    public override string Hint => Find(lineId) is null
         ? "Paralela: haz clic en la línea o curva"
         : Inputs.IsEmpty(0)
             ? "Paralela: haz clic donde quieres la paralela (o escribe la distancia a la derecha) · Esc cancela"
             : "Paralela: haz clic en el lado donde la quieres (Esc cancela)";
 
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    private double Distance(LineEntity line, Vec2 at) => EditRun.OptionalMm(Inputs, 0) ?? Polyline.Closest(Doc.LinePolyline(line), at).Distance;
+
+    private ICommand Make(PatternDocument doc, LineEntity line, double distance, Vec2 at)
     {
-        if (Line is not { } line)
-        {
-            lineId = editor.HitLine(screenPx, view())?.Id;
-            if (lineId is null) report("Haz clic sobre una línea.");
-            else editor.SelectLine(lineId);
-            return;
-        }
-        if (Distance(line, worldMm, report) is not double d || Copies(report) is not int copies) return;
-        try
-        {
-            var command = Construct.Parallels(editor.Document, line, d, worldMm, copies);
-            if (editor.TryExecute(command) is { } error) report(error);
-            else
-            {
-                // Hecha la paralela, se vuelve a empezar: así no se apilan copias en el mismo sitio.
-                editor.SelectLine(command.CreatedLineIds[0]);
-                lineId = null;
-            }
-        }
-        catch (ArgumentException e)
-        {
-            report(e.Message);
-        }
+        var copies = EditRun.Copies(Inputs, 1);
+        if (Inputs.Options[1])
+            return copies == 1 ? LineEdits.MoveParallel(doc, line.Id, distance, at) : throw new ArgumentException("Para reemplazar la línea, deja una sola copia.");
+        return Inputs.Options[0]
+            ? LineEdits.ParallelsToNeighbours(doc, line.Id, distance, at, copies)
+            : Construct.Parallels(doc, line, distance, at, copies);
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
-
-    public void Cancel() => lineId = null;
-
-    public void Render(DrawingContext dc, ViewTransform v)
+    protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
-        if (Line is not { } line) return;
-        Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
-        if (Distance(line, cursor, _ => { }) is not double d || d <= 0) return;
-        var copies = Copies(_ => { }) ?? 1;
+        if (Find(lineId) is not { } line)
+        {
+            lineId = LineUnder(screenPx)?.Id;
+            if (lineId is not null) Editor.SelectLine(lineId);
+            return;
+        }
+        // Hecha la paralela, se vuelve a empezar: así no se apilan copias en el mismo sitio.
+        if (Run(() => Make(Doc, line, Distance(line, worldMm), worldMm))) lineId = null;
+    }
+
+    public override void Cancel() => lineId = null;
+
+    public override double? Live(DataField field)
+    {
+        if (field != DataField.Dist || Find(lineId) is not { } line) return null;
+        return Polyline.Closest(Doc.LinePolyline(line), Mouse).Distance;
+    }
+
+    public override void Render(DrawingContext dc, ViewTransform v)
+    {
+        if (Find(lineId) is not { } line) return;
+        Glow(dc, v, lineId);
         try
         {
-            var preview = Construct.Parallels(editor.Document, line, d, cursor, copies);
-            var each = preview.NewPoints.Count / copies;
-            for (var k = 0; k < copies; k++)
-                Preview.Polyline(dc, v, GebeCAD.Core.Geometry.LineGeometry.Sample(preview.NewPoints.Skip(k * each).Take(each).ToArray(), line.Corners, 24), Preview.Pen);
-            Preview.LabelAt(dc, v, cursor, copies == 1 ? $"{Units.Format(d)} {Units.Symbol}" : $"{copies} × {Units.Format(d)} {Units.Symbol}");
+            var d = Distance(line, Mouse);
+            var at = Mouse;
+            Ghost(dc, v, $"{line.Id}|{at}", x => Make(x, x.FindLine(line.Id)!, d, at));
+            var copies = EditRun.Copies(Inputs, 1);
+            Preview.LabelAt(dc, v, Mouse, copies == 1 ? Cm(d) : $"{copies} × {Cm(d)}");
         }
         catch (ArgumentException)
         {

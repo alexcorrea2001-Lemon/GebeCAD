@@ -19,6 +19,7 @@ public partial class MainWindow
     private static readonly HashSet<string> PointTools =
     [
         "point", "pointOnLine", "line", "curve", "curve2", "arc", "rectangle", "offsetLine", "perpendicular", "splitLine", "addPoint",
+        "tangent", "circle", "blend", "setRotate", "rotateLine", "moveLine", "copyLine",
         "move", "notch", "drill", "drillRow", "markPoint", "spreadPoints", "annotation", "measure", "grain", "dart", "seamSpan",
     ];
 

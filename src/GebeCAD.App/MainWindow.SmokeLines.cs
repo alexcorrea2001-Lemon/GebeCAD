@@ -1,93 +1,215 @@
 using System.Windows.Input;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
 
 namespace GebeCAD.App;
 
+/// <summary>Prueba de humo de la 0.30: las herramientas de líneas, con el ratón simulado.</summary>
 public partial class MainWindow
 {
-    /// <summary>
-    /// 0.18.1: con «Línea», el segundo clic con la mano un poco movida (pulsar y soltar a 10 px) termina la
-    /// línea y no empieza otra. Trabaja en un documento nuevo.
-    /// </summary>
-    private void RunLineChainSmokeTest(Func<string, string?> shot)
+    private void RunLinesSmokeTest(Func<string, string?> shot)
     {
-        void Fail(string what) => throw new InvalidOperationException(what);
-        var saved = editor.Document;
-        editor.Reset(new PatternDocument());
-        Surface.FitToDocument();
-        UpdateLayout();
-
-        Execute("line");
-        var a = new Vec2(200, 200);
-        var b = new Vec2(400, 260);
-        Surface.Simulate(MouseButton.Left, true, a);
-        Surface.Simulate(MouseButton.Left, false, a);
-        Surface.Simulate(MouseButton.Left, true, b);
-        Surface.SimulateMove(new Vec2(b.X + 10, b.Y));
-        Surface.Simulate(MouseButton.Left, false, new Vec2(b.X + 10, b.Y));
-        if (editor.Document.Lines.Count != 1) Fail($"Línea: el segundo clic creó {editor.Document.Lines.Count} líneas.");
-        if (!tools["line"].Hint.Contains("inicio")) Fail("Línea: tras el segundo clic quedó otra línea empezada.");
-
-        // Arrastrar en el primer paso sigue sirviendo para hacer la línea de una vez.
-        var c = new Vec2(200, 400);
-        Surface.Simulate(MouseButton.Left, true, c);
-        Surface.SimulateMove(new Vec2(300, 400));
-        Surface.Simulate(MouseButton.Left, false, new Vec2(450, 400));
-        if (editor.Document.Lines.Count != 2) Fail("Línea: arrastrar ya no hace la línea.");
-        if (!tools["line"].Hint.Contains("inicio")) Fail("Línea: tras arrastrar quedó otra línea empezada.");
-
-        // Recuadro de valores con la línea empezada: sale más allá del final, sin tapar el cursor ni la línea.
-        var d = new Vec2(150, 120);
-        var e = new Vec2(300, 160);
-        Surface.Simulate(MouseButton.Left, true, d);
-        Surface.Simulate(MouseButton.Left, false, d);
-        Surface.SimulateMove(e);
-        OnPopupRequested(e, Surface.View.ScreenToWorld(e));
-        if (!Values.IsOpen) Fail("Línea: el recuadro de valores no se abrió.");
-        var box = Values.Offset;
-        var size = Values.Content!.RenderSize;
-        bool Inside(Vec2 p) => p.X >= box.X && p.X <= box.X + size.Width && p.Y >= box.Y && p.Y <= box.Y + size.Height;
-        for (var t = 0.0; t <= 1.0001; t += 0.05)
-            if (Inside(d + (e - d) * t)) Fail($"Línea: el recuadro ({box}, {size.Width:0}×{size.Height:0}) tapa la línea o su final ({e}).");
-        Values.Close();
-        tools["line"].Cancel();
-
-        // Cotas (0.18.1): lista con «Borrar» una a una, y clic en una cota con Medir la elige para Supr.
-        Execute("measure");
-        void Click(Vec2 at)
+        void Fail(string message) => throw new InvalidOperationException($"{message} {MessageText.Text}");
+        void Must(GebeCAD.Core.Commands.ICommand command)
         {
-            Surface.Simulate(MouseButton.Left, true, at);
-            Surface.Simulate(MouseButton.Left, false, at);
+            if (editor.TryExecute(command) is { } error) Fail(error);
         }
-        Click(new Vec2(480, 60));
-        Click(new Vec2(620, 60));
-        Click(new Vec2(480, 120));
-        Click(new Vec2(620, 120));
-        if (editor.Document.Dimensions.Count != 2) Fail($"Medir: se esperaban 2 cotas y hay {editor.Document.Dimensions.Count}.");
-        UpdateLayout();
-        if (DimensionsBox.Visibility != System.Windows.Visibility.Visible) Fail("Medir: no sale la lista de cotas.");
-        if (DimensionsPanel.Children.OfType<System.Windows.Controls.DockPanel>().Count() != 2) Fail("Medir: la lista no tiene una fila por cota.");
-        RemoveDimensionAt(0);
-        if (editor.Document.Dimensions.Count != 1) Fail("Medir: «Borrar» no quitó solo una cota.");
-        Click(new Vec2(550, 120));
-        if (!editor.SelectedDimensions.Contains(0)) Fail("Medir: clic en la cota no la eligió.");
-        Delete_Executed(null, null!);
-        if (editor.Document.Dimensions.Count != 0) Fail("Medir: Supr no borró la cota elegida.");
+        void Picture(string name)
+        {
+            UpdateLayout();
+            Surface.InvalidateVisual();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+            if (shot(name) is { } path) SaveScreenshot(path);
+        }
+        Vec2 S(double x, double y) => Surface.View.WorldToScreen(new Vec2(x, y));
+        void Click(double x, double y)
+        {
+            Surface.Simulate(MouseButton.Left, true, S(x, y));
+            Surface.Simulate(MouseButton.Left, false, S(x, y));
+        }
+        int Draw(double x1, double y1, double x2, double y2)
+        {
+            var c = Construct.Line((null, new Vec2(x1, y1)), (null, new Vec2(x2, y2)));
+            Must(c);
+            return c.CreatedLineIds[0];
+        }
+        PatternDocument Doc() => editor.Document;
+        PieceEntity P() => Doc().Pieces[0];
+        double Area() => Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(P())));
+        Vec2 Start(int id) => Doc().FindPoint(Doc().FindLine(id)!.StartPointId)!.Position;
+        Vec2 End(int id) => Doc().FindPoint(Doc().FindLine(id)!.EndPointId)!.Position;
+        void Expect(bool ok, string what)
+        {
+            if (!ok) Fail(what);
+        }
 
-        // Ventana de reglas (0.18.1): vacía con su aviso, y con una regla en la lista.
-        var rules = new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this, ShowActivated = false };
-        rules.Show();
-        rules.UpdateLayout();
-        if (shot("reglas-vacia.png") is { } empty) SaveWindowImage(rules, empty);
-        rules.Close();
-        if (editor.TryExecute(new GebeCAD.Core.Commands.SaveGradeRuleCommand(new GradeRule(3, "Costado", Enumerable.Repeat(new Vec2(5, 0), editor.Document.Sizes.StepCount).ToArray()))) is { } ruleError)
-            Fail(ruleError);
-        rules = new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this, ShowActivated = false };
-        rules.Show();
-        rules.UpdateLayout();
-        if (shot("reglas-una.png") is { } one) SaveWindowImage(rules, one);
-        rules.Close();
+        var saved = Doc();
+        editor.Reset(new PatternDocument());
+        SetValueMode(false);
+        var rect = Construct.Rectangle(new Vec2(0, 0), 160, 100);
+        Must(rect);
+        Must(new CreatePieceCommand(rect.CreatedLineIds, "Pieza", 10));
+        var inner = Draw(20, 60, 140, 60);
+        var curve = Construct.Curve([(null, new Vec2(200, 0)), (null, new Vec2(220, 40)), (null, new Vec2(240, 10)), (null, new Vec2(260, 40)), (null, new Vec2(280, 0))]);
+        Must(curve);
+        var bar = Draw(200, 60, 280, 60);
+        var wall = Draw(200, 90, 280, 90);
+        Surface.FitToDocument();
+
+        // Cambiar contorno: la línea de dentro se alarga y pasa a ser el lado de arriba; intercambiada, la vieja queda dentro.
+        Execute("replaceLine");
+        Click(80, 60);
+        Surface.SimulateMove(S(80, 100));
+        Picture("cambiar-contorno.png");
+        Click(80, 100);
+        Expect(Math.Abs(Area() - 9600) < 1 && P().Internals.Count == 0, $"Reemplazar: área {Area():0}.");
+        editor.Undo.Undo();
+        tools["replaceLine"].Inputs!.Values[0] = "1";
+        Click(80, 60);
+        Click(80, 100);
+        Expect(Math.Abs(Area() - 9600) < 1 && P().Internals.Count == 3, $"Intercambiar: {P().Internals.Count} internas.");
+        tools["replaceLine"].Inputs!.Values[0] = "0";
+        editor.Undo.Undo();
+        Must(new DeleteLineCommand(inner));
+
+        // Redondear esquina con radio 2.
+        Execute("roundCorner");
+        tools["roundCorner"].Inputs!.Values[0] = "2";
+        Click(160, 0);
+        Expect(P().Edges.Count == 5 && Math.Abs(Area() - (16000 - 85.84)) < 1, $"Redondear esquina: área {Area():0.0}.");
+        tools["roundCorner"].Inputs!.Values[0] = "";
+        Click(0, 100);
+        Click(0, 70);
+        Expect(P().Edges.Count == 6, "Redondear esquina con el ratón: no la redondeó.");
+
+        // Recortar: la línea se sale por la izquierda.
+        var long_ = Draw(-30, 50, 90, 50);
+        Execute("clipLine");
+        Click(40, 50);
+        Expect(Math.Abs(Start(long_).X) < 0.01, $"Recortar: empieza en {Start(long_)}.");
+
+        // Círculo de radio 1,5 dentro de la pieza, con taladro.
+        Execute("circle");
+        var circle = tools["circle"].Inputs!;
+        (circle.Values[0], circle.Values[2]) = ("1,5", "1");
+        Click(120, 40);
+        Expect(P().Internals.Count == 2 && P().Drills.Count == 1, "Círculo con taladro: no salió dentro de la pieza.");
+        (circle.Values[0], circle.Values[2]) = ("", "0");
+        circle.Values[1] = "4";
+        Click(240, 60);
+        Click(240, 90);
+        Click(240, 75);
+        Expect(Doc().Lines.Count(l => l.PointIds.Any(id => Math.Abs(Doc().FindPoint(id)!.Position.Y - 90) < 0.05)) >= 2, "Círculo tangente a dos líneas: no las toca.");
+        editor.Undo.Undo();
+        circle.Values[1] = "0";
+
+        // Paralela por dentro, hasta los costados.
+        Execute("parallel");
+        var parallel = tools["parallel"].Inputs!;
+        (parallel.Values[0], parallel.Options[0]) = ("2,5", true);
+        Click(60, 0);
+        Click(60, 20);
+        var inside = Doc().Lines[^1].Id;
+        Expect(Math.Abs(Start(inside).X) < 0.01 && Math.Abs(Start(inside).Y - 25) < 0.01, $"Paralela hasta las vecinas: empieza en {Start(inside)}.");
+        (parallel.Values[0], parallel.Options[0]) = ("", false);
+
+        // Suavizar dos veces y aplanar.
+        var wave = curve.CreatedLineIds[0];
+        double Rough() => Doc().LineLength(Doc().FindLine(wave)!);
+        var before = Rough();
+        Execute("smoothLine");
+        Click(220, 40);
+        Picture("suavizar.png");
+        tools["smoothLine"].Submit();
+        var once = Rough();
+        tools["smoothLine"].Submit();
+        Expect(once < before && Rough() < once, $"Suavizar: {before:0} → {once:0} → {Rough():0}.");
+        Execute("flattenLine");
+        Click(200, 0);
+        tools["flattenLine"].Submit();
+        Expect(Doc().FindLine(wave)!.PointIds.Count == 2, "Aplanar: la línea no quedó recta.");
+
+        // Empalme, tangente, perpendicular entre dos puntos y paralela desigual.
+        var count = Doc().Lines.Count;
+        Execute("blend");
+        Click(250, 0);
+        Click(279, 12);
+        Expect(Doc().Lines.Count == count + 1 && End(Doc().Lines[^1].Id).Y > 5, "Empalme: no se abrió.");
+        Execute("tangent");
+        tools["tangent"].Inputs!.Values[0] = "3";
+        Click(220, 0);
+        Click(190, 5);
+        Expect(Doc().Lines.Count == count + 2 && Math.Abs(End(Doc().Lines[^1].Id).X - 190) < 1.5, "Tangente: no salió hacia la izquierda.");
+        tools["tangent"].Inputs!.Values[0] = "";
+        editor.Undo.Undo();
+        Execute("perpendicular");
+        tools["perpendicular"].Inputs!.Values[1] = "2";
+        Click(200, 60);
+        Click(280, 60);
+        Click(243, 70);
+        Expect(Math.Abs(End(Doc().Lines[^1].Id).X - 240) < 0.1, $"Perpendicular entre dos puntos: acaba en {End(Doc().Lines[^1].Id)}.");
+        tools["perpendicular"].Inputs!.Values[1] = "0";
+        editor.Undo.Undo();
+        Execute("offsetUneven");
+        Click(240, 60);
+        Click(200, 60);
+        Click(200, 65);
+        Click(280, 60);
+        Click(280, 75);
+        Picture("paralela-desigual.png");
+        tools["offsetUneven"].Finish();
+        Expect(Math.Abs(Start(Doc().Lines[^1].Id).Y - 65) < 1 && Math.Abs(End(Doc().Lines[^1].Id).Y - 75) < 1, "Paralela desigual: no quedó donde se dijo.");
+        editor.Undo.Undo();
+
+        // Mover hasta topar, girar sobre un eje cualquiera, fijar y girar, y paralela a un eje.
+        Execute("moveLine");
+        tools["moveLine"].Inputs!.Options[1] = true;
+        Click(240, 60);
+        Click(240, 90);
+        Click(240, 75);
+        Expect(Math.Abs(Start(bar).Y - 90) < 0.01, $"Mover hasta topar: quedó en {Start(bar)}.");
+        tools["moveLine"].Inputs!.Options[1] = false;
+        editor.Undo.Undo();
+        Execute("rotateLine");
+        var rotate = tools["rotateLine"].Inputs!;
+        rotate.Options[0] = true;
+        Click(230, 60);
+        Click(240, 60);
+        rotate.Values[0] = "90";
+        tools["rotateLine"].Submit();
+        Expect(Math.Abs(Start(bar).X - 240) < 0.6 && Math.Abs(End(bar).X - 240) < 0.6, $"Girar sobre un eje: {Start(bar)} → {End(bar)}.");
+        (rotate.Values[0], rotate.Options[0]) = ("", false);
+        Execute("makeParallel");
+        tools["makeParallel"].Inputs!.Values[0] = "1";
+        Click(240, 30);
+        Expect(Math.Abs(Start(bar).Y - End(bar).Y) < 0.01, "Hacer paralela al eje X: no quedó horizontal.");
+        tools["makeParallel"].Inputs!.Values[0] = "0";
+        Execute("setRotate");
+        tools["setRotate"].Inputs!.Values[0] = "0";
+        var grip = Start(bar);
+        Click(grip.X, grip.Y);
+        Click(200, 90);
+        Expect(Start(bar).NearlyEquals(Start(wall), 0.01), $"Fijar: el punto quedó en {Start(bar)}.");
+        tools["setRotate"].Inputs!.Values[0] = "";
+
+        // Nombres.
+        Execute("lineName");
+        tools["lineName"].Inputs!.Values[0] = "BAJO";
+        Click(60, 0);
+        Expect(Doc().FindLine(rect.CreatedLineIds[0])!.Name == "BAJO", "Nombre de línea: no se puso.");
+        Execute("copyLineNames");
+        Click(60, 0);
+        Click(60, 100);
+        Expect(Doc().Lines.Count(l => l.Name == "BAJO") == 2, "Copiar nombres: no se copió.");
+        editor.Undo.Undo();
+        Execute("lineName");
+        tools["lineName"].Inputs!.Values[0] = "ARRIBA";
+        Click(60, 100);
+        Picture("lineas.png");
+        tools["lineName"].Inputs!.Values[0] = "";
+        Execute("select");
         editor.Reset(saved);
     }
 }

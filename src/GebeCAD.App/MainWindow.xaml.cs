@@ -51,8 +51,8 @@ public partial class MainWindow : Window
             ["intersection"] = new IntersectionTool(editor, () => Surface.View, ShowMessage),
             ["curve"] = new CurveTool(editor, () => Surface.View, ShowMessage),
             ["rectangle"] = new RectangleTool(editor, () => Surface.View, ShowMessage),
-            ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage),
-            ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage),
+            ["parallel"] = new ParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["perpendicular"] = new PerpendicularTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["offsetLine"] = new OffsetLineTool(editor, () => Surface.View, ShowMessage),
             ["curve2"] = new Curve2PointsTool(editor, () => Surface.View, ShowMessage),
             ["dartFromMarks"] = new DartFromMarksTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -90,12 +90,24 @@ public partial class MainWindow : Window
             ["ease"] = new EaseTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["seamSpan"] = new SeamSpanTool(editor, () => Surface.View, ShowMessage),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["offsetUneven"] = new OffsetUnevenTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["blend"] = new BlendTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["tangent"] = new TangentTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["circle"] = new CircleTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["setRotate"] = new SetRotateTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["clipLine"] = new ClipLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["replaceLine"] = new ReplaceLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["roundCorner"] = new RoundCornerTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["lineName"] = new LineNameTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["copyLineNames"] = new CopyLineNamesTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["smoothLine"] = new RangeTool(editor, () => Surface.View, ShowMessage, ShowResult, flatten: false),
+            ["flattenLine"] = new RangeTool(editor, () => Surface.View, ShowMessage, ShowResult, flatten: true),
             ["moveParallel"] = new MoveParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["moveLine"] = new ShiftLineTool(editor, () => Surface.View, ShowMessage, ShowResult, copy: false),
             ["copyLine"] = new ShiftLineTool(editor, () => Surface.View, ShowMessage, ShowResult, copy: true),
             ["rotateLine"] = new RotateLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
-            ["makeParallel"] = new TwoLineTool(editor, () => Surface.View, ShowMessage, ShowResult, mirror: false),
-            ["mirrorLine"] = new TwoLineTool(editor, () => Surface.View, ShowMessage, ShowResult, mirror: true),
+            ["makeParallel"] = new MakeParallelTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["mirrorLine"] = new MirrorLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["changeLength"] = new ChangeLengthTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["splitLine"] = new SplitLineTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["joinLines"] = new JoinLinesTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -325,7 +337,7 @@ public partial class MainWindow : Window
         {
             var names = string.Join(" → ", line.PointIds.Select(id => editor.Document.FindPoint(id)!.Name));
             var kind = line.KindLabel;
-            LineInfoText.Text = $"{kind}: {names}\nLongitud: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}";
+            LineInfoText.Text = (line.Name is { } lineName ? $"Nombre: {lineName}\n" : "") + $"{kind}: {names}\nLongitud: {Units.Format(editor.Document.LineLength(line))} {Units.Symbol}";
         }
 
         var piece = editor.SelectedPiece;

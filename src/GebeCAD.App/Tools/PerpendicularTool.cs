@@ -8,90 +8,339 @@ using GebeCAD.Core.View;
 namespace GebeCAD.App.Tools;
 
 /// <summary>
-/// Perpendicular: clic en la línea, en el sitio donde nace (si hay un punto de la línea cerca,
-/// se usa ese punto), y después clic en el lado hacia el que sale.
+/// Perpendicular (0.30: desde un punto de la línea, desde un punto de fuera o entre dos puntos; hacia un lado o hacia los dos).
 /// </summary>
-internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
+internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
-    private int? lineId;
-    private Vec2 basePos;
-    private int? basePointId;
-    private Vec2 cursor;
+    private const int Size = 0, Way = 1, Ini = 2, Fin = 3;
 
-    public ToolInputs Inputs { get; } = new("Perpendicular", ("Longitud (cm, vacío = con el ratón)", "")) { Map = [(DataField.Dist, "largo")] };
+    /// <summary>Sitio de la línea donde nace.</summary>
+    private LinePlace? foot;
 
-    public bool DragAsTwoClicks => lineId is null;
+    /// <summary>Punto de fuera, o el primero de los dos.</summary>
+    private (int? Id, Vec2 At)? from;
+    private int? fromLine;
 
-    /// <summary>Largo: el escrito o, si no hay, hasta donde llega el ratón en perpendicular.</summary>
-    private double? Length(LineEntity line, Vec2 at, Action<string> onError)
+    public override ToolInputs Inputs { get; } = new("Perpendicular",
+        ("Longitud (cm, vacío = con el ratón)", ""),
+        ("De dónde sale", "0"),
+        ("Ini (cm, vacío = con el ratón)", ""),
+        ("Fin (cm, vacío = con el ratón)", ""))
     {
-        if (!Inputs.IsEmpty(0)) return Inputs.TryGetMm(0, onError, out var len) ? len : null;
-        var poly = editor.Document.LinePolyline(line);
-        var (_, tangent) = Polyline.AtDistance(poly, Polyline.Closest(poly, basePos).Along);
-        var rel = at - basePos;
-        return Math.Abs(rel.X * -tangent.Y + rel.Y * tangent.X);
+        Map = [(DataField.Dist, "largo a cada lado"), null, (DataField.Ini, "dónde nace"), (DataField.Fin, "")],
+        Choices = [(Way, () => ["De un punto de la línea", "De un punto de fuera, hasta la línea", "De la mitad entre dos puntos"])],
+        OptionTexts = ["Entera: hacia los dos lados"],
+    };
+
+    private int Mode => Inputs.Choice(Way);
+
+    protected override bool AtStart => foot is null && from is null && Mode == 0;
+
+    public override Vec2? Anchor => foot?.At ?? from?.At;
+
+    public override string Hint => (Mode, foot is not null, from is not null) switch
+    {
+        (_, true, _) => Inputs.IsEmpty(Size)
+            ? "Perpendicular: haz clic hasta donde llega (o escribe el largo a la derecha) · Esc cancela"
+            : "Perpendicular: haz clic en el lado hacia el que sale (Esc cancela)",
+        (0, _, _) => "Perpendicular: haz clic en la línea, en el sitio donde nace",
+        (1, _, false) => "Perpendicular: haz clic en el punto de fuera del que sale",
+        (1, _, true) => "Perpendicular: haz clic en la línea a la que llega (Esc cancela)",
+        (_, _, false) => "Perpendicular: haz clic en la línea, en el primero de los dos puntos",
+        _ => "Perpendicular: haz clic en el segundo punto de la misma línea (Esc cancela)",
+    };
+
+    private double Length(LinePlace at, Vec2 mouse)
+    {
+        if (EditRun.OptionalMm(Inputs, Size) is double typed) return typed;
+        var tangent = Polyline.AtDistance(Doc.LinePolyline(Doc.FindLine(at.LineId)!), at.Along).Tangent;
+        return Math.Abs(tangent.Cross(mouse - at.At));
     }
 
-    private LineEntity? Line => lineId is int id ? editor.Document.FindLine(id) : null;
-
-    public string Hint => Line is null
-        ? "Perpendicular: haz clic en la línea, en el sitio donde nace"
-        : Inputs.IsEmpty(0)
-            ? "Perpendicular: haz clic hasta donde llega (o escribe el largo a la derecha) · Esc cancela"
-            : "Perpendicular: haz clic en el lado hacia el que sale (Esc cancela)";
-
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
+    protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
-        if (Line is not { } line)
+        if (foot is { } at && Find(at.LineId) is { } line)
         {
-            var hitPoint = editor.HitPoint(screenPx, view());
-            var hitLine = hitPoint is not null
-                ? editor.Document.Lines.FirstOrDefault(l => l.Uses(hitPoint.Id)) ?? editor.HitLine(screenPx, view())
-                : editor.HitLine(screenPx, view());
-            if (hitLine is null)
-            {
-                report("Haz clic sobre una línea.");
-                return;
-            }
-            lineId = hitLine.Id;
-            basePointId = hitPoint is not null && hitLine.Uses(hitPoint.Id) ? hitPoint.Id : null;
-            basePos = basePointId is int id
-                ? editor.Document.FindPoint(id)!.Position
-                : Polyline.Closest(editor.Document.LinePolyline(hitLine), worldMm).Point;
-            editor.SelectLine(lineId);
+            if (Run(() => Perpendiculars.At(Doc, line, at.At, at.PointId, Length(at, worldMm), worldMm, Inputs.Option))) Cancel();
             return;
         }
-        if (Length(line, worldMm, report) is not double length) return;
-        try
+        switch (Mode)
         {
-            var command = Construct.Perpendicular(editor.Document, line, basePos, basePointId, length, worldMm);
-            if (editor.TryExecute(command) is { } error) report(error);
-            else
-            {
-                editor.SelectLine(command.CreatedLineIds[0]);
-                lineId = null;
-            }
-        }
-        catch (ArgumentException e)
-        {
-            report(e.Message);
+            case 0:
+                foot = PlaceUnder(screenPx, worldMm, Ini, Fin);
+                if (foot is { } f) Editor.SelectLine(f.LineId);
+                break;
+            case 1 when from is null:
+                from = Editor.Snap(screenPx, worldMm, View);
+                break;
+            case 1:
+                if (LineUnder(screenPx) is { } target && Run(() => Perpendiculars.From(Doc, target, from!.Value, Inputs.Option))) Cancel();
+                break;
+            case 2 when from is null:
+                if (PlaceUnder(screenPx, worldMm, Ini, Fin) is { } first) (from, fromLine) = ((first.PointId, first.At), first.LineId);
+                break;
+            default:
+                if (PlaceUnder(screenPx, worldMm, Ini, Fin, fromLine) is not { } second || Find(fromLine) is not { } same) break;
+                Try(() =>
+                {
+                    var middle = Perpendiculars.Middle(Doc, same, from!.Value.At, second.At);
+                    foot = new LinePlace(same.Id, null, middle, Polyline.Closest(Doc.LinePolyline(same), middle).Along);
+                    from = null;
+                });
+                break;
         }
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = worldMm;
+    public override void Cancel() => (foot, from, fromLine) = (null, null, null);
 
-    public void Cancel() => lineId = null;
+    public override double? Live(DataField field) =>
+        field == DataField.Dist && foot is { } at && Find(at.LineId) is not null && Inputs.IsEmpty(Size) ? Length(at, Mouse) : null;
 
-    public void Render(DrawingContext dc, ViewTransform v)
+    public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (Line is not { } line) return;
-        Preview.Marker(dc, v, basePos);
-        if (Length(line, cursor, _ => { }) is not double length || length <= 0) return;
+        if (from is { } p) Preview.Marker(dc, v, p.At);
+        if (foot is not { } at || Find(at.LineId) is not { } line)
+        {
+            if (Mode == 1)
+            {
+                if (from is { } start && Editor.HitLine(MouseScreen, v) is { } under)
+                    Ghost(dc, v, $"{start}|{under.Id}", d => Perpendiculars.From(d, d.FindLine(under.Id)!, start, Inputs.Option));
+            }
+            else MarkPlace(dc, v, Ini, Fin);
+            return;
+        }
+        Preview.Marker(dc, v, at.At);
         try
         {
-            var preview = Construct.Perpendicular(editor.Document, line, basePos, basePointId, length, cursor);
-            Preview.Polyline(dc, v, [basePos, preview.NewPoints[^1]], Preview.Pen);
-            Preview.LabelAt(dc, v, preview.NewPoints[^1], $"{Units.Format(length)} {Units.Symbol}");
+            var (length, mouse) = (Length(at, Mouse), Mouse);
+            Ghost(dc, v, $"{at}|{mouse}", d => Perpendiculars.At(d, d.FindLine(line.Id)!, at.At, at.PointId, length, mouse, Inputs.Option));
+            Preview.LabelAt(dc, v, mouse, Cm(length));
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
+}
+
+/// <summary>Tangente (0.30): recta que roza una curva en un sitio de ella, o que sale de un punto de fuera.</summary>
+internal sealed class TangentTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
+{
+    private const int Size = 0, Way = 1, Ini = 2, Fin = 3;
+
+    private LinePlace? touch;
+    private (int? Id, Vec2 At)? from;
+
+    public override ToolInputs Inputs { get; } = new("Tangente",
+        ("Longitud (cm, vacío = con el ratón)", ""),
+        ("De dónde sale", "0"),
+        ("Ini (cm, vacío = con el ratón)", ""),
+        ("Fin (cm, vacío = con el ratón)", ""))
+    {
+        Map = [(DataField.Dist, "largo"), null, (DataField.Ini, "dónde roza"), (DataField.Fin, "")],
+        Choices = [(Way, () => ["De un punto de la curva", "De un punto de fuera, hasta la curva"])],
+    };
+
+    private bool Outside => Inputs.Choice(Way) == 1;
+
+    protected override bool AtStart => touch is null && from is null && !Outside;
+
+    public override Vec2? Anchor => touch?.At ?? from?.At;
+
+    public override string Hint => (Outside, touch is not null, from is not null) switch
+    {
+        (false, false, _) => "Tangente: haz clic en la curva, en el sitio donde la roza",
+        (false, true, _) => "Tangente: haz clic hasta donde llega (o escribe el largo) · Esc cancela",
+        (true, _, false) => "Tangente: haz clic en el punto de fuera del que sale",
+        _ => "Tangente: haz clic en la curva, cerca de donde la roza (Esc cancela)",
+    };
+
+    private double Length(LinePlace at, Vec2 mouse) => EditRun.OptionalMm(Inputs, Size)
+        ?? Math.Abs(Polyline.AtDistance(Doc.LinePolyline(Doc.FindLine(at.LineId)!), at.Along).Tangent.Dot(mouse - at.At));
+
+    protected override void Click(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (Outside)
+        {
+            if (from is null) from = Editor.Snap(screenPx, worldMm, View);
+            else if (LineUnder(screenPx) is { } curve && Run(() => TangentLines.From(Doc, curve, from.Value, worldMm))) Cancel();
+            return;
+        }
+        if (touch is not { } at || Find(at.LineId) is not { } line) touch = PlaceUnder(screenPx, worldMm, Ini, Fin);
+        else if (Run(() => TangentLines.On(Doc, line, at.Along, Length(at, worldMm), worldMm))) Cancel();
+    }
+
+    public override void Cancel() => (touch, from) = (null, null);
+
+    public override double? Live(DataField field) =>
+        field == DataField.Dist && touch is { } at && Find(at.LineId) is not null && Inputs.IsEmpty(Size) ? Length(at, Mouse) : null;
+
+    public override void Render(DrawingContext dc, ViewTransform v)
+    {
+        var mouse = Mouse;
+        if (from is { } p)
+        {
+            Preview.Marker(dc, v, p.At);
+            if (Editor.HitLine(MouseScreen, v) is { } under) Ghost(dc, v, $"{p}|{under.Id}|{mouse}", d => TangentLines.From(d, d.FindLine(under.Id)!, p, mouse));
+            return;
+        }
+        if (touch is not { } at || Find(at.LineId) is not { } line)
+        {
+            if (!Outside) MarkPlace(dc, v, Ini, Fin);
+            return;
+        }
+        Preview.Marker(dc, v, at.At);
+        try
+        {
+            var length = Length(at, mouse);
+            Ghost(dc, v, $"{at}|{mouse}", d => TangentLines.On(d, d.FindLine(line.Id)!, at.Along, length, mouse));
+            Preview.LabelAt(dc, v, mouse, Cm(length));
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
+}
+
+/// <summary>Círculo (0.30): por centro, por dos o tres puntos o tangente; como línea interna o como pieza nueva.</summary>
+internal sealed class CircleTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
+{
+    private const int Size = 0, Way = 1, Center = 2, Hole = 3, Ini = 4, Fin = 5;
+    private const int ByCenter = 0, ByTwo = 1, ByThree = 2, OneLine = 3;
+
+    private readonly List<Vec2> points = [];
+    private readonly List<LinePlace> lines = [];
+    private int lastWay;
+
+    public override ToolInputs Inputs { get; } = new("Círculo",
+        ("Radio o contorno (cm, vacío = con el ratón)", ""),
+        ("Cómo se hace", "0"),
+        ("Marcar el centro", "0"),
+        ("Diámetro del taladro (cm)", "0,3"),
+        ("Ini (cm, vacío = con el ratón)", ""),
+        ("Fin (cm, vacío = con el ratón)", ""))
+    {
+        Map = [(DataField.Dist, "radio (o contorno)"), null, null, null, (DataField.Ini, "si va en una línea"), (DataField.Fin, "")],
+        Choices =
+        [
+            (Way, () => ["Centro y tamaño", "Dos puntos y el centro", "Tres puntos", "Tangente a una línea", "Tangente a dos líneas"]),
+            (Center, () => ["No", "Con un taladro", "Con una X"]),
+        ],
+        OptionTexts = ["Como pieza nueva", "La medida es el contorno (no el radio)"],
+    };
+
+    private int Mode => Inputs.Choice(Way);
+
+    protected override bool AtStart => points.Count + lines.Count == 0 && Mode == ByCenter && Inputs.IsEmpty(Size);
+
+    public override Vec2? Anchor => points.Count > 0 ? points[^1] : lines.Count > 0 ? lines[^1].At : null;
+
+    public override string Hint => (Mode, points.Count + lines.Count) switch
+    {
+        (ByCenter, 0) => Inputs.IsEmpty(Size) ? "Círculo: haz clic en el centro" : "Círculo: haz clic en el centro; saldrá del tamaño escrito",
+        (ByCenter, _) => "Círculo: haz clic donde llega (o escribe el tamaño) · Esc cancela",
+        (ByTwo, 0) or (ByThree, 0) => "Círculo: haz clic en el primer punto por el que pasa",
+        (ByTwo, 1) or (ByThree, 1) => "Círculo: haz clic en el segundo punto por el que pasa",
+        (ByTwo, _) => "Círculo: haz clic hacia donde va el centro (Esc cancela)",
+        (ByThree, _) => "Círculo: haz clic en el tercer punto por el que pasa (Esc cancela)",
+        (OneLine, 0) => "Círculo: haz clic en la línea, en el sitio que toca",
+        (OneLine, _) => "Círculo: haz clic hacia el lado donde va, para darle el tamaño (o escríbelo)",
+        (_, 0) => "Círculo: haz clic en la primera línea que toca",
+        (_, 1) => "Círculo: haz clic en la segunda línea que toca",
+        _ => "Círculo: haz clic hacia el lado donde va, para darle el tamaño (o escríbelo)",
+    };
+
+    /// <summary>Radio escrito (en radio o en contorno), o null.</summary>
+    private double? TypedRadius => EditRun.OptionalMm(Inputs, Size) is double mm ? Inputs.Options[1] ? Circles.RadiusOf(mm) : mm : null;
+
+    /// <summary>Centro y radio con el ratón ahí, si ya están los clics anteriores. Lanza ArgumentException si no sale.</summary>
+    private (Vec2 Center, double Radius)? Solve(Vec2 at)
+    {
+        var typed = TypedRadius;
+        switch (Mode)
+        {
+            case ByCenter:
+                return points.Count == 1 ? (points[0], typed ?? points[0].DistanceTo(at)) : typed is double r0 ? (at, r0) : null;
+            case ByTwo when points.Count == 2:
+                var middle = Circles.TwoPoints(points[0], points[1], typed, at);
+                return (middle, middle.DistanceTo(points[0]));
+            case ByThree when points.Count == 2:
+                var center = Circles.ThreePoints(points[0], points[1], at);
+                return (center, center.DistanceTo(at));
+            case OneLine when lines.Count == 1 && Find(lines[0].LineId) is { } line:
+                var r = typed ?? at.DistanceTo(lines[0].At) / 2;
+                return (Circles.TangentToLine(Doc, line, lines[0].Along, r, at), r);
+            case > OneLine when lines.Count == 2 && Find(lines[0].LineId) is { } a && Find(lines[1].LineId) is { } b:
+                var both = typed ?? (Polyline.Closest(Doc.LinePolyline(a), at).Distance + Polyline.Closest(Doc.LinePolyline(b), at).Distance) / 2;
+                return (Circles.TangentToTwo(Doc, a, b, both, at), both);
+            default:
+                return null;
+        }
+    }
+
+    protected override void Click(Vec2 screenPx, Vec2 worldMm)
+    {
+        CheckWay();
+        var at = Editor.Snap(screenPx, worldMm, View).Position;
+        if (Mode == ByCenter && points.Count == 0 && Editor.HitLine(screenPx, View) is { } under)
+        {
+            // Un centro sobre una línea queda justo en ella, y con Ini o Fin, a esa distancia.
+            if (PlaceUnder(screenPx, worldMm, Ini, Fin) is not { } place) return;
+            at = place.At;
+            Editor.SelectLine(under.Id);
+        }
+        (Vec2 Center, double Radius)? circle = null;
+        if (!Try(() => circle = Solve(at))) return;
+        if (circle is { } c)
+        {
+            if (Run(() => Circles.Create(Doc, c.Center, c.Radius, Inputs.Options[0], (CircleCenter)Inputs.Choice(Center), EditRun.Mm(Inputs, Hole)))) Cancel();
+            return;
+        }
+        if (Mode >= OneLine)
+        {
+            if (PlaceUnder(screenPx, worldMm, Ini, Fin) is not { } line) return;
+            if (lines.Any(l => l.LineId == line.LineId)) Say("Elige otra línea.");
+            else lines.Add(line);
+        }
+        else points.Add(at);
+    }
+
+    /// <summary>Al cambiar la forma de hacerlo, los clics ya dados no valen.</summary>
+    private void CheckWay()
+    {
+        if (lastWay != Mode) Cancel();
+        lastWay = Mode;
+    }
+
+    public override void Cancel()
+    {
+        points.Clear();
+        lines.Clear();
+    }
+
+    public override double? Live(DataField field)
+    {
+        if (field != DataField.Dist || !Inputs.IsEmpty(Size)) return null;
+        try
+        {
+            return Solve(Cursor) is { } c ? Inputs.Options[1] ? c.Radius * 2 * Math.PI : c.Radius : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    public override void Render(DrawingContext dc, ViewTransform v)
+    {
+        CheckWay();
+        foreach (var p in points) Preview.Marker(dc, v, p);
+        foreach (var l in lines) Glow(dc, v, l.LineId);
+        try
+        {
+            if (Solve(Cursor) is not { } c || c.Radius < 0.5) return;
+            Ghost(dc, v, $"{c}", _ => Construct.Circle(c.Center, c.Radius));
+            Preview.Marker(dc, v, c.Center);
+            Preview.LabelAt(dc, v, Cursor, $"radio {Cm(c.Radius)} · contorno {Cm(c.Radius * 2 * Math.PI)}");
         }
         catch (ArgumentException)
         {

@@ -8,6 +8,9 @@ namespace GebeCAD.Core.Construction;
 /// <summary>0.30: suavizar, aplanar, paralela desigual, empalme y esquina redondeada.</summary>
 public static partial class LineEdits
 {
+    /// <summary>Hacia qué lado de la línea queda fuera de su pieza: 1 = a la izquierda según su sentido, −1 = a la derecha.</summary>
+    public static int OutwardSign(PatternDocument doc, int lineId) => LineRecut.OutwardSign(doc, lineId);
+
     /// <summary>Tramo elegido de la línea, medido desde su inicio (null = hasta el extremo).</summary>
     private static (double From, double To) Range(double length, double? from, double? to)
     {
@@ -203,8 +206,9 @@ public static partial class LineEdits
     /// <summary>
     /// Empalme: copia la línea desde el sitio donde empalma hasta el extremo del lado de <paramref name="mouse"/> y la abre
     /// girándola sobre el empalme hasta que ese extremo se separa <paramref name="openMm"/>, hacia el lado del ratón.
+    /// <paramref name="towardEnd"/> dice qué extremo es sin mirar el ratón.
     /// </summary>
-    public static AddGeometryCommand Blend(PatternDocument doc, int lineId, double alongMm, double openMm, Vec2 mouse)
+    public static AddGeometryCommand Blend(PatternDocument doc, int lineId, double alongMm, double openMm, Vec2 mouse, bool? towardEnd = null)
     {
         var line = doc.LineOf(lineId);
         var poly = doc.LinePolyline(line);
@@ -212,7 +216,7 @@ public static partial class LineEdits
         if (!double.IsFinite(alongMm) || alongMm <= SameSpotMm || alongMm >= length - SameSpotMm)
             throw new ArgumentException("El empalme tiene que caer dentro de la línea, no en un extremo.");
         if (!double.IsFinite(openMm) || openMm <= SameSpotMm) throw new ArgumentException("Indica cuánto se abre el extremo.");
-        var toEnd = mouse.DistanceTo(poly[^1]) <= mouse.DistanceTo(poly[0]);
+        var toEnd = towardEnd ?? mouse.DistanceTo(poly[^1]) <= mouse.DistanceTo(poly[0]);
         var alongs = LineGeometry.VertexAlongs(doc.LineVertices(line), line.Corners);
         var vertices = doc.LineVertices(line);
         var pivot = Polyline.AtDistance(poly, alongMm).Point;
@@ -323,10 +327,6 @@ public static partial class LineEdits
             return batch;
         });
     }
-
-    /// <summary>Radio con el que el arco de la esquina pasaría más cerca del ratón (para elegirlo moviéndolo).</summary>
-    public static double CornerRadiusAt(PatternDocument doc, int lineA, int lineB, Vec2 mouse) =>
-        (Polyline.Closest(doc.LinePolyline(doc.LineOf(lineA)), mouse).Distance + Polyline.Closest(doc.LinePolyline(doc.LineOf(lineB)), mouse).Distance) / 2;
 
     /// <summary>Círculo de ese radio que toca las dos líneas por dentro del ángulo; distancias medidas desde la esquina.</summary>
     private static (Vec2 Center, (double Along, Vec2 Point, double Distance) OnA, (double Along, Vec2 Point, double Distance) OnB) CornerCircle(
