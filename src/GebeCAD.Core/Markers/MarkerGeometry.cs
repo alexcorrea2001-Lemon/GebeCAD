@@ -282,7 +282,59 @@ public static class MarkerGeometry
             for (var j = 0; j < b.Count; j++)
                 if (ProperCross(p1, p2, b[j], b[(j + 1) % b.Count])) return true;
         }
+        // Piezas alineadas (dos rectángulos iguales, uno corrido): sus lados van por encima de los de la otra y no hay esquinas dentro ni cruces limpios.
+        return GoesInside(a, b) || GoesInside(b, a) || DeepInside(b, InnerPoint(a)) || DeepInside(a, InnerPoint(b));
+    }
+
+    /// <summary>¿Algún trozo del contorno de <paramref name="a"/>, entre los sitios donde toca a <paramref name="b"/>, va por dentro de ella?</summary>
+    private static bool GoesInside(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
+    {
+        var (minX, maxX, minY, maxY) = (b.Min(v => v.X), b.Max(v => v.X), b.Min(v => v.Y), b.Max(v => v.Y));
+        var cuts = new List<double>();
+        for (var i = 0; i < a.Count; i++)
+        {
+            var (p, d) = (a[i], a[(i + 1) % a.Count] - a[i]);
+            var length = d.Length;
+            if (length < Tol || Math.Max(p.X, p.X + d.X) <= minX || Math.Min(p.X, p.X + d.X) >= maxX || Math.Max(p.Y, p.Y + d.Y) <= minY || Math.Min(p.Y, p.Y + d.Y) >= maxY) continue;
+            cuts.Clear();
+            cuts.Add(0);
+            cuts.Add(1);
+            foreach (var v in b)
+                if ((v - p).Dot(d) / (length * length) is > 0 and < 1 and var t && (p + d * t).DistanceTo(v) < Tol) cuts.Add(t);
+            for (var j = 0; j < b.Count; j++)
+            {
+                var (q, s) = (b[j], b[(j + 1) % b.Count] - b[j]);
+                var den = d.Cross(s);
+                if (Math.Abs(den) < 1e-12 * Math.Max(1, length * s.Length)) continue;
+                var (t, u) = ((q - p).Cross(s) / den, (q - p).Cross(d) / den);
+                if (t is > 0 and < 1 && u is >= -1e-9 and <= 1 + 1e-9) cuts.Add(t);
+            }
+            cuts.Sort();
+            for (var k = 1; k < cuts.Count; k++)
+                if ((cuts[k] - cuts[k - 1]) * length > 4 * Tol && DeepInside(b, p + d * ((cuts[k] + cuts[k - 1]) / 2))) return true;
+        }
         return false;
+    }
+
+    /// <summary>Un sitio de dentro de la pieza, lejos de su borde: el medio del tramo más ancho a varias alturas.</summary>
+    private static Vec2 InnerPoint(IReadOnlyList<Vec2> poly)
+    {
+        var (low, high) = (poly.Min(v => v.Y), poly.Max(v => v.Y));
+        var (best, width) = (poly[0], 0.0);
+        foreach (var part in new[] { 0.5, 0.27, 0.73 })
+        {
+            var y = low + (high - low) * part;
+            var xs = new List<double>();
+            for (var i = 0; i < poly.Count; i++)
+            {
+                var (p, q) = (poly[i], poly[(i + 1) % poly.Count]);
+                if ((p.Y > y) != (q.Y > y)) xs.Add(p.X + (q.X - p.X) * (y - p.Y) / (q.Y - p.Y));
+            }
+            xs.Sort();
+            for (var i = 1; i < xs.Count; i += 2)
+                if (xs[i] - xs[i - 1] > width) (best, width) = (new Vec2((xs[i] + xs[i - 1]) / 2, y), xs[i] - xs[i - 1]);
+        }
+        return best;
     }
 
     private static bool DeepInside(IReadOnlyList<Vec2> poly, Vec2 v)
