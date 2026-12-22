@@ -42,7 +42,7 @@ public class CostingTests
     private void Mark(int pieces = 4, double step = 130, int garments = 2, int size = 2)
     {
         var quantities = Enumerable.Range(0, 5).Select(k => k == size ? garments : 0).ToArray();
-        stack.Execute(new SetMarkerCommand(new Marker(1500, quantities, new Dictionary<int, int> { [front] = 2, [lining] = 0 },
+        stack.Execute(new SetMarkerCommand(new GebeCAD.Core.Markers.Marker(1500, quantities, new Dictionary<int, int> { [front] = 2, [lining] = 0 },
             [.. Enumerable.Range(0, pieces).Select(i => new Placement(new MarkerInstance(front, size, i), new Vec2(i * step, 0), false, false))]), "Marcada"));
     }
 
