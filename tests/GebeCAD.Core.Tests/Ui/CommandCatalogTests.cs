@@ -19,6 +19,7 @@ public class CommandCatalogTests
         "seamCorner", "seamView", "seamSwap",
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
+        "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
     ];
 
     [Fact]
