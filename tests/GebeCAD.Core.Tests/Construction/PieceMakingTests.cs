@@ -283,4 +283,19 @@ public class PieceMakingTests : LinesFixture
         Assert.Throws<ArgumentException>(() => Stack.Execute(Shrinkage.Linear(Doc, [piece], -160, 0)));
         Assert.Throws<ArgumentException>(() => Stack.Execute(Shrinkage.Remove(Doc, [piece])));
     }
+
+    /// <summary>Antes, al pinchar en una pieza que nada parte por dentro, el programa daba un error.</summary>
+    [Fact]
+    public void Extraer_de_una_pieza_sin_partir_lo_explica()
+    {
+        var draw = Construct.Rectangle(new Vec2(900, 0), 100, 80);
+        Stack.Execute(draw);
+        var create = new CreatePieceCommand(draw.CreatedLineIds, "Lisa");
+        Stack.Execute(create);
+        var zones = new PieceMaking.Zones(Doc, create.CreatedId);
+        Assert.Null(zones.At(new Vec2(950, 40)));
+        Assert.Contains("no hay zonas", zones.WhyNot(new Vec2(950, 40)));
+        var e = Assert.Throws<ArgumentException>(() => Stack.Execute(PieceMaking.Extract(Doc, create.CreatedId, [new Vec2(950, 40)], true, 10, Plain)));
+        Assert.Contains("no hay zonas", e.Message);
+    }
 }

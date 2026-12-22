@@ -277,7 +277,7 @@ internal sealed class ExtractPieceTool(Editor editor, Func<ViewTransform> view, 
         var piece = Chosen ?? Doc.PieceAt(worldMm);
         if (piece is null || ZonesOf(piece.Id)?.At(worldMm) is not { } outline)
         {
-            Say("Haz clic dentro de una zona de la pieza.");
+            Say((piece is null ? null : ZonesOf(piece.Id)?.WhyNot(worldMm)) ?? "Haz clic dentro de una zona de la pieza.");
             return;
         }
         PieceId = piece.Id;

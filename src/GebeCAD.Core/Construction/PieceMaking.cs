@@ -446,11 +446,13 @@ public static class PieceMaking
         ];
     }
 
+    private const string NotSplit = "Ninguna línea de dentro parte esa pieza de lado a lado: no hay zonas que sacar. Para tenerla entera otra vez, usa «Copiar pieza».";
+
     /// <summary>Documento de trabajo para enseñar las zonas de una pieza según se pasa el ratón.</summary>
     public sealed class Zones
     {
         private readonly PatternDocument copy;
-        private readonly HashSet<int> lines;
+        private readonly HashSet<int> lines, whole;
 
         public Zones(PatternDocument doc, int pieceId)
         {
@@ -458,12 +460,17 @@ public static class PieceMaking
             var piece = 0;
             new SequenceCommand("", [.. ZoneSteps(pieceId, id => piece = id)]).Do(copy);
             lines = LinesOf(copy.PieceOf(piece));
+            whole = [.. copy.PieceOf(piece).Edges.Select(e => e.LineId)];
         }
+
+        /// <summary>Lo que hay que decir si ahí no hay una zona sino la pieza entera (nada la parte por dentro); null si sí la hay.</summary>
+        public string? WhyNot(Vec2 p) => Contours.FindAt(copy, p, lines) is { } found && whole.SetEquals(found) ? NotSplit : null;
 
         /// <summary>Contorno de la zona donde cae el punto, o null.</summary>
         public IReadOnlyList<Vec2>? At(Vec2 p)
         {
             if (Contours.FindAt(copy, p, lines) is not { } found) return null;
+            if (whole.SetEquals(found)) return null;
             var create = new CreatePieceCommand(found);
             create.Do(copy);
             var outline = copy.PieceSewLine(copy.PieceOf(create.CreatedId));
@@ -494,6 +501,7 @@ public static class PieceMaking
             foreach (var p in inside)
             {
                 var found = Contours.FindAt(d, p, lines)?.ToHashSet() ?? throw new ArgumentException("Ahí no hay ninguna zona de la pieza: haz clic dentro de ella.");
+                if (found.SetEquals(d.PieceOf(source).Edges.Select(e => e.LineId))) throw new ArgumentException(NotSplit);
                 if (seen.Any(s => s.SetEquals(found))) continue;
                 seen.Add(found);
                 foreach (var id in found) count[id] = count.GetValueOrDefault(id) + 1;
