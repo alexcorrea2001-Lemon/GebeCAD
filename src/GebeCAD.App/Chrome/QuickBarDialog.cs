@@ -193,9 +193,9 @@ internal sealed class QuickBarDialog : Window
             });
             return;
         }
-        foreach (var tab in CommandCatalog.Tabs)
+        foreach (var tab in MenuLayout.Names)
         {
-            var commands = available.Where(c => c.Tab == tab).ToList();
+            var commands = available.Where(c => MenuLayout.TabOf(c.Id) == tab).ToList();
             if (commands.Count == 0) continue;
             catalog.Children.Add(SectionHeader(tab));
             foreach (var c in commands)

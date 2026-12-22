@@ -151,16 +151,44 @@ public partial class MainWindow
 
         // Cinta: cada pestaña, altura máxima, panel de Archivo y ventana estrecha.
         var originalTab = ribbon.SelectedTab;
-        foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))
+        foreach (var tab in MenuLayout.Of(MenuStyle.Tabs).Select(t => t.Name))
         {
             ribbon.SelectedTab = tab;
             UpdateLayout();
-            if (RibbonBorder.ActualHeight > 96)
-                throw new InvalidOperationException($"La cinta mide {RibbonBorder.ActualHeight:0} px en «{tab}» (máximo 96).");
-            if (Shot($"cinta-{tab.ToLowerInvariant()}.png") is { } path) SaveElementImage(RibbonBorder, path);
+            if (RibbonBorder.ActualHeight > 118)
+                throw new InvalidOperationException($"La cinta mide {RibbonBorder.ActualHeight:0} px en «{tab}» (máximo 118).");
+            if (ribbon.ContentWidth > RibbonBorder.ActualWidth + 1)
+                throw new InvalidOperationException($"La pestaña «{tab}» no cabe: {ribbon.ContentWidth:0} px de {RibbonBorder.ActualWidth:0}.");
+            Console.WriteLine($"Pestaña {tab}: {ribbon.ContentWidth:0} de {RibbonBorder.ActualWidth:0} px, {ribbon.FoldedCount} grupos plegados");
+            if (Shot($"cinta-{tab.ToLowerInvariant().Replace(' ', '-')}.png") is { } path) SaveElementImage(RibbonBorder, path);
         }
         Console.WriteLine($"Altura de la cinta: {RibbonBorder.ActualHeight:0} px");
-        ribbon.SelectedTab = "Crear";
+
+        // La otra forma del menú (0.33): menús que se despliegan y las últimas herramientas debajo.
+        var tabsHeight = RibbonBorder.ActualHeight;
+        var menusChoice = settings.Clone();
+        menusChoice.MenuStyle = MenuStyle.Menus;
+        ApplySettings(menusChoice, Units.Current);
+        UpdateLayout();
+        if (ribbon.Style != MenuStyle.Menus || RibbonBorder.ActualHeight >= tabsHeight) throw new InvalidOperationException("Ajustes no cambió la forma del menú.");
+        foreach (var menu in MenuLayout.Of(MenuStyle.Menus).Select(t => t.Name))
+        {
+            ribbon.OpenMenu(menu);
+            UpdateLayout();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+            if (ribbon.OpenMenuName != menu || ribbon.MenuContent(menu) is not { ActualHeight: > 40 } content) throw new InvalidOperationException($"El menú «{menu}» no se abrió.");
+            if (content.ActualWidth > 960) throw new InvalidOperationException($"El menú «{menu}» es demasiado ancho ({content.ActualWidth:0} px).");
+            if (menu is "Línea" or "Pinza" && Shot($"menu-{menu.ToLowerInvariant()}.png") is { } menuShot) SaveElementImage(content, menuShot);
+        }
+        ribbon.CloseMenu();
+        Execute("circle");
+        if (ribbon.Recent[0] != "circle" || !ribbon.IsMarked("circle")) throw new InvalidOperationException("La última herramienta usada no sale la primera.");
+        UpdateLayout();
+        if (Shot("menus-desplegables.png") is { } menusShot) SaveScreenshot(menusShot);
+        ApplySettings(settings, Units.Current);
+        UpdateLayout();
+        if (ribbon.Style != MenuStyle.Tabs) throw new InvalidOperationException("El menú no volvió a las pestañas.");
+        ribbon.SelectedTab = "Dibujar";
         Execute("rectangle");
         ribbon.Refresh();
 
@@ -183,6 +211,7 @@ public partial class MainWindow
         var rightStart = ((FrameworkElement)QuickIcons.Parent).TranslatePoint(new Point(0, 0), RibbonBorder).X;
         if (tabEnd > rightStart + 1)
             throw new InvalidOperationException($"En ventana estrecha las pestañas quedan tapadas ({tabEnd:0} > {rightStart:0}).");
+        if (ribbon.ContentWidth > RibbonBorder.ActualWidth + 1) throw new InvalidOperationException("En ventana estrecha la cinta no pliega los grupos que no caben.");
         if (Shot("cinta-estrecha.png") is { } narrow) SaveScreenshot(narrow);
         Width = width;
         UpdateLayout();

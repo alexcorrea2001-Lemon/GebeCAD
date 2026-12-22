@@ -123,7 +123,7 @@ internal sealed class CommandPalette
             DockPanel.SetDock(key, Dock.Right);
             var where = new TextBlock
             {
-                Text = command.Group.Length == 0 ? command.Tab : $"{command.Tab} › {command.Group}",
+                Text = MenuLayout.PlaceOf(MenuLayout.Current, command.Id),
                 FontSize = 11, Foreground = DialogParts.Res("MutedTextBrush"),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
             };

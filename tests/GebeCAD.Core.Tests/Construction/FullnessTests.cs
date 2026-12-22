@@ -66,18 +66,18 @@ public class FullnessTests : LinesFixture
     public void Varias_piezas_con_un_solo_corte_siguen_casando()
     {
         var (low, _) = Box();
-        var rect = Construct.Rectangle(new Vec2(0, 100.0001), 160, 50);
+        var rect = Construct.Rectangle(new Vec2(0, 101), 160, 50);
         Stack.Execute(rect);
         var made = new CreatePieceCommand(rect.CreatedLineIds, "Otra", 10);
         Stack.Execute(made);
         var high = made.CreatedId;
-        Stack.Execute(Fullness.Slash(Doc, [low, high], [(new Vec2(80, 150.0001), new Vec2(80, 0))], 0, 30, new Vec2(0, 50), false));
+        Stack.Execute(Fullness.Slash(Doc, [low, high], [(new Vec2(80, 151), new Vec2(80, 0))], 0, 30, new Vec2(0, 50), false));
         Vec2[] Corners(int id) => [.. Doc.PieceSewLine(Doc.PieceOf(id))];
-        // La esquina donde se tocan (160, 100) sigue siendo la misma en las dos.
-        var far = Affine2.Rotation(new Vec2(80, 150.0001), 2 * Math.Asin(30 / (2 * 150.0001))).Apply(new Vec2(160, 100));
-        Assert.Contains(Corners(low), p => p.NearlyEquals(far, 0.02));
-        Assert.Contains(Corners(high), p => p.NearlyEquals(far, 0.02));
-        Assert.True(Has(low, 0, 0) && Has(high, 0, 150.0001));
+        // Las dos giran lo mismo y en el mismo sitio: las esquinas que estaban a 1 mm siguen a 1 mm.
+        var turn = Affine2.Rotation(new Vec2(80, 151), 2 * Math.Asin(30 / (2 * 151.0)));
+        Assert.Contains(Corners(low), p => p.NearlyEquals(turn.Apply(new Vec2(160, 100)), 0.02));
+        Assert.Contains(Corners(high), p => p.NearlyEquals(turn.Apply(new Vec2(160, 101)), 0.02));
+        Assert.True(Has(low, 0, 0) && Has(high, 0, 151));
     }
 
     [Fact]

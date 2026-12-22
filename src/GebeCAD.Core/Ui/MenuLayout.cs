@@ -83,6 +83,15 @@ public static class MenuLayout
         new("Ver", [Zoom, Show, Help]),
     ];
 
+    /// <summary>La forma que se está usando: la ponen los Ajustes y la siguen el buscador, los atajos y «Personalizar».</summary>
+    public static MenuStyle Current { get; set; } = MenuStyle.Tabs;
+
+    /// <summary>Pestaña o menú donde está un comando.</summary>
+    public static string TabOf(string id) => PlaceOf(Current, id).Split(" › ")[0];
+
+    /// <summary>Nombres de arriba, con Archivo el primero.</summary>
+    public static IReadOnlyList<string> Names => ["Archivo", .. Of(Current).Select(t => t.Name)];
+
     private static MenuGroup G(string name, params string[] ids) => new(name, ids);
 
     public static IReadOnlyList<MenuTab> Of(MenuStyle style) => style == MenuStyle.Menus ? MenusLayout : TabsLayout;

@@ -72,6 +72,8 @@
     <Geometry x:Key="IconSpreadDart">M2,5 L3,5 L6,17 L9,5 L15,5 L18,17 L21,5 L22,5 M9,20 L15,20 M9,20 L11,18 M15,20 L13,18 M9,20 L11,22 M15,20 L13,22</Geometry>
     <Geometry x:Key="IconCombineDart">M2,5 L6,5 L12,18 L18,5 L22,5 M8,2 L11,5 L8,8 M16,2 L13,5 L16,8</Geometry>
     <Geometry x:Key="IconFoldDart">M2,8 L8,8 L12,4 L16,8 L22,8 M8,8 L12,20 M12,4 L12,20 M16,8 L14,14</Geometry>
+    <Geometry x:Key="IconSlash">M3,3 L9,3 L7,21 L3,21 Z M15,3 L21,3 L21,21 L13,21 Z M10,12 L13,12 M11,10 L9.5,12 L11,14</Geometry>
+    <Geometry x:Key="IconFullness">M7,4 L17,4 M7,4 L3,18 M17,4 L21,18 M3,18 A20,12 0 0 0 21,18 M10,4 L8.5,20 M14,4 L15.5,20</Geometry>
     <Geometry x:Key="IconGrain">M12,3 L12,21 M12,3 L9,6.5 M12,3 L15,6.5 M12,21 L9,17.5 M12,21 L15,17.5</Geometry>
     <Geometry x:Key="IconCopyGrade">M4,20 L4,9 M4,20 L15,20 M4,20 L13,11 M13,11 L13,15 M13,11 L9,11 M15,4 L21,4 L21,10 M21,4 L17,8</Geometry>
     <Geometry x:Key="IconMoveParallel">M3,8 L21,8 M3,18 L21,18 M12,9.5 L12,16.5 M12,16.5 L9.5,14 M12,16.5 L14.5,14</Geometry>
@@ -426,6 +428,98 @@
                         <Trigger Property="Tag" Value="on">
                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Botones pequeños del menú de arriba (0.33): icono y nombre en una línea -->
+    <Style x:Key="RibbonSmallButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource IconBrush}" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" CornerRadius="5" Padding="6,0" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource PressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Back" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="on">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="RibbonPanelButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource IconBrush}" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" CornerRadius="5" Padding="9,0" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource PressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Back" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="on">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="RibbonMenu" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Padding" Value="11,4,11,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Back" CornerRadius="5" Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Rectangle x:Name="Line" Height="2" VerticalAlignment="Bottom" Margin="8,0" Fill="{DynamicResource AccentBrush}" Visibility="Hidden" RadiusX="1" RadiusY="1" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -35,6 +35,12 @@ internal sealed class UiSettings
     /// <summary>Identificadores de la barra rápida; null = la de serie.</summary>
     public string[]? QuickBar { get; set; }
 
+    /// <summary>Forma del menú de arriba (0.33): pestañas con tres filas o menús que se despliegan.</summary>
+    public GebeCAD.Core.Ui.MenuStyle MenuStyle { get; set; } = GebeCAD.Core.Ui.MenuStyle.Tabs;
+
+    /// <summary>Últimas herramientas usadas (0.33); null = ninguna todavía.</summary>
+    public string[]? RecentTools { get; set; }
+
     /// <summary>Última pestaña elegida en la cinta.</summary>
     public string? RibbonTab { get; set; }
 
@@ -123,7 +129,9 @@ internal sealed class UiSettings
             DesignVersion = 25;
         }
         if (QuickBar is not null) QuickBar = GebeCAD.Core.Ui.QuickBar.Normalize(QuickBar);
-        if (RibbonTab is not null && (RibbonTab == "Archivo" || !GebeCAD.Core.Ui.CommandCatalog.Tabs.Contains(RibbonTab))) RibbonTab = null;
+        if (!Enum.IsDefined(MenuStyle)) MenuStyle = GebeCAD.Core.Ui.MenuStyle.Tabs;
+        if (RecentTools is not null) RecentTools = GebeCAD.Core.Ui.RecentTools.Normalize(RecentTools);
+        if (RibbonTab is not null && GebeCAD.Core.Ui.MenuLayout.Of(GebeCAD.Core.Ui.MenuStyle.Tabs).All(t => t.Name != RibbonTab)) RibbonTab = null;
         RecentFiles = GebeCAD.Core.Ui.RecentFiles.Remove(RecentFiles, "").Take(GebeCAD.Core.Ui.RecentFiles.Max).ToArray();
         return this;
     }

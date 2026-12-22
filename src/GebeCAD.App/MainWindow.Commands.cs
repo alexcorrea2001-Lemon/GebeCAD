@@ -28,6 +28,7 @@ public partial class MainWindow
         {
             if (markerMode) PatternModeButton.IsChecked = true;
             ActivateTool(id);
+            NoteUsedTool(id);
             Surface.Focus();
             return;
         }

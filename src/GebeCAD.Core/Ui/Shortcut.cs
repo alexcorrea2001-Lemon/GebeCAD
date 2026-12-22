@@ -67,8 +67,8 @@ public static class ShortcutList
     public static IReadOnlyList<Row> Rows(string? query)
     {
         var rows = new List<Row>();
-        foreach (var tab in CommandCatalog.Tabs)
-            foreach (var c in CommandCatalog.All.Where(c => c.Tab == tab))
+        foreach (var tab in MenuLayout.Names)
+            foreach (var c in CommandCatalog.All.Where(c => MenuLayout.TabOf(c.Id) == tab))
                 if (Shortcut.Of(c) is { } keys) rows.Add(new Row(tab, c.Name, keys));
         rows.AddRange(Mouse.Select(m => new Row("Ratón", m.What, m.Keys)));
         var words = CommandSearch.Normalize(query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);

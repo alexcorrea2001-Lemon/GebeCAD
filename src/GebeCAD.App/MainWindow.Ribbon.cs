@@ -14,25 +14,46 @@ public partial class MainWindow
     private void BuildRibbon()
     {
         filePanel = new FilePanel(Execute, () => settings.RecentFiles ?? [], OpenRecent);
-        ribbon = new Ribbon(IsChecked, Execute, AddToQuickBar, target => filePanel.Show(target)) { IsEnabled = CanRun };
+        CommandStateChanged += () => ribbon.Refresh();
+        ShowRibbon(settings.MenuStyle);
+    }
+
+    /// <summary>Pone el menú de arriba en esa forma (0.33); al cambiarla en Ajustes, se rehace.</summary>
+    private void ShowRibbon(MenuStyle style)
+    {
+        ribbon?.CloseMenu();
+        MenuLayout.Current = style;
+        ribbon = new Ribbon(style, IsChecked, Execute, AddToQuickBar, target => filePanel.Show(target), RecentTools.Normalize(settings.RecentTools)) { IsEnabled = CanRun };
         if (settings.RibbonTab is { } tab) ribbon.SelectedTab = tab;
         ribbon.TabChanged += t =>
         {
             settings.RibbonTab = t;
-            settings.Save();
+            if (!smokeTest) settings.Save();
         };
         RibbonTabsHost.Content = ribbon.TabsBar;
         RibbonBodyHost.Content = ribbon.Body;
-        CommandStateChanged += ribbon.Refresh;
+        ribbon.Refresh();
+        FitTabs();
+    }
+
+    /// <summary>Apunta la herramienta entre las últimas usadas.</summary>
+    private void NoteUsedTool(string id)
+    {
+        ribbon.Use(id);
+        if (settings.RecentTools is { } saved && saved.SequenceEqual(ribbon.Recent)) return;
+        settings.RecentTools = [.. ribbon.Recent];
+        if (!smokeTest) settings.Save();
     }
 
     /// <summary>
     /// Si las pestañas no caben junto al selector de modo y los iconos rápidos, se ocultan los iconos
     /// (todos están también en la cinta): las pestañas tienen prioridad.
     /// </summary>
-    private void RibbonBorder_SizeChanged(object? sender, SizeChangedEventArgs e)
+    private void RibbonBorder_SizeChanged(object? sender, SizeChangedEventArgs e) => FitTabs();
+
+    private void FitTabs()
     {
-        if (ribbon is null) return;
+        if (ribbon is null || RibbonBorder.ActualWidth <= 0) return;
         // Con la ventana estrecha las pestañas se juntan un poco, para que quepan todas.
         var side = RibbonBorder.ActualWidth < 980 ? 7 : 11;
         foreach (var tab in ribbon.TabsBar.Children.OfType<System.Windows.Controls.Control>().Skip(1)) tab.Padding = new Thickness(side, 4, side, 5);

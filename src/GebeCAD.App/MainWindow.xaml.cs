@@ -251,6 +251,7 @@ public partial class MainWindow : Window
         editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
         if (!quickBar.Ids.SequenceEqual(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar))) quickBar.SetCommands(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar));
         SetRailCollapsed(s.RailCollapsed);
+        if (ribbon.Style != s.MenuStyle) ShowRibbon(s.MenuStyle);
 
         autosaveTimer.Stop();
         if (s.AutosaveMinutes > 0 && !smokeTest)

@@ -12,6 +12,7 @@ internal sealed class SettingsWindow : Window
     private readonly UiSettings working;
     private readonly ComboBox unitBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox themeBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox menuBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox accentBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox gridBox = Check("Mostrar la rejilla");
     private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
@@ -103,13 +104,16 @@ internal sealed class SettingsWindow : Window
         panel.Children.Add(Card("Seguridad del trabajo", Label("Copia de recuperación automática"), autosaveBox,
             Hint("Si GEBECAD se cierra de forma inesperada, al volver a abrirlo te ofrecerá recuperar el trabajo. La copia no sustituye a tu archivo: guarda con Ctrl+S.")));
         panel.Children.Add(Card("Actualizaciones", updatesBox, Hint("Si está desactivado, GEBECAD nunca se conecta a Internet salvo que pulses Ayuda → Buscar actualizaciones.")));
+        menuBox.Items.Add(new ComboBoxItem { Content = "Pestañas con los botones a la vista", Tag = GebeCAD.Core.Ui.MenuStyle.Tabs });
+        menuBox.Items.Add(new ComboBoxItem { Content = "Menús que se despliegan y últimas herramientas", Tag = GebeCAD.Core.Ui.MenuStyle.Menus });
+        menuBox.SelectedIndex = (int)working.MenuStyle;
         resetQuickBar.Click += (_, _) =>
         {
             working.QuickBar = null;
             resetQuickBar.Content = "Se restablecerá al guardar";
             resetQuickBar.IsEnabled = false;
         };
-        panel.Children.Add(Card("Interfaz", railBox, resetQuickBar,
+        panel.Children.Add(Card("Interfaz", Label("Menú de arriba"), menuBox, Spacer(), railBox, resetQuickBar,
             Hint("Vuelve a poner en la barra rápida las herramientas de serie. Para añadir o quitar una, usa el clic derecho en la cinta o en la barra.")));
         panel.Children.Add(errorText);
 
@@ -194,6 +198,7 @@ internal sealed class SettingsWindow : Window
         autosaveBox.SelectedIndex = Array.IndexOf(AutosaveChoices, d.AutosaveMinutes);
         updatesBox.IsChecked = d.CheckUpdatesOnStart;
         railBox.IsChecked = d.RailCollapsed;
+        menuBox.SelectedIndex = (int)d.MenuStyle;
         errorText.Text = "";
     }
 
@@ -225,6 +230,7 @@ internal sealed class SettingsWindow : Window
         working.AutosaveMinutes = (int)((autosaveBox.SelectedItem as ComboBoxItem)?.Tag ?? 5);
         working.CheckUpdatesOnStart = updatesBox.IsChecked == true;
         working.RailCollapsed = railBox.IsChecked == true;
+        working.MenuStyle = (GebeCAD.Core.Ui.MenuStyle)Math.Max(0, menuBox.SelectedIndex);
         DialogResult = true;
     }
 }

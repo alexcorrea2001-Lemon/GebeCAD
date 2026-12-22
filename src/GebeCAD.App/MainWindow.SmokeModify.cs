@@ -186,7 +186,7 @@ public partial class MainWindow
         }
         var saved = editor.Document;
         editor.Reset(new PatternDocument());
-        ribbon.SelectedTab = "Editar";
+        ribbon.SelectedTab = "Modificar";
         if (ribbon.IsButtonEnabled("undo") || ribbon.IsButtonEnabled("redo")) Fail("Deshacer o Rehacer no están en gris con un documento nuevo.");
         editor.Reset(saved);
         Execute("select");
