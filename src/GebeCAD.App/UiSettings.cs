@@ -50,6 +50,9 @@ internal sealed class UiSettings
     /// <summary>Carpeta de los patrones (0.39), la que enseña «Mis patrones»; null = todavía sin elegir.</summary>
     public string? PatternFolder { get; set; }
 
+    /// <summary>«Mis patrones» como lista, sin dibujos.</summary>
+    public bool LibraryAsList { get; set; }
+
     /// <summary>Moneda del costo (0.40); null = la de Windows.</summary>
     public string? Currency { get; set; }
 

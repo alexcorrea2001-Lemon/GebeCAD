@@ -75,6 +75,12 @@ public partial class MainWindow
             window.PickFile("Blusa lino");
             Settle(window);
             Picture(window, "patrones.png");
+            window.SetView(list: true, save: false);
+            Settle(window);
+            Expect(window.Listed.Length == 6 && window.ChosenFile?.Name == "Blusa lino", "al verlos como lista se pierde el elegido.");
+            Picture(window, "patrones-lista.png");
+            window.SetView(list: false, save: false);
+            Settle(window);
             window.Type("manga vuelta");
             Expect(window.Listed.SequenceEqual(["Abrigo sastre", "Camisa rayas"]), "la búsqueda no encuentra las mangas.");
             window.PickFolder("Verano 2027");
@@ -98,6 +104,17 @@ public partial class MainWindow
             Follow(window);
             Expect(editor.Document.Pieces.Count == 1 && editor.Document.Pieces[0].Name == "118 Espalda", "no trajo la pieza.");
             GbcSerializer.Deserialize(GbcSerializer.Serialize(editor.Document));
+
+            // En oscuro también se tiene que leer.
+            Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+            window = Opened();
+            window.Type("manga");
+            Settle(window);
+            window.PickFile("Camisa rayas");
+            Settle(window);
+            Picture(window, "patrones-oscuro.png");
+            window.Close();
+            Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
 
             // Una carpeta que ya no está no da error: lo dice y deja elegir otra.
             settings.PatternFolder = Path.Combine(root, "no está");

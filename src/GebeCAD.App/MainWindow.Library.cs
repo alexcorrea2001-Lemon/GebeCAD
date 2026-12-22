@@ -13,6 +13,10 @@ public partial class MainWindow
     {
         settings.PatternFolder = path;
         if (!smokeTest) settings.Save();
+    }, settings.LibraryAsList, list =>
+    {
+        settings.LibraryAsList = list;
+        if (!smokeTest) settings.Save();
     }) { Owner = this };
 
     private void OpenLibrary()

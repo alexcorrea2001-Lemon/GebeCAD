@@ -16,6 +16,10 @@ Cuánta tela gasta el modelo y cuánto cuesta cada prenda. Está en Tallas › M
 
 Las prendas son las de la orden de producción; sin orden, las de la marcada.
 
+**Cambia**
+
+- **Mis patrones** enseña cada patrón con su dibujo. El buscador va arriba, y a la derecha sale la ficha del elegido con sus piezas dibujadas. Si prefieres la lista de antes, hay un botón para verlos así.
+
 **Arreglado**
 
 - **Marcada: piezas rectas que se montan.** Si dos piezas con lados rectos estaban alineadas y una pisaba a la otra, no lo avisaba, y al arrimarlas se podía meter una debajo de otra. Pasaba con cinturillas, tiras y bolsillos. Si tienes una marcada hecha con piezas así, ábrela y mira si ahora marca alguna en rojo.
