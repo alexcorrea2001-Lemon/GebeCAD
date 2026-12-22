@@ -52,7 +52,7 @@ internal sealed class ValuePopup
     /// <summary>Abre el pop-up. Devuelve el motivo si no se puede abrir aquí (null si se abrió).</summary>
     public string? Show(ITool activeTool, Vec2 screenPx, Vec2 worldMm, (int? Id, Vec2 Position) snap, Vec2? anchorPx = null)
     {
-        if (activeTool.Inputs is not { } fields) return "Esta herramienta no necesita valores: haz clic en el lienzo.";
+        if (!activeTool.HasPopup || activeTool.Inputs is not { } fields) return "Esta herramienta no necesita valores junto al ratón: haz clic en el lienzo, o escríbelos en el panel de la derecha.";
         var lineTool = activeTool as ILineMeasureTool;
         var line = lineTool?.LineAt(screenPx);
         if (lineTool is not null && line is null) return "Abre los valores exactos sobre una línea.";
