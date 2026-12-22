@@ -97,6 +97,7 @@ public partial class MainWindow
         // Mover punto: en horizontal, por la línea y suave.
         Execute("move");
         var move = tools["move"].Inputs!;
+        if (!new MoveTool(editor, () => Surface.View, ShowMessage).Inputs.Options[1]) Fail("Mover: «Mover juntos los extremos unidos» no viene marcada.");
         var corner = editor.Document.Points.First(p => p.Position.NearlyEquals(new Vec2(160, 100), 1e-6)).Id;
         move.Values[5] = "2";
         Click(160, 100);

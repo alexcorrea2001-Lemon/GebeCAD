@@ -182,7 +182,7 @@ public partial class MainWindow
             if (tools[id].Inputs is not { } inputs) continue;
             for (var i = 0; i < inputs.Values.Length; i++)
                 if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
-            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = false;
+            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = id == "move" && i == 1; // «Mover juntos» viene marcada
         }
         var saved = editor.Document;
         editor.Reset(new PatternDocument());
@@ -309,7 +309,7 @@ public partial class MainWindow
             if (tools[id].Inputs is not { } inputs) continue;
             for (var i = 0; i < inputs.Values.Length; i++)
                 if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
-            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = false;
+            for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = id == "move" && i == 1; // «Mover juntos» viene marcada
         }
         var saved = editor.Document;
         editor.Reset(new PatternDocument());
