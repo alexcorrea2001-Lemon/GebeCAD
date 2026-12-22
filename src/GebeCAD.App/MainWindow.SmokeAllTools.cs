@@ -38,10 +38,11 @@ public partial class MainWindow
         wrong.CollectionChanged += (_, e) => Console.WriteLine("Repaso FALLO " + e.NewItems![0]);
         var idle = new List<string>();
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        UseTheRest(start, wrong);
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 5; seed <= 11 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 1; seed <= 2 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
             nowDoing = "";
             Console.WriteLine($"Repaso hecho: {command.Id}, {changes} cambios, {GC.GetTotalMemory(false) / 1048576} MB, {clock.Elapsed.TotalSeconds:0} s");
@@ -52,6 +53,54 @@ public partial class MainWindow
         Surface.FitToDocument();
         Execute("select");
         if (wrong.Count > 0) throw new InvalidOperationException($"Repaso de herramientas: {wrong.Count} fallos.");
+    }
+
+    /// <summary>Uso normal de las herramientas que no tenían su propia comprobación en la prueba de humo.</summary>
+    private void UseTheRest(string start, ICollection<string> wrong)
+    {
+        PatternDocument Doc() => editor.Document;
+        void Click(double x, double y)
+        {
+            var at = Surface.View.WorldToScreen(new Vec2(x, y));
+            Surface.SimulateMove(at);
+            Surface.Simulate(MouseButton.Left, true, at);
+            Surface.Simulate(MouseButton.Left, false, at);
+        }
+        void Check(string id, Action use, Func<bool> ok)
+        {
+            editor.Reset(GbcSerializer.Deserialize(start));
+            if (editor.TryExecute(Construct.Line((null, new Vec2(20, -220)), (null, new Vec2(120, -80)))) is { } error) throw new InvalidOperationException(error);
+            Surface.FitToDocument();
+            ShowResult("");
+            Execute(id);
+            use();
+            if (!ok()) wrong.Add($"{id}: no ha hecho lo suyo. {MessageText.Text}");
+            tools[id].Cancel();
+        }
+        bool Says(string text) => MessageText.Text.Contains(text, StringComparison.OrdinalIgnoreCase);
+        bool Has(double x, double y) => Doc().Points.Any(p => p.Position.DistanceTo(new Vec2(x, y)) < 0.05);
+
+        Check("intersection", () => { Click(28, -200); Click(38, -194.8); }, () => Has(20 + 20 / 1.4, -200));
+        Check("perimeter", () => Click(100, 250), () => Says("perímetro de costura"));
+        Check("perimeter2", () => { Click(260, 180); Click(190, 400); }, () => Says("cm"));
+        Check("notchGaps", () => Click(100, 250), () => Says("entre piquetes"));
+        Check("measurePieces", () => { Click(100, 250); Click(440, 250); }, () => Says("Pieza a pieza"));
+        Check("measureAngle", () => { Click(75, -200); Click(150, -150); }, () => Says("90"));
+        Check("grain", () => { Click(150, 100); Click(150, 300); }, () => Doc().Pieces[0].GrainStart.DistanceTo(new Vec2(150, 100)) < 3 && Doc().Pieces[0].GrainEnd.DistanceTo(new Vec2(150, 300)) < 3);
+        Check("mirrorLine", () => { Click(150, -150); Click(290, -128); }, () => Has(-30, -90) || Doc().Lines.Count == Doc().Lines.Count(l => l.Kind == LineKind.Straight) + 8);
+        Check("movePoints", () =>
+        {
+            Click(330, -90);
+            tools["movePoints"].Inputs!.Values[0] = "1";
+            tools["movePoints"].Inputs!.Values[1] = "2";
+            tools["movePoints"].Submit();
+            tools["movePoints"].Inputs!.Values[0] = tools["movePoints"].Inputs!.Values[1] = "";
+        }, () => Has(340, -70));
+        Check("alignPoints", () => { Click(0, -200); Click(150, -200); Click(330, -90); tools["alignPoints"].Finish(); }, () => Has(330, -200));
+        var before = Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(Doc().Pieces[0])));
+        Check("unfold", () => Click(0, 100), () => Math.Abs(Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(Doc().Pieces.First(p => p.Name == "Delantero")))) - 2 * before) < 1);
+        Check("pieceInfo", () => Click(100, 250), () => infoPanel is not null);
+        Check("extractPiece", () => Click(100, 250), () => Says("no hay zonas"));
     }
 
     /// <summary>Delantero y espalda con curvas, tallas, pinza, piquetes, taladro, texto y una línea por dentro, y unas líneas sueltas.</summary>

@@ -1,5 +1,28 @@
 # Historial de versiones
 
+## [0.37.2]
+
+Más rápido, y repaso de todas las herramientas.
+
+**Rendimiento** (medido con un proyecto de 24 piezas con curvas y cinco tallas):
+
+- **Mover el ratón** ya no vuelve a pintar todo el patrón: solo lo que sigue al ratón. Es unas 20 veces más rápido, con cualquier herramienta y también con todas las tallas a la vista.
+- **Hacer un cambio** (mover una pieza, deshacer, poner una regla) solo vuelve a calcular lo que cambia, no el proyecto entero.
+- **Acercar, alejar y desplazar**: las curvas vistas de lejos se pintan sin los puntos que no se notan.
+- **Cambiar de herramienta** y la copia de seguridad automática ya no esperan al disco.
+- La primera vez que se usa cada herramienta tarda menos: el programa va ya preparado.
+
+**Arreglado**
+
+- **Los piquetes caen en su sitio en todas las tallas.** Antes se quedaban a la misma distancia del principio de la línea, y las dos piezas de una costura podían dejar de casar en las demás tallas. Ahora crecen con la línea. Los que tienen «Distancia fija» siguen como estaban.
+- **Al alargar, mover o cambiar la forma de una línea, sus piquetes se quedan donde estaban**; antes algunos se corrían.
+- **Cortar pieza** por una línea que va por encima del borde: podía dejar un proyecto que después no se abría. Ahora avisa, y esos proyectos se abren.
+- **Extraer pieza** en una pieza que nada parte por dentro daba un error. Ahora lo explica.
+- **Pliegue hasta un punto**: ya se puede con el borde de enfrente en cuesta, como un hombro.
+- **Pliegue solo marcado**: respeta «el otro lado», sus líneas llegan al borde y crecen con él en las tallas.
+- **Casar bordes** de distinto largo: coinciden por la punta más cercana a donde haces clic.
+- **Mantener ángulo**: si en esa dirección no se puede, lo dice en vez de poner una regla que deforma las tallas.
+
 ## [0.37.1]
 
 Repaso de todas las pinzas, y textos que se entiendan sin explicarlos. Incluye lo de la 0.37.0.
