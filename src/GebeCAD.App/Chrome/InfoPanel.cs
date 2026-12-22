@@ -50,17 +50,17 @@ internal sealed class InfoPanel : StackPanel
             tool.Filter = i;
             Head();
         })));
-        Children.Add(DialogParts.Field("Velocidad del seguimiento", List([.. Speeds.Select(s => s.Name)], speed, i =>
-        {
-            speed = i;
-            timer.Interval = TimeSpan.FromSeconds(Speeds[speed].Seconds);
-        })));
         Children.Add(body);
         Children.Add(message);
         apply = DialogParts.Btn("Aplicar", () => Save(), "Guarda los cambios (Intro)");
         apply.HorizontalAlignment = HorizontalAlignment.Right;
         if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) apply.Style = accent;
         Children.Add(apply);
+        Children.Add(DialogParts.Field("Velocidad del seguimiento", List([.. Speeds.Select(s => s.Name)], speed, i =>
+        {
+            speed = i;
+            timer.Interval = TimeSpan.FromSeconds(Speeds[speed].Seconds);
+        })));
 
         timer.Tick += (_, _) =>
         {

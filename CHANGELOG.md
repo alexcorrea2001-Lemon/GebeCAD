@@ -1,5 +1,22 @@
 # Historial de versiones
 
+## [0.37.0]
+
+Información: los datos de cada punto, línea y pieza, y pasar de uno a otro sin cerrar nada.
+
+**Nuevas** (Medir › Información, o botón derecho sobre lo elegido › Ver y cambiar sus datos):
+
+- **Datos del punto**: nombre, número de punto, regla de escalado, esquina o curva, piquete con su inclinación, y atributos (las letras que dicen cómo se escala o se corta ahí).
+- **Datos de la línea**: nombre, etiqueta de las líneas de dentro, margen de costura y si es la del lomo.
+- **Datos de la pieza**: nombre, categoría y descripción. También enseña sus tallas, sus puntos y las reglas que usa.
+- **Flechas y «Seguimiento»** en los tres: las flechas pasan al anterior o al siguiente, en el sentido del reloj, y guardan lo que hayas cambiado. «Seguimiento» va pasando solo, a la velocidad que elijas, hasta que lo pares.
+- **Filtros**: pasar solo por los puntos escalados, las puntas de línea, los de en medio, los piquetes o los sueltos; o solo por las líneas del contorno o las de dentro.
+- Al pasar el ratón por una línea o una pieza se ven sus datos junto al cursor.
+- **Copiar números**: los números de punto de una pieza a otra, uno o todos.
+- **Datos en el dibujo**: números, reglas, piquetes, atributos, nombres y etiquetas escritos sobre el patrón, también con las demás herramientas.
+
+Los números, atributos, etiquetas, categoría y descripción se guardan en el proyecto y van con la pieza al copiarla y pegarla. Los atributos de punto de momento solo se guardan y se ven: no cambian el escalado ni el corte. Un proyecto guardado con esta versión no se abre en las anteriores.
+
 ## [0.36.0]
 
 Medir y escalado: reglas que se calculan solas y las tallas bajo control.
