@@ -1,5 +1,42 @@
 # Historial de versiones
 
+## [0.36.0]
+
+Medir y escalado: reglas que se calculan solas y las tallas bajo control.
+
+**Reglas automáticas** (Tallas › Reglas automáticas). Todas enseñan cómo quedarían las tallas antes de hacer clic:
+
+- **Igualar largo**: una línea crece en cada talla lo mismo que aquella con la que se cose, o que la suma de varias.
+- **Mantener ángulo**: el del propio punto, o el de la esquina de al lado.
+- **Paralela en tallas**: la línea queda paralela a la de la talla base.
+- **Distancia fija**: un punto, o un piquete, a la misma distancia de la punta de su línea en todas las tallas.
+- **Hasta el contorno**: la punta de una línea de dentro llega al borde de la pieza en todas las tallas.
+- **Por desplazamiento**: dices cuánto salen los dos bordes de una esquina, en vez de cuánto se mueve el punto.
+
+**Reglas**
+
+- **Copiar regla**: entera, solo lo horizontal, solo lo vertical, o todas las de una pieza a otra.
+- **Girar regla**: cambia el signo en horizontal o en vertical, o la gira 90°.
+- **Punto escalado**: da escalado a un punto de la línea, o lo crea, sin cambiar la forma en ninguna talla.
+- **Guardar reglas**: pasa a la biblioteca, con número, las de un punto o las de una pieza.
+- **Reglas… › Asignar tabla**: abre una tabla de reglas exportada de otro proyecto con las mismas tallas.
+
+**Tallas**
+
+- **Qué tallas se ven**: todas, solo donde cambia el salto, de una a otra o una sola; y apiladas en el punto que elijas.
+- **Medir por tallas**: tabla con el largo de unas líneas en cada talla y la diferencia con otras. Se guarda para Excel.
+- **Cambiar la talla base** ya no cambia la forma de las tallas (se puede elegir en la ventana).
+- **Corregido**: al añadir una talla por delante o en medio, los saltos de las demás se descolocaban.
+
+**Medir**
+
+- **Medir ángulo** entre dos líneas.
+- **Entre líneas**: además de lo más corto, en vertical, en horizontal o según el hilo, moviendo la medida por la línea. Puede dejar la cota dibujada.
+
+**Colocar y girar** funciona como en AccuMark: primero la pieza que se queda quieta; eliges el punto desde el que se mide; y al girar con el ratón se ven el ángulo y la distancia.
+
+La pestaña «Medir y tallas» son ahora dos, «Medir» y «Tallas». La lista de colores de las tallas está abajo a la izquierda. Un proyecto guardado con esta versión no se abre en las anteriores.
+
 ## [0.35.0]
 
 Colocar piezas: moverlas, girarlas, voltearlas y caminarlas con las opciones del oficio.

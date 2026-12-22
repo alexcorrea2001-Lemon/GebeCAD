@@ -376,8 +376,9 @@ internal sealed class DrawingSurface : FrameworkElement
     {
         var sizes = doc.Sizes;
         var colorIndex = 0;
-        var legendY = 12.0;
         var visible = SizesShown().Visible(doc).Append(sizes.BaseIndex).ToHashSet();
+        // Abajo a la izquierda: arriba la tapaba la ayuda de la herramienta.
+        var legendY = Math.Max(12.0, ActualHeight - 12 - 20 * visible.Count);
         for (var k = 0; k < sizes.Count; k++)
         {
             var isBase = k == sizes.BaseIndex;
