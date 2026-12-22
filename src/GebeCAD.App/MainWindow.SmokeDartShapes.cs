@@ -44,6 +44,8 @@ public partial class MainWindow
         Must(new SetGrainCommand(id, new Vec2(150, 80), new Vec2(150, 320)));
         PieceEntity P() => editor.Document.FindPiece(id)!;
         Surface.FitToDocument();
+        // Un poco más abajo, para que la guía no tape las pinzas en las capturas.
+        Surface.View.OffsetPx += new Vec2(0, 60);
         UpdateLayout();
 
         // Trazar: ancho 2 cm, largo 10 cm; el ratón va torcido pero sale a escuadra.

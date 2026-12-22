@@ -1,5 +1,27 @@
 # Historial de versiones
 
+## [0.37.1]
+
+Repaso de todas las pinzas, y textos que se entiendan sin explicarlos. Incluye lo de la 0.37.0.
+
+**Arreglado**
+
+- **La pinza mide lo mismo en todas las tallas.** Antes, al escalar, en las tallas grandes se hacía más ancha y en las pequeñas más estrecha. Las pinzas que ya tengas hechas no cambian solas: para arreglar una, quítala y vuelve a hacerla.
+- **Al trasladar, repartir, juntar o cortar y abrir**, cada talla gira alrededor de su propia punta, así la tela y el contorno cuadran en todas.
+- **Una pinza con una pata más larga que otra** ya se puede trasladar entera, juntar o cerrar: antes se igualan sus patas, y te avisa.
+- Un ancho mal escrito en «Varias pinzas iguales» o «Pinza de doble punta» ya no da un error raro.
+- Las herramientas de pinzas ya no eligen pinzas de piezas guardadas que no se ven.
+
+**Cambia**
+
+- **Pinza**: sale recta hacia dentro, a escuadra con el borde. Si la quieres siguiendo el hilo o torcida, se elige en «Hacia dónde apunta». El ancho se puede dejar para el final: con el ratón, o escrito y «Aplicar».
+- **Ajustar pinza**: haz clic en la punta y muévela con el ratón para cambiar el largo.
+- **Quitar pinza** (antes «Anular pinza»): puede quitarla sin más, y el borde vuelve a ser una sola línea, o quitar su ancho en la esquina. Enseña cómo queda antes de hacer clic.
+- **Pinza de doble punta**: los dos largos también con el ratón, y puede ir al hilo, en vertical o en horizontal.
+- **Varias pinzas iguales** (antes «Pinzas de refrenado»): enseña las pinzas antes de hacerlas.
+- **Pinza desde marcas**: cómo quedan las dos patas se elige en una lista.
+- **Textos**: fuera «como el libro», «paso 1», «boca», «ápice» y parecidos. Ahora siempre es el **ancho**, el **largo**, la **punta** y las **patas** de la pinza.
+
 ## [0.37.0]
 
 Información: los datos de cada punto, línea y pieza, y pasar de uno a otro sin cerrar nada.
@@ -255,15 +277,15 @@ Rediseño según las imágenes, y modo oscuro.
 
 ## [0.24.0]
 
-Pinzas como en el libro «Patronaje industrial textil». Cada cambio tiene su prueba con un ejemplo del libro.
+Más pinzas.
 
-- **Pinza** (p. 69, 76): das el punto de la pinza en el borde, la profundidad (se reparte mitad a cada lado del eje) y el largo. El eje va **paralelo al hilo**, como en el libro; opción para ponerlo perpendicular al borde o libre (hacia el clic, como antes). Sin largo escrito, el ratón da el largo sobre el eje, no la dirección. Vista previa de la pinza antes del segundo clic.
-- **Taladro en el vértice** (p. 76): las marcas de pinza ponen el taladro en el ápice (antes, 1 cm antes).
-- **Salida de pinza** (p. 75): clic en una pata. Iguala las patas al lado corto (p. 74) y dibuja el pico 4' en la bisectriz, cargado hacia el lado de planchado. Si la pinza cambia (ajustar, trasladar, igualar o anular), la salida se borra y se vuelve a hacer.
-- **Anular pinza** (p. 91): clic en la pinza y en la esquina costado-cintura. Su ancho se quita en esa esquina, su largo baja por el costado y el costado se traza recto entre los dos puntos.
-- **Pinza de doble punta** (p. 171–175): rombo dentro de la pieza, con vértice arriba y abajo y el vaciado repartido a cada lado del eje (hilo). Taladro en cada vértice.
-- **Pinzas de refrenado** (p. 217–219): varias pinzas pequeñas iguales repartidas a partes iguales por un borde (escote).
-- **Igualar** (p. 74): ya hacía lo mismo que el libro (escuadrar desde el lado corto); ahora tiene su prueba con el ejemplo del libro. En «Crear pinza» ya no se llama «salida de pinza».
+- **Pinza**: das su sitio en el borde, el ancho (la mitad a cada lado) y el largo. Va siguiendo el hilo; también a escuadra con el borde o hacia el clic. Sin largo escrito, lo da el ratón. Se ve la pinza antes del segundo clic.
+- **Taladro en la punta** de la pinza (antes, 1 cm antes).
+- **Salida de pinza**: clic en una pata. Iguala las patas a la más corta y dibuja el pico que hay que dejar en el borde, hacia el lado de planchado. Si la pinza cambia, la salida se borra y se vuelve a hacer.
+- **Anular pinza**: clic en la pinza y en la esquina del costado. Su ancho se quita en esa esquina, su largo baja por el costado y el costado se traza recto entre los dos puntos.
+- **Pinza de doble punta**: rombo dentro de la pieza, con una punta a cada lado y un taladro en cada una.
+- **Pinzas de refrenado**: varias pinzas pequeñas iguales repartidas por un borde (escote).
+- «Crear pinza» ya no se llama «salida de pinza».
 
 ## [0.23.0]
 

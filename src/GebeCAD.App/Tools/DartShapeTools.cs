@@ -69,7 +69,7 @@ internal sealed class RemoveDartTool(Editor editor, Func<ViewTransform> view, Ac
 
     public override ToolInputs Inputs { get; } = new("Quitar pinza", ("Qué se hace con su ancho", "0"))
     {
-        Choices = [(What, () => ["Quitarlo en la esquina del costado", "Nada: la pieza se queda con él"])],
+        Choices = [(What, () => ["Quitarlo en una esquina", "Nada: el borde pasa recto"])],
     };
 
     public override bool HasPopup => false;
