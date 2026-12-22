@@ -221,12 +221,24 @@ public static class Construct
         (int? ExistingId, Vec2 Position, int? OnLineId) start,
         (int? ExistingId, Vec2 Position, int? OnLineId) end)
     {
+        if ((start.ExistingId is null && start.OnLineId is not null || end.ExistingId is null && end.OnLineId is not null) && start.Position.NearlyEquals(end.Position))
+            throw new ArgumentException("Los dos extremos de la línea no pueden estar en el mismo sitio.");
+        return TouchingEnds(start, end, Line);
+    }
+
+    /// <summary>
+    /// Lo mismo para cualquier dibujo con inicio y fin (0.28, línea por tramos): parte las líneas que tocan los extremos
+    /// y llama a <paramref name="make"/> con los puntos del corte.
+    /// </summary>
+    internal static ICommand TouchingEnds(
+        (int? ExistingId, Vec2 Position, int? OnLineId) start,
+        (int? ExistingId, Vec2 Position, int? OnLineId) end,
+        Func<(int? Id, Vec2 Position), (int? Id, Vec2 Position), AddGeometryCommand> make)
+    {
         var startOnLine = start.ExistingId is null ? start.OnLineId : null;
         var endOnLine = end.ExistingId is null ? end.OnLineId : null;
         if (startOnLine is null && endOnLine is null)
-            return Line((start.ExistingId, start.Position), (end.ExistingId, end.Position));
-        if (start.Position.NearlyEquals(end.Position))
-            throw new ArgumentException("Los dos extremos de la línea no pueden estar en el mismo sitio.");
+            return make((start.ExistingId, start.Position), (end.ExistingId, end.Position));
 
         // Cortes hechos: línea original y comando que la partió (sus partes nuevas están en el lote).
         var splits = new List<(int LineId, ICommand Split)>();
@@ -251,7 +263,7 @@ public static class Construct
         {
             var a = Resolve(d, start.ExistingId, startOnLine, start.Position);
             var b = Resolve(d, end.ExistingId, endOnLine, end.Position);
-            return Line((a, a is int ai ? d.PointOf(ai).Position : start.Position), (b, b is int bi ? d.PointOf(bi).Position : end.Position));
+            return make((a, a is int ai ? d.PointOf(ai).Position : start.Position), (b, b is int bi ? d.PointOf(bi).Position : end.Position));
         });
         return new SequenceCommand("Línea", [.. steps]);
     }
