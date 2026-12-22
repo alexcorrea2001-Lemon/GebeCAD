@@ -15,6 +15,10 @@ internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<
     private readonly List<int> chosen = [];
     private IReadOnlyList<int>? hoverContour;
 
+    public ToolInputs Inputs { get; } = new("Crear pieza", ("Nombre (vacío = Pieza y su número)", "")) { TextFields = [0], OptionTexts = ["Añadir al modelo"] };
+
+    public bool HasPopup => false;
+
     public bool UsesFinish => true;
 
     public string Hint => chosen.Count == 0
@@ -67,12 +71,20 @@ internal sealed class PieceTool(Editor editor, Func<ViewTransform> view, Action<
 
     private void Create(IReadOnlyList<int> lineIds)
     {
-        var command = new CreatePieceCommand(lineIds, seamMm: defaultSeamMm());
-        if (editor.TryExecute(command) is { } error)
+        string? name = Inputs.IsEmpty(0) ? null : Inputs.Values[0].Trim();
+        if (name is not null && Core.Model.PieceEntity.ValidateName(name) is { } wrong)
+        {
+            report(wrong);
+            return;
+        }
+        var command = new CreatePieceCommand(lineIds, name, defaultSeamMm());
+        var whole = Inputs.Option ? new SequenceCommand("Crear pieza", _ => command, d => PieceMaking.AddToModel(d, command.CreatedId)) : (Core.Commands.ICommand)command;
+        if (editor.TryExecute(whole) is { } error)
         {
             report(error);
             return;
         }
+        Inputs.Values[0] = ""; // el nombre es de esta pieza, no de la siguiente
         chosen.Clear();
         hoverContour = null;
         editor.SelectPiece(command.CreatedId);

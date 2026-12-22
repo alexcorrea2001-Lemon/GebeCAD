@@ -142,7 +142,7 @@ public static partial class PieceEdits
     /// Une dos piezas que comparten una o varias líneas seguidas del contorno. La pieza resultante
     /// conserva el nombre y el hilo de la primera; las líneas compartidas quedan como internas.
     /// </summary>
-    public static ICommand Join(PatternDocument doc, int firstPieceId, int secondPieceId)
+    public static ICommand Join(PatternDocument doc, int firstPieceId, int secondPieceId, bool keepLine = true)
     {
         if (firstPieceId == secondPieceId) throw new ArgumentException("Elige dos piezas distintas.");
         var a = doc.PieceOf(firstPieceId);
@@ -150,13 +150,13 @@ public static partial class PieceEdits
         if (a.Edges.Any(e => b.UsesLine(e.LineId)))
         {
             JoinBatch(doc, firstPieceId, secondPieceId);
-            return new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId));
+            return new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId, keepLine));
         }
         // No comparten línea, pero un lado puede coincidir en el sitio (piezas cortadas y movidas): se suelda primero.
         WeldBatch(doc, firstPieceId, secondPieceId);
         return new SequenceCommand("Unir piezas",
             _ => new ApplyEditCommand("Unir piezas", d => WeldBatch(d, firstPieceId, secondPieceId)),
-            _ => new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId)));
+            _ => new ApplyEditCommand("Unir piezas", d => JoinBatch(d, firstPieceId, secondPieceId, keepLine)));
     }
 
     /// <summary>Distancia hasta la que dos lados se consideran el mismo (mm).</summary>

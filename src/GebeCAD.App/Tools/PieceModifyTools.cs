@@ -155,32 +155,16 @@ internal sealed class UnfoldTool(Editor editor, Func<ViewTransform> view, Action
     }
 }
 
-/// <summary>Dos clics: primero una pieza y luego una línea (espejo, cortar) u otra pieza (unir).</summary>
-internal sealed class PieceThenTool(Editor editor, Func<ViewTransform> view, Action<string> report, Func<double> seamMm, PieceThenTool.Mode mode) : ITool
+/// <summary>Pieza espejo: clic en la pieza y clic en la recta que hace de eje.</summary>
+internal sealed class MirrorPieceTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
-    public enum Mode
-    {
-        Mirror,
-        Cut,
-        Join,
-    }
-
     private readonly PreviewCache previews = new();
     private int? pieceId;
     private Vec2 hoverScreen;
-    private Vec2 hoverWorld;
 
     private PieceEntity? Piece => pieceId is int id ? editor.Document.FindPiece(id) : null;
 
-    public string Hint => (mode, Piece is null) switch
-    {
-        (Mode.Mirror, true) => "Pieza espejo: haz clic en la pieza",
-        (Mode.Mirror, false) => "Pieza espejo: haz clic en la recta que hace de eje (Esc cancela)",
-        (Mode.Cut, true) => "Cortar pieza: haz clic en la pieza",
-        (Mode.Cut, false) => "Cortar pieza: haz clic en la línea que la atraviesa de lado a lado (Esc cancela)",
-        (Mode.Join, true) => "Unir piezas: haz clic en la primera pieza (se queda con su nombre y su hilo)",
-        _ => "Unir piezas: haz clic en la pieza que comparte un lado con ella (Esc cancela)",
-    };
+    public string Hint => Piece is null ? "Pieza espejo: haz clic en la pieza" : "Pieza espejo: haz clic en la recta que hace de eje (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -195,37 +179,19 @@ internal sealed class PieceThenTool(Editor editor, Func<ViewTransform> view, Act
             editor.SelectPiece(hit.Id);
             return;
         }
-        if (Second(editor.Document, piece.Id, screenPx, worldMm) is not { } make)
+        if (editor.HitLine(screenPx, view()) is not { } line)
         {
-            report(mode == Mode.Join ? "Haz clic dentro de la otra pieza." : "Haz clic sobre una línea.");
+            report("Haz clic sobre una línea.");
             return;
         }
-        if (EditRun.Run(editor, make, report, _ => { }))
+        if (EditRun.Run(editor, () => PieceEdits.Mirror(editor.Document, piece.Id, line.Id), report, _ => { }))
         {
             pieceId = null;
-            if (editor.Document.Pieces.Count > 0) editor.SelectPiece(editor.Document.Pieces[^1].Id);
+            editor.SelectPiece(editor.Document.Pieces[^1].Id);
         }
     }
 
-    /// <summary>La operación con lo que hay bajo el cursor, o null si no hay nada adecuado.</summary>
-    private Func<ICommand>? Second(PatternDocument doc, int first, Vec2 screenPx, Vec2 worldMm)
-    {
-        if (mode == Mode.Join)
-        {
-            var other = doc.Pieces.LastOrDefault(p => p.Id != first && Polygon.Contains(doc.PieceCutLine(p), worldMm));
-            return other is null ? null : () => PieceEdits.Join(doc, first, other.Id);
-        }
-        if (editor.HitLine(screenPx, view()) is not { } line) return null;
-        return mode == Mode.Mirror
-            ? () => PieceEdits.Mirror(doc, first, line.Id)
-            : () => PieceEdits.Cut(doc, first, line.Id, seamMm());
-    }
-
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
-    {
-        hoverScreen = screenPx;
-        hoverWorld = worldMm;
-    }
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hoverScreen = screenPx;
 
     public void Cancel()
     {
@@ -237,11 +203,9 @@ internal sealed class PieceThenTool(Editor editor, Func<ViewTransform> view, Act
     {
         if (Piece is not { } piece) return;
         Preview.Polyline(dc, v, editor.Document.PieceCutLine(piece), Preview.Highlight);
-        if (mode == Mode.Join) return;
         if (editor.HitLine(hoverScreen, view()) is not { } line) return;
         Preview.Polyline(dc, v, editor.Document.LinePolyline(line), Preview.Highlight);
         var (id, lineId) = (piece.Id, line.Id);
-        if (mode == Mode.Mirror)
-            previews.Draw(dc, v, editor.Document, $"{id}|{lineId}", d => PieceEdits.Mirror(d, id, lineId));
+        previews.Draw(dc, v, editor.Document, $"{id}|{lineId}", d => PieceEdits.Mirror(d, id, lineId));
     }
 }
