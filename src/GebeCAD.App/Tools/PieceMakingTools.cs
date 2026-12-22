@@ -18,6 +18,8 @@ internal abstract class PieceStepTool(Editor editor, Func<ViewTransform> view, A
 
     protected PieceEntity? Chosen => PieceId is int id ? Doc.FindPiece(id) : null;
 
+    protected double DefaultSeam => defaultSeam();
+
     protected double SeamOr(int field) => EditRun.OptionalMm(Inputs, field) ?? defaultSeam();
 
     protected PieceNaming Naming(int name, int model) => new(Inputs.IsEmpty(name) ? null : Inputs.Values[name], Inputs.Options[model]);
@@ -86,13 +88,11 @@ internal sealed class PieceSizeTool(Editor editor, Func<ViewTransform> view, Act
         double Need(int field, string what) => Inputs.IsEmpty(field) ? throw new ArgumentException($"Escribe {what} (cm).") : EditRun.Mm(Inputs, field);
         var naming = Naming(Name, ToModel);
         return Skirt
-            ? PieceMaking.Skirt(doc, at, Need(Waist, "la cintura entera"), Need(Length, "el largo de la falda"), Inputs.Options[Center], naming, SeamDefault)
+            ? PieceMaking.Skirt(doc, at, Need(Waist, "la cintura entera"), Need(Length, "el largo de la falda"), Inputs.Options[Center], naming, DefaultSeam)
             : PieceMaking.Collar(doc, at, Need(Width, "el ancho del cuello"), Need(Back, "lo que hay del centro de la espalda al hombro"),
                 Need(Front, "lo que hay del hombro al centro delantero"), Inputs.IsEmpty(Turn) ? 0 : EditRun.Number(Inputs, Turn),
-                Inputs.Options[Notched] ? Inputs.Choice(Number) + 1 : null, Inputs.Options[Whole], naming, SeamDefault);
+                Inputs.Options[Notched] ? Inputs.Choice(Number) + 1 : null, Inputs.Options[Whole], naming, DefaultSeam);
     }
-
-    private double SeamDefault => defaultSeam();
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm) => Do(() => Make(Doc, Cursor));
 
