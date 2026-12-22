@@ -34,17 +34,17 @@ public partial class MainWindow
         var saved = editor.Document;
         SetValueMode(false);
         var start = GbcSerializer.Serialize(ReviewPattern());
-        var wrong = new List<string>();
+        var wrong = new System.Collections.ObjectModel.ObservableCollection<string>();
+        wrong.CollectionChanged += (_, e) => Console.WriteLine("Repaso FALLO " + e.NewItems![0]);
         var idle = new List<string>();
         foreach (var command in CommandCatalog.All.Where(c => c.Kind == UiCommandKind.Tool))
         {
             var changes = 0;
-            for (var seed = 1; seed <= 2 && wrong.Count < 60; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
+            for (var seed = 1; seed <= 2 && wrong.Count < 150; seed++) changes += UseAtRandom(command.Id, seed, start, wrong);
             if (changes == 0) idle.Add(command.Id);
             nowDoing = "";
         }
         Console.WriteLine($"Repaso: herramientas que no han cambiado nada: {string.Join(", ", idle)}");
-        foreach (var w in wrong) Console.WriteLine("Repaso FALLO " + w);
         SetValueMode(false);
         editor.Reset(saved);
         Surface.FitToDocument();
@@ -81,7 +81,7 @@ public partial class MainWindow
         return doc;
     }
 
-    private int UseAtRandom(string id, int seed, string start, List<string> wrong)
+    private int UseAtRandom(string id, int seed, string start, ICollection<string> wrong)
     {
         editor.Reset(GbcSerializer.Deserialize(start));
         Surface.FitToDocument();
@@ -107,6 +107,8 @@ public partial class MainWindow
                 if (took > 250) Console.WriteLine($"Repaso lento: {took:0} ms en {id}: {string.Join(" / ", log.TakeLast(5))}");
                 if (editor.Document.Version == version) continue;
                 changes++;
+                // Repetir una y otra vez algo que copia (desdoblar, espejo) dobla el patrón cada vez: se vuelve atrás.
+                while (editor.Document.Lines.Count > 250 && editor.Undo.CanUndo) editor.Undo.Undo();
                 if (Broken(editor.Document) is not { } problem) continue;
                 wrong.Add($"{id}: {problem} · {string.Join(" / ", log.TakeLast(6))}");
                 break;
