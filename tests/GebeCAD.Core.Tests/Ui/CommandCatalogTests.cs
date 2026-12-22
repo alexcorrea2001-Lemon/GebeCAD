@@ -15,6 +15,7 @@ public class CommandCatalogTests
         "seamSpan", "biasGrain", "drill", "drillRow", "markPoint", "notchCross", "spreadPoints", "annotation",
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
         "dartCap", "removeDart", "diamondDart", "dartSeries",
+        "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
     ];
 
     [Fact]
@@ -28,6 +29,15 @@ public class CommandCatalogTests
         Assert.Equal(["Piquetes", "Taladros", "Puntos", "Texto"], CommandCatalog.GroupsOf("Marcas"));
         Assert.Equal(["notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"],
             CommandCatalog.All.Where(c => c.Tab == "Marcas").Select(c => c.Id));
+    }
+
+    /// <summary>0.30: las herramientas de línea que faltaban, en su pestaña.</summary>
+    [Fact]
+    public void Lineas_tiene_las_herramientas_nuevas()
+    {
+        Assert.Equal(["Dibujar", "Contorno", "Forma", "Nombres"], CommandCatalog.GroupsOf("Líneas"));
+        Assert.Equal(["offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"],
+            CommandCatalog.All.Where(c => c.Tab == "Líneas").Select(c => c.Id));
     }
 
     [Fact]
@@ -141,7 +151,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()
