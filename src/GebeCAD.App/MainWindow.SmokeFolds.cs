@@ -85,8 +85,8 @@ public partial class MainWindow
 
         Fresh("foldEdge");
         Click(0, 350);
-        Click(260, 180);
-        Click(120, 380);
+        Click(240, 15);
+        Click(150, 350);
         Expect(Seen("Plegar por dos puntos").FoldLines.Count == 1, "Plegar por dos puntos: faltan dobleces.");
         Move(-60, -60);
         Picture("plegar-borde.png");

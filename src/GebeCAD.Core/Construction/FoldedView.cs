@@ -304,6 +304,7 @@ public sealed class FoldedView
 
     private void Add(FoldedPart part, IReadOnlyList<Vec2> line)
     {
+        var first = lines.Count;
         var run = new List<Vec2> { line[0] };
         for (var i = 1; i < line.Count; i++)
         {
@@ -318,6 +319,13 @@ public sealed class FoldedView
             run.Add(b);
         }
         Close();
+        // Una línea cerrada empieza en cualquier sitio: si ahí no hay doblez, el primer trozo y el último son el mismo.
+        if (lines.Count - first >= 2 && line[0].NearlyEquals(line[^1]) && lines[first] is var head && lines[^1] is var tail
+            && head.Moved == tail.Moved && head.Points[0].NearlyEquals(tail.Points[^1], 1e-6))
+        {
+            lines[first] = head with { Points = [.. tail.Points, .. head.Points.Skip(1)] };
+            lines.RemoveAt(lines.Count - 1);
+        }
 
         void Close()
         {
