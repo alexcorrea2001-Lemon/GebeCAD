@@ -164,24 +164,31 @@ public static partial class MarkerGeometry
             var (min, max) = BoxOf(doc, unit.Select(i => m.Placements[i]));
             return (dx > 0 ? -max.X : dx < 0 ? min.X : 0) + (dy > 0 ? -max.Y : dy < 0 ? min.Y : 0);
         }
+        // Los contornos se calculan una vez: solo cambia el de lo que se mueve.
+        Wall?[] walls = [.. m.Placements.Select(p => Exists(doc, p) ? new Wall(ShapeOf(doc, p), m.Options.GapMm) : null)];
         foreach (var unit in units.OrderBy(Front).ToArray())
         {
-            var others = m.Placements.Where((p, i) => !unit.Contains(i) && Exists(doc, p)).ToArray();
-            m = With(m, unit, SlideBlock(doc, m, [.. unit.Select(i => m.Placements[i])], others, dx, dy));
+            var now = SlideBlock(doc, m, [.. unit.Select(i => m.Placements[i])], [.. walls.Where((w, i) => w is not null && !unit.Contains(i)).Select(w => w!)], dx, dy);
+            m = With(m, unit, now);
+            for (var i = 0; i < unit.Length; i++) walls[unit[i]] = new Wall(ShapeOf(doc, now[i]), m.Options.GapMm);
         }
         return m;
     }
 
-    private static (IReadOnlyList<Vec2> Shape, double Gap)[] Walls(PatternDocument doc, Marker m, IReadOnlyList<Placement> others) =>
-        [.. others.Select(p => (PlacedShape(doc, p), m.Options.GapMm)), .. m.Flaws.Select(f => (f.Outline, 0.0))];
+    private static Wall[] Walls(PatternDocument doc, Marker m, IReadOnlyList<Placement> others) => [.. others.Select(p => new Wall(ShapeOf(doc, p), m.Options.GapMm))];
+
+    private static IEnumerable<Wall> FlawWalls(Marker m) => m.Flaws.Select(f => new Wall(f.Outline, 0));
 
     /// <summary>Arrima una pieza o un grupo. Si empieza encima de otra, primero sale hacia atrás justo hasta tocarla; si no hay sitio, se queda como está.</summary>
-    public static IReadOnlyList<Placement> SlideBlock(PatternDocument doc, Marker m, IReadOnlyList<Placement> block, IReadOnlyList<Placement> others, int dx, int dy)
+    public static IReadOnlyList<Placement> SlideBlock(PatternDocument doc, Marker m, IReadOnlyList<Placement> block, IReadOnlyList<Placement> others, int dx, int dy) =>
+        SlideBlock(doc, m, block, Walls(doc, m, others), dx, dy);
+
+    private static IReadOnlyList<Placement> SlideBlock(PatternDocument doc, Marker m, IReadOnlyList<Placement> block, Wall[] pieces, int dx, int dy)
     {
         var start = Fitted(doc, m, block);
         var shapes = start.Select(p => ShapeOf(doc, p)).ToArray();
-        var walls = Walls(doc, m, others);
-        var end = others.Count == 0 ? 0 : BoxOf(doc, others).Max.X;
+        Wall[] walls = [.. pieces, .. FlawWalls(m)];
+        var end = pieces.Length == 0 ? 0 : pieces.Max(w => w.Max.X);
         var by = Vec2.Zero;
         void Go(Vec2 step)
         {
@@ -190,10 +197,7 @@ public static partial class MarkerGeometry
                 for (var i = 0; i < s.Length; i++) s[i] += step;
         }
         var d = new Vec2(dx, dy) * (1 / Math.Sqrt(dx * dx + dy * dy));
-        var c2 = System.Diagnostics.Stopwatch.GetTimestamp();
-        var hit0 = shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap)));
-        Sliding.TStart += System.Diagnostics.Stopwatch.GetTimestamp() - c2;
-        if (hit0 && shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap))))
+        if (shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap))))
         {
             if (Sliding.Escape(shapes, walls, d * -1, Room(doc, m, shapes, d * -1, null)) is not double back) return start;
             Go(d * -back);
@@ -201,9 +205,7 @@ public static partial class MarkerGeometry
         double Advance(Vec2 way)
         {
             var room = Math.Max(0, Room(doc, m, shapes, way, end));
-            var c3 = System.Diagnostics.Stopwatch.GetTimestamp();
             var move = room <= 0 ? 0 : Sliding.Reach(shapes, walls, way, room) ?? room;
-            Sliding.TReach += System.Diagnostics.Stopwatch.GetTimestamp() - c3;
             if (move > 0) Go(way * move);
             return move;
         }
@@ -233,13 +235,13 @@ public static partial class MarkerGeometry
         foreach (var unit in Units(doc, m, chosen))
         {
             var others = m.Placements.Where((p, i) => !unit.Contains(i) && Exists(doc, p)).ToArray();
-            var walls = Walls(doc, m, others);
+            Wall[] walls = [.. Walls(doc, m, others), .. FlawWalls(m)];
             var block = Fitted(doc, m, [.. unit.Select(i => m.Placements[i])]);
             if (block.Any(p => walls.Any(w => Sliding.Clash(PlacedShape(doc, p), w.Shape, w.Gap)))) continue; // encima de otra no hay hueco que centrar
             for (var round = 0; round < 3; round++)
                 foreach (var way in new[] { new Vec2(0, 1), new Vec2(1, 0) })
                 {
-                    IReadOnlyList<Vec2>[] shapes = [.. block.Select(p => PlacedShape(doc, p))];
+                    Vec2[][] shapes = [.. block.Select(p => ShapeOf(doc, p))];
                     var before = Math.Max(0, Room(doc, m, shapes, way * -1, null));
                     before = Sliding.Reach(shapes, walls, way * -1, before) ?? before;
                     var room = Math.Max(0, Room(doc, m, shapes, way, null));

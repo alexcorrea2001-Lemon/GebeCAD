@@ -321,7 +321,7 @@ public static partial class MarkerGeometry
         return GoesInside(ra, rb) || GoesInside(rb, ra) || rb.Deep(InnerPoint(pa)) || ra.Deep(InnerPoint(pb));
     }
 
-    private static (Vec2 Min, Vec2 Max) Bounds(Vec2[] s)
+    internal static (Vec2 Min, Vec2 Max) Bounds(Vec2[] s)
     {
         var (x1, y1, x2, y2) = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
         foreach (var v in s)

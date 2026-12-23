@@ -2,6 +2,21 @@ using GebeCAD.Core.Geometry;
 
 namespace GebeCAD.Core.Markers;
 
+/// <summary>Algo en lo que una pieza no se puede montar: su contorno, la separación que hay que dejarle y su recuadro.</summary>
+internal sealed class Wall
+{
+    public Wall(IReadOnlyList<Vec2> shape, double gap)
+    {
+        (Shape, Gap) = (shape as Vec2[] ?? [.. shape], gap);
+        (Min, Max) = MarkerGeometry.Bounds(Shape);
+    }
+
+    public Vec2[] Shape { get; }
+    public double Gap { get; }
+    public Vec2 Min { get; }
+    public Vec2 Max { get; }
+}
+
 /// <summary>
 /// Hasta dónde se puede deslizar una pieza en línea recta sin montarse en otra (0.42). Es exacto: dos contornos solo pueden empezar o dejar de
 /// tocarse cuando una esquina de uno llega a un lado del otro (o, con separación, a esa distancia del lado), así que basta con mirar qué pasa entre
@@ -9,7 +24,6 @@ namespace GebeCAD.Core.Markers;
 /// </summary>
 internal static class Sliding
 {
-    internal static long TTouch, THits, NHits, NPairs, NReach, NTimes, TReach, TStart;
     private const double Tiny = 1e-6;
 
     /// <summary>Trozo mínimo que se mira (mm). Un roce más corto que esto no se tiene en cuenta por el camino, pero donde se acaba nunca se monta.</summary>
@@ -19,24 +33,26 @@ internal static class Sliding
     /// Lo que se puede avanzar en esa dirección hasta tocar algo, o null si en <paramref name="max"/> no hay nada en el camino. Se supone que al
     /// empezar no se monta en nada.
     /// </summary>
-    public static double? Reach(IReadOnlyList<IReadOnlyList<Vec2>> moving, IReadOnlyList<(IReadOnlyList<Vec2> Shape, double Gap)> others, Vec2 direction, double max)
+    public static double? Reach(IReadOnlyList<Vec2[]> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
     {
-        NReach++;
         double? best = null;
         foreach (var a in moving)
+        {
+            var box = MarkerGeometry.Bounds(a);
             // Primero lo más cercano: lo que quede detrás ya no hay que mirarlo.
-            foreach (var (b, gap) in others.OrderBy(o => Range(o.Shape, direction).Low))
-                if (Blocked(a, b, gap, direction, best ?? max, firstOnly: true) is [var first, ..]) best = first.From;
+            foreach (var wall in others.Where(w => InTheWay(box, w, direction, best ?? max)).OrderBy(w => BoxRange((w.Min, w.Max), direction).Low))
+                if (InTheWay(box, wall, direction, best ?? max) && Blocked(a, wall.Shape, wall.Gap, direction, best ?? max, firstOnly: true) is [var first, ..]) best = first.From;
+        }
         return best;
     }
 
     /// <summary>Lo mínimo que hay que avanzar en esa dirección para no montarse en nada, o null si en <paramref name="max"/> no se consigue.</summary>
-    public static double? Escape(IReadOnlyList<IReadOnlyList<Vec2>> moving, IReadOnlyList<(IReadOnlyList<Vec2> Shape, double Gap)> others, Vec2 direction, double max)
+    public static double? Escape(IReadOnlyList<Vec2[]> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
     {
         var walls = new List<(double From, double To)>();
         foreach (var a in moving)
-            foreach (var (b, gap) in others)
-                walls.AddRange(Blocked(a, b, gap, direction, max, firstOnly: false));
+            foreach (var wall in others)
+                if (InTheWay(MarkerGeometry.Bounds(a), wall, direction, max)) walls.AddRange(Blocked(a, wall.Shape, wall.Gap, direction, max, firstOnly: false));
         walls.Sort();
         var at = 0.0;
         foreach (var (from, to) in walls)
@@ -51,7 +67,7 @@ internal static class Sliding
     public static bool Clash(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap) => MarkerGeometry.Overlaps(a, b) || (gap > 0 && MarkerGeometry.TooClose(a, b, gap));
 
     /// <summary>Tramos del recorrido de <paramref name="a"/> en los que se monta en <paramref name="b"/> (todos, o el primero).</summary>
-    private static List<(double From, double To)> Blocked(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap, Vec2 d, double max, bool firstOnly)
+    private static List<(double From, double To)> Blocked(Vec2[] a, Vec2[] b, double gap, Vec2 d, double max, bool firstOnly)
     {
         var found = new List<(double From, double To)>();
         // A los lados del camino o detrás: no estorba.
@@ -62,8 +78,6 @@ internal static class Sliding
         if (bFront + gap <= aBack || bBack - gap >= aFront + max) return found;
 
         var last = Math.Min(max, bFront + gap - aBack + 1);
-        NPairs++;
-        var c0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var touches = new List<double> { last };
         Touches(a, b, gap, d, side, last, touches);
         Touches(b, a, gap, d * -1, side, last, touches);
@@ -72,19 +86,13 @@ internal static class Sliding
         var times = new List<double> { 0 };
         foreach (var t in touches)
             if (t - times[^1] > Tiny) times.Add(t);
-        TTouch += System.Diagnostics.Stopwatch.GetTimestamp() - c0;
-        NTimes += times.Count;
 
         bool Hits(double t)
         {
             var by = d * t;
-            var moved = new Vec2[a.Count];
+            var moved = new Vec2[a.Length];
             for (var i = 0; i < moved.Length; i++) moved[i] = a[i] + by;
-            var c1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            var r = Clash(moved, b, gap);
-            THits += System.Diagnostics.Stopwatch.GetTimestamp() - c1;
-            NHits++;
-            return r;
+            return Clash(moved, b, gap);
         }
         // Entre dos toques seguidos no cambia nada: basta con mirar en medio. Con curvas los toques van muy juntos, así que se miran por trozos y, donde
         // cambia, se busca entre qué dos toques. Al buscar solo el primero se empieza sin montarse en nada.
@@ -120,12 +128,29 @@ internal static class Sliding
         }
     }
 
-    private static (double Low, double High) Range(IReadOnlyList<Vec2> shape, Vec2 axis)
+    /// <summary>Por su recuadro, ¿puede estorbarle en ese recorrido? Es rápido y descarta casi todo.</summary>
+    private static bool InTheWay((Vec2 Min, Vec2 Max) box, Wall wall, Vec2 d, double max)
+    {
+        var side = new Vec2(-d.Y, d.X);
+        var ((aLow, aHigh), (bLow, bHigh)) = (BoxRange(box, side), BoxRange((wall.Min, wall.Max), side));
+        if (aHigh + wall.Gap <= bLow || bHigh + wall.Gap <= aLow) return false;
+        var ((aBack, aFront), (bBack, bFront)) = (BoxRange(box, d), BoxRange((wall.Min, wall.Max), d));
+        return bFront + wall.Gap > aBack && bBack - wall.Gap < aFront + max;
+    }
+
+    private static (double Low, double High) BoxRange((Vec2 Min, Vec2 Max) box, Vec2 axis)
+    {
+        var middle = ((box.Min + box.Max) * 0.5).Dot(axis);
+        var half = ((box.Max.X - box.Min.X) * Math.Abs(axis.X) + (box.Max.Y - box.Min.Y) * Math.Abs(axis.Y)) / 2;
+        return (middle - half, middle + half);
+    }
+
+    private static (double Low, double High) Range(Vec2[] shape, Vec2 axis)
     {
         var (low, high) = (double.MaxValue, double.MinValue);
-        for (var i = 0; i < shape.Count; i++)
+        foreach (var v in shape)
         {
-            var t = shape[i].Dot(axis);
+            var t = v.Dot(axis);
             low = Math.Min(low, t);
             high = Math.Max(high, t);
         }
@@ -133,20 +158,20 @@ internal static class Sliding
     }
 
     /// <summary>Cuándo llega cada esquina de <paramref name="corners"/>, moviéndose según <paramref name="d"/>, a los lados de <paramref name="sides"/> (o a esa distancia).</summary>
-    private static void Touches(IReadOnlyList<Vec2> corners, IReadOnlyList<Vec2> sides, double gap, Vec2 d, Vec2 side, double max, List<double> times)
+    private static void Touches(Vec2[] corners, Vec2[] sides, double gap, Vec2 d, Vec2 side, double max, List<double> times)
     {
         void Add(double t)
         {
             if (t > Tiny && t < max) times.Add(t);
         }
         // A un lado solo pueden llegar las esquinas que pasan a su altura: con las esquinas ordenadas se va derecho a ellas.
-        var sorted = corners.ToArray();
+        var sorted = (Vec2[])corners.Clone();
         var keys = new double[sorted.Length];
         for (var i = 0; i < keys.Length; i++) keys[i] = sorted[i].Dot(side);
         Array.Sort(keys, sorted);
-        for (var j = 0; j < sides.Count; j++)
+        for (var j = 0; j < sides.Length; j++)
         {
-            var (q1, q2) = (sides[j], sides[(j + 1) % sides.Count]);
+            var (q1, q2) = (sides[j], sides[(j + 1) % sides.Length]);
             var s = q2 - q1;
             var length = s.Length;
             if (length < 1e-9) continue;
