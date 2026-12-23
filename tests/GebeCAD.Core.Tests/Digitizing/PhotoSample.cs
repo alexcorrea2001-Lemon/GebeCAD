@@ -1,0 +1,179 @@
+using GebeCAD.Core.Geometry;
+
+namespace GebeCAD.Core.Tests.Digitizing;
+
+/// <summary>
+/// Fotos de mentira para probar la digitalización (0.50): patrones de papel y un folio en un suelo de madera, vistos por una cámara
+/// de la que se sabe todo. Así las medidas buenas son exactas. Medidas en mm, con la Y hacia arriba.
+/// </summary>
+public sealed class PhotoSample
+{
+    public int Width { get; init; } = 1600;
+    public int Height { get; init; } = 1200;
+
+    /// <summary>Distancia focal en píxeles, para el ancho de la foto.</summary>
+    public double Focal { get; init; } = 1290;
+    public Vec2 Over { get; init; }
+    public double HeightMm { get; init; } = 800;
+    public double TiltX { get; init; }
+    public double TiltY { get; init; }
+    public double Roll { get; init; }
+
+    /// <summary>Reflejo de una lámpara en el suelo: dónde, qué ancho y cuánta luz.</summary>
+    public (Vec2 At, double RadiusMm, double Light)? Glare { get; init; }
+
+    public List<Paper> Papers { get; } = [];
+
+    /// <summary>Papel recortado, con sus rayas de lápiz.</summary>
+    public sealed record Paper(IReadOnlyList<Vec2> Outline, IReadOnlyList<(Vec2 A, Vec2 B)> Pencil, double White = 224);
+
+    /// <summary>Un folio con su centro ahí y girado esos grados.</summary>
+    public PhotoSample WithSheet(Vec2 center, double degrees = 0, double w = 210, double h = 297)
+    {
+        var turn = Affine2.Rotation(Vec2.Zero, degrees * Math.PI / 180);
+        Papers.Add(new Paper([.. new Vec2[] { new(-w / 2, -h / 2), new(w / 2, -h / 2), new(w / 2, h / 2), new(-w / 2, h / 2) }.Select(p => turn.Apply(p) + center)], [], 234));
+        return this;
+    }
+
+    public PhotoSample With(IReadOnlyList<Vec2> outline, params (Vec2, Vec2)[] pencil)
+    {
+        Papers.Add(new Paper(outline, pencil));
+        return this;
+    }
+
+    private (double X, double Y, double Z) Ray(double u, double v)
+    {
+        var (x, y, z) = ((u - Width / 2.0 + 0.5) / Focal, -(v - Height / 2.0 + 0.5) / Focal, -1.0);
+        var (cr, sr) = (Math.Cos(Roll * Math.PI / 180), Math.Sin(Roll * Math.PI / 180));
+        (x, y) = (cr * x - sr * y, sr * x + cr * y);
+        var (cx, sx) = (Math.Cos(TiltX * Math.PI / 180), Math.Sin(TiltX * Math.PI / 180));
+        (y, z) = (cx * y - sx * z, sx * y + cx * z);
+        var (cy, sy) = (Math.Cos(TiltY * Math.PI / 180), Math.Sin(TiltY * Math.PI / 180));
+        (x, z) = (cy * x + sy * z, -sy * x + cy * z);
+        return (x, y, z);
+    }
+
+    /// <summary>El sitio del suelo que se ve en ese píxel. En el centro de la foto se ve <see cref="Over"/>.</summary>
+    public Vec2 Ground(double u, double v)
+    {
+        var ((x, y, z), (cx, cy, cz)) = (Ray(u, v), Ray((Width / 2.0) - 0.5, (Height / 2.0) - 0.5));
+        return new Vec2(Over.X + ((cx / cz) - (x / z)) * HeightMm, Over.Y + ((cy / cz) - (y / z)) * HeightMm);
+    }
+
+    /// <summary>La foto, en BGR seguido.</summary>
+    public byte[] Render()
+    {
+        var data = new byte[Width * Height * 3];
+        var boxes = Papers.Select(p => (Min: new Vec2(p.Outline.Min(v => v.X), p.Outline.Min(v => v.Y)), Max: new Vec2(p.Outline.Max(v => v.X), p.Outline.Max(v => v.Y)))).ToArray();
+        Parallel.For(0, Height, y =>
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                var light = 0.0;
+                for (var s = 0; s < 4; s++) light += Light(Ground(x + (s % 2) * 0.5 - 0.25, y + (s / 2) * 0.5 - 0.25), boxes);
+                // Grano de la cámara, siempre el mismo.
+                var value = Math.Clamp(light / 4 + (Noise(x * 7 + 3, y * 13 + 5) - 0.5) * 5, 0, 255);
+                var i = (y * Width + x) * 3;
+                (data[i], data[i + 1], data[i + 2]) = ((byte)(value * 0.96), (byte)value, (byte)Math.Min(255, value * 1.02));
+            }
+        });
+        return data;
+    }
+
+    private double Light(Vec2 at, (Vec2 Min, Vec2 Max)[] boxes)
+    {
+        for (var i = Papers.Count - 1; i >= 0; i--)
+        {
+            if (at.X < boxes[i].Min.X || at.Y < boxes[i].Min.Y || at.X > boxes[i].Max.X || at.Y > boxes[i].Max.Y || !Polygon.Contains(Papers[i].Outline, at)) continue;
+            // Sombra suave de un lado a otro, y las rayas.
+            var white = Papers[i].White - 16 * Smooth(at * (1 / 190.0));
+            foreach (var (a, b) in Papers[i].Pencil)
+                if (at.X > Math.Min(a.X, b.X) - 1 && at.X < Math.Max(a.X, b.X) + 1 && at.Y > Math.Min(a.Y, b.Y) - 1 && at.Y < Math.Max(a.Y, b.Y) + 1 && Polyline.Closest([a, b], at).Distance < 0.3)
+                    return white - 85;
+            return white;
+        }
+        return Wood(at);
+    }
+
+    /// <summary>Tablas con veta de abajo arriba y juntas oscuras.</summary>
+    private double Wood(Vec2 at)
+    {
+        var plank = Math.Floor(at.X / 190);
+        var along = at.Y + 370 * Noise((int)plank, 91);
+        if (at.X - plank * 190 < 1.6 || along - Math.Floor(along / 900) * 900 < 1.6) return 62;
+        var grain = Smooth(new Vec2(at.X / 2.3 + plank * 31, at.Y / 90)) * 0.65 + Smooth(new Vec2(at.X / 0.9, at.Y / 45 + plank * 17)) * 0.35;
+        var wood = 118 + 62 * grain + 14 * Noise((int)plank, 7);
+        if (Glare is { } g)
+        {
+            var near = Math.Exp(-Math.Pow(at.DistanceTo(g.At) / g.RadiusMm, 2));
+            wood += near * g.Light * (0.2 + 1.1 * grain) - near * 30 * (1 - grain);
+        }
+        return Math.Min(wood, 250);
+    }
+
+    private static double Smooth(Vec2 p)
+    {
+        var (x, y) = ((int)Math.Floor(p.X), (int)Math.Floor(p.Y));
+        var (u, v) = (p.X - x, p.Y - y);
+        (u, v) = (u * u * (3 - 2 * u), v * v * (3 - 2 * v));
+        return (Noise(x, y) * (1 - u) + Noise(x + 1, y) * u) * (1 - v) + (Noise(x, y + 1) * (1 - u) + Noise(x + 1, y + 1) * u) * v;
+    }
+
+    private static double Noise(int x, int y)
+    {
+        unchecked
+        {
+            var h = (uint)(x * 374761393 + y * 668265263);
+            h = (h ^ (h >> 13)) * 1274126177;
+            return ((h ^ (h >> 16)) & 0xffff) / 65535.0;
+        }
+    }
+
+    // ── Patrones de ejemplo ───────────────────────────────────────────────
+
+    /// <summary>
+    /// Una vista: recta con un cuello que sale inclinado. Bajo de 140, largo de 460. Rayas de costura a 10 mm del borde, menos en el
+    /// bajo (el lado de x = 0), que va a 25.
+    /// </summary>
+    public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) Facing()
+    {
+        Vec2[] cut = [new(0, 0), new(460, -15), new(452, 112), new(526, 136), new(511, 193), new(315, 140), new(0, 140)];
+        return (cut, SeamLines(cut, [10, 10, 10, 10, 10, 10, 25]));
+    }
+
+    /// <summary>Un delantero con sisa y escote curvos.</summary>
+    public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) Front()
+    {
+        Vec2[] corners = [new(0, 0), new(250, 0), new(262, 260), new(210, 430), new(90, 470), new(0, 380)];
+        var armhole = CatmullRom.Sample([corners[2], new(218, 300), new(202, 360), corners[3]], 24);
+        var neck = CatmullRom.Sample([corners[4], new(76, 420), new(44, 388), corners[5]], 24);
+        Vec2[] cut = [corners[0], corners[1], .. armhole, .. neck];
+        return (cut, [.. SeamLines(cut, [.. cut.Select(_ => 10.0)]), (new Vec2(60, 60), new Vec2(60, 330)), (new Vec2(130, 120), new Vec2(120, 200)), (new Vec2(130, 120), new Vec2(140, 200)),
+            (new Vec2(120, 200), new Vec2(130, 290)), (new Vec2(140, 200), new Vec2(130, 290))]);
+    }
+
+    /// <summary>Raya de lápiz a esa distancia de cada lado, hacia dentro.</summary>
+    private static (Vec2, Vec2)[] SeamLines(IReadOnlyList<Vec2> cut, double[] margins)
+    {
+        var n = cut.Count;
+        var way = Polygon.SignedArea(cut) > 0 ? 1.0 : -1.0;
+        var points = new Vec2[n];
+        for (var i = 0; i < n; i++)
+        {
+            var before = (i + n - 1) % n;
+            var (ta, tb) = ((cut[i] - cut[before]).Normalized(), (cut[(i + 1) % n] - cut[i]).Normalized());
+            var (pa, pb) = (cut[i] + new Vec2(-ta.Y, ta.X) * (way * margins[before]), cut[i] + new Vec2(-tb.Y, tb.X) * (way * margins[i]));
+            var cross = ta.Cross(tb);
+            points[i] = Math.Abs(cross) < 0.02 ? (pa + pb) * 0.5 : pa + ta * ((pb - pa).Cross(tb) / cross);
+        }
+        return [.. Enumerable.Range(0, n).Select(i => (points[i], points[(i + 1) % n]))];
+    }
+
+    /// <summary>Los mismos puntos movidos y girados: así se puede poner la pieza en cualquier sitio de la foto.</summary>
+    public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) Placed((Vec2[] Outline, (Vec2 A, Vec2 B)[] Pencil) piece, Vec2 at, double degrees = 0)
+    {
+        var turn = Affine2.Rotation(Vec2.Zero, degrees * Math.PI / 180);
+        Vec2 To(Vec2 p) => turn.Apply(p) + at;
+        return ([.. piece.Outline.Select(To)], [.. piece.Pencil.Select(l => (To(l.A), To(l.B)))]);
+    }
+}

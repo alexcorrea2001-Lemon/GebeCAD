@@ -35,6 +35,7 @@ public class IconTests
 
     [Theory]
     [InlineData("importDxf")]
+    [InlineData("digitize")]
     [InlineData("exportDxf")]
     [InlineData("printScale")]
     [InlineData("exportPlt")]

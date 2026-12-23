@@ -80,6 +80,7 @@ public partial class MainWindow
             case "copyPiece": CopyPieces(); break;
             case "pastePiece": PastePieces(); break;
             case "library": OpenLibrary(); break;
+            case "digitize": OpenDigitize(); break;
             case "importDxf": ImportDxf(); break;
             case "exportDxf": ExportDxf(); break;
             case "exportPlt": OpenPlot(sheets: false); break;
@@ -123,6 +124,7 @@ public partial class MainWindow
                 UpdateHint();
                 Surface.InvalidateVisual();
                 break;
+            case "showPhoto": ToggleBackdrops(); break;
             case "showPointNames":
                 settings.ShowPointNames = !settings.ShowPointNames;
                 settings.Save();
@@ -179,6 +181,7 @@ public partial class MainWindow
         "showGrid" => settings.ShowGrid,
         "snapGrid" => settings.SnapToGrid,
         "showRulers" => settings.ShowRulers,
+        "showPhoto" => Surface is { HasBackdrops: true, ShowBackdrops: true },
         "showPointNames" => settings.ShowPointNames,
         "mkFlaw" => MarkerArea.DrawingFlaw,
         "mkSlideOnDrop" => MarkerArea.AutoBump,

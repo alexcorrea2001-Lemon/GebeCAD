@@ -1,0 +1,198 @@
+using GebeCAD.Core.Geometry;
+
+namespace GebeCAD.Core.Digitizing;
+
+/// <summary>Un lado de la pieza, de esquina a esquina. Guarda por dónde va el papel aunque se ponga recto, para poder volver a la curva.</summary>
+public sealed record TracedSide(IReadOnlyList<Vec2> Path, bool IsStraight)
+{
+    public IReadOnlyList<Vec2> Points => IsStraight ? [Path[0], Path[^1]] : Path;
+
+    public double LengthMm => Polyline.Length(Points);
+
+    public TracedSide AsStraight(bool straight) => this with { IsStraight = straight };
+
+    public TracedSide Scaled(double factor) => this with { Path = [.. Path.Select(p => p * factor)] };
+}
+
+/// <summary>Parte el borde de una pieza por sus esquinas y dice qué lados son rectos (0.50).</summary>
+public static class OutlineSides
+{
+    private const double StepMm = 0.5;
+
+    /// <summary>Lados seguidos: donde acaba uno empieza el siguiente, y el último acaba donde empieza el primero.</summary>
+    public static IReadOnlyList<TracedSide> Of(IReadOnlyList<Vec2> outline)
+    {
+        var ring = PaperFinder.Even(outline, StepMm);
+        var n = ring.Length;
+        var corners = Sharp(ring);
+        if (corners.Count == 0) corners.Add(0);
+        if (corners.Count == 1) corners.Add((corners[0] + (n / 2)) % n);
+        corners.Sort();
+
+        // Un lado que no es recto puede ser dos o tres rectas con un quiebro suave.
+        foreach (var (from, to) in corners.Zip([.. corners.Skip(1), corners[0] + n]).ToArray()) Split(from, to, 2);
+        void Split(int from, int to, int deep)
+        {
+            if (deep == 0 || Bend(ring, from, to) is not { } at) return;
+            corners.Add(at);
+            Split(from, at, deep - 1);
+            Split(at, to, deep - 1);
+        }
+        corners = [.. corners.Select(c => c % n).Distinct().Order()];
+
+        var tips = corners.Select((c, i) => Tip(ring, c, corners[(i + corners.Count - 1) % corners.Count], corners[(i + 1) % corners.Count])).ToArray();
+        var sides = new List<TracedSide>();
+        for (var i = 0; i < corners.Count; i++)
+        {
+            var (from, to) = (corners[i], corners[(i + 1) % corners.Count]);
+            if (to <= from) to += n;
+            var path = Smooth(Run(ring, from, to), tips[i], tips[(i + 1) % tips.Length]);
+            sides.Add(new TracedSide(path, IsStraight(path)));
+        }
+        return sides;
+    }
+
+    /// <summary>Quita la esquina entre ese lado y el siguiente: quedan en uno.</summary>
+    public static IReadOnlyList<TracedSide> Join(IReadOnlyList<TracedSide> sides, int index)
+    {
+        if (sides.Count <= 2) throw new ArgumentException("La pieza necesita al menos dos esquinas.");
+        var next = (index + 1) % sides.Count;
+        Vec2[] path = [.. sides[index].Path, .. sides[next].Path.Skip(1)];
+        var joined = new TracedSide(path, IsStraight(path));
+        return next == 0 ? [.. sides.Skip(1).Take(sides.Count - 2), joined] : [.. sides.Take(index), joined, .. sides.Skip(next + 1)];
+    }
+
+    /// <summary>Pone una esquina en el sitio de ese lado más cercano a <paramref name="near"/>.</summary>
+    public static IReadOnlyList<TracedSide> Split(IReadOnlyList<TracedSide> sides, int index, Vec2 near)
+    {
+        var side = sides[index];
+        var at = Polyline.Closest(side.Points, near).Along;
+        if (at < 8 || side.LengthMm - at < 8) throw new ArgumentException("Ahí ya hay una esquina: pulsa más lejos de la punta.");
+        var (a, b) = Polyline.Split(side.Points, at);
+        return [.. sides.Take(index), new TracedSide(a, side.IsStraight || IsStraight(a)), new TracedSide(b, side.IsStraight || IsStraight(b)), .. sides.Skip(index + 1)];
+    }
+
+    private static Vec2[] Run(Vec2[] ring, int from, int to) => [.. Enumerable.Range(from, to - from + 1).Select(i => ring[i % ring.Length])];
+
+    /// <summary>
+    /// Sitios donde el borde gira de golpe: se compara hacia dónde va antes y después, de lejos y de cerca. En una curva, de cerca casi no
+    /// gira; en una esquina gira lo mismo.
+    /// </summary>
+    private static List<int> Sharp(Vec2[] ring)
+    {
+        var n = ring.Length;
+        double Turn(int i, double skip, double reach)
+        {
+            var (a, b) = ((int)(skip / StepMm), (int)(reach / StepMm));
+            var (before, after) = (Way(ring, i - b, i - a), Way(ring, i + a, i + b));
+            return Math.Abs(Math.Atan2(before.Cross(after), before.Dot(after))) * 180 / Math.PI;
+        }
+        var turns = new double[n];
+        Parallel.For(0, n, i =>
+        {
+            var wide = Turn(i, 2, 14);
+            turns[i] = wide >= 20 && Turn(i, 1, 5) is var close && (close >= 0.7 * wide || (wide > 60 && close > 30)) ? wide : 0;
+        });
+        var gap = (int)(8 / StepMm);
+        return [.. Enumerable.Range(0, n).Where(i => turns[i] > 0 && Enumerable.Range(1, gap).All(d => turns[(i + d) % n] <= turns[i] && turns[(i - d + n) % n] < turns[i]))];
+    }
+
+    /// <summary>
+    /// Dónde se quiebra un lado que son dos rectas, o null si es recto o es una curva. En una curva partida en dos rectas, cada una se sigue
+    /// separando una cuarta parte de lo que se separaba el lado entero; en un quiebro, casi nada.
+    /// </summary>
+    private static int? Bend(Vec2[] ring, int from, int to)
+    {
+        const int least = 40; // 2 cm
+        var run = Run(ring, from, to);
+        if (run.Length < 2 * least || IsStraight(run)) return null;
+        double Gap(int a, int b)
+        {
+            var d = (run[b] - run[a]).Normalized();
+            var worst = 0.0;
+            for (var i = a + 2; i < b - 1; i++) worst = Math.Max(worst, Math.Abs(d.Cross(run[i] - run[a])));
+            return worst;
+        }
+        var whole = Gap(0, run.Length - 1);
+        var at = Enumerable.Range(least, run.Length - (2 * least)).Where(i => i % 2 == 0).MinBy(i => Math.Max(Gap(0, i), Gap(i, run.Length - 1)));
+        var (u, v) = ((run[at] - run[0]).Normalized(), (run[^1] - run[at]).Normalized());
+        var turn = Math.Abs(Math.Atan2(u.Cross(v), u.Dot(v))) * 180 / Math.PI;
+        return turn >= 6 && Math.Max(Gap(0, at), Gap(at, run.Length - 1)) <= Math.Max(0.5, 0.1 * whole) ? from + at : null;
+    }
+
+    /// <summary>Hacia dónde va el borde entre dos sitios.</summary>
+    private static Vec2 Way(Vec2[] ring, int from, int to)
+    {
+        var n = ring.Length;
+        var middle = Vec2.Zero;
+        var count = to - from + 1;
+        for (var i = from; i <= to; i++) middle += ring[((i % n) + n) % n] * (1.0 / count);
+        // Pendiente por mínimos cuadrados respecto al camino: basta con el peso de cada punto.
+        var way = Vec2.Zero;
+        for (var i = from; i <= to; i++) way += (ring[((i % n) + n) % n] - middle) * (i - ((from + to) / 2.0));
+        return way.Normalized();
+    }
+
+    /// <summary>La esquina exacta: donde se cruzan sus dos lados, sin contar la punta, que en la foto sale redondeada.</summary>
+    private static Vec2 Tip(Vec2[] ring, int at, int before, int after)
+    {
+        var n = ring.Length;
+        (Vec2 At, Vec2 Way)? Arm(int toward, int sign)
+        {
+            var room = sign > 0 ? (toward - at + n) % n : (at - toward + n) % n;
+            if (room == 0) room = n;
+            var reach = Math.Min(36, (int)(room * 0.45));
+            return reach < 10 ? null : SheetView.FitLine([.. Enumerable.Range(5, reach - 4).Select(k => ring[(at + (sign * k) + n) % n])]);
+        }
+        if (Arm(before, -1) is not { } a || Arm(after, 1) is not { } b) return ring[at];
+        var cross = a.Way.Cross(b.Way);
+        if (Math.Abs(cross) < 0.05) return ring[at];
+        var tip = a.At + (a.Way * ((b.At - a.At).Cross(b.Way) / cross));
+        return tip.DistanceTo(ring[at]) < 5 ? tip : ring[at];
+    }
+
+    /// <summary>
+    /// El papel se corta a mano y no queda del todo plano: un lado largo se da por recto aunque se separe un poco.
+    /// </summary>
+    private static bool IsStraight(IReadOnlyList<Vec2> path)
+    {
+        var (a, b) = (path[0], path[^1]);
+        var length = a.DistanceTo(b);
+        if (length < 1) return false;
+        var d = (b - a).Normalized();
+        return path.Max(p => Math.Abs(d.Cross(p - a))) <= Math.Clamp(length * 0.005, 0.8, 2.2);
+    }
+
+    /// <summary>El camino sin el temblor del borde, de una esquina exacta a la otra.</summary>
+    private static Vec2[] Smooth(Vec2[] run, Vec2 start, Vec2 end)
+    {
+        // Cerca de las puntas manda la esquina exacta, no la punta redondeada.
+        const int skip = 6;
+        if (run.Length < (2 * skip) + 4) return [start, end];
+        Vec2[] raw = [start, .. run[skip..^skip], end];
+        var along = new double[raw.Length];
+        for (var i = 1; i < raw.Length; i++) along[i] = along[i - 1] + raw[i].DistanceTo(raw[i - 1]);
+        var length = along[^1];
+        var count = Math.Max(2, (int)Math.Round(length / 2));
+        var result = new Vec2[count + 1];
+        (result[0], result[^1]) = (start, end);
+        for (var k = 1; k < count; k++)
+        {
+            var at = length * k / count;
+            // Recta por mínimos cuadrados de lo que hay alrededor: quita el temblor sin aplanar la curva en las puntas.
+            var sigma = Math.Clamp(Math.Min(at, length - at) * 0.6, 1, 4);
+            double w = 0, wt = 0, wtt = 0;
+            var (wp, wtp) = (Vec2.Zero, Vec2.Zero);
+            var i = Array.BinarySearch(along, at - (3 * sigma));
+            for (i = i < 0 ? ~i : i; i < raw.Length && along[i] <= at + (3 * sigma); i++)
+            {
+                var t = along[i] - at;
+                var g = Math.Exp(-0.5 * t * t / (sigma * sigma)) * (i == 0 || i == raw.Length - 1 ? 6 : 1);
+                (w, wt, wtt, wp, wtp) = (w + g, wt + (g * t), wtt + (g * t * t), wp + (raw[i] * g), wtp + (raw[i] * (g * t)));
+            }
+            var det = (w * wtt) - (wt * wt);
+            result[k] = det < 1e-9 ? wp * (1 / w) : ((wp * wtt) - (wtp * wt)) * (1 / det);
+        }
+        return result;
+    }
+}

@@ -1,0 +1,140 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using GebeCAD.Core.Digitizing;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.Tests.Digitizing;
+
+namespace GebeCAD.App;
+
+/// <summary>Prueba de humo de la 0.50: abrir una foto (girada, como la guarda un móvil), sacar sus piezas a su tamaño y dejarla debajo.</summary>
+public partial class MainWindow
+{
+    private void RunPhotoSmokeTest(Func<string, string?> shot)
+    {
+        void Expect(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException($"Digitalizar foto: {what} {MessageText.Text}");
+        }
+        void Settle()
+        {
+            UpdateLayout();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
+        void Picture(Window window, string name)
+        {
+            window.UpdateLayout();
+            Settle();
+            if (shot(name) is { } path) SaveWindowImage(window, path);
+        }
+        DigitizeWindow Shown(DigitizeWindow window)
+        {
+            window.ShowActivated = false;
+            window.Show();
+            return window;
+        }
+        PatternDocument Doc() => editor.Document;
+
+        var folder = Path.Combine(Path.GetTempPath(), "gebecad-humo", "fotos");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+
+        // Como la guarda un móvil puesto de pie: girada, y con el giro y la focal apuntados.
+        string Save(string name, PhotoSample sample)
+        {
+            var source = BitmapSource.Create(sample.Width, sample.Height, 96, 96, PixelFormats.Bgr24, null, sample.Render(), sample.Width * 3);
+            var turned = new TransformedBitmap(source, new RotateTransform(270));
+            var data = new BitmapMetadata("jpg");
+            data.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
+            data.SetQuery("/app1/ifd/exif/{ushort=41989}", (ushort)28);
+            var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
+            encoder.Frames.Add(BitmapFrame.Create(turned, null, data, null));
+            var path = Path.Combine(folder, name);
+            using var file = File.Create(path);
+            encoder.Save(file);
+            return path;
+        }
+        PhotoSample Scene((Vec2[], (Vec2, Vec2)[]) piece, Vec2 at, double degrees, Vec2 sheet, double tilt, double roll)
+        {
+            var placed = PhotoSample.Placed(piece, at, degrees);
+            return new PhotoSample { Width = 2000, Height = 1500, Focal = 1290 * 1.25, TiltX = tilt, TiltY = 0.6 - tilt, Roll = roll, HeightMm = 820, Over = new Vec2(20, 0), Glare = (new Vec2(-142, 5), 38, 75) }.With(placed.Outline, placed.Pencil).WithSheet(sheet, 3);
+        }
+
+        var saved = Doc();
+        editor.Reset(new PatternDocument());
+
+        var window = Shown(NewDigitizeWindow());
+        Picture(window, "digitalizar-inicio.png");
+
+        // Una foto: la pieza sale con sus lados y su margen.
+        var facing = PhotoFile.Open(Save("Vista.jpg", Scene(PhotoSample.Facing(), new Vec2(-120, -70), 0, new Vec2(-275, 0), 5, 2)));
+        Expect(facing is { Width: 2000, Height: 1500, Camera: not null, Dpi: null }, $"la foto se ha abierto mal ({facing.Width} × {facing.Height}, cámara {facing.Camera}).");
+        window.Use(facing);
+        Expect(window.Session is { Problem: null, Pieces.Count: 1 } && window.Session.Pieces[0].Sides.Count == 7, $"no ha salido la pieza: {window.Session!.Problem} {(window.Session.Pieces.Count > 0 ? window.Session.Pieces[0].Sides.Count : 0)} lados.");
+        var long_ = window.Session.Pieces[0].Sides.Max(s => s.LengthMm);
+        Expect(Math.Abs(long_ - 460.2) < 4, $"el lado largo sale a {long_:0.0} mm y mide 460,2.");
+        Picture(window, "digitalizar-foto.png");
+
+        // Medida real con la cinta, margen y flecha del hilo.
+        window.BoxOf("real")!.Text = Units.Format(460);
+        Expect(window.Press("realApply") && window.Says.Length == 0 && Math.Abs(window.Session.Pieces[0].Sides.Max(s => s.LengthMm) - 460) < 0.01, "no se ajusta a la medida real. " + window.Says);
+        window.BoxOf("real")!.Text = Units.Format(600);
+        window.Press("realApply");
+        Expect(window.Says.Contains("Se separa mucho"), "aceptó una medida imposible.");
+        window.BoxOf("margin")!.Text = Units.Format(15);
+        window.Press("marginApply");
+        Expect(window.Session.Pieces[0].Margins.Count(m => Math.Abs(m - 15) < 0.01) == 1, "el margen del lado no cambia.");
+        var piece = window.Session.Pieces[0];
+        var middle = Polygon.Centroid([.. piece.Sides.SelectMany(s => s.Points.Skip(1))]);
+        window.Press("grain");
+        window.Canvas.Press(window.Canvas.OnScreen(middle + new Vec2(120, 0)));
+        window.Canvas.Press(window.Canvas.OnScreen(middle - new Vec2(160, 0)));
+        Expect(piece.Grain is { } g && g.End.X < g.Start.X, "la flecha del hilo no se marca.");
+        window.BoxOf("name0")!.Text = "Vista delantero";
+        Picture(window, "digitalizar-lado.png");
+        window.Accept();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces is [{ Name: "Vista delantero", Edges.Count: 7 } made] && Math.Abs(made.GrainEnd.Y - made.GrainStart.Y) < 1e-6 && made.GrainEnd.X > made.GrainStart.X, "la pieza no ha entrado como era.");
+        Expect(IsChecked("showPhoto"), "la foto no se ha quedado debajo.");
+        var cut = Doc().PieceCutLine(Doc().Pieces[0]);
+        Expect(Math.Abs(cut.Max(p => p.X) - cut.Min(p => p.X) - 526) < 6, "no está a su tamaño.");
+        Settle();
+        if (shot("digitalizada.png") is { } full) SaveScreenshot(full);
+
+        // Dos fotos de una pieza con curvas, en oscuro.
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+        window = Shown(NewDigitizeWindow());
+        window.Use(PhotoFile.Open(Save("Delantero 1.jpg", Scene(PhotoSample.Front(), new Vec2(-110, -230), 0, new Vec2(-275, 0), 4, 0))),
+            PhotoFile.Open(Save("Delantero 2.jpg", Scene(PhotoSample.Front(), new Vec2(-60, 230), -90, new Vec2(-240, -20), -4, 3))));
+        Expect(window.Session is { UsesBoth: true, Pieces.Count: 1 } && window.Session.Pieces[0].Sides.Count(s => !s.IsStraight) == 2, "no casa las dos fotos: " + window.Session!.Problem);
+        window.Session!.Pieces[0].FoldSide = Enumerable.Range(0, 6).MaxBy(i => window.Session.Pieces[0].Sides[i].LengthMm);
+        Picture(window, "digitalizar-dos-oscuro.png");
+        window.Accept();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces.Count == 2 && Doc().IsMirrored(Doc().Pieces[1]), "la media pieza no ha entrado simétrica.");
+        Settle();
+        if (shot("digitalizadas-oscuro.png") is { } dark) SaveScreenshot(dark);
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
+        Execute("showPhoto");
+        Expect(!IsChecked("showPhoto"), "la foto no se esconde.");
+        editor.Undo.Undo();
+        Expect(Doc().Pieces.Count == 1, "deshacer no quita la pieza.");
+
+        // Sin folio lo dice, y se puede dar una medida.
+        var placed = PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-200, -70));
+        window = Shown(NewDigitizeWindow());
+        window.Use(PhotoFile.Open(Save("Sin folio.jpg", new PhotoSample { HeightMm = 800, Over = new Vec2(60, 20) }.With(placed.Outline, placed.Pencil))));
+        Expect(window.Says.Contains("folio"), "no dice que falta el folio.");
+        Picture(window, "digitalizar-sin-folio.png");
+        window.Close();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces.Count == 1, "cerrar sin crear no tiene que hacer nada.");
+
+        editor.Reset(saved);
+        Surface.FitToDocument();
+        Expect(!Surface.HasBackdrops, "la foto sigue al abrir otro patrón.");
+    }
+}

@@ -196,6 +196,37 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>La medida de la prenda que se señala en su tabla (0.47): sus líneas y lo que mide.</summary>
     public (IReadOnlyList<IReadOnlyList<Vec2>> Shapes, string Text)? MeasureShown { get; set; }
 
+    // ---------- Foto debajo del patrón (0.50) ----------
+
+    private IReadOnlyList<PhotoBackdrop> backdrops = [];
+    private PatternDocument? backdropsOf;
+
+    /// <summary>¿Hay fotos puestas en este patrón? Al abrir otro, dejan de estar.</summary>
+    public bool HasBackdrops => backdrops.Count > 0 && ReferenceEquals(backdropsOf, Editor?.Document);
+
+    public bool ShowBackdrops { get; set; } = true;
+
+    public void AddBackdrops(IReadOnlyList<PhotoBackdrop> more)
+    {
+        backdrops = HasBackdrops ? [.. backdrops, .. more] : more;
+        (backdropsOf, ShowBackdrops) = (Editor?.Document, true);
+        InvalidateVisual();
+    }
+
+    private void DrawBackdrops(DrawingContext dc)
+    {
+        if (!HasBackdrops)
+        {
+            (backdrops, backdropsOf) = ([], null);
+            return;
+        }
+        if (!ShowBackdrops) return;
+        // Clara: lo que manda es el dibujo.
+        dc.PushOpacity(0.62);
+        foreach (var photo in backdrops) photo.Draw(dc, View);
+        dc.Pop();
+    }
+
     public Func<int, int?> StackPointOf { get; set; } = _ => null;
 
     private static readonly Color[] SizeColors =
@@ -230,14 +261,18 @@ internal sealed class DrawingSurface : FrameworkElement
     public void FitToDocument()
     {
         // Incluye los márgenes de costura, para que la línea de corte no quede fuera de la vista.
-        if (Editor?.Document is not { } all || (all.OthersHidden ? BoundsOf(all.FocusPieces) : all.Bounds()) is not { } bounds)
+        var drawn = Editor?.Document is not { } all ? null : all.OthersHidden ? BoundsOf(all.FocusPieces) : all.Bounds();
+        if (HasBackdrops && ShowBackdrops && Editor!.Document is { OthersHidden: false })
+            foreach (var at in backdrops.SelectMany(b => new[] { b.Min, b.Max, new Vec2(b.Min.X, b.Max.Y), new Vec2(b.Max.X, b.Min.Y) }.Select(b.Move.Apply)))
+                drawn = drawn is { } d ? (new Vec2(Math.Min(d.Min.X, at.X), Math.Min(d.Min.Y, at.Y)), new Vec2(Math.Max(d.Max.X, at.X), Math.Max(d.Max.Y, at.Y))) : (at, at);
+        if (drawn is not { } bounds)
         {
             ResetView();
             return;
         }
         // Lo plegado (0.38) puede salirse por el otro lado.
         var (min, max) = bounds;
-        foreach (var at in Editor.Document.PiecesInUse.Select(Editor.Folded).OfType<GebeCAD.Core.Construction.FoldedView>().SelectMany(f => f.Panels).SelectMany(p => p.Seen))
+        foreach (var at in Editor!.Document.PiecesInUse.Select(Editor.Folded).OfType<GebeCAD.Core.Construction.FoldedView>().SelectMany(f => f.Panels).SelectMany(p => p.Seen))
             (min, max) = (new Vec2(Math.Min(min.X, at.X), Math.Min(min.Y, at.Y)), new Vec2(Math.Max(max.X, at.X), Math.Max(max.Y, at.Y)));
         View.FitTo(min, max, Math.Max(ActualWidth, 1), Math.Max(ActualHeight, 1), ViewMargin);
         AfterViewChange();
@@ -404,6 +439,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var h = ActualHeight;
         written.Clear();
         dc.DrawRectangle(Background, null, new Rect(0, 0, w, h));
+        DrawBackdrops(dc);
         if (ShowGrid) DrawGrid(dc, w, h);
         if (Editor is null) return;
 

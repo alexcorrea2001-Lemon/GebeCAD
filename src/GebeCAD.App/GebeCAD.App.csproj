@@ -15,6 +15,10 @@
     <None Remove="Assets\gebecad-1024.png" />
   </ItemGroup>
   <ItemGroup>
+    <!-- La foto de mentira de las pruebas: la usa también la prueba de humo. -->
+    <Compile Include="..\..\tests\GebeCAD.Core.Tests\Digitizing\PhotoSample.cs" Link="PhotoSample.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GebeCAD.Core\GebeCAD.Core.csproj" />
   </ItemGroup>
 </Project>

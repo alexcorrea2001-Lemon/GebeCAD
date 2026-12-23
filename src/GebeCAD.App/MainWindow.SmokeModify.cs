@@ -262,6 +262,7 @@ public partial class MainWindow
         RunSewnSmokeTest(name => Shot(name));
         RunViewSmokeTest(name => Shot(name));
         RunMirrorSmokeTest(name => Shot(name));
+        RunPhotoSmokeTest(name => Shot(name));
         RunInfoSmokeTest(name => Shot(name));
         RunFoldSmokeTest(name => Shot(name));
         RunLibrarySmokeTest(name => Shot(name));

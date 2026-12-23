@@ -36,7 +36,7 @@ public static class MenuLayout
     private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup", "snapshotPiece", "comparePiece");
     private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut", "zoomPiece", "zoomReal");
     private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
-    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "snapGrid", "showRulers", "showPointNames", "hideLines", "showLines");
+    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "snapGrid", "showRulers", "showPhoto", "showPointNames", "hideLines", "showLines");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
