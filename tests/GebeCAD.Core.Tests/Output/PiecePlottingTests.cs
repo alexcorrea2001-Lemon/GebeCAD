@@ -47,6 +47,9 @@ public class PiecePlottingTests
 
     private static PlotPath[] Cuts(PlotResult r) => r.Sheet.Paths.Where(p => p.Kind == PlotKind.Cut).ToArray();
 
+    /// <summary>La costura de cada talla. Crece justo lo que dice la regla; el corte, en las esquinas, alguna décima distinta.</summary>
+    private static (Vec2 Min, Vec2 Max)[] SewBoxes(PlotResult r) => r.Sheet.Paths.Where(p => p.Kind == PlotKind.Sew).Select(p => Box(p.Points)).ToArray();
+
     private static void DoNotTouch(PlotResult r, double gap)
     {
         for (var i = 0; i < r.Items.Count; i++)
@@ -81,8 +84,8 @@ public class PiecePlottingTests
         Assert.True(min.X >= -0.01 && min.Y >= -0.01 && max.Y <= 1500.01, $"{min} {max}");
         Assert.Empty(r.Warnings);
         // El delantero de la 44 es 10 mm más ancho y 20 más alto que el de la 40.
-        double Height(int size) => r.Items.Single(i => i.PieceId == front && i.Sizes[0] == size) is var x ? x.Max.Y - x.Min.Y : 0;
-        Assert.InRange(Height(4) - Height(2), 19.4, 20.6);
+        var fronts = SewBoxes(Build(Plot with { Sizes = PlotSizes.All, Turn = PlotTurn.None }, [front]));
+        Assert.Equal([580, 590, 600, 610, 620], fronts.Select(b => Math.Round(b.Max.Y - b.Min.Y, 3)));
     }
 
     [Fact]
@@ -92,18 +95,18 @@ public class PiecePlottingTests
         Assert.Equal(2, r.Items.Count);
         Assert.Equal(10, Cuts(r).Length);
         // La esquina que no crece coincide en todas las tallas; la que crece, se separa 5 × 10 mm.
-        var sews = Cuts(r).Take(5).Select(p => Box(p.Points)).ToArray();
+        var sews = SewBoxes(Build(Plot with { Sizes = PlotSizes.All, Nested = true, Turn = PlotTurn.None }, [front]));
         Assert.All(sews, b => Assert.True(b.Min.NearlyEquals(sews[0].Min, 0.01)));
-        for (var i = 1; i < 5; i++) Assert.True((sews[i].Max - sews[i - 1].Max).NearlyEquals(new Vec2(5, 10), 0.6), (sews[i].Max - sews[i - 1].Max).ToString());
+        for (var i = 1; i < 5; i++) Assert.True((sews[i].Max - sews[i - 1].Max).NearlyEquals(new Vec2(5, 10), 0.01), (sews[i].Max - sews[i - 1].Max).ToString());
     }
 
     [Fact]
     public void Una_encima_de_otra_apiladas_en_el_punto_elegido()
     {
-        var r = Build(Plot with { Sizes = PlotSizes.All, Nested = true }, [front], new Dictionary<int, int> { [front] = frontPoints[2] });
-        var boxes = Cuts(r).Select(p => Box(p.Points)).ToArray();
-        Assert.All(boxes, b => Assert.InRange(b.Max.Y - boxes[0].Max.Y, -0.6, 0.6));
-        Assert.True(boxes[4].Min.Y < boxes[0].Min.Y - 39);
+        var r = Build(Plot with { Sizes = PlotSizes.All, Nested = true, Turn = PlotTurn.None }, [front], new Dictionary<int, int> { [front] = frontPoints[2] });
+        var boxes = SewBoxes(r);
+        Assert.All(boxes, b => Assert.True(b.Max.NearlyEquals(boxes[0].Max, 0.01)));
+        Assert.Equal(-40, boxes[4].Min.Y - boxes[0].Min.Y, 3);
     }
 
     [Theory]
@@ -180,8 +183,8 @@ public class PiecePlottingTests
     [Fact]
     public void Una_pieza_mas_ancha_que_el_papel_se_avisa_con_su_nombre()
     {
-        var r = Build(Plot with { PaperWidthMm = 400 });
-        Assert.Contains(r.Warnings, w => w.Contains("Delantero") && w.Contains("40"));
+        var r = Build(Plot with { PaperWidthMm = 310 });
+        Assert.Contains(r.Warnings, w => w.Contains("Delantero") && w.Contains("32") && w.Contains("31"));
         Assert.Equal(2, r.Items.Count);
     }
 
