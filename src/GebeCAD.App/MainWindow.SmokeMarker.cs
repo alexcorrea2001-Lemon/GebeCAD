@@ -277,7 +277,7 @@ public partial class MainWindow
         alone.ShowActivated = false;
         alone.Show();
         Search(3);
-        Expect(alone.Best!.Placements.Count(p => p.Folded) == 3 && MarkerGeometry.Issues(editor.Document, alone.Best).Count == 0, "las del doblez no siguen en él.");
+        Expect(alone.Best!.Placements.Count(p => p.Folded) == 3 && MarkerGeometry.Issues(editor.Document, alone.Best).Count == 0, $"las del doblez no siguen en él: {alone.Best.Placements.Count(p => p.Folded)} dobladas; {string.Join("; ", MarkerGeometry.Issues(editor.Document, alone.Best).Select(i => $"{alone.Best.Placements[i.Key]}: {i.Value}"))}.");
         if (shot("marcada-sola-oscuro.png") is { } ad) SaveWindowImage(alone, ad);
         alone.Close();
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
