@@ -141,5 +141,6 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
     }
 
     private Vec2 Place(Vec2 screenPx, Vec2 worldMm) =>
-        editor.HitLine(screenPx, view()) is { } line ? Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point : worldMm;
+        editor.HitLine(screenPx, view()) is { } line ? Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Point
+            : editor.SnapGridMm is null ? worldMm : editor.Snap(screenPx, worldMm, view()).Position;
 }

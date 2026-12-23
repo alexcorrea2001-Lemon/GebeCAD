@@ -58,7 +58,7 @@ internal abstract class DartStepTool(Editor editor, Func<ViewTransform> view, Ac
     /// <param name="always">Al cerrar la pinza entera el giro tiene que estar en su centro: si no, sus dos lados no casan.</param>
     protected Vec2 PivotAt(Vec2 at, bool always)
     {
-        if (PickedPiece is not { } piece || (!always && !Cursor.NearlyEquals(Mouse, 1e-9)) || DartGeometry.Problem(Doc, piece, PickedDart) is not null) return at;
+        if (PickedPiece is not { } piece || (!always && Editor.HitPoint(MouseScreen, View) is not null) || DartGeometry.Problem(Doc, piece, PickedDart) is not null) return at;
         var s = DartGeometry.Shape(Doc, piece, PickedDart);
         var axis = s.Apex - s.MouthCenter;
         var foot = s.MouthCenter + axis * ((at - s.MouthCenter).Dot(axis) / axis.Dot(axis));

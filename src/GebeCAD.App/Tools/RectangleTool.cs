@@ -139,5 +139,5 @@ internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Act
         }
     }
 
-    private Vec2 Snap(Vec2 screenPx, Vec2 worldMm) => editor.HitPoint(screenPx, view())?.Position ?? worldMm;
+    private Vec2 Snap(Vec2 screenPx, Vec2 worldMm) => editor.Snap(screenPx, worldMm, view()).Position;
 }
