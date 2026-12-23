@@ -256,15 +256,21 @@ public static class CurveFit
             return (worst, distance);
         }
 
-        // Primero, puntos repartidos por igual a lo largo de la línea: es lo que mejor sigue una curva suave.
-        var along = new double[n];
-        for (var i = 1; i < n; i++) along[i] = along[i - 1] + sizes[0][i - 1].DistanceTo(sizes[0][i]);
-        for (var spans = 1; spans <= 10; spans++)
+        // Primero, puntos bien repartidos: por igual a lo largo de la línea o más juntos donde más gira (una sisa). Con los menos posibles.
+        var (length, turning) = (new double[n], new double[n]);
+        for (var i = 1; i < n; i++)
         {
-            var even = new SortedSet<int>(keep);
-            for (var k = 1; k < spans; k++) even.Add(Enumerable.Range(0, n).MinBy(i => Math.Abs(along[i] - along[^1] * k / spans)));
-            if (Worst(even).Index < 0) return [.. even];
+            length[i] = length[i - 1] + sizes[0][i - 1].DistanceTo(sizes[0][i]);
+            turning[i] = turning[i - 1] + (i < n - 1 ? Math.Abs(NestMatch.TurnAt(sizes[0], i)) : 0);
         }
+        for (var spans = 1; spans <= 10; spans++)
+            foreach (var bend in spans == 1 || turning[^1] < 5 ? [0.0] : new[] { 0, 0.35, 0.6, 0.8 })
+            {
+                double Place(int i) => (1 - bend) * length[i] / Math.Max(length[^1], 1e-9) + bend * turning[i] / Math.Max(turning[^1], 1e-9);
+                var even = new SortedSet<int>(keep);
+                for (var k = 1; k < spans; k++) even.Add(Enumerable.Range(0, n).MinBy(i => Math.Abs(Place(i) - (double)k / spans)));
+                if (Worst(even).Index < 0) return [.. even];
+            }
 
         // Si la curva cambia mucho en un sitio: un punto donde más se separa, hasta que no se separe; y luego fuera los que sobren.
         var chosen = new SortedSet<int>(keep);

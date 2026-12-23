@@ -139,9 +139,9 @@ internal sealed class QuickGradeWindow : Window
     {
         var sizes = doc.Sizes;
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
-        for (var i = 0; i < 2 * sizes.Count - 1; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i % 2 == 0 ? 52 : 56) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+        for (var i = 0; i < 2 * sizes.Count - 1; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i % 2 == 0 ? 50 : 52) });
         for (var i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         void Put(UIElement e, int row, int column)
         {
@@ -149,11 +149,11 @@ internal sealed class QuickGradeWindow : Window
             Grid.SetColumn(e, column);
             grid.Children.Add(e);
         }
-        Put(new TextBlock { Text = "Crece igual", FontSize = 12, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) }, 0, 1);
+        Put(new TextBlock { Text = "Crece\npor talla", FontSize = 12, Foreground = Res("MutedTextBrush"), TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 10, 4) }, 0, 1);
         for (var k = 0; k < sizes.Count; k++)
         {
             var name = new TextBlock { Text = sizes.Names[k], FontSize = 13, FontWeight = k == sizes.BaseIndex ? FontWeights.Bold : FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis };
-            var cell = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6), Background = System.Windows.Media.Brushes.Transparent, Children = { NestPicture.Swatch(k, sizes.BaseIndex), new Border { Width = 5 }, name } };
+            var cell = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6), Background = System.Windows.Media.Brushes.Transparent, Children = { NestPicture.Swatch(k, sizes.BaseIndex), new Border { Width = 5 }, name } };
             var size = k;
             cell.MouseEnter += (_, _) => picture.Highlighted = size;
             cell.MouseLeave += (_, _) => picture.Highlighted = -1;
@@ -197,8 +197,8 @@ internal sealed class QuickGradeWindow : Window
             };
             Put(all, row + 1, 1);
         }
-        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = grid };
-        return new Border { BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 12, 0, 4), Child = scroll };
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = new Border { Padding = new Thickness(0, 0, 0, 12), Child = grid } };
+        return new Border { BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 12, 0, 0), Child = scroll };
     }
 
     // ---------- Para la prueba de humo ----------

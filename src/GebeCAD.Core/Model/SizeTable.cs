@@ -45,6 +45,10 @@ public sealed class SizeTable : IEquatable<SizeTable>
 
     private static readonly string[] LetterSizes = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"];
 
+    /// <summary>Tallas dentro de una frase: «la talla 36», «las tallas 36, 38 y 42».</summary>
+    public static string InWords(IReadOnlyList<string> names) =>
+        names.Count == 1 ? $"la talla {names[0]}" : $"las tallas {string.Join(", ", names.Take(names.Count - 1))} y {names[^1]}";
+
     /// <summary>De menor a mayor si son todas números o todas letras (S, M, L…); si no, como están.</summary>
     public static IReadOnlyList<string> Sorted(IReadOnlyList<string> names)
     {

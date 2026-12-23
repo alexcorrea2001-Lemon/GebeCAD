@@ -14,7 +14,7 @@ namespace GebeCAD.Core.Output;
 public static partial class AamaDxf
 {
     /// <summary>Cuánto puede separarse una curva importada de la del archivo (mm): menos que el grueso de una raya de lápiz.</summary>
-    private const double CurveToleranceMm = 0.2;
+    private const double CurveToleranceMm = 0.3;
 
     /// <summary>
     /// Lee un DXF AAMA/ASTM con todas sus tallas: contorno, costura, piquetes, hilo, taladros, líneas de dentro, textos y nombre.
@@ -613,7 +613,7 @@ public static partial class AamaDxf
             var missing = Enumerable.Range(0, sizes).Where(k => source.Shapes[k] is null).Select(k => doc.Sizes.Names[k]).ToArray();
             if (missing.Length == 0) return;
             warnings.Add(!nest ? $"Solo viene en la talla {doc.Sizes.Names[source.Reference]}: es igual en todas."
-                : $"No trae la{(missing.Length == 1 ? "" : "s")} talla{(missing.Length == 1 ? "" : "s")} {string.Join(", ", missing)}: se {(missing.Length == 1 ? "ha" : "han")} calculado con las de al lado.");
+                : $"No trae {SizeTable.InWords(missing)}: se {(missing.Length == 1 ? "ha" : "han")} calculado con las que sí trae.");
         }
 
         /// <summary>Se compara cada talla con el contorno del archivo: si algo no ha casado bien, se dice cuál y cuánto.</summary>

@@ -1,5 +1,28 @@
 # Historial de versiones
 
+## [0.46.0]
+
+El escalado de una vez: abrir un DXF con todas sus tallas, escalar una pieza entera y juntar las tallas que tengas dibujadas sueltas.
+
+**Nuevo**
+
+- **Importar un DXF con todas sus tallas**. Antes solo entraba la talla base. Ahora cada pieza sale ya escalada, tanto si el archivo trae un dibujo por talla como si trae la base con su tabla de reglas (un archivo .rul al lado, que se encuentra solo). Con tabla, las reglas pasan a tu biblioteca con su número.
+- **Lo ves antes de abrirlo**: cada pieza con todas sus tallas superpuestas y, si algo no cuadra, un aviso que dice en qué pieza y en qué talla. Por ejemplo, si a una pieza le falta una talla o si un contorno no casa.
+- **Escalado rápido** (Tallas › Escalado rápido): la pieza entera crece en proporción. Escribe cuánto gana de ancho y de alto en cada talla, en centímetros o en tanto por ciento, y elige qué sitio no se mueve. Al lado ves todas las tallas y lo que mide cada una.
+- **Juntar tallas** (Tallas › Juntar tallas): si tienes la misma pieza dibujada suelta en la 38, la 40 y la 42, las convierte en una sola ya escalada. Propone ella qué pieza es cada talla, por el nombre o por el tamaño, y te avisa si alguna no casa. Las tallas que falten se calculan con las que haya.
+- **Los taladros crecen**: en la herramienta Taladro puedes escribir cuánto se mueve en cada talla. Antes se quedaba en el mismo sitio en todas.
+- **Exportar DXF con tabla de reglas**: la talla base y su .rul, además de las dos formas que ya había.
+- Tres tablas de tallas más para empezar: caballero o señora 36 a 46, caballero 46 a 58 y niño 3 a 12.
+
+**Cambia**
+
+- Al importar un DXF, cada costura toma su propio margen (un bajo de 3 cm ya no sale con 1), las curvas entran con pocos puntos, los bolsillos conservan sus esquinas y también entran los textos y las formas de los piquetes.
+- Si el DXF trae todas las piezas amontonadas en el mismo sitio, se reparten en la mesa.
+
+**Por comprobar**
+
+- El DXF y la tabla de reglas están hechos según la norma y probados con archivos nuestros, todavía no con uno salido de AccuMark.
+
 ## [0.45.0]
 
 Largos dentro de una talla (corto, normal, largo) y tallas a medida para un cliente. Está en Tallas › Largos y a medida.

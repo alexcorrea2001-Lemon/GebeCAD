@@ -102,6 +102,16 @@ public class NestMatchTests
     }
 
     [Fact]
+    public void Una_sisa_se_queda_en_cinco_o_seis_puntos()
+    {
+        // La sisa y el escote de una blusa, dibujados con 4 y 3 puntos.
+        var armhole = CatmullRom.Sample([new(262, 420), new(214, 470), new(200, 560), new(212, 640)]);
+        Assert.InRange(CurveFit.Vertices([armhole, [.. armhole.Select(Grown)]], [0, armhole.Count - 1], 0.3).Count, 3, 6);
+        var neck = CatmullRom.Sample([new(84, 668), new(66, 612), new(0, 590)]);
+        Assert.InRange(CurveFit.Vertices([neck, [.. neck.Select(Grown)]], [0, neck.Count - 1], 0.3).Count, 3, 6);
+    }
+
+    [Fact]
     public void Una_recta_se_queda_en_sus_dos_puntas_salvo_que_se_curve_en_otra_talla()
     {
         Vec2[] a = [new(0, 0), new(50, 0), new(100, 0)];

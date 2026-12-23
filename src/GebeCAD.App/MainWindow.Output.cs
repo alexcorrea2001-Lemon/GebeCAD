@@ -19,6 +19,7 @@ public partial class MainWindow
         var dialog = new OpenFileDialog { Filter = "DXF AAMA / ASTM|*.dxf", CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
         ImportDxfWindow window;
+        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
         try
         {
             window = new ImportDxfWindow(dialog.FileName) { Owner = this };
@@ -27,6 +28,10 @@ public partial class MainWindow
         {
             ShowError($"No se puede importar «{Path.GetFileName(dialog.FileName)}».\n\n{ex.Message}");
             return;
+        }
+        finally
+        {
+            System.Windows.Input.Mouse.OverrideCursor = null;
         }
         window.ShowDialog();
         if (window.Result is not { } result) return;
@@ -84,7 +89,41 @@ public partial class MainWindow
             ShowMessage("No hay piezas que exportar.");
             return;
         }
-        // Opciones: AAMA o ASTM, y solo la talla base o todas.
+        var (w, chosen) = NewExportDxfWindow();
+        w.ShowDialog();
+        if (chosen() is not ({ } options, var withRules)) return;
+        var save = new SaveFileDialog { Filter = "DXF|*.dxf", DefaultExt = ".dxf", FileName = SafeName(options.StyleName) + ".dxf" };
+        if (save.ShowDialog(this) != true) return;
+        try
+        {
+            if (withRules)
+            {
+                var (dxf, table) = AamaDxf.WriteWithRules(editor.Document, options, DateTime.Now);
+                // El .rul se llama como el DXF; si ya hay uno de otra cosa, no se pisa sin preguntar.
+                var beside = Path.ChangeExtension(save.FileName, ".rul");
+                if (File.Exists(beside))
+                {
+                    var ask = new AppDialog(this, DialogKind.Question, "¿Sustituir la tabla de reglas?", $"Ya hay una «{Path.GetFileName(beside)}» en esa carpeta.", ["Sustituir", "Cancelar"], 0, 1);
+                    ask.ShowDialog();
+                    if (ask.Choice != 0) return;
+                }
+                File.WriteAllText(save.FileName, dxf, Encoding.Latin1);
+                File.WriteAllText(beside, table, Encoding.Latin1);
+                ShowResult($"Guardados {Path.GetFileName(save.FileName)} y su tabla de reglas {Path.GetFileName(beside)}. Envía los dos juntos.");
+                return;
+            }
+            File.WriteAllText(save.FileName, AamaDxf.Write(editor.Document, options, DateTime.Now), Encoding.Latin1);
+            ShowResult($"DXF {(options.Flavor == DxfFlavor.Astm ? "ASTM" : "AAMA")} guardado: {Path.GetFileName(save.FileName)}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            ShowError($"No se pudo guardar el DXF.\n\n{ex.Message}");
+        }
+    }
+
+    /// <summary>Opciones de un DXF: AAMA o ASTM y qué tallas (todas dibujadas, la base con su tabla de reglas o solo la base).</summary>
+    private (Window Window, Func<(DxfOptions? Options, bool Rules)> Chosen) NewExportDxfWindow()
+    {
         var w = new Window();
         Setup(w, "Exportar DXF", 420);
         w.Owner = this;
@@ -113,6 +152,7 @@ public partial class MainWindow
         panel.Children.Add(all);
         panel.Children.Add(rules);
         panel.Children.Add(only);
+        if (editor.Document.SpecialSizes.Count > 0) panel.Children.Add(Hint("Los largos y las tallas a medida solo van con todas las tallas dibujadas."));
         panel.Children.Add(Hint("Sin comprobar todavía en AccuMark: si al abrirlo allí falta algo, avisa."));
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         bar.Children.Add(PrimaryBtn("Exportar…", () =>
@@ -123,29 +163,7 @@ public partial class MainWindow
         bar.Children.Add(new Button { Content = "Cancelar", IsCancel = true, Padding = new Thickness(14, 5, 14, 5) });
         panel.Children.Add(bar);
         w.Content = panel;
-        w.ShowDialog();
-        if (!ok) return;
-        var options = new DxfOptions(astm.IsChecked == true ? DxfFlavor.Astm : DxfFlavor.Aama, all.IsChecked == true, name.Text.Trim().Length > 0 ? name.Text.Trim() : "Modelo");
-        var save = new SaveFileDialog { Filter = "DXF|*.dxf", DefaultExt = ".dxf", FileName = SafeName(options.StyleName) + ".dxf" };
-        if (save.ShowDialog(this) != true) return;
-        try
-        {
-            if (rules.IsChecked == true)
-            {
-                var (dxf, table) = AamaDxf.WriteWithRules(editor.Document, options, DateTime.Now);
-                var beside = Path.ChangeExtension(save.FileName, ".rul");
-                File.WriteAllText(save.FileName, dxf, Encoding.Latin1);
-                File.WriteAllText(beside, table, Encoding.Latin1);
-                ShowResult($"Guardados {Path.GetFileName(save.FileName)} y su tabla de reglas {Path.GetFileName(beside)}. Envía los dos juntos.");
-                return;
-            }
-            File.WriteAllText(save.FileName, AamaDxf.Write(editor.Document, options, DateTime.Now), Encoding.Latin1);
-            ShowResult($"DXF {(options.Flavor == DxfFlavor.Astm ? "ASTM" : "AAMA")} guardado: {Path.GetFileName(save.FileName)}.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            ShowError($"No se pudo guardar el DXF.\n\n{ex.Message}");
-        }
+        return (w, () => ok ? (new DxfOptions(astm.IsChecked == true ? DxfFlavor.Astm : DxfFlavor.Aama, all.IsChecked == true, name.Text.Trim().Length > 0 ? name.Text.Trim() : "Modelo"), rules.IsChecked == true) : (null, false));
     }
 
     /// <summary>«Imprimir y plotter» (0.41): el patrón, o la marcada si estás en Marcada.</summary>

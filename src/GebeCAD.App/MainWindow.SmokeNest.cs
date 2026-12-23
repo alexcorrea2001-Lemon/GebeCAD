@@ -122,6 +122,11 @@ public partial class MainWindow
         Picture(open, "importar-dxf.png");
         open.Close();
 
+        var export = NewExportDxfWindow().Window;
+        Shown(export);
+        Picture(export, "exportar-dxf.png");
+        export.Close();
+
         // Y la base con su tabla de reglas al lado: la encuentra sola.
         var ruled = Path.Combine(folder, "Vestido.dxf");
         var (dxf, rules) = AamaDxf.WriteWithRules(Doc(), new DxfOptions(DxfFlavor.Aama, false, "Vestido"), DateTime.Now);

@@ -208,7 +208,7 @@ internal sealed class NestPiecesWindow : Window
             picture.Show(NestPicture.Of(copy, main), doc.Sizes.BaseIndex, new Vec2(min.X + (max.X - min.X) * anchor.Value.X, min.Y + (max.Y - min.Y) * anchor.Value.Y));
             var empty = Enumerable.Range(0, doc.Sizes.Count).Where(k => k != doc.Sizes.BaseIndex && !parts.ContainsKey(k)).Select(k => doc.Sizes.Names[k]).ToArray();
             says.Text = plan.Warnings.Count > 0 ? string.Join("\n", plan.Warnings)
-                : "Todas las tallas casan con su pieza." + (empty.Length == 0 ? "" : $" {(empty.Length == 1 ? "La" : "Las")} {string.Join(", ", empty)} {(empty.Length == 1 ? "se calcula" : "se calculan")} con las demás.");
+                : "Todas las tallas casan con su pieza." + (empty.Length == 0 ? "" : $" Falta{(empty.Length == 1 ? "" : "n")} {SizeTable.InWords(empty)}: se {(empty.Length == 1 ? "calcula" : "calculan")} con las demás.");
             says.Foreground = Res(plan.Warnings.Count > 0 ? "WarnBrush" : "TealBrush");
             apply.IsEnabled = true;
         }
