@@ -67,7 +67,12 @@ public class ViewAndCheckTests
     {
         var (a, b) = (Box("A", 0, 0, 100, 100), Box("B", 200, 0, 100, 100));
         var before = GbcSerializer.Serialize(doc);
+        var (changed, seen) = (0, 0);
+        doc.Changed += () => changed++;
+        doc.ViewChange += () => seen++;
         doc.FocusOn([a], hideOthers: true);
+        // No cuenta como un cambio del patrón: no pide guardar.
+        Assert.Equal((0, 1), (changed, seen));
         Assert.Equal(4, doc.HiddenGeometry().Lines.Count);
         Assert.Equal(4, doc.HiddenGeometry().Points.Count);
         Assert.Equal([a], doc.PiecesShown.Select(p => p.Id));
@@ -278,6 +283,9 @@ public class ViewAndCheckTests
 
     // ── Caminar contra varias ────────────────────────────────────────────
 
+    /// <summary>La costura empezando por la izquierda (o por la derecha).</summary>
+    private CurvePart From(int line, bool right = false) => SeamWalk.StartingNear(doc, line, new Vec2(right ? 1e5 : -1e5, 0));
+
     [Fact]
     public void Caminar_contra_dos_piezas_seguidas_y_sus_piquetes()
     {
@@ -287,10 +295,10 @@ public class ViewAndCheckTests
         stack.Execute(new AddNotchCommand(b, Edge(b, 2), 50));
         stack.Execute(new AddNotchCommand(strip, Edge(strip, 0), 30));
         stack.Execute(new AddNotchCommand(strip, Edge(strip, 0), 132));
-        var walk = SeamWalk.Of(doc, new WalkSide([Edge(a, 2), Edge(b, 2)]), new WalkSide([Edge(strip, 0)]));
+        var walk = SeamWalk.Of(doc, new WalkSide([From(Edge(a, 2)), From(Edge(b, 2))]), new WalkSide([From(Edge(strip, 0))]));
         Assert.Equal((180, 190), (Math.Round(walk.Still.Length, 6), Math.Round(walk.Moving.Length, 6)));
         Assert.Equal([100.0], walk.Still.Joints.Select(j => Math.Round(j, 6)));
-        // Se empieza por la izquierda en las dos: a 30 hay piquete en las dos, y el otro no casa por 2 mm.
+        // A 30 hay piquete en las dos, y el otro no casa por 2 mm.
         Assert.Equal([30.0, 130.0], walk.Still.Notches.Select(n => Math.Round(n, 6)));
         Assert.Equal([30.0, 132.0], walk.Moving.Notches.Select(n => Math.Round(n, 6)));
         // La tira queda por encima, con su lado de abajo pegado a los de arriba.
@@ -304,11 +312,28 @@ public class ViewAndCheckTests
     }
 
     [Fact]
-    public void Si_la_otra_esta_al_reves_se_voltea_sola_para_quedar_por_fuera()
+    public void Las_piezas_se_unen_por_donde_se_diga_aunque_se_toquen_por_otro_sitio()
+    {
+        // Como una sisa: las dos piezas se tocan por el medio, pero se cosen por las otras puntas.
+        var (a, b) = (Box("A", 0, 0, 100, 60), Box("B", 100, 0, 80, 60));
+        stack.Execute(new AddNotchCommand(a, Edge(a, 2), 70));
+        var side = SeamWalk.Side(doc, new WalkSide([From(Edge(a, 2), right: true), From(Edge(b, 2), right: true)]));
+        Assert.True(side.At(0).Point.NearlyEquals(new Vec2(100, 60), 1e-6));
+        Assert.True(side.At(99.999).Point.NearlyEquals(new Vec2(0, 60), 0.01));
+        Assert.True(side.At(100).Point.NearlyEquals(new Vec2(180, 60), 1e-6));
+        Assert.Equal([70.0], side.Notches.Select(n => Math.Round(n, 6)));
+        Assert.Equal(130, side.Closest(new Vec2(150, 61)), 6);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void La_que_camina_queda_siempre_por_fuera_y_si_hace_falta_se_voltea(bool first, bool second)
     {
         var (a, b) = (Box("A", 0, 0, 100, 60), Box("B", 300, 0, 100, 60));
-        // Los dos por su lado de arriba, empezando las dos por la izquierda.
-        var walk = SeamWalk.Of(doc, new WalkSide([Edge(a, 2)], OtherEnd: true), new WalkSide([Edge(b, 2)], OtherEnd: false));
+        var walk = SeamWalk.Of(doc, new WalkSide([From(Edge(a, 2), first)]), new WalkSide([From(Edge(b, 2), second)]));
         for (var s = 0.0; s <= 100; s += 25) Assert.True(walk.Place(s).Apply(new Vec2(350, 30)).Y > 60);
     }
 
@@ -317,9 +342,8 @@ public class ViewAndCheckTests
     {
         var a = Box("A", 0, 0, 300, 200);
         stack.Execute(Pleats.Create(doc, a, new Vec2(150, 200), new Vec2(150, 0), PleatKind.Knife, PleatReach.EdgeToEdge, 20, null, null, PleatSide.TowardFixed, false));
-        var top = doc.PieceOf(a).Edges.Select(e => e.LineId).Where(id => doc.LinePolyline(doc.LineOf(id)).All(p => p.Y > 199)).ToArray();
-        var whole = top.Sum(id => doc.LineLength(doc.LineOf(id)));
-        Assert.Equal(340, whole, 3);
+        CurvePart[] top = [.. doc.PieceOf(a).Edges.Where(e => doc.LinePolyline(doc.LineOf(e.LineId)).All(p => p.Y > 199)).Select(e => new CurvePart(e.LineId, e.Reversed))];
+        Assert.Equal(340, top.Sum(p => doc.LineLength(doc.LineOf(p.LineId))), 3);
         Assert.Equal(300, SeamWalk.Side(doc, new WalkSide(top)).Length, 3);
         Assert.Equal(340, SeamWalk.Side(doc, new WalkSide(top, SkipPleats: false)).Length, 3);
     }
@@ -328,10 +352,12 @@ public class ViewAndCheckTests
     public void Ajustar_el_final_deja_las_dos_costuras_iguales()
     {
         var (a, b, strip) = (Box("A", 0, 0, 100, 60), Box("B", 100, 0, 80, 60), Box("Tira", 0, 300, 190, 40));
-        var (still, moving) = (new WalkSide([Edge(a, 2), Edge(b, 2)]), new WalkSide([Edge(strip, 0)]));
+        var (still, moving) = (new WalkSide([From(Edge(a, 2)), From(Edge(b, 2))]), new WalkSide([From(Edge(strip, 0))]));
         stack.Execute(SeamWalk.MatchEnd(doc, still, moving, changeMoving: true));
         Assert.Equal(180, SeamWalk.Side(doc, moving).Length, 4);
         Assert.Equal(180, SeamWalk.Side(doc, still).Length, 4);
+        // Se mueve el final, no el principio.
+        Assert.True(SeamWalk.Side(doc, moving).At(0).Point.NearlyEquals(new Vec2(0, 300), 1e-6));
         stack.Undo();
         stack.Execute(SeamWalk.MatchEnd(doc, still, moving, changeMoving: false));
         Assert.Equal(190, SeamWalk.Side(doc, still).Length, 4);

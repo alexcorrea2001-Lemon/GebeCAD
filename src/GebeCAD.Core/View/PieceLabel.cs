@@ -35,6 +35,16 @@ public static class PieceLabel
         return at;
     }
 
+    /// <summary>El sitio más cercano, hacia arriba o hacia abajo, donde el nombre no pisa ninguna de esas líneas (0.48: el codo de una manga). Si no lo hay cerca, el mismo.</summary>
+    public static Vec2 Avoid(Vec2 at, double width, double height, IReadOnlyList<IReadOnlyList<Vec2>> lines)
+    {
+        bool Free(Vec2 p) => lines.All(l => l.Zip(l.Skip(1)).All(s => Distance(s.First, s.Second, p, width, height) >= 3));
+        for (var t = 0.0; t <= height * 2 + 12; t += 2)
+            foreach (var y in new[] { -t, t })
+                if (Free(at + new Vec2(0, y))) return at + new Vec2(0, y);
+        return at;
+    }
+
     /// <summary>Distancia más corta entre el tramo a-b y el rectángulo (0 si se tocan).</summary>
     internal static double Distance(Vec2 a, Vec2 b, Vec2 topLeft, double w, double h)
     {

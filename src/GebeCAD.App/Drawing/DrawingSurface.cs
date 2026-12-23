@@ -558,6 +558,8 @@ internal sealed class DrawingSurface : FrameworkElement
         var width = Math.Max(label.Width, cutLabel?.Width ?? 0);
         var height = label.Height + (cutLabel?.Height ?? 0);
         var at = GebeCAD.Core.View.PieceLabel.Place(c, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), width, height);
+        if (piece.Internals.Count is > 0 and <= 30)
+            at = GebeCAD.Core.View.PieceLabel.Avoid(at, width, height, [.. piece.Internals.Select(i => doc.FindLine(i.LineId)).OfType<LineEntity>().Select(l => ScreenPath.Of(doc.LinePolyline(l), View))]);
         var mid = at.X + width / 2;
         TextShapes.Draw(dc, label, new Point(mid - label.Width / 2, at.Y));
         if (cutLabel is not null) TextShapes.Draw(dc, cutLabel, new Point(mid - cutLabel.Width / 2, at.Y + label.Height));

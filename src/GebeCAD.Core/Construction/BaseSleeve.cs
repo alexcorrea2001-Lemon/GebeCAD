@@ -237,7 +237,12 @@ public static class BaseSleeve
             if (sizes.StepCount > 0)
                 steps.Add(d => new GradeNotchCommand(Piece(d), index, new NotchGrade(false, [.. Notches(d)[index].Along.Zip(Notches(d)[index].Along.Skip(1)).Select(p => Math.Round(p.Second - p.First, 6))])));
         }
-        if (naming.AddToModel) steps.Add(d => PieceMaking.AddToModel(d, Piece(d)));
+        if (naming.AddToModel)
+        {
+            steps.Add(d => PieceMaking.AddToModel(d, Piece(d)));
+            // De cada manga se cortan dos, una al revés que la otra.
+            steps.Add(d => new SetModelCommand(d.Model.WithCut(Piece(d), d.Model.CutOf(Piece(d))! with { Quantity = 2, Pairs = true })));
+        }
         return new SequenceCommand("Manga base", [.. steps]);
     }
 }

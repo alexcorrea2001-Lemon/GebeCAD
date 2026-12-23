@@ -13,6 +13,17 @@ public sealed partial class PatternDocument
     private HashSet<int> hiddenLines = [];
     private (int Version, IReadOnlySet<int> Lines, IReadOnlySet<int> Points)? untouchable;
 
+    /// <summary>Ha cambiado lo que se ve, no el patrón: no hay nada que guardar ni que deshacer.</summary>
+    public event Action? ViewChange;
+
+    private void ViewChanged()
+    {
+        // Las copias de cada talla llevan lo que se ve.
+        sizeCopies.Clear();
+        Version++;
+        ViewChange?.Invoke();
+    }
+
     /// <summary>Piezas en las que se trabaja; vacío, todas.</summary>
     public IReadOnlyList<int> FocusPieces => focus.Count == 0 ? [] : [.. focus.Where(id => FindPiece(id) is not null && !IsStored(id)).Order()];
 
@@ -25,7 +36,7 @@ public sealed partial class PatternDocument
     public void FocusOn(IReadOnlyCollection<int> pieceIds, bool hideOthers)
     {
         (focus, othersHidden) = ([.. pieceIds.Where(id => FindPiece(id) is not null)], hideOthers);
-        RaiseChanged();
+        ViewChanged();
     }
 
     /// <summary>Piezas que se ven en la mesa.</summary>
@@ -44,13 +55,13 @@ public sealed partial class PatternDocument
         if (pieces.FirstOrDefault(p => p.Edges.All(e => all.Contains(e.LineId))) is { } whole)
             throw new ArgumentException($"De «{whole.Name}» tiene que quedar a la vista al menos una línea del contorno. Para no ver la pieza, usa «Ver solo estas» con las demás.");
         hiddenLines = all;
-        RaiseChanged();
+        ViewChanged();
     }
 
     public void ShowHiddenLines()
     {
         hiddenLines = [];
-        RaiseChanged();
+        ViewChanged();
     }
 
     /// <summary>Líneas y puntos que no se dejan tocar: los que no se ven y los que solo son de piezas en las que no se está trabajando.</summary>

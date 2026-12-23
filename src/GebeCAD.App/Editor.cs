@@ -28,7 +28,11 @@ internal sealed class Editor
 
     public void Reset(PatternDocument doc)
     {
-        if (Document is not null) Document.Changed -= OnDocumentChanged;
+        if (Document is not null)
+        {
+            Document.Changed -= OnDocumentChanged;
+            Document.ViewChange -= OnViewChanged;
+        }
         Document = doc;
         Undo = new UndoStack(doc);
         // Cada cambio avisa dos veces (el documento y la pila de deshacer): con una basta.
@@ -39,6 +43,7 @@ internal sealed class Editor
             documentTold = false;
         };
         doc.Changed += OnDocumentChanged;
+        doc.ViewChange += OnViewChanged;
         SelectedPointId = null;
         SelectedLineId = null;
         SelectedPieceId = null;
@@ -260,6 +265,18 @@ internal sealed class Editor
     }
 
     private bool documentTold;
+
+    /// <summary>Lo elegido que ya no se deja tocar (0.48) deja de estar elegido.</summary>
+    private void OnViewChanged()
+    {
+        var (lines, points) = Document.UntouchableGeometry();
+        if (SelectedPointId is int p && points.Contains(p)) SelectedPointId = null;
+        if (SelectedLineId is int l && lines.Contains(l)) SelectedLineId = null;
+        if (SelectedPieceId is int pc && Document.IsOutOfFocus(pc)) SelectedPieceId = null;
+        selectedPoints.ExceptWith(points);
+        selectedLines.ExceptWith(lines);
+        Changed?.Invoke();
+    }
 
     private void OnDocumentChanged()
     {

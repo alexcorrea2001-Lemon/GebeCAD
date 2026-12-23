@@ -5,8 +5,8 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Verification;
 
-/// <summary>Costuras que se recorren seguidas, de una o de varias piezas. <c>OtherEnd</c>: empezando por la otra punta. <c>SkipPleats</c>: lo que se mete en los pliegues no cuenta.</summary>
-public sealed record WalkSide(IReadOnlyList<int> Lines, bool OtherEnd = false, bool SkipPleats = true);
+/// <summary>Costuras que se recorren seguidas, de una o de varias piezas, cada una en su sentido. <c>SkipPleats</c>: lo que se mete en los pliegues no cuenta.</summary>
+public sealed record WalkSide(IReadOnlyList<CurvePart> Parts, bool SkipPleats = true);
 
 /// <summary>Un trozo del recorrido: de qué pieza es, por dónde va y a qué distancia del principio empieza. <c>PieceOnLeft</c>: por qué lado queda la pieza al recorrerlo.</summary>
 public sealed record WalkSpan(int? PieceId, int LineId, IReadOnlyList<Vec2> Path, double Start, bool? PieceOnLeft)
@@ -47,26 +47,18 @@ public sealed class SeamWalk
 
     public static SeamWalk Of(PatternDocument doc, WalkSide still, WalkSide moving)
     {
-        if (still.Lines.Intersect(moving.Lines).Any()) throw new ArgumentException("Las costuras de los dos lados tienen que ser distintas.");
-        var (a, b) = Both(doc, still, moving);
-        return new SeamWalk(Route(doc, still, a), Route(doc, moving, b));
+        if (still.Parts.Any(p => moving.Parts.Any(m => m.LineId == p.LineId))) throw new ArgumentException("Las costuras de los dos lados tienen que ser distintas.");
+        return new SeamWalk(Side(doc, still), Side(doc, moving));
     }
 
     /// <summary>
-    /// El sentido de los dos lados: con la pieza a un lado en uno y al otro en el otro, que es como quedan al coserlas, y así empiezan por la misma punta. Manda
-    /// el orden en que se eligieron las de varias líneas; una línea sola se acomoda a la otra.
+    /// La costura empezando por la punta más cercana a ese sitio. No se adivina por dónde se une una pieza con la siguiente: el delantero y la espalda se juntan
+    /// por la axila o por el hombro según lo que se cosa.
     /// </summary>
-    private static (IReadOnlyList<CurvePart> Still, IReadOnlyList<CurvePart> Moving) Both(PatternDocument doc, WalkSide still, WalkSide moving)
+    public static CurvePart StartingNear(PatternDocument doc, int lineId, Vec2 at)
     {
-        // El sentido de partida, sin contar si se pide empezar por la otra punta.
-        bool? Left(WalkSide side, IReadOnlyList<CurvePart> parts) => OnLeft(doc, side.OtherEnd ? parts[^1].LineId : parts[0].LineId, side.OtherEnd ? !parts[^1].Reversed : parts[0].Reversed);
-        if (still.Lines.Distinct().Count() == 1 && moving.Lines.Distinct().Count() > 1)
-        {
-            var m = Parts(doc, moving, false);
-            return (Parts(doc, still, !(Left(moving, m) ?? false)), m);
-        }
-        var s = Parts(doc, still, true);
-        return (s, Parts(doc, moving, !(Left(still, s) ?? true)));
+        var poly = doc.LinePolyline(doc.LineOf(lineId));
+        return new CurvePart(lineId, Polyline.Closest(poly, at).Along > Polyline.Length(poly) / 2);
     }
 
     /// <summary>Cómo se pone la pieza que camina para que su costura, a esa distancia, quede sobre la quieta y la pieza por fuera de ella.</summary>
@@ -88,32 +80,15 @@ public sealed class SeamWalk
         return Polygon.SignedArea(doc.PieceSewLine(piece)) >= 0 == forward;
     }
 
-    /// <summary>
-    /// Cada línea y su sentido, en el orden en que se eligieron. Donde dos piezas se tocan, seguidas; si están separadas, con la pieza siempre
-    /// por el mismo lado, que es como quedan al coserlas. Con una sola línea, dejando la pieza a la izquierda o a la derecha.
-    /// </summary>
-    private static IReadOnlyList<CurvePart> Parts(PatternDocument doc, WalkSide side, bool leftFirst)
+    /// <summary>Un lado: sus costuras, una detrás de otra.</summary>
+    public static WalkRoute Side(PatternDocument doc, WalkSide side)
     {
-        var parts = CurveReshape.Parts(doc, side.Lines).ToArray();
-        if (parts.Length == 1 && OnLeft(doc, parts[0].LineId, false) is bool left) parts[0] = parts[0] with { Reversed = left != leftFirst };
-        var gaps = CurveReshape.Gaps(doc, side.Lines);
-        if (gaps.Count > 0 && OnLeft(doc, parts[0].LineId, parts[0].Reversed) is bool first)
-            for (var i = 1; i < parts.Length; i++)
-                if (OnLeft(doc, parts[i].LineId, parts[i].Reversed) is bool own && own != first && OwnerOf(doc, parts[i].LineId)?.Id != OwnerOf(doc, parts[i - 1].LineId)?.Id)
-                    parts[i] = parts[i] with { Reversed = !parts[i].Reversed };
-        return side.OtherEnd ? [.. parts.Reverse().Select(p => p with { Reversed = !p.Reversed })] : parts;
-    }
-
-    /// <summary>Un lado solo.</summary>
-    public static WalkRoute Side(PatternDocument doc, WalkSide side) => Route(doc, side, Parts(doc, side, true));
-
-    private static WalkRoute Route(PatternDocument doc, WalkSide side, IReadOnlyList<CurvePart> parts)
-    {
+        if (side.Parts.Count == 0) throw new ArgumentException("Elige las costuras que se recorren.");
         var spans = new List<WalkSpan>();
         var (joints, notches) = (new List<double>(), new List<double>());
         var walked = 0.0;
         int? before = null;
-        foreach (var part in parts)
+        foreach (var part in side.Parts)
         {
             var piece = OwnerOf(doc, part.LineId);
             if (spans.Count > 0 && piece?.Id != before) joints.Add(walked);
@@ -170,8 +145,7 @@ public sealed class SeamWalk
         var walk = Of(doc, still, moving);
         var by = (walk.Still.Length - walk.Moving.Length) * (changeMoving ? 1 : -1);
         if (Math.Abs(by) <= 0.02) throw new ArgumentException("Las dos costuras ya miden lo mismo.");
-        var parts = Both(doc, still, moving);
-        var last = (changeMoving ? parts.Moving : parts.Still)[^1];
+        var last = (changeMoving ? moving : still).Parts[^1];
         return LineEdits.ChangeLength(doc, last.LineId, atStart: last.Reversed, LengthMode.Add, by);
     }
 }

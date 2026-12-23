@@ -191,6 +191,10 @@ internal sealed class CompareWindow : Window
 
     private static string Cm(double mm) => $"{Units.Format(mm)} {Units.Symbol}";
 
+    private static readonly System.Globalization.CultureInfo Spanish = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+
+    private static string Whole(double value) => value.ToString("#,0", Spanish);
+
     private static string Signed(double mm) => Math.Abs(mm) < 0.05 ? "igual" : (mm > 0 ? "+" : "−") + Units.Format(Math.Abs(mm));
 
     private void Refresh()
@@ -220,7 +224,7 @@ internal sealed class CompareWindow : Window
         var round = r.PerimeterNow - r.PerimeterBefore;
         Fact("Contorno", Cm(r.PerimeterNow), Math.Abs(round) < 0.05 ? "igual que antes" : $"antes {Cm(r.PerimeterBefore)} ({Signed(round)})");
         var area = (r.AreaNow - r.AreaBefore) / 100;
-        Fact("Superficie", $"{r.AreaNow / 100:#,0} cm²", Math.Abs(area) < 0.5 ? "igual que antes" : $"{(area > 0 ? "+" : "−")}{Math.Abs(area):#,0} cm² ({r.AreaNow / r.AreaBefore - 1:+0.0 %;−0.0 %})");
+        Fact("Superficie", $"{Whole(r.AreaNow / 100)} cm²", Math.Abs(area) < 0.5 ? "igual que antes" : $"{(area > 0 ? "+" : "−")}{Whole(Math.Abs(area))} cm² ({(r.AreaNow / r.AreaBefore - 1).ToString("+0.0 %;−0.0 %", Spanish)})");
         Fact("Piquetes", $"{r.NotchesNow}", r.NotchesNow != r.NotchesBefore ? $"antes {r.NotchesBefore}" : r.NotchesMoved ? "alguno ha cambiado de sitio" : r.NotchesNow == 0 ? "no tiene" : "en el mismo sitio");
         BuildTable(r);
         Note(message, r.Changed ? "" : "La pieza está igual que cuando se guardó.");

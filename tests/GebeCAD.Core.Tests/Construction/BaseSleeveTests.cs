@@ -228,4 +228,14 @@ public class BaseSleeveTests
         Assert.All(ease, e => Assert.InRange(e, 36, 39));
         Assert.True(ease[1] > BaseSleeve.MaxEaseMm);
     }
+
+    [Fact]
+    public void En_el_modelo_se_cortan_dos_una_de_cada_mano()
+    {
+        var piece = Made(BaseSleeve.Create(doc, BaseSleeve.Typed(doc, 235, 225), Vec2.Zero, new BaseSleeveOptions(SleeveFit.Normal, 600), new PieceNaming("Manga larga", true)));
+        Assert.Equal("Manga larga", piece.Name);
+        Assert.Equal((2, true), (doc.Model.CutOf(piece.Id)!.Quantity, doc.Model.CutOf(piece.Id)!.Pairs));
+        stack.Undo();
+        Assert.Empty(doc.Pieces);
+    }
 }

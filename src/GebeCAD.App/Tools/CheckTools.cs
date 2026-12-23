@@ -53,10 +53,11 @@ internal sealed class HideLinesTool(Editor editor, Func<ViewTransform> view, Act
 internal sealed class WalkSeveralTool : StepTool, ITool
 {
     private const int Dist = 0, OnClick = 1;
-    private const int StillEnd = 0, MovingEnd = 1, Pleats = 2;
+    private const int Pleats = 0;
     private const int MarkStill = 1, MarkMoving = 2, MarkBoth = 3, FixMoving = 4, FixStill = 5;
 
-    private readonly LinePicks still = new(), moving = new();
+    private readonly List<CurvePart> still = [], moving = [];
+    private PatternDocument? from;
     private int step;
     private double s;
     private (int Version, string Key)? known;
@@ -68,7 +69,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
     {
         Map = [(DataField.Dist, "recorrido"), null],
         Choices = [(OnClick, () => ["Nada: solo mirar", "Piquete en la quieta", "Piquete en la que camina", "Piquete en las dos", "Igualar: cambiar el final de la que camina", "Igualar: cambiar el final de la quieta"])],
-        OptionTexts = ["Las quietas, empezando por la otra punta", "La que camina, empezando por la otra punta", "No contar lo que se mete en los pliegues"],
+        OptionTexts = ["No contar lo que se mete en los pliegues"],
         ButtonText = "Aplicar",
     };
 
@@ -78,9 +79,9 @@ internal sealed class WalkSeveralTool : StepTool, ITool
 
     public override string Hint => step switch
     {
-        0 => "Caminar contra varias (1 de 3): haz clic en las costuras que se quedan quietas, en orden, y pulsa Intro",
-        1 => "Caminar contra varias (2 de 3): haz clic en la costura de la pieza que camina y pulsa Intro · Esc vuelve atrás",
-        _ => "Caminar contra varias (3 de 3): mueve el ratón por las costuras quietas" + (Inputs.Choice(OnClick) switch
+        0 => "Caminar varias (1 de 3): haz clic en cada costura quieta, en orden y cerca de la punta por donde se empieza a coser, y pulsa Intro",
+        1 => "Caminar varias (2 de 3): haz clic en la costura de la pieza que camina, cerca de la punta por donde se empieza, y pulsa Intro · Esc vuelve atrás",
+        _ => "Caminar varias (3 de 3): mueve el ratón por las costuras quietas" + (Inputs.Choice(OnClick) switch
         {
             0 => "",
             FixMoving or FixStill => " · clic: iguala el largo de las dos costuras",
@@ -88,9 +89,32 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         }) + " · Esc vuelve atrás",
     };
 
-    private WalkSide Still => new([.. still.Of(Doc)], Inputs.Options[StillEnd], Inputs.Options[Pleats]);
+    private WalkSide Still => new([.. Of(still)], Inputs.Options[Pleats]);
 
-    private WalkSide Moving => new([.. moving.Of(Doc)], Inputs.Options[MovingEnd], Inputs.Options[Pleats]);
+    private WalkSide Moving => new([.. Of(moving)], Inputs.Options[Pleats]);
+
+    /// <summary>Las elegidas que siguen estando. Al abrir otro patrón, ninguna.</summary>
+    private List<CurvePart> Of(List<CurvePart> side)
+    {
+        if (!ReferenceEquals(from, Doc))
+        {
+            still.Clear();
+            moving.Clear();
+        }
+        from = Doc;
+        side.RemoveAll(p => Doc.FindLine(p.LineId) is null);
+        return side;
+    }
+
+    /// <summary>Añade la costura empezando por la punta más cercana al clic. Otro clic junto a la otra punta le da la vuelta; junto a la misma, la quita.</summary>
+    private void Toggle(List<CurvePart> side, int lineId, Vec2 at)
+    {
+        var part = SeamWalk.StartingNear(Doc, lineId, at);
+        var i = Of(side).FindIndex(p => p.LineId == lineId);
+        if (i < 0) side.Add(part);
+        else if (side[i] != part) side[i] = part;
+        else side.RemoveAt(i);
+    }
 
     /// <summary>El recorrido, al día con lo que se cambia y con las opciones.</summary>
     private SeamWalk? Walk
@@ -98,7 +122,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         get
         {
             if (step < 2) return null;
-            var key = (Doc.Version, string.Join("|", Inputs.Options) + string.Join(",", still.Of(Doc)) + "/" + string.Join(",", moving.Of(Doc)));
+            var key = (Doc.Version, string.Join("|", Inputs.Options) + string.Join(",", Of(still)) + "/" + string.Join(",", Of(moving)));
             if (known == key) return walk;
             known = key;
             try
@@ -118,8 +142,8 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         if (step < 2)
         {
             if (LineUnder(screenPx) is not { } line) return;
-            if (step == 1 && still.Of(Doc).Contains(line.Id)) Say("Esa costura es de las que se quedan quietas: elige la de la pieza que camina.");
-            else (step == 0 ? still : moving).Toggle(Doc, line.Id);
+            if (step == 1 && Of(still).Any(p => p.LineId == line.Id)) Say("Esa costura es de las que se quedan quietas: elige la de la pieza que camina.");
+            else Toggle(step == 0 ? still : moving, line.Id, worldMm);
             return;
         }
         if (Follow(worldMm)) Act();
@@ -165,7 +189,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
     public override void Finish()
     {
         if (step >= 2) return;
-        if ((step == 0 ? still : moving).Of(Doc).Count == 0)
+        if (Of(step == 0 ? still : moving).Count == 0)
         {
             Say(step == 0 ? "Haz clic en las costuras que se quedan quietas." : "Haz clic en la costura de la pieza que camina.");
             return;
@@ -201,14 +225,28 @@ internal sealed class WalkSeveralTool : StepTool, ITool
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (step > 0 && still.Of(Doc).Count == 0) step = 0;
-        if (step > 1 && moving.Of(Doc).Count == 0) step = 1;
+        if (step > 0 && Of(still).Count == 0) step = 0;
+        if (step > 1 && Of(moving).Count == 0) step = 1;
         if (step < 2) Glow(dc, v, Editor.HitLine(MouseScreen, v)?.Id);
-        still.Draw(dc, v, Doc, numbers: step == 0);
-        moving.Draw(dc, v, Doc, numbers: step == 1);
+        Draw(still, step == 0);
+        Draw(moving, step == 1);
+        // Cada costura con una flecha desde su principio y, al elegirlas, su número.
+        void Draw(List<CurvePart> side, bool picking)
+        {
+            for (var i = 0; i < Of(side).Count; i++)
+            {
+                var poly = Doc.LinePolyline(Doc.FindLine(side[i].LineId)!);
+                Preview.Polyline(dc, v, poly, Preview.Highlight);
+                if (!picking) continue;
+                Preview.DirectionArrow(dc, v, poly, !side[i].Reversed, null);
+                Preview.Pin(dc, v, side[i].Reversed ? poly[^1] : poly[0]);
+                if (side.Count > 1) Preview.LabelAt(dc, v, side[i].Reversed ? poly[^1] : poly[0], $"{i + 1}");
+            }
+        }
         if (!Follow(Mouse) || Walk is not { } w)
         {
-            if (step == 0 && still.Of(Doc) is { Count: > 0 } lines) Preview.LabelAt(dc, v, Mouse, $"Quietas: {Cm(CurveReshape.Length(Doc, lines))}");
+            if (step < 2 && Of(step == 0 ? still : moving) is { Count: > 0 } chosen)
+                Preview.LabelAt(dc, v, Mouse, $"{(step == 0 ? "Quietas" : "La que camina")}: {Cm(chosen.Sum(p => Doc.LineLength(Doc.FindLine(p.LineId)!)))}");
             return;
         }
         var from = w.Still.At(0).Point;

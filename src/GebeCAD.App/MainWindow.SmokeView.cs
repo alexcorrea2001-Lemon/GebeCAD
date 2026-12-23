@@ -104,14 +104,16 @@ public partial class MainWindow
         // Caminar la manga contra el delantero y la espalda, sin juntarlos.
         Execute("walkSeveral");
         var walk = (WalkSeveralTool)tools["walkSeveral"];
-        Click(On(front.Lines[2]));
-        Click(On(back.Lines[2]));
-        walk.Finish();
-        Click(On(cap));
-        walk.Finish();
-        Picture("caminar-varias.png", On(back.Lines[2], 0.5));
-        walk.Inputs.Values[1] = "3";
+        // Como se cose: de la axila del delantero al hombro, y del hombro a la axila de la espalda. La manga, desde la axila del delantero.
+        Click(On(front.Lines[2], 0.2));
         Click(On(back.Lines[2], 0.8));
+        Picture("caminar-varias-elegir.png", new Vec2(290, 150));
+        walk.Finish();
+        Click(On(cap, 0.1));
+        walk.Finish();
+        Picture("caminar-varias.png", On(back.Lines[2], 0.7));
+        walk.Inputs.Values[1] = "3";
+        Click(On(back.Lines[2], 0.6));
         walk.Inputs.Values[1] = "0";
         Expect(Doc().FindPiece(back.Piece)!.Notches.Count == 3 && Doc().FindPiece(made.Id)!.Notches.Count == 5, "no puso el piquete en las dos.");
         editor.Undo.Undo();
@@ -157,8 +159,11 @@ public partial class MainWindow
 
         // Trabajar solo en una, y ver solo una.
         editor.SelectPiece(front.Piece);
+        editor.Undo.MarkSaved();
         Execute("focusPieces");
+        Expect(!editor.Undo.IsDirty, "ver solo una pieza pide guardar el patrón.");
         Expect(viewBadge.Text.Contains("Delantero") && editor.HitLine(Surface.View.WorldToScreen(On(cap)), Surface.View) is null, "se dejan tocar las demás.");
+        Expect(Doc().Model.CutOf(made.Id) is { Quantity: 2, Pairs: true }, "la manga no se corta dos veces.");
         Picture("trabajar-en-una.png");
         Execute("hideLines");
         Click(On(front.Lines[4]));

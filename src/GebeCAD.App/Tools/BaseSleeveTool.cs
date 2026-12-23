@@ -137,9 +137,9 @@ internal sealed class BaseSleeveTool : PieceStepTool, ITool
                 if (picks.Of(Doc) is not { Count: > 0 } lines) continue;
                 var under = BaseSleeve.Underarm(Doc, lines, Inputs.Options[OtherEnd]);
                 Preview.Pin(dc, v, under);
-                Preview.LabelAt(dc, v, under, "Axila");
-                var poly = Doc.LinePolyline(Doc.FindLine(lines[0])!);
-                Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point, $"{name}: {Cm(CurveReshape.Length(Doc, lines))}");
+                // Lo que se está eligiendo, con su medida; al colocarla ya estorba.
+                if (Step >= 2 || (Step == 0) != ReferenceEquals(picks, front)) continue;
+                Preview.LabelAt(dc, v, under, $"Axila · {name.ToLowerInvariant()}: {Cm(CurveReshape.Length(Doc, lines))}");
             }
         if (Step < 2) return;
         try

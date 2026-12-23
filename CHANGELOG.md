@@ -6,8 +6,8 @@ La manga base trazada sola a partir de la sisa, y mejores formas de ver, ordenar
 
 **Nuevo**
 
-- **Manga base** (Confección › Piezas que se cosen): haz clic en la sisa del delantero y en la de la espalda, y sale la manga a su medida, ya escalada. Puede ser normal, ajustada o plana. Pasa los piquetes de la sisa a la manga, pone el del hombro y la línea del codo, y dice cuánto mide la copa de más (el embebido). También puedes escribir las dos medidas sin tener el cuerpo dibujado.
-- **Caminar contra varias** (Medir › Contorno): la manga camina por la sisa del delantero y sigue por la de la espalda sin juntarlas antes. Se ve si casan los piquetes y cuánto sobra o falta, y puede igualar el final. Lo que se mete en los pliegues no cuenta.
+- **Manga base** (Confección › Piezas que se cosen): haz clic en la sisa del delantero y en la de la espalda, y sale la manga a su medida, ya escalada. Puede ser normal, ajustada o plana. Pasa los piquetes de la sisa a la manga, pone el del hombro y la línea del codo, se apunta en el modelo para cortar dos, y dice cuánto mide la copa de más (el embebido). También puedes escribir las dos medidas sin tener el cuerpo dibujado.
+- **Caminar contra varias** (Medir › Contorno): la manga camina por la sisa del delantero y sigue por la de la espalda sin juntarlas antes. En cada costura haces clic cerca de la punta por donde se empieza a coser. Se ve si casan los piquetes y cuánto sobra o falta, y puede igualar el final. Lo que se mete en los pliegues no cuenta.
 - **Comparar con antes** (Medir › Revisar): guarda cómo está una pieza y, después de cambiarla, mira la de ahora encima de la de antes, con lo que ha cambiado cada línea, el contorno, la superficie y los piquetes. Se guarda con el patrón.
 - **Separar piezas** (Ver › Piezas): las reparte en filas para que no se monten, sin girarlas.
 - **Trabajar en estas** y **Ver solo estas**: las demás se ven en claro y no se dejan tocar, o no se ven. Un rótulo abajo lo recuerda y las devuelve.
