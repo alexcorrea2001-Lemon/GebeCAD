@@ -143,6 +143,7 @@ internal sealed class DigitizeWindow : Window
     {
         (first, second, sheetByHand) = (photos[0], photos.Length > 1 ? photos[1] : null, null);
         session = NewSession();
+        (session.Second, session.Scale) = (second?.Image, ScaleNow());
         session.Read();
         AfterReading(fit: true);
     }
