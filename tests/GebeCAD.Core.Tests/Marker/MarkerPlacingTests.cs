@@ -320,7 +320,7 @@ public class MarkerPlacingTests
         var seconds = clock.Elapsed.TotalSeconds;
         Assert.Empty(MarkerGeometry.Issues(sleeveDoc, slid));
         Assert.True(MarkerGeometry.Length(sleeveDoc, slid) < MarkerGeometry.Length(sleeveDoc, m));
-        Assert.True(seconds < 1.0, $"Tarda {seconds:0.00} s con {points} puntos por pieza.");
+        Assert.True(seconds < 1.0, $"Tarda {seconds:0.00} s con {points} puntos por pieza. toques {Sliding.TTouch / 1e7:0.00} hits {Sliding.THits / 1e7:0.00} ({Sliding.NHits}) pares {Sliding.NPairs} reach {Sliding.NReach} {Sliding.TReach / 1e7:0.00} times {Sliding.NTimes} start {Sliding.TStart / 1e7:0.00} f{System.Diagnostics.Stopwatch.Frequency}");
     }
 
     // ---------- Archivo ----------

@@ -9,6 +9,7 @@ namespace GebeCAD.Core.Markers;
 /// </summary>
 internal static class Sliding
 {
+    internal static long TTouch, THits, NHits, NPairs, NReach, NTimes, TReach, TStart;
     private const double Tiny = 1e-6;
 
     /// <summary>Trozo mínimo que se mira (mm). Un roce más corto que esto no se tiene en cuenta por el camino, pero donde se acaba nunca se monta.</summary>
@@ -20,6 +21,7 @@ internal static class Sliding
     /// </summary>
     public static double? Reach(IReadOnlyList<IReadOnlyList<Vec2>> moving, IReadOnlyList<(IReadOnlyList<Vec2> Shape, double Gap)> others, Vec2 direction, double max)
     {
+        NReach++;
         double? best = null;
         foreach (var a in moving)
             // Primero lo más cercano: lo que quede detrás ya no hay que mirarlo.
@@ -60,6 +62,8 @@ internal static class Sliding
         if (bFront + gap <= aBack || bBack - gap >= aFront + max) return found;
 
         var last = Math.Min(max, bFront + gap - aBack + 1);
+        NPairs++;
+        var c0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var touches = new List<double> { last };
         Touches(a, b, gap, d, side, last, touches);
         Touches(b, a, gap, d * -1, side, last, touches);
@@ -68,13 +72,19 @@ internal static class Sliding
         var times = new List<double> { 0 };
         foreach (var t in touches)
             if (t - times[^1] > Tiny) times.Add(t);
+        TTouch += System.Diagnostics.Stopwatch.GetTimestamp() - c0;
+        NTimes += times.Count;
 
         bool Hits(double t)
         {
             var by = d * t;
             var moved = new Vec2[a.Count];
             for (var i = 0; i < moved.Length; i++) moved[i] = a[i] + by;
-            return Clash(moved, b, gap);
+            var c1 = System.Diagnostics.Stopwatch.GetTimestamp();
+            var r = Clash(moved, b, gap);
+            THits += System.Diagnostics.Stopwatch.GetTimestamp() - c1;
+            NHits++;
+            return r;
         }
         // Entre dos toques seguidos no cambia nada: basta con mirar en medio. Con curvas los toques van muy juntos, así que se miran por trozos y, donde
         // cambia, se busca entre qué dos toques. Al buscar solo el primero se empieza sin montarse en nada.

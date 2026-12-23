@@ -190,7 +190,10 @@ public static partial class MarkerGeometry
                 for (var i = 0; i < s.Length; i++) s[i] += step;
         }
         var d = new Vec2(dx, dy) * (1 / Math.Sqrt(dx * dx + dy * dy));
-        if (shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap))))
+        var c2 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var hit0 = shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap)));
+        Sliding.TStart += System.Diagnostics.Stopwatch.GetTimestamp() - c2;
+        if (hit0 && shapes.Any(s => walls.Any(w => Sliding.Clash(s, w.Shape, w.Gap))))
         {
             if (Sliding.Escape(shapes, walls, d * -1, Room(doc, m, shapes, d * -1, null)) is not double back) return start;
             Go(d * -back);
@@ -198,7 +201,9 @@ public static partial class MarkerGeometry
         double Advance(Vec2 way)
         {
             var room = Math.Max(0, Room(doc, m, shapes, way, end));
+            var c3 = System.Diagnostics.Stopwatch.GetTimestamp();
             var move = room <= 0 ? 0 : Sliding.Reach(shapes, walls, way, room) ?? room;
+            Sliding.TReach += System.Diagnostics.Stopwatch.GetTimestamp() - c3;
             if (move > 0) Go(way * move);
             return move;
         }
