@@ -119,6 +119,8 @@ public partial class MainWindow
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
         made = Open();
         made.Choose("Ana Ruiz");
+        var version = Doc().Version;
+        Expect(made.Apply() && Doc().Version == version, "guardar sin haber cambiado nada deja un paso en Deshacer.");
         made.UpdateLayout();
         if (shot("largos-oscuro.png") is { } dark) SaveWindowImage(made, dark);
         made.Close();

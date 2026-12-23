@@ -679,6 +679,8 @@ internal sealed class SpecialSizesWindow : Window
         try
         {
             var (all, list) = Read();
+            // Sin cambios no hay nada que guardar, ni que deshacer.
+            if (all.SequenceEqual(doc.Alterations) && list.Select(s => s with { Amounts = s.Amounts.Where(a => a.Value != 0).ToDictionary(a => a.Key, a => a.Value) }).SequenceEqual(doc.SpecialSizes)) return true;
             var renamed = items.Where(i => !i.IsNew && i.Name != i.Source.Name).ToDictionary(i => i.Source.Name, i => i.Name);
             if (run(new SetSpecialSizesCommand(all, list, renamed)) is { } error) throw new ArgumentException(error);
             return true;
