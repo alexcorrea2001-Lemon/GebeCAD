@@ -399,7 +399,7 @@ internal sealed class ReplaceLineTool(Editor editor, Func<ViewTransform> view, A
         : "Cambiar contorno: haz clic en el lado del contorno que se cambia (o en otra línea de dentro que siga) · Esc cancela";
 
     private (PieceEntity Piece, LineEntity Line)? Edge(Vec2 screenPx, Vec2 worldMm) =>
-        Editor.HitLine(screenPx, View) is { } line && Doc.PiecesOnTable.FirstOrDefault(p => p.UsesLine(line.Id)) is { } piece ? (piece, line)
+        Editor.HitLine(screenPx, View) is { } line && Doc.PiecesInUse.FirstOrDefault(p => p.UsesLine(line.Id)) is { } piece ? (piece, line)
             : Editor.HitPieceEdge(screenPx, worldMm, View);
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
@@ -506,7 +506,7 @@ internal sealed class CopyLineNamesTool(Editor editor, Func<ViewTransform> view,
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (LineUnder(screenPx) is not { } line) return;
-        var piece = Doc.PiecesOnTable.FirstOrDefault(p => p.UsesLine(line.Id));
+        var piece = Doc.PiecesInUse.FirstOrDefault(p => p.UsesLine(line.Id));
         if (Whole && piece is null)
         {
             Say("Haz clic en el contorno de una pieza.");

@@ -375,7 +375,7 @@ internal sealed class OffsetGradeTool(Editor editor, Func<ViewTransform> view, A
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (PointUnder(screenPx) is not { } hit) return;
-        if (Doc.PiecesOnTable.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(hit.Id))) is not { } piece) Say("Elige un punto del contorno de una pieza.");
+        if (Doc.PiecesInUse.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(hit.Id))) is not { } piece) Say("Elige un punto del contorno de una pieza.");
         else
         {
             corner = (piece.Id, hit.Id);
@@ -470,7 +470,7 @@ internal sealed class CopyGradeTool(Editor editor, Func<ViewTransform> view, Act
     {
         var (x, y) = (Inputs.Options[0], Inputs.Options[1]);
         if (!Whole) return GradeEdits.Copy(Doc, from, [to], (GradePart)Inputs.Choice(What), x, y);
-        int Owner(int point) => Doc.PiecesOnTable.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(point)))?.Id ?? throw new ArgumentException("Elige una esquina de una pieza.");
+        int Owner(int point) => Doc.PiecesInUse.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(point)))?.Id ?? throw new ArgumentException("Elige una esquina de una pieza.");
         return GradeEdits.CopyPiece(Doc, Owner(from), from, Owner(to), to, x, y);
     }
 
@@ -622,7 +622,7 @@ internal sealed class SizesViewTool(Editor editor, Func<ViewTransform> view, Act
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (PointUnder(screenPx) is not { } hit) return;
-        if (Doc.PiecesOnTable.FirstOrDefault(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(id => Doc.FindLine(id)?.Uses(hit.Id) == true)) is not { } piece)
+        if (Doc.PiecesInUse.FirstOrDefault(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(id => Doc.FindLine(id)?.Uses(hit.Id) == true)) is not { } piece)
         {
             Say("Ese punto no es de ninguna pieza.");
             return;
@@ -641,7 +641,7 @@ internal sealed class SizesViewTool(Editor editor, Func<ViewTransform> view, Act
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        foreach (var piece in Doc.PiecesOnTable) Ring(dc, v, StackOf(piece.Id));
+        foreach (var piece in Doc.PiecesInUse) Ring(dc, v, StackOf(piece.Id));
         Ring(dc, v, HoverPoint);
     }
 }

@@ -52,7 +52,7 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
         }
         double Len(int lineId) => Polyline.Length(doc.LinePolyline(doc.FindLine(lineId)!));
         var (la, lb) = (Len(a.LineId), Len(hit.LineId));
-        if (!EditRun.Run(editor, () => PieceMoves.MatchEdge(editor.Document, a.PieceId, a.LineId, hit.LineId, worldMm), report, _ => { })) return;
+        if (!EditRun.Run(editor, () => PieceGroups.Together(editor.Document, a.PieceId, PieceMoves.MatchEdge(editor.Document, a.PieceId, a.LineId, hit.LineId, worldMm)), report, _ => { })) return;
         var differ = Math.Abs(la - lb) > 0.5;
         var text = differ
             ? $"Bordes casados por la punta más cercana al clic. Ojo: miden {Units.Format(la)} y {Units.Format(lb)} {Units.Symbol} (diferencia {Units.Format(Math.Abs(la - lb))} {Units.Symbol})."
@@ -82,6 +82,6 @@ internal sealed class MatchEdgeTool(Editor editor, Func<ViewTransform> view, Act
         Preview.Polyline(dc, v, doc.LinePolyline(hl), Preview.Highlight);
         if (first is { } f && f.PieceId != h.PieceId)
             previews.Draw(dc, v, doc, $"{f.LineId}|{h.LineId}|{mouse.DistanceTo(doc.LinePolyline(hl)[0]) <= mouse.DistanceTo(doc.LinePolyline(hl)[^1])}",
-                d => PieceMoves.MatchEdge(d, f.PieceId, f.LineId, h.LineId, mouse));
+                d => PieceGroups.Together(d, f.PieceId, PieceMoves.MatchEdge(d, f.PieceId, f.LineId, h.LineId, mouse)));
     }
 }

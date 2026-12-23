@@ -86,7 +86,7 @@ internal abstract class InfoTool(Editor editor, Func<ViewTransform> view, Action
     /// <summary>Pieza de una línea; si es de varias, la que se está viendo.</summary>
     protected int? OwnerOf(int lineId, int? current)
     {
-        var owners = Doc.PiecesOnTable.Where(p => p.UsesLine(lineId) || p.UsesInternal(lineId)).Select(p => p.Id).ToArray();
+        var owners = Doc.PiecesInUse.Where(p => p.UsesLine(lineId) || p.UsesInternal(lineId)).Select(p => p.Id).ToArray();
         return current is int now && owners.Contains(now) ? now : owners.Cast<int?>().FirstOrDefault();
     }
 }
@@ -117,7 +117,7 @@ internal sealed class PointInfoTool(Editor editor, Func<ViewTransform> view, Act
         }
     }
 
-    private IReadOnlyList<TrackPoint> Path => Tracking.Points(Doc, current?.PieceId ?? (current is null ? Editor.SelectedPiece?.Id ?? Doc.PiecesOnTable.FirstOrDefault()?.Id : null), (PointFilter)Filter);
+    private IReadOnlyList<TrackPoint> Path => Tracking.Points(Doc, current?.PieceId ?? (current is null ? Editor.SelectedPiece?.Id ?? Doc.PiecesInUse.FirstOrDefault()?.Id : null), (PointFilter)Filter);
 
     public override string? Where
     {
@@ -133,7 +133,7 @@ internal sealed class PointInfoTool(Editor editor, Func<ViewTransform> view, Act
 
     public void Show(int pointId)
     {
-        var piece = Doc.PiecesOnTable.FirstOrDefault(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(l => Doc.FindLine(l)?.Uses(pointId) == true))?.Id;
+        var piece = Doc.PiecesInUse.FirstOrDefault(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(l => Doc.FindLine(l)?.Uses(pointId) == true))?.Id;
         Choose(Tracking.Points(Doc, piece, PointFilter.All).Where(t => t.PointId == pointId).Cast<TrackPoint?>().FirstOrDefault());
     }
 
@@ -267,7 +267,7 @@ internal sealed class LineInfoTool(Editor editor, Func<ViewTransform> view, Acti
 
     private int? Now => current is int id && Doc.FindLine(id) is not null ? id : null;
 
-    private IReadOnlyList<int> Path => Tracking.Lines(Doc, piece is int p && Doc.FindPiece(p) is not null ? p : Now is null ? Editor.SelectedPiece?.Id ?? Doc.PiecesOnTable.FirstOrDefault()?.Id : null, (LineFilter)Filter);
+    private IReadOnlyList<int> Path => Tracking.Lines(Doc, piece is int p && Doc.FindPiece(p) is not null ? p : Now is null ? Editor.SelectedPiece?.Id ?? Doc.PiecesInUse.FirstOrDefault()?.Id : null, (LineFilter)Filter);
 
     public override string? Where
     {
@@ -361,7 +361,7 @@ internal sealed class PieceInfoTool(Editor editor, Func<ViewTransform> view, Act
 
     private int? Now => current is int id && Doc.FindPiece(id) is not null ? id : null;
 
-    private int[] Path => [.. Doc.PiecesOnTable.Select(p => p.Id)];
+    private int[] Path => [.. Doc.PiecesInUse.Select(p => p.Id)];
 
     public override string? Where => Now is int id && Array.IndexOf(Path, id) is >= 0 and var place ? $"{Doc.FindPiece(id)!.Name} · pieza {place + 1} de {Path.Length}" : null;
 
@@ -448,7 +448,7 @@ internal sealed class CopyPointNumbersTool(Editor editor, Func<ViewTransform> vi
         }
     }
 
-    private int Owner(int point) => Doc.PiecesOnTable.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(point)))?.Id ?? throw new ArgumentException("Elige un punto del contorno de una pieza.");
+    private int Owner(int point) => Doc.PiecesInUse.FirstOrDefault(p => p.Edges.Any(e => Doc.FindLine(e.LineId)!.Uses(point)))?.Id ?? throw new ArgumentException("Elige un punto del contorno de una pieza.");
 
     public override void Cancel() => source = null;
 

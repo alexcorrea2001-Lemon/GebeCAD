@@ -126,8 +126,9 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         var (min, max) = Box();
         bool Inside(Vec2 p) => p.X >= min.X && p.X <= max.X && p.Y >= min.Y && p.Y <= max.Y;
         var doc = editor.Document;
-        var points = doc.Points.Where(p => Inside(p.Position)).Select(p => p.Id).ToArray();
-        var lines = doc.Lines.Where(l => doc.LinePolyline(l).All(Inside)).Select(l => l.Id).ToArray();
+        var (awayLines, awayPoints) = doc.UntouchableGeometry();
+        var points = doc.Points.Where(p => !awayPoints.Contains(p.Id) && Inside(p.Position)).Select(p => p.Id).ToArray();
+        var lines = doc.Lines.Where(l => !awayLines.Contains(l.Id) && doc.LinePolyline(l).All(Inside)).Select(l => l.Id).ToArray();
         editor.SelectMany(points, lines, add);
         var dimensions = doc.DimensionsInside(min, max);
         if (dimensions.Count > 0) editor.SelectDimensions(dimensions, add: true);

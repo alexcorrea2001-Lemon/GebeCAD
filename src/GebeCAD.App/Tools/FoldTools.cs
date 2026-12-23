@@ -44,7 +44,7 @@ internal abstract class FoldTool(Editor editor, Func<ViewTransform> view, Action
     protected (PieceEntity? Piece, FoldPoint At) PlaceIn(Vec2 screenPx, Vec2 worldMm)
     {
         if (Editor.HitPoint(screenPx, View) is { } p
-            && Doc.PiecesOnTable.Where(x => PieceId is null || x.Id == PieceId).FirstOrDefault(x => x.Edges.Select(e => e.LineId).Concat(x.Internals.Select(i => i.LineId)).Any(l => Doc.FindLine(l)!.Uses(p.Id))) is { } owner)
+            && Doc.PiecesInUse.Where(x => PieceId is null || x.Id == PieceId).FirstOrDefault(x => x.Edges.Select(e => e.LineId).Concat(x.Internals.Select(i => i.LineId)).Any(l => Doc.FindLine(l)!.Uses(p.Id))) is { } owner)
             return (owner, new FoldPoint(p.Position, p.Id));
         // Los piquetes no son puntos: el imán va a su línea.
         var at = Editor.SnapOnLine(screenPx, worldMm, View).Position;
@@ -83,7 +83,7 @@ internal sealed class FoldLineTool(Editor editor, Func<ViewTransform> view, Acti
         : "Plegar por una línea: haz clic en el lado que se pliega sobre el otro";
 
     private PieceEntity? GrainUnder(Vec2 screenPx, Vec2 worldMm) =>
-        Doc.PiecesOnTable.FirstOrDefault(p => Polyline.Closest([View.WorldToScreen(p.GrainStart), View.WorldToScreen(p.GrainEnd)], screenPx).Distance <= 6) is { } near && Doc.PieceAt(worldMm)?.Id == near.Id ? near : null;
+        Doc.PiecesInUse.FirstOrDefault(p => Polyline.Closest([View.WorldToScreen(p.GrainStart), View.WorldToScreen(p.GrainEnd)], screenPx).Distance <= 6) is { } near && Doc.PieceAt(worldMm)?.Id == near.Id ? near : null;
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
@@ -307,13 +307,13 @@ internal sealed class UnfoldViewTool(Editor editor, Func<ViewTransform> view, Ac
         : "Desplegar: haz clic en la pieza plegada y se extiende";
 
     private PieceEntity? Under(Vec2 worldMm) =>
-        Doc.PiecesOnTable.LastOrDefault(p => Editor.Folded(p)?.Contains(worldMm) == true) ?? (Doc.PieceAt(worldMm) is { } flat && Doc.FoldOf(flat.Id) is not null ? flat : null);
+        Doc.PiecesInUse.LastOrDefault(p => Editor.Folded(p)?.Contains(worldMm) == true) ?? (Doc.PieceAt(worldMm) is { } flat && Doc.FoldOf(flat.Id) is not null ? flat : null);
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (Under(worldMm) is not { } piece)
         {
-            Say(Doc.PiecesOnTable.Any(p => Doc.FoldOf(p.Id) is not null) ? "Haz clic en una pieza plegada." : "No hay ninguna pieza plegada.");
+            Say(Doc.PiecesInUse.Any(p => Doc.FoldOf(p.Id) is not null) ? "Haz clic en una pieza plegada." : "No hay ninguna pieza plegada.");
             return;
         }
         PieceId = piece.Id;

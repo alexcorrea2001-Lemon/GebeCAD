@@ -1,5 +1,25 @@
 # Historial de versiones
 
+## [0.48.0]
+
+La manga base trazada sola a partir de la sisa, y mejores formas de ver, ordenar y comprobar las piezas.
+
+**Nuevo**
+
+- **Manga base** (Confección › Piezas que se cosen): haz clic en la sisa del delantero y en la de la espalda, y sale la manga a su medida, ya escalada. Puede ser normal, ajustada o plana. Pasa los piquetes de la sisa a la manga, pone el del hombro y la línea del codo, y dice cuánto mide la copa de más (el embebido). También puedes escribir las dos medidas sin tener el cuerpo dibujado.
+- **Caminar contra varias** (Medir › Contorno): la manga camina por la sisa del delantero y sigue por la de la espalda sin juntarlas antes. Se ve si casan los piquetes y cuánto sobra o falta, y puede igualar el final. Lo que se mete en los pliegues no cuenta.
+- **Comparar con antes** (Medir › Revisar): guarda cómo está una pieza y, después de cambiarla, mira la de ahora encima de la de antes, con lo que ha cambiado cada línea, el contorno, la superficie y los piquetes. Se guarda con el patrón.
+- **Separar piezas** (Ver › Piezas): las reparte en filas para que no se monten, sin girarlas.
+- **Trabajar en estas** y **Ver solo estas**: las demás se ven en claro y no se dejan tocar, o no se ven. Un rótulo abajo lo recuerda y las devuelve.
+- **Grupos**: las piezas de un grupo se mueven, giran y voltean juntas.
+- **Ocultar líneas** que estorban, sin borrarlas.
+- **Piquete doble** de una vez, y piquete a la vez en las piezas que se tocan: dos opciones nuevas de la herramienta Piquete.
+- **Ver de cerca** la pieza elegida y verla a **tamaño real** en la pantalla.
+
+**Cambia**
+
+- El rectángulo de selección ya no elige líneas ni puntos que no se ven.
+
 ## [0.47.0]
 
 Lo que mide la prenda, siempre a la vista, y trabajar en varias piezas a la vez: la sisa con la manga, tiras, volantes y entretelas.

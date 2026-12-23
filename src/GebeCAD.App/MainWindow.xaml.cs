@@ -174,6 +174,9 @@ public partial class MainWindow : Window
             ["armholeSleeve"] = new ArmholeSleeveTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["strip"] = new StripTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
             ["fusible"] = new FusibleTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
+            ["baseSleeve"] = new BaseSleeveTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
+            ["walkSeveral"] = new WalkSeveralTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["hideLines"] = new HideLinesTool(editor, () => Surface.View, ShowMessage),
             ["takeMeasure"] = new TakeMeasureTool(editor, () => Surface.View, ShowMessage, ShowResult, () => { if (currentTool == "takeMeasure") BuildToolInputs(tools![currentTool].Inputs); }, () => { if (nowDoing.Length == 0) ShowMeasures(); }),
         };
         var sizesView = (SizesViewTool)tools["sizesView"];
@@ -202,6 +205,7 @@ public partial class MainWindow : Window
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
         Surface.ActionStarting += toast.Hide;
+        ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(viewBadge);
         ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(toast);
         Surface.PopupRequested += OnPopupRequested;
         SetupCanvas();
@@ -360,6 +364,7 @@ public partial class MainWindow : Window
             MarkerArea.InvalidateVisual();
         }
         UpdatePanels();
+        RefreshViewBadge();
         CommandStateChanged?.Invoke();
         UpdateHint();
         Surface.InvalidateVisual();
@@ -442,8 +447,9 @@ public partial class MainWindow : Window
 
         RefreshDimensionsCard();
         RefreshStoredCard();
+        RefreshGroupsCard();
         EmptyHint.Visibility = point is null && line is null && piece is null && MultiGradeBox.Visibility != Visibility.Visible
-            && DimensionsBox.Visibility != Visibility.Visible && StoredBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+            && DimensionsBox.Visibility != Visibility.Visible && StoredBox.Visibility != Visibility.Visible && GroupsBox.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Corte del modelo y costuras por talla de la pieza (0.19), si los tiene.</summary>

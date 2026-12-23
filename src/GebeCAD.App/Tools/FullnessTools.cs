@@ -144,7 +144,7 @@ internal sealed class SlashTool(Editor editor, Func<ViewTransform> view, Action<
     {
         if (!Inputs.Options[Stack]) return pieceId is int id ? [id] : [];
         // Primero la del primer clic: su hilo dice qué parte se queda si no se elige.
-        return [.. doc.PiecesOnTable.Where(p =>
+        return [.. doc.PiecesInUse.Where(p =>
         {
             var sew = doc.PieceSewLine(p);
             return list.Any(c => Polyline.Intersections([c.From, c.To], [.. sew, sew[0]]).Count > 0);

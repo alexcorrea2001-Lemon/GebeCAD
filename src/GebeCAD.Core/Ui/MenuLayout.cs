@@ -23,7 +23,7 @@ public static class MenuLayout
     private static readonly MenuGroup Info = G("Información", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo");
     private static readonly MenuGroup Pleats = G("Pliegues y holgura", "pleat", "gather", "ease", "slash", "fullness");
     private static readonly MenuGroup Several = G("Varias piezas", "reshapeCurve", "armholeSleeve");
-    private static readonly MenuGroup Sewn = G("Piezas que se cosen", "strip", "fusible");
+    private static readonly MenuGroup Sewn = G("Piezas que se cosen", "baseSleeve", "strip", "fusible");
     private static readonly MenuGroup Specs = G("Medidas de la prenda", "measureTable", "takeMeasure");
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
     private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
@@ -32,10 +32,11 @@ public static class MenuLayout
     private static readonly MenuGroup Folds = G("Plegar para ver", "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep");
     private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
     private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "measureAngle", "clearDimensions");
-    private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk");
-    private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup");
-    private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut");
-    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames");
+    private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk", "walkSeveral");
+    private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup", "snapshotPiece", "comparePiece");
+    private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut", "zoomPiece", "zoomReal");
+    private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
+    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames", "hideLines", "showLines");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
@@ -63,7 +64,7 @@ public static class MenuLayout
         new("Confección", [NewDarts, ChangeDarts, Pleats, Several, Sewn]),
         new("Medir", [Measure, Specs, Contour, Info, Check]),
         new("Tallas", [Sizes, Special, Rules, AutoRules, Order]),
-        new("Ver", [Zoom, Show, Help]),
+        new("Ver", [Zoom, OnTable, Show, Help]),
     ];
 
     private static readonly IReadOnlyList<MenuTab> MenusLayout =
@@ -89,7 +90,7 @@ public static class MenuLayout
         new("Medir", [Measure, Specs, Contour, Check]),
         new("Tallas", [Sizes, Special, Rules, AutoRules]),
         new("Orden", [Order]),
-        new("Ver", [Zoom, Show, Help]),
+        new("Ver", [Zoom, OnTable, Show, Help]),
     ];
 
     /// <summary>La forma que se está usando: la ponen los Ajustes y la siguen el buscador, los atajos y «Personalizar».</summary>

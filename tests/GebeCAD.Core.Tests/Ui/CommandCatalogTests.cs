@@ -22,7 +22,7 @@ public class CommandCatalogTests
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
         "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep",
         "positions", "anchorPiece", "measureAngle", "measureSizes", "sizesView", "alterPoints", "turnGrade", "addGradePoint", "saveRules", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo",
-        "reshapeCurve", "armholeSleeve", "strip", "fusible", "takeMeasure",
+        "reshapeCurve", "armholeSleeve", "strip", "fusible", "takeMeasure", "baseSleeve", "walkSeveral", "hideLines",
     ];
 
     [Fact]

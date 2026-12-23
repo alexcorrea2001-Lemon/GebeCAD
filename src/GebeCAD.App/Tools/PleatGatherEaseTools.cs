@@ -63,7 +63,7 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
                     return;
                 }
             }
-            else if (editor.HitLine(screenPx, view()) is { } inner && editor.Document.PiecesOnTable.FirstOrDefault(p => p.UsesInternal(inner.Id)) is { } owner)
+            else if (editor.HitLine(screenPx, view()) is { } inner && editor.Document.PiecesInUse.FirstOrDefault(p => p.UsesInternal(inner.Id)) is { } owner)
             {
                 try
                 {

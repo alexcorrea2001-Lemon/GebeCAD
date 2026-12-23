@@ -43,19 +43,25 @@ internal abstract class PlacingTool(Editor editor, Func<ViewTransform> view, Act
             Say("Haz clic dentro de una pieza.");
             return false;
         }
-        if (Several && pieces.Remove(hit.Id)) return false;
-        pieces.Add(hit.Id);
+        // Las de un grupo (0.48) van juntas.
+        var together = PieceGroups.WithMates(Doc, [hit.Id]);
+        if (Several && pieces.Contains(hit.Id))
+        {
+            pieces.RemoveAll(together.Contains);
+            return false;
+        }
+        pieces.AddRange(together.Prepend(hit.Id).Except(pieces).ToArray());
         Editor.SelectPiece(hit.Id);
         if (!Several) Ready = true;
         return Ready;
     }
 
     /// <summary>Piezas a las que se aplica lo escrito: las elegidas o, si no hay, la seleccionada.</summary>
-    protected IReadOnlyList<int> Targets() => Pieces.Count > 0 ? Pieces : Editor.SelectedPiece is { } one ? [one.Id] : [];
+    protected IReadOnlyList<int> Targets() => Pieces.Count > 0 ? Pieces : Editor.SelectedPiece is { } one ? PieceGroups.WithMates(Doc, [one.Id]) : [];
 
     protected void Use(int pieceId)
     {
-        if (!pieces.Contains(pieceId)) pieces.Add(pieceId);
+        pieces.AddRange(PieceGroups.WithMates(Doc, [pieceId]).Prepend(pieceId).Except(pieces).ToArray());
         Ready = true;
     }
 
@@ -480,11 +486,11 @@ internal sealed class FlipPieceTool(Editor editor, Func<ViewTransform> view, Act
         if (Inputs.Options[AboutLine])
         {
             if (Editor.HitLine(screenPx, View) is not { } line) return null;
-            var owner = Editor.HitPieceEdge(screenPx, worldMm, View)?.Piece ?? Doc.PiecesOnTable.FirstOrDefault(p => p.UsesInternal(line.Id));
-            return owner is null ? null : (owner.Id, d => PiecePlacing.FlipAbout(d, owner.Id, line.Id));
+            var owner = Editor.HitPieceEdge(screenPx, worldMm, View)?.Piece ?? Doc.PiecesInUse.FirstOrDefault(p => p.UsesInternal(line.Id));
+            return owner is null ? null : (owner.Id, d => PieceGroups.Together(d, owner.Id, PiecePlacing.FlipAbout(d, owner.Id, line.Id)));
         }
         var (h, v) = (Inputs.Options[Horizontal], Inputs.Options[Vertical]);
-        return Doc.PieceAt(worldMm) is { } piece ? (piece.Id, d => PieceMoves.Flip(d, piece.Id, h, v)) : null;
+        return Doc.PieceAt(worldMm) is { } piece ? (piece.Id, d => PieceGroups.Together(d, piece.Id, PieceMoves.Flip(d, piece.Id, h, v))) : null;
     }
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
@@ -522,7 +528,7 @@ internal sealed class AlignGrainTool(Editor editor, Action<string> report) : ITo
             report("Haz clic dentro de una pieza.");
             return;
         }
-        if (EditRun.Run(editor, () => Inputs.Options[1] ? PiecePlacing.BackToStart(editor.Document, piece.Id) : PieceMoves.AlignGrain(editor.Document, piece.Id, !Inputs.Option), report, _ => { }))
+        if (EditRun.Run(editor, () => PieceGroups.Together(editor.Document, piece.Id, Inputs.Options[1] ? PiecePlacing.BackToStart(editor.Document, piece.Id) : PieceMoves.AlignGrain(editor.Document, piece.Id, !Inputs.Option)), report, _ => { }))
             editor.SelectPiece(piece.Id);
     }
 }
@@ -564,7 +570,7 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
 
     private static IEnumerable<int> LinesOf(PieceEntity piece) => piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId));
 
-    private PieceEntity? OwnerOf(int lineId) => Doc.PiecesOnTable.LastOrDefault(p => LinesOf(p).Contains(lineId));
+    private PieceEntity? OwnerOf(int lineId) => Doc.PiecesInUse.LastOrDefault(p => LinesOf(p).Contains(lineId));
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
@@ -643,9 +649,9 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
     private ICommand Make(PatternDocument doc, Vec2 setPoint, double degrees)
     {
         var direction = setPoint - from!.Value;
-        return Aligns
+        return PieceGroups.Together(doc, pieceId!.Value, Aligns
             ? PiecePlacing.Place(doc, pieceId!.Value, from.Value, direction, to!.Value, direction, PiecePlacing.AngleToAxis(Vec2.Zero, direction, Mode == Horizontal))
-            : PiecePlacing.Place(doc, pieceId!.Value, from.Value, direction, to!.Value, toDirection!.Value, degrees);
+            : PiecePlacing.Place(doc, pieceId!.Value, from.Value, direction, to!.Value, toDirection!.Value, degrees));
     }
 
     private void Apply(double degrees)

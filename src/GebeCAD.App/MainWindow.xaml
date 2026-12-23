@@ -169,6 +169,10 @@
                         <StackPanel x:Name="StoredPanel" />
                     </Border>
 
+                    <Border x:Name="GroupsBox" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel x:Name="GroupsPanel" />
+                    </Border>
+
                     <Border x:Name="DimensionsBox" Style="{StaticResource Card}" Visibility="Collapsed">
                         <StackPanel x:Name="DimensionsPanel" />
                     </Border>

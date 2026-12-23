@@ -614,7 +614,7 @@ internal sealed class FoldDartTool(Editor editor, Func<ViewTransform> view, Acti
             return (hit.PieceId, towardA ? dart.LegALineId : dart.LegBLineId, d => Darts.Fold(d, hit.PieceId, hit.Index,
                 towardA ? DartPress.TowardA : DartPress.TowardB, Inputs.Options[FoldLine], Inputs.Options[DrillHole], Inputs.Options[WithNotches], Inputs.Choice(Number) + 1));
         }
-        foreach (var piece in Doc.PiecesOnTable)
+        foreach (var piece in Doc.PiecesInUse)
             if (Darts.FoldedNear(Doc, piece, worldMm) is { } near && near.Distance * View.PixelsPerMm <= 8)
                 return (piece.Id, near.Dart.LegALineId, d => Darts.Unfold(d, piece.Id, worldMm, Inputs.Options[DropDrill]));
         return null;

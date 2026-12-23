@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 27;
+    public const int FormatVersion = 28;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -147,6 +147,55 @@ public static class GbcSerializer
             w.WriteStartArray("anchored");
             foreach (var p in doc.Pieces)
                 if (doc.IsAnchored(p.Id)) w.WriteNumberValue(p.Id);
+            w.WriteEndArray();
+            // Desde v28: grupos de piezas y cómo estaban las que se guardaron para comparar.
+            w.WriteStartArray("groups");
+            foreach (var g in doc.Groups)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", g.Name);
+                w.WriteStartArray("pieces");
+                foreach (var id in g.Pieces) w.WriteNumberValue(id);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("snapshots");
+            foreach (var p in doc.Pieces)
+                if (doc.SnapshotOf(p.Id) is { } old)
+                {
+                    void WritePlaces(string name, IReadOnlyList<Vec2> places)
+                    {
+                        w.WriteStartArray(name);
+                        foreach (var v in places)
+                        {
+                            w.WriteNumberValue(v.X);
+                            w.WriteNumberValue(v.Y);
+                        }
+                        w.WriteEndArray();
+                    }
+                    w.WriteStartObject();
+                    w.WriteString("when", old.When);
+                    w.WriteStartArray("pose");
+                    WritePose(p.Id, old.Pose);
+                    w.WriteEndArray();
+                    w.WriteStartArray("lines");
+                    foreach (var l in old.Lines)
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("line", l.LineId);
+                        if (l.Name is not null) w.WriteString("name", l.Name);
+                        if (l.SeamMm is double seam) w.WriteNumber("seam", seam);
+                        WritePlaces("points", l.Points);
+                        w.WriteStartArray("corners");
+                        foreach (var c in l.Corners) w.WriteNumberValue(c);
+                        w.WriteEndArray();
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                    WritePlaces("notches", old.Notches);
+                    w.WriteEndObject();
+                }
             w.WriteEndArray();
             // Desde v20: número y atributos de los puntos; categoría y descripción de las piezas.
             w.WriteStartArray("pointInfos");
@@ -776,6 +825,34 @@ public static class GbcSerializer
             }).DistinctBy(p => p.Name).ToArray());
         if (root.TryGetProperty("anchored", out _))
             doc.SetAnchored(Items(root, "anchored").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPiece(id) is not null ? id : throw Bad("pieza anclada no válida")).ToArray());
+        if (root.TryGetProperty("groups", out _))
+        {
+            static int Whole(JsonElement v) => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw Bad("número no válido");
+            static Vec2[] Places(JsonElement e, string name)
+            {
+                double[] all = [.. Items(e, name).Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && Math.Abs(d) <= Vec2.MaxAbsCoordinate ? d : throw Bad("coordenada no válida"))];
+                if (all.Length % 2 != 0) throw Bad("coordenada no válida");
+                return [.. Enumerable.Range(0, all.Length / 2).Select(i => new Vec2(all[2 * i], all[2 * i + 1]))];
+            }
+            PieceGroup[] groups = [.. Items(root, "groups").Select(g => new PieceGroup(Str(g, "name") is { Length: > 0 and <= PieceGroup.MaxName } name ? name : throw Bad("nombre de grupo no válido"),
+                [.. Items(g, "pieces").Select(Whole).Select(id => doc.FindPiece(id)?.Id ?? throw Bad("pieza de un grupo no válida")).Distinct()]))];
+            if (groups.SelectMany(g => g.Pieces).GroupBy(id => id).Any(g => g.Count() > 1) || groups.DistinctBy(g => g.Name).Count() != groups.Length) throw Bad("grupos de piezas no válidos");
+            doc.SetGroups(groups);
+            foreach (var e in Items(root, "snapshots"))
+            {
+                var (piece, pose) = Items(e, "pose").Select(ReadPose).FirstOrDefault();
+                if (doc.FindPiece(piece) is null || Math.Abs(pose.A * pose.D - pose.B * pose.C) < 1e-9) throw Bad("pieza guardada para comparar no válida");
+                SnapshotLine[] lines = [.. Items(e, "lines").Select(l =>
+                {
+                    var points = Places(l, "points");
+                    int[] corners = [.. Items(l, "corners").Select(Whole)];
+                    if (points.Length < 2 || corners.Any(c => c < 0 || c >= points.Length)) throw Bad("línea guardada para comparar no válida");
+                    return new SnapshotLine(Int(l, "line"), l.TryGetProperty("name", out _) ? Str(l, "name") : null, points, corners, Maybe(l, "seam"));
+                })];
+                if (lines.All(l => l.SeamMm is null)) throw Bad("pieza guardada para comparar sin contorno");
+                doc.SetSnapshot(piece, new PieceSnapshot(Str(e, "when"), pose, lines, Places(e, "notches")));
+            }
+        }
         if (root.TryGetProperty("shrinks", out _))
             foreach (var e in Items(root, "shrinks"))
             {

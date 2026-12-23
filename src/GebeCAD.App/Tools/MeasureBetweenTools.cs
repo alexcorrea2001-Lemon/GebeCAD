@@ -134,7 +134,7 @@ internal sealed class MeasureLinesTool(Editor editor, Func<ViewTransform> view, 
     private Vec2 Direction(int a, int b)
     {
         if (Mode is Vertical or Horizontal) return Mode == Vertical ? new Vec2(0, 1) : new Vec2(1, 0);
-        var piece = new[] { a, b }.Select(id => Doc.PiecesOnTable.FirstOrDefault(p => p.UsesLine(id) || p.UsesInternal(id))).OfType<PieceEntity>().FirstOrDefault()
+        var piece = new[] { a, b }.Select(id => Doc.PiecesInUse.FirstOrDefault(p => p.UsesLine(id) || p.UsesInternal(id))).OfType<PieceEntity>().FirstOrDefault()
             ?? throw new ArgumentException("Esas líneas no son de ninguna pieza: no hay hilo con el que medir.");
         var grain = (piece.GrainEnd - piece.GrainStart).Normalized();
         return Mode == AlongGrain ? grain : new Vec2(-grain.Y, grain.X);

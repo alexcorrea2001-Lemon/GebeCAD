@@ -26,7 +26,7 @@ internal abstract class PieceStepTool(Editor editor, Func<ViewTransform> view, A
 
     /// <summary>Línea de dentro de una pieza que hay bajo el ratón.</summary>
     protected (PieceEntity Piece, LineEntity Line)? InnerUnder(Vec2 screenPx) =>
-        Editor.HitLine(screenPx, View) is { } line && Doc.PiecesOnTable.FirstOrDefault(p => p.UsesInternal(line.Id) && (PieceId is null || p.Id == PieceId)) is { } piece ? (piece, line) : null;
+        Editor.HitLine(screenPx, View) is { } line && Doc.PiecesInUse.FirstOrDefault(p => p.UsesInternal(line.Id) && (PieceId is null || p.Id == PieceId)) is { } piece ? (piece, line) : null;
 
     protected bool Do(Func<ICommand> make)
     {
@@ -472,12 +472,12 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
             Editor.SelectPiece(piece.Id);
             return;
         }
-        if (lineId is int own && Doc.PiecesOnTable.FirstOrDefault(p => p.Id != first.Id && edge is { } e && p.UsesLine(e.Line.Id)) is { } target)
+        if (lineId is int own && Doc.PiecesInUse.FirstOrDefault(p => p.Id != first.Id && edge is { } e && p.UsesLine(e.Line.Id)) is { } target)
         {
             Do(() => PieceMaking.Join(Doc, first.Id, own, target.Id, edge!.Value.Line.Id, Inputs.Options[Keep], Inputs.Options[KeepLine], Naming(Name, ToModel)));
             return;
         }
-        if (Doc.PiecesOnTable.LastOrDefault(p => p.Id != first.Id && Polygon.Contains(Doc.PieceCutLine(p), worldMm)) is not { } other)
+        if (Doc.PiecesInUse.LastOrDefault(p => p.Id != first.Id && Polygon.Contains(Doc.PieceCutLine(p), worldMm)) is not { } other)
         {
             Say("Haz clic en la otra pieza.");
             return;
@@ -508,7 +508,7 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
         Glow(dc, v, lineId);
         if (Editor.HitPieceEdge(MouseScreen, Mouse, v) is not { } edge) return;
         Glow(dc, v, edge.Line.Id);
-        if (lineId is int own && PieceId is int first && Doc.PiecesOnTable.FirstOrDefault(p => p.Id != first && p.UsesLine(edge.Line.Id)) is { } target)
+        if (lineId is int own && PieceId is int first && Doc.PiecesInUse.FirstOrDefault(p => p.Id != first && p.UsesLine(edge.Line.Id)) is { } target)
             Ghost(dc, v, $"{first}|{own}|{target.Id}|{edge.Line.Id}", d => PieceMaking.Join(d, first, own, target.Id, edge.Line.Id, false, true, new PieceNaming(null, false)));
     }
 }

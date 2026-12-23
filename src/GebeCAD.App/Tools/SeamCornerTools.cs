@@ -126,7 +126,7 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
     private (int Piece, int Point)? CornerUnder(Vec2 screenPx, Vec2 worldMm)
     {
         if (Editor.HitPoint(screenPx, View, 12) is not { } p) return null;
-        var pieces = Doc.PiecesOnTable.Where(x => Doc.CornerIndex(x, p.Id) >= 0).ToArray();
+        var pieces = Doc.PiecesInUse.Where(x => Doc.CornerIndex(x, p.Id) >= 0).ToArray();
         return pieces.Length == 0 ? null : ((pieces.FirstOrDefault(x => x.Id == Editor.SelectedPieceId) ?? pieces[0]).Id, p.Id);
     }
 

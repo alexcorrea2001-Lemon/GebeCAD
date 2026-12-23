@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
 using GebeCAD.Core.Model;
@@ -15,7 +16,7 @@ internal static class NotchHelp
     public static (PieceEntity Piece, int Index)? Hit(Editor editor, ViewTransform v, Vec2 screenPx)
     {
         (PieceEntity, int, double)? best = null;
-        foreach (var piece in editor.Document.PiecesOnTable)
+        foreach (var piece in editor.Document.PiecesInUse)
             for (var i = 0; i < piece.Notches.Count; i++)
             {
                 double d;
@@ -62,17 +63,18 @@ internal static class NotchHelp
 /// </summary>
 internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ILineMeasureTool
 {
-    private const int Place = 0, Number = 1, Tilt = 2;
+    private const int Place = 0, Number = 1, Tilt = 2, Double = 3;
 
     private (int PieceId, LineEntity Line, Vec2 World)? hover;
 
     public ToolInputs Inputs { get; } = new("Piquete",
         ("Distancia (cm o %, vacío = donde hagas clic)", ""),
         ("Piquete", "0"),
-        ("Ángulo (°, vacío = perpendicular al borde)", ""))
+        ("Ángulo (°, vacío = perpendicular al borde)", ""),
+        ("Piquete doble: separación entre los dos (cm, vacío = uno solo)", ""))
     {
-        Map = [null, null, (DataField.Ang, "inclinación")],
-        OptionTexts = ["Es un porcentaje (%) de la línea", "En una esquina: en la mitad del ángulo"],
+        Map = [null, null, (DataField.Ang, "inclinación"), null],
+        OptionTexts = ["Es un porcentaje (%) de la línea", "En una esquina: en la mitad del ángulo", "También en las otras piezas que se tocan ahí"],
         Choices = [(Number, () => NotchHelp.Names(editor))],
     };
 
@@ -101,7 +103,15 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
             return;
         }
         if (Along(edge.Line, screenPx, worldMm, report) is not double along) return;
-        Run(new AddNotchCommand(edge.Piece.Id, edge.Line.Id, along, Corner, Type, angle), edge.Piece.Id);
+        try
+        {
+            var gap = Inputs.IsEmpty(Double) ? 0 : EditRun.Mm(Inputs, Double);
+            Run(NotchPlacing.Add(editor.Document, edge.Piece.Id, new Notch(edge.Line.Id, along, Corner, Type, angle), gap, Inputs.Options[2]), edge.Piece.Id);
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+        }
     }
 
     private void Run(GebeCAD.Core.Commands.ICommand command, int pieceId)
@@ -148,7 +158,7 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
         if (PopupLine is { } pinned && doc.FindLine(pinned.Id) is { } line)
         {
             Preview.DirectionArrow(dc, v, doc.LinePolyline(line), FromStartOverride ?? true, null);
-            if (doc.PiecesOnTable.FirstOrDefault(p => p.UsesLine(line.Id)) is { } owner) Ghost(dc, v, owner, line, Vec2.Zero);
+            if (doc.PiecesInUse.FirstOrDefault(p => p.UsesLine(line.Id)) is { } owner) Ghost(dc, v, owner, line, Vec2.Zero);
             return;
         }
         if (hover is { } h && doc.FindPiece(h.PieceId) is { } piece && doc.FindLine(h.Line.Id) is { } under) Ghost(dc, v, piece, under, h.World);
@@ -158,9 +168,9 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
     {
         if (!piece.UsesLine(line.Id) || Along(line, v.WorldToScreen(world), world, _ => { }) is not double along) return;
         NotchHelp.TryAngle(Inputs, Tilt, _ => { }, out var angle);
-        var notch = new Notch(line.Id, along, Corner, Type, angle);
         Preview.Marker(dc, v, Polyline.AtDistance(editor.Document.LinePolyline(line), along).Point);
-        NotchHelp.Ghost(dc, v, editor, piece, notch);
+        var half = !Corner && !Inputs.IsEmpty(Double) && Inputs.TryGetMm(Double, _ => { }, out var gap) ? Math.Max(gap, 0) / 2 : 0;
+        foreach (var at in half > 0 ? new[] { along - half, along + half } : [along]) NotchHelp.Ghost(dc, v, editor, piece, new Notch(line.Id, at, Corner, Type, angle));
     }
 
     public double? Live(DataField field) => LineLive.Of(editor.Document, PopupLine ?? hover?.Line, MeasuresFromStart, Inputs, PopupLine is null ? hover?.World : null, field);

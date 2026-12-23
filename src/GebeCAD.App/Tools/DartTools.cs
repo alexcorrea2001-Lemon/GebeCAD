@@ -19,7 +19,7 @@ internal static class DartPick
     {
         var doc = editor.Document;
         (int, int, double)? best = null;
-        foreach (var piece in doc.PiecesOnTable)
+        foreach (var piece in doc.PiecesInUse)
             for (var i = 0; i < piece.Darts.Count; i++)
             {
                 var d = piece.Darts[i];

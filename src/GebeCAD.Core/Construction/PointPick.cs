@@ -42,7 +42,7 @@ public static class PointPick
     /// <summary>El cruce de dos líneas más cercano al ratón, o null si no hay ninguno a menos de <paramref name="maxMm"/>.</summary>
     public static Vec2? NearestIntersection(PatternDocument doc, Vec2 near, double maxMm)
     {
-        var hidden = doc.HiddenGeometry().Lines;
+        var hidden = doc.UntouchableGeometry().Lines;
         // Solo pueden cruzarse cerca del ratón las líneas que pasan cerca de él.
         var close = doc.Lines.Where(l => !hidden.Contains(l.Id)).Select(l => doc.LinePolyline(l))
             .Where(p => Polyline.Closest(p, near).Distance <= maxMm).ToArray();

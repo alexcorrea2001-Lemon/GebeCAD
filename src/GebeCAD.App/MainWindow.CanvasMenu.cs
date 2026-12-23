@@ -167,7 +167,7 @@ public partial class MainWindow
     private void SelectAll()
     {
         Execute("select");
-        var (lines, points) = editor.Document.HiddenGeometry();
+        var (lines, points) = editor.Document.UntouchableGeometry();
         editor.SelectMany(editor.Document.Points.Select(p => p.Id).Where(p => !points.Contains(p)),
             editor.Document.Lines.Select(l => l.Id).Where(l => !lines.Contains(l)), false);
     }

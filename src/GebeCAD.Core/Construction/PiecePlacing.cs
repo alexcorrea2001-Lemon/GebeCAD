@@ -5,7 +5,7 @@ using GebeCAD.Core.Model;
 namespace GebeCAD.Core.Construction;
 
 /// <summary>0.35: colocar piezas, de una en una o varias a la vez, sin deformarlas.</summary>
-public static class PiecePlacing
+public static partial class PiecePlacing
 {
     /// <summary>Paso de la rejilla (mm).</summary>
     public const double GridMm = 10;

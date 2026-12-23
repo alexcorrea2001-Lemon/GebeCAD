@@ -64,6 +64,17 @@ public partial class MainWindow
             case "nestPieces": OpenNestPieces(); break;
             case "specialSizes": NewSpecialSizesWindow().ShowDialog(); break;
             case "storePiece": StoreSelectedPieces(); break;
+            case "zoomPiece": ZoomToPiece(); break;
+            case "zoomReal": ZoomReal(); break;
+            case "separatePieces": SeparatePieces(); break;
+            case "focusPieces": FocusOnChosen(hideOthers: false); break;
+            case "onlyPieces": FocusOnChosen(hideOthers: true); break;
+            case "allPieces": SeeAllPieces(); break;
+            case "groupPieces": GroupChosen(); break;
+            case "ungroupPieces": UngroupChosen(); break;
+            case "showLines": ShowHiddenLines(); break;
+            case "snapshotPiece": SnapshotChosen(); break;
+            case "comparePiece": ComparePieces(); break;
             case "finished": ReviewPieces(); break;
             case "cleanup": CleanUp(); break;
             case "copyPiece": CopyPieces(); break;

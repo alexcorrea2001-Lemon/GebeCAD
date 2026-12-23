@@ -117,29 +117,14 @@ public sealed partial class PatternDocument
     private (int Version, IReadOnlySet<int> Lines, IReadOnlySet<int> Points)? hidden;
 
     /// <summary>
-    /// Líneas y puntos que no se ven porque solo son de piezas guardadas aparte (las líneas que también usa una pieza de
-    /// la mesa se siguen viendo).
+    /// Líneas y puntos que no se ven: los que solo son de piezas guardadas aparte (las líneas que también usa una pieza de
+    /// la mesa se siguen viendo) y, desde la 0.48, las líneas ocultas y las piezas que no se están viendo.
     /// </summary>
     public (IReadOnlySet<int> Lines, IReadOnlySet<int> Points) HiddenGeometry()
     {
         if (hidden is { } h && h.Version == Version) return (h.Lines, h.Points);
-        var lines = new HashSet<int>();
-        var points = new HashSet<int>();
-        if (storedPieces.Count > 0)
-        {
-            static IEnumerable<int> Own(PieceEntity p) => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId));
-            var visible = PiecesOnTable.SelectMany(Own).ToHashSet();
-            foreach (var p in pieces.Where(p => storedPieces.Contains(p.Id)))
-                foreach (var id in Own(p))
-                    if (!visible.Contains(id)) lines.Add(id);
-            var shown = this.lines.Where(l => !lines.Contains(l.Id)).SelectMany(l => l.PointIds).ToHashSet();
-            foreach (var id in lines)
-                if (FindLine(id) is { } l)
-                    foreach (var pid in l.PointIds)
-                        if (!shown.Contains(pid)) points.Add(pid);
-            foreach (var p in pieces.Where(p => storedPieces.Contains(p.Id)))
-                foreach (var id in MarksOf(p)) points.Add(id);
-        }
+        var (lines, points) = storedPieces.Count == 0 && hiddenLines.Count == 0 && !OthersHidden ? (new HashSet<int>(), new HashSet<int>())
+            : Only(p => storedPieces.Contains(p.Id) || (OthersHidden && IsOutOfFocus(p.Id)));
         hidden = (Version, lines, points);
         return (lines, points);
     }
@@ -343,6 +328,8 @@ public sealed partial class PatternDocument
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;
+        (copy.focus, copy.othersHidden, copy.hiddenLines) = (focus, othersHidden, hiddenLines);
+        (copy.groups, copy.snapshots) = (groups, snapshots);
         return copy;
     }
 
@@ -775,7 +762,7 @@ public sealed partial class PatternDocument
     public PieceEntity? PieceAt(Vec2 p)
     {
         for (var i = pieces.Count - 1; i >= 0; i--)
-            if (!storedPieces.Contains(pieces[i].Id) && Polygon.Contains(PieceCutLine(pieces[i]), p)) return pieces[i];
+            if (!storedPieces.Contains(pieces[i].Id) && !IsOutOfFocus(pieces[i].Id) && Polygon.Contains(PieceCutLine(pieces[i]), p)) return pieces[i];
         return null;
     }
 
@@ -862,6 +849,7 @@ public sealed partial class PatternDocument
         if (FindPoint(p.Id) is not null || FindLine(p.Id) is not null || FindPiece(p.Id) is not null)
             throw new ArgumentException($"El identificador {p.Id} ya está en uso.");
         AddPieceDirect(p);
+        SeeNew(p.Id);
         if (p.Id >= NextId) NextId = p.Id + 1;
     }
 
