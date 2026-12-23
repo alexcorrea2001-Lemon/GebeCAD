@@ -314,13 +314,13 @@ internal sealed class SpecialSizesWindow : Window
         };
     }
 
-    private static TextBlock Title(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold };
+    private static TextBlock BigTitle(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold };
 
     /// <summary>El cuadro: cada fila, un largo; cada columna, una talla.</summary>
     private void BuildLengths()
     {
         lengths.Children.Clear();
-        lengths.Children.Add(Title("Largos"));
+        lengths.Children.Add(BigTitle("Largos"));
         lengths.Children.Add(Muted("Corto, largo… de cada talla. Lo que cambies vale para toda la fila."));
         var names = doc.Sizes.Names;
         var groups = items.Where(i => i.Suffix is not null).GroupBy(i => i.Suffix!, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -412,7 +412,7 @@ internal sealed class SpecialSizesWindow : Window
     private void BuildPeople()
     {
         people.Children.Clear();
-        var heading = Title("Clientes");
+        var heading = BigTitle("Clientes");
         heading.Margin = new Thickness(0, 26, 0, 0);
         people.Children.Add(heading);
         people.Children.Add(Muted("Una talla para una persona, con lo que hay que cambiarle."));
