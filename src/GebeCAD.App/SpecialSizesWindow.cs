@@ -358,7 +358,7 @@ internal sealed class SpecialSizesWindow : Window
             var copy = doc.CloneForPreview();
             new SetSpecialSizesCommand(all, list).Do(copy);
             var (own, special) = (copy.ForSize(copy.TableSizeOf(copy.Sizes.Count + at)), copy.ForSize(copy.Sizes.Count + at));
-            picture.Show([.. copy.PiecesOnTable.Select(p => (Before: own.PieceCutLine(own.PieceOf(p.Id)), After: special.PieceCutLine(special.PieceOf(p.Id)))).Where(p => !p.Before.SequenceEqual(p.After))]);
+            picture.Show([.. copy.PiecesOnTable.Select(p => (Before: own.PieceCutLine(own.FindPiece(p.Id)!), After: special.PieceCutLine(special.FindPiece(p.Id)!))).Where(p => !p.Before.SequenceEqual(p.After))]);
             shown.Text = $"{list[at].Name}: talla {list[at].Size}, {SpecialSizes.Describe(copy.SpecialSizes[at])}. La raya discontinua es la talla {list[at].Size}.";
         }
         catch (ArgumentException e)

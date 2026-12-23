@@ -106,7 +106,7 @@ public partial class MainWindow : Window
             ["showInfo"] = new ShowInfoTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureAngle"] = new MeasureAngleTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureSizes"] = new MeasureSizesTool(editor, () => Surface.View, ShowMessage, ShowResult, ShowLineSizes),
-            ["alterPoints"] = new AlterationTool(editor, () => Surface.View, ShowMessage, ShowResult, () => BuildToolInputs(tools["alterPoints"].Inputs)),
+            ["alterPoints"] = new AlterationTool(editor, () => Surface.View, ShowMessage, ShowResult, () => BuildToolInputs(tools![currentTool].Inputs)),
             ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["turnGrade"] = new TurnGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),

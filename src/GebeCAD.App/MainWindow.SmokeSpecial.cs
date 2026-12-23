@@ -119,9 +119,9 @@ public partial class MainWindow
         var quantities = new int[names.Count];
         quantities[names.IndexOf("40")] = quantities[names.IndexOf("40 L")] = quantities[names.IndexOf("Ana Ruiz")] = 1;
         MarkerModeButton.IsChecked = true;
-        Must(new SetMarkerCommand(Doc().Marker with { SizeQuantities = quantities, FabricWidthMm = 1500, PieceCopies = Doc().Pieces.ToDictionary(p => p.Id, _ => 2) }));
+        Must(new SetMarkerCommand(Doc().Marker with { SizeQuantities = quantities, FabricWidthMm = 1500, PieceCopies = Doc().Pieces.ToDictionary(p => p.Id, _ => 2) }, "Tallas"));
         var placed = MarkerGeometry.PlaceAll(Doc(), Doc().Marker, new AutoPlacing(TimeSpan.FromSeconds(2)));
-        Must(new SetMarkerCommand(placed.Marker));
+        Must(new SetMarkerCommand(placed.Marker, "Colocar"));
         Expect(placed.Marker.Placements.Count == 12 && MarkerGeometry.Issues(Doc(), Doc().Marker).Count == 0, "la marcada con tallas especiales no sale bien.");
         MarkerArea.FitToFabric();
         Picture("marcada-largos.png");
