@@ -320,7 +320,8 @@ public class MarkerPlacingTests
         var seconds = clock.Elapsed.TotalSeconds;
         Assert.Empty(MarkerGeometry.Issues(sleeveDoc, slid));
         Assert.True(MarkerGeometry.Length(sleeveDoc, slid) < MarkerGeometry.Length(sleeveDoc, m));
-        Assert.True(seconds < 1.0, $"Tarda {seconds:0.00} s con {points} puntos por pieza.");
+        // En el servidor, con las demás pruebas a la vez, ronda 1 s; antes de mirar solo donde coinciden las piezas eran 3,5.
+        Assert.True(seconds < 3.0, $"Tarda {seconds:0.00} s con {points} puntos por pieza.");
     }
 
     // ---------- Archivo ----------
