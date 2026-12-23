@@ -74,6 +74,19 @@ public static class CurveReshape
         return [.. parts.Zip(parts.Skip(1)).Select(p => (EndOf(doc, p.First), StartOf(doc, p.Second))).Where(g => g.Item1.DistanceTo(g.Item2) > JoinMm)];
     }
 
+    /// <summary>La otra punta de la curva, que se mueve en espejo con la elegida (<see cref="CurveGroup.BothEnds"/>); null si no hay ninguna que mover así.</summary>
+    public static int? OtherEnd(PatternDocument doc, CurveGroup group)
+    {
+        if (!group.BothEnds || group.Lines.Count == 0) return null;
+        var parts = Parts(doc, group.Lines);
+        var (first, last) = (doc.LineOf(parts[0].LineId), doc.LineOf(parts[^1].LineId));
+        var start = parts[0].Reversed ? first.EndPointId : first.StartPointId;
+        var end = parts[^1].Reversed ? last.StartPointId : last.EndPointId;
+        bool Marked(int id) => group.Points.Any(p => p.PointId == id);
+        bool Moves(int id) => group.Points.Any(p => p.PointId == id && !p.Still);
+        return Moves(start) && !Marked(end) ? end : Moves(end) && !Marked(start) ? start : null;
+    }
+
     private static Vec2 StartOf(PatternDocument doc, CurvePart p) => doc.PointOf(p.Reversed ? doc.LineOf(p.LineId).EndPointId : doc.LineOf(p.LineId).StartPointId).Position;
 
     private static Vec2 EndOf(PatternDocument doc, CurvePart p) => StartOf(doc, p with { Reversed = !p.Reversed });

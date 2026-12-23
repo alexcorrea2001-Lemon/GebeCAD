@@ -314,7 +314,9 @@ internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
     }
 
     private ICommand Make(PatternDocument d, Vec2 shift) =>
-        CurveReshape.ArmholeSleeve(d, new CurveGroup([.. armhole.Of(Doc)], [.. armPoints]), new CurveGroup([.. cap.Of(Doc)], [.. capPoints], BothEnds: Inputs.Option), shift);
+        CurveReshape.ArmholeSleeve(d, new CurveGroup([.. armhole.Of(Doc)], [.. armPoints]), CapGroup, shift);
+
+    private CurveGroup CapGroup => new([.. cap.Of(Doc)], [.. capPoints], BothEnds: Inputs.Option);
 
     private double Ease => CurveReshape.Length(Doc, cap.Of(Doc)) - CurveReshape.Length(Doc, armhole.Of(Doc));
 
@@ -384,6 +386,13 @@ internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
         }
         Points(armPoints, step == 1);
         Points(capPoints, step == 3);
+        // La otra axila va incluida aunque no se haya marcado: que se vea.
+        if (step >= 3 && CurveReshape.OtherEnd(Doc, CapGroup) is int other)
+        {
+            var at = Doc.FindPoint(other)!.Position;
+            Preview.Pin(dc, v, at);
+            if (step == 3) Preview.LabelAt(dc, v, at, "También");
+        }
         if (Moving is null) return;
         var cursor = Cursor;
         var key = $"{cursor}|{string.Join(",", armPoints)}|{string.Join(",", capPoints)}";

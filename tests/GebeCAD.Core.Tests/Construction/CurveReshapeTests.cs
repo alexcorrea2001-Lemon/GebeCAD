@@ -278,4 +278,17 @@ public class CurveReshapeTests
         Assert.Equal(under, At(s.Move));
         Assert.Throws<ArgumentException>(() => stack.Execute(CurveReshape.ArmholeSleeve(doc, new CurveGroup(s.Armhole, [new CurveMove(s.Move, Percent: 0)]), new CurveGroup([s.Cap], [new CurveMove(left)]), new Vec2(4, 4))));
     }
+
+    [Fact]
+    public void Se_sabe_que_otra_axila_va_incluida()
+    {
+        var (cap, p) = BookCap();
+        int? Other(bool both, params CurveMove[] moves) => CurveReshape.OtherEnd(doc, new CurveGroup([cap], moves, both));
+        Assert.Equal(p[13], Other(true, new CurveMove(p[0])));
+        Assert.Equal(p[0], Other(true, new CurveMove(p[13]), new CurveMove(p[7])));
+        Assert.Null(Other(false, new CurveMove(p[0])));
+        Assert.Null(Other(true, new CurveMove(p[7])));
+        Assert.Null(Other(true, new CurveMove(p[0], Percent: 0)));
+        Assert.Null(Other(true, new CurveMove(p[0]), new CurveMove(p[13], Percent: 0)));
+    }
 }

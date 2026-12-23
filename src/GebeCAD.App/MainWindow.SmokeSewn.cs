@@ -162,6 +162,7 @@ public partial class MainWindow
         Click(new Vec2(650, 400));
         Type(both.Inputs, 4, "");
         Click(new Vec2(830, 536));
+        Picture("sisa-manga-copa.png");
         both.Finish();
         Move(new Vec2(255, 395));
         Picture("sisa-manga.png", new Vec2(255, 395));
