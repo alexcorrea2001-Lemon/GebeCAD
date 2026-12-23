@@ -129,6 +129,20 @@ public partial class MainWindow
         editor.Undo.Undo();
         Expect(Doc().Pieces.Count == 1, "deshacer no quita la pieza.");
 
+        // Dos piezas en la misma foto, y una no se quiere.
+        var (one, two) = (PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-230, -250)), PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-230, 80)));
+        window = Shown(NewDigitizeWindow());
+        window.Use(PhotoFile.Open(Save("Vistas.jpg", new PhotoSample { Width = 2000, Height = 1500, Focal = 1290 * 1.25, HeightMm = 840, Over = new Vec2(-60, 0) }.With(one.Outline, one.Pencil).With(two.Outline, two.Pencil).WithSheet(new Vec2(-370, 0), 2))));
+        Expect(window.Session is { Problem: null, Pieces.Count: 2 }, "no salen las dos piezas: " + window.Session!.Problem);
+        window.Session!.Pieces[1].Included = false;
+        window.ChooseSide(0, 0);
+        Picture(window, "digitalizar-varias.png");
+        Expect(window.Press("sheet"), "no se pueden marcar las esquinas del folio.");
+        Picture(window, "digitalizar-marcar.png");
+        window.Close();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces.Count == 1, "cerrar sin crear no tiene que hacer nada.");
+
         // Sin folio lo dice, y se puede dar una medida.
         var placed = PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-200, -70));
         window = Shown(NewDigitizeWindow());

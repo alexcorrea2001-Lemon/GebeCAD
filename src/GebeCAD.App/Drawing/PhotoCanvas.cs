@@ -74,7 +74,7 @@ internal sealed class PhotoCanvas : FrameworkElement
 
     // Encima de una foto los colores no pueden depender del tema: van con un borde claro para que se vean en cualquier suelo.
     internal static readonly Brush Seam = CuttingMat.Solid(0xFF1769E0), Chosen = CuttingMat.Solid(0xFFE8590C), Ink = CuttingMat.Solid(0xFF1B2733);
-    private static readonly Brush Sheet = CuttingMat.Solid(0xFF3FD0A4), Halo = CuttingMat.Solid(0x90FFFFFF), Pill = CuttingMat.Solid(0xF5FFFFFF), Off = CuttingMat.Solid(0xFFB9C4C2), Fold = CuttingMat.Solid(0xFF8E3FD1), Paper = CuttingMat.Solid(0xFFFBFAF6), Soft = CuttingMat.Solid(0xCCFFFFFF);
+    private static readonly Brush Sheet = CuttingMat.Solid(0xFF3FD0A4), Halo = CuttingMat.Solid(0x90FFFFFF), Pill = CuttingMat.Solid(0xF5FFFFFF), Off = CuttingMat.Solid(0xFFB9C4C2), Fold = CuttingMat.Solid(0xFF8E3FD1), Paper = CuttingMat.Solid(0xFFFBFAF6);
     private static readonly Pen HaloPen = CuttingMat.Line(Halo, 4), CutPen = CuttingMat.Line(Ink, 1.3), SeamPen = CuttingMat.Line(Seam, 1.7), HotPen = CuttingMat.Line(Seam, 3), ChosenPen = CuttingMat.Line(Chosen, 3.2), SheetPen = CuttingMat.Line(Sheet, 1.8),
         OffPen = CuttingMat.Line(Off, 1.6, 4, 3), FoldPen = CuttingMat.Line(Fold, 3.6, 5, 1.5, 1, 1.5), BumpPen = CuttingMat.Line(Chosen, 2), GrainPen = CuttingMat.Line(Ink, 2), PointPen = CuttingMat.Line(Brushes.White, 1.3), CornerPen = CuttingMat.Line(Seam, 2), ChosenCornerPen = CuttingMat.Line(Chosen, 2);
 
@@ -208,7 +208,8 @@ internal sealed class PhotoCanvas : FrameworkElement
                 dc.Pop();
             }
         }
-        CuttingMat.Ruler(dc, ActualWidth, ActualHeight, zero, view.PixelsPerMm, dpi);
+        // Mientras no se sabe el tamaño, los números engañarían.
+        if (session.HasScale) CuttingMat.Ruler(dc, ActualWidth, ActualHeight, zero, view.PixelsPerMm, dpi);
         if (SheetVisible && corners is { Length: 4 }) DrawSheet(dc, dpi);
         for (var i = 0; i < session.Pieces.Count; i++) DrawPiece(dc, i, dpi);
         for (var i = 1; i < Points.Count; i++) dc.DrawLine(BumpPen, P(Points[i - 1]), P(Points[i]));
@@ -225,15 +226,12 @@ internal sealed class PhotoCanvas : FrameworkElement
         Vec2[] mm = [.. corners!.Select(session!.ToMm)];
         dc.DrawGeometry(null, SheetPen, Path(mm, true));
         foreach (var c in mm) dc.DrawEllipse(Sheet, PointPen, P(c), 6, 6);
+        // El nombre, arriba a la izquierda: en medio lo taparían las medidas de la pieza de al lado.
+        if (new[] { 0, 1 }.Min(i => (P(mm[i + 1]) - P(mm[i])).Length) < 76) return;
         var middle = P((mm[0] + mm[1] + mm[2] + mm[3]) * 0.25);
-        var room = new[] { 0, 1 }.Min(i => (P(mm[i + 1]) - P(mm[i])).Length);
-        if (room < 60) return;
-        var name = Text(SheetName, 15, Brushes.White, dpi);
-        dc.DrawText(name, new Point(middle.X - (name.Width / 2), middle.Y - name.Height));
-        if (room < 96) return;
-        var help = Text("Si no encaja, arrastra\nuna de sus esquinas", 11, Soft, dpi);
-        help.TextAlignment = TextAlignment.Center;
-        dc.DrawText(help, new Point(middle.X, middle.Y + 3));
+        var tip = mm.Select(P).MinBy(p => p.X + p.Y);
+        var name = Text(SheetName, 14, Brushes.White, dpi);
+        dc.DrawText(name, new Point(tip.X + ((middle.X - tip.X) * 0.14) + 4, tip.Y + ((middle.Y - tip.Y) * 0.1) + 4));
     }
 
     private static FormattedText Text(string text, double size, Brush ink, double dpi) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Strong, size, ink, dpi);
@@ -420,6 +418,7 @@ internal sealed class PhotoCanvas : FrameworkElement
             InvalidateVisual();
             return;
         }
+        ToolTip = !Picking && HandleAt(p) is not null ? "Si no cae en la esquina del folio, arrástrala" : null;
         var under = Picking || HandleAt(p) is not null ? null : SideAt(p, 9);
         Cursor = Picking ? Cursors.Cross : HandleAt(p) is not null || under is not null ? Cursors.Hand : Cursors.SizeAll;
         if (under != hot || Picking)

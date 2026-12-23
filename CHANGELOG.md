@@ -7,8 +7,10 @@ Del patrón de papel a la pantalla: haces una foto con un folio al lado y las pi
 **Nuevo**
 
 - **Digitalizar foto** (Archivo › Digitalizar foto): endereza la foto con el folio, encuentra las piezas y saca su contorno, con sus esquinas, sus rectas y sus curvas. También valen un A3 y el tamaño Carta.
-- **Con dos fotos mide mejor**: si haces dos de las mismas piezas moviendo el folio, las medidas salen de las dos a la vez.
-- **El margen de costura se mide solo** por la raya de lápiz que va junto al borde. El borde del papel es la línea de corte y la costura queda por dentro. Se puede cambiar en un lado o en todos.
+- **Con dos fotos mide mejor**: si haces dos de las mismas piezas moviendo el folio, las medidas salen de las dos a la vez, y la foto que queda debajo se corrige con la otra.
+- **La costura va por tu raya de lápiz**, si se ve en la foto: es más exacta que el borde, que se corta a tijera. El corte sale a su margen de la costura, y el margen se mide solo. Se puede cambiar en un lado o en todos.
+- **Los puntos justos**: las rectas llevan dos y las curvas los menos posibles, puestos donde mejor la siguen. Un doblez del papel o un temblor de la tijera no añaden puntos.
+- **Ves lo que vas a crear antes de crearlo**: las piezas aparecen sobre un tapete de corte con su corte, su costura y sus puntos, encima de la foto o solas. Al lado, la lista de sus lados numerados, con lo que mide el borde, lo que mide la costura y los puntos de cada uno.
 - **Medida real**: si mides un lado con la cinta, escríbelo y toda la foto se ajusta a él.
 - **Media pieza**: di qué lado va al doblez y la pieza entra como simétrica.
 - **Hilo**: marca la flecha y la pieza se gira para dejarlo horizontal. Los piquetes cortados en el papel también salen.

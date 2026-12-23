@@ -20,10 +20,10 @@ internal sealed partial class DigitizeWindow
         strip.Children.Clear();
         options.Children.Clear();
         welcome.Visibility = HasPhoto ? Visibility.Collapsed : Visibility.Visible;
-        keepPhoto.Visibility = HasPhoto ? Visibility.Visible : Visibility.Collapsed;
         (canvas.SheetVisible, canvas.SheetName) = (way == 0, $"Folio {paper.Name}");
         var found = session?.Pieces.Count ?? 0;
         var chosen = session?.Pieces.Count(p => p.Included) ?? 0;
+        keepPhoto.Visibility = chosen > 0 ? Visibility.Visible : Visibility.Collapsed;
         create.IsEnabled = session?.HasScale == true;
         create.Content = chosen > 1 ? $"Crear las {chosen} piezas" : chosen == 1 ? "Crear la pieza" : "Poner la foto de fondo";
         create.Visibility = HasPhoto ? Visibility.Visible : Visibility.Collapsed;
@@ -118,7 +118,7 @@ internal sealed partial class DigitizeWindow
         var words = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { new TextBlock { Text = "Añadir otra foto", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = Res("AccentTextBrush") }, new TextBlock { Text = "Mide el doble de fino", FontSize = 11.5, Foreground = Res("MutedTextBrush") } },
+            Children = { new TextBlock { Text = "Añadir otra foto", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = Res("AccentTextBrush") }, new TextBlock { Text = "El doble de precisión", FontSize = 11.5, Foreground = Res("MutedTextBrush") } },
         };
         var b = new Button
         {
@@ -299,7 +299,7 @@ internal sealed partial class DigitizeWindow
             var (side, line, on) = (i, piece.Sides[i], i == chosen);
             var ball = new Border
             {
-                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Background = on ? PhotoCanvas.Chosen : Res("SegmentBackBrush"),
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Background = on ? PhotoCanvas.Chosen : Res("CardBorderBrush"),
                 Child = new TextBlock { Text = $"{i + 1}", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = on ? Brushes.White : Res("TextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             var shape = PlotWindow.Glyph(line.IsStraight ? "IconLine" : "IconCurve", 16, 1.3);
@@ -454,7 +454,7 @@ internal sealed partial class DigitizeWindow
             Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), ToolTip = tip,
             Children = { mark, new TextBlock { Text = text, FontSize = 12, Foreground = Brushes.White, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center } },
         };
-        Ellipse Ball(Brush fill, Brush ring, double size) => new() { Width = size, Height = size, Fill = fill, Stroke = ring, StrokeThickness = 2, VerticalAlignment = VerticalAlignment.Center };
+        Ellipse Ball(Brush fill, Brush ring, double size, double thick = 2.4) => new() { Width = size, Height = size, Fill = fill, Stroke = ring, StrokeThickness = thick, VerticalAlignment = VerticalAlignment.Center };
         Border Bar(Brush ink, double thick) => new() { Width = 18, Height = 5, Background = Brushes.White, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Child = new Border { Height = thick, Background = ink, VerticalAlignment = VerticalAlignment.Center } };
         return new Border
         {
@@ -464,7 +464,7 @@ internal sealed partial class DigitizeWindow
                 Children =
                 {
                     One(Bar(PhotoCanvas.Seam, 2.4), "Costura", "La línea del patrón. Sigue tu raya de lápiz si se ve"), One(Bar(PhotoCanvas.Ink, 1.6), "Corte", "La costura con su margen"),
-                    One(Ball(Brushes.White, PhotoCanvas.Seam, 10), "Esquina", "Punto donde se juntan dos lados"), One(Ball(PhotoCanvas.Seam, Brushes.White, 10), "Punto de curva", "Los justos para que la curva siga el papel"),
+                    One(Ball(Brushes.White, PhotoCanvas.Seam, 12), "Esquina", "Punto donde se juntan dos lados"), One(Ball(PhotoCanvas.Seam, Brushes.White, 9, 1.2), "Punto de curva", "Los justos para que la curva siga el papel"),
                 },
             },
         };
@@ -517,7 +517,7 @@ internal sealed partial class DigitizeWindow
                     Tip("1", "Pon un folio A4 al lado", "Entero, separado de las piezas y sin nada encima. De él sale el tamaño."),
                     Tip("2", "Deja el papel bien plano", "Pon algo de peso en las puntas y en los dobleces, sin tapar el borde."),
                     Tip("3", "Haz la foto desde arriba", "Sobre algo más oscuro que el papel y sin reflejos."),
-                    Tip("4", "Mejor, haz dos", "En la segunda, mueve el folio y gira un poco el papel. Mide el doble de fino."),
+                    Tip("4", "Mejor, haz dos", "En la segunda, mueve el folio y gira un poco el papel: el doble de precisión."),
                     open,
                     new TextBlock { Text = "También puedes soltar las fotos aquí.", FontSize = 12.5, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center },
                 },
