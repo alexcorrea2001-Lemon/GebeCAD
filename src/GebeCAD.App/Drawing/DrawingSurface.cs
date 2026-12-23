@@ -61,11 +61,25 @@ internal sealed class DrawingSurface : FrameworkElement
         double[] dashDot = [8, 3, 1.5, 3];
         Background = B(c.Background);
         MinorPen = P(c.GridMinor, 1);
-        RulerBack = DialogParts.Res("InspectorBackBrush");
-        RulerText = DialogParts.Res("MutedTextBrush");
-        RulerPen = new Pen(RulerText, 1);
-        RulerEdge = new Pen(DialogParts.Res("CardBorderBrush"), 1);
-        RulerMouse = new Pen(DialogParts.Res("AccentBrush"), 1.5);
+        // Copias: los del tema cambian de color con él y no se pueden congelar.
+        RulerBack = Copy("InspectorBackBrush");
+        RulerText = Copy("MutedTextBrush");
+        RulerPen = Line("MutedTextBrush", 1);
+        RulerEdge = Line("CardBorderBrush", 1);
+        RulerMouse = Line("AccentBrush", 1.5);
+
+        static Brush Copy(string name)
+        {
+            var brush = DialogParts.Res(name).CloneCurrentValue();
+            brush.Freeze();
+            return brush;
+        }
+        static Pen Line(string name, double width)
+        {
+            var pen = new Pen(Copy(name), width);
+            pen.Freeze();
+            return pen;
+        }
         MajorPen = P(c.GridMajor, 1);
         MetrePen = P(c.GridMetre, 1);
         AxisPen = P(c.Axis, 1);
