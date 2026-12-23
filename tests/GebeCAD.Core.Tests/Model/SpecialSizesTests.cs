@@ -117,6 +117,16 @@ public class SpecialSizesTests
         Assert.All(again, s => Assert.Equal(60, s.Amounts["Largo"]));
     }
 
+    [Fact]
+    public void Se_sabe_que_tallas_son_de_un_largo()
+    {
+        Assert.Equal("L", SpecialSizes.SuffixOf(S("40 L", "40")));
+        Assert.Equal("extra largo", SpecialSizes.SuffixOf(S("40 extra largo", "40")));
+        Assert.Null(SpecialSizes.SuffixOf(S("40 L", "42"))); // el nombre no es el de su talla
+        Assert.Null(SpecialSizes.SuffixOf(S("Ana", "40")));
+        Assert.Null(SpecialSizes.SuffixOf(S("40 L", "40") with { Custom = true }));
+    }
+
     [Theory]
     [InlineData("2", "Cintura", "40", 20)]
     [InlineData("-1,5", "Cintura", "40", -15)]

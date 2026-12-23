@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
@@ -12,82 +14,104 @@ using ICommand = GebeCAD.Core.Commands.ICommand;
 namespace GebeCAD.App;
 
 /// <summary>
-/// «Largos y a medida» (0.45): los arreglos del patrón, un largo para todas las tallas de una vez, y las tallas especiales con lo que cambia cada una.
-/// Al lado se ve cómo queda la talla en la que se está escribiendo.
+/// «Largos y a medida» (0.45). Arriba, los arreglos del patrón, cada uno con su color. A la izquierda, un cuadro de tallas por largos y las fichas de los
+/// clientes. A la derecha, la prenda de la talla elegida, con lo que se mueve en cada sitio, y sus medidas para cambiarlas viéndolo.
 /// </summary>
 internal sealed class SpecialSizesWindow : Window
 {
-    /// <summary>Un arreglo como se ve en la ventana.</summary>
-    internal sealed record AlterationRow(Alteration Source, TextBox Name, List<(string Size, TextBox Box)> Measures);
+    /// <summary>Un arreglo, como está ahora en la ventana.</summary>
+    internal sealed class Fix(Alteration source, int color)
+    {
+        public Alteration Source { get; } = source;
+        public Color Color { get; } = Colors[color % Colors.Length];
+        public string Name { get; set; } = source.Name;
+        public Dictionary<string, double> Measures { get; } = new(source.Measures);
+        public Alteration Made => Source with { Name = Name.Trim(), Measures = Measures };
 
-    /// <summary>Una talla especial como se ve en la tabla.</summary>
-    internal sealed record SizeRow(SpecialSize Source, bool IsNew, TextBox Name, ComboBox Size, List<TextBox> Amounts);
+        // Se ven igual de bien sobre blanco que sobre gris oscuro.
+        private static readonly Color[] Colors = [Rgb(0xD9, 0x7B, 0x29), Rgb(0x8E, 0x62, 0xCC), Rgb(0x1F, 0x9A, 0x8F), Rgb(0xD0, 0x55, 0x86), Rgb(0x6B, 0x97, 0x35), Rgb(0xC4, 0x58, 0x48)];
+        private static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
+    }
+
+    /// <summary>Una talla especial, como está ahora en la ventana. Con <c>Suffix</c>, es de un largo; sin él, de un cliente.</summary>
+    internal sealed class Item(SpecialSize source, bool isNew)
+    {
+        public SpecialSize Source { get; } = source;
+        public bool IsNew { get; } = isNew;
+        public string? Suffix { get; set; } = SpecialSizes.SuffixOf(source);
+        public string Own { get; set; } = source.Name;
+        public string Size { get; set; } = source.Size;
+        public Dictionary<Fix, double> Amounts { get; } = [];
+        public string Name => Suffix is { } s ? $"{Size} {s.Trim()}" : Own.Trim();
+        public SpecialSize Made => Source with { Name = Name, Size = Size, Amounts = Amounts.ToDictionary(a => a.Key.Name.Trim(), a => a.Value) };
+    }
 
     private readonly PatternDocument doc;
     private readonly Func<ICommand, string?> run;
     private readonly Action<string?> choosePoints;
-    private readonly List<AlterationRow> alterations = [];
-    private readonly List<SizeRow> sizes = [];
-    private readonly StackPanel alterationList = new(), sizeTable = new(), allPart = new();
-    private readonly TextBox suffix = Box("L", 60);
-    private readonly List<TextBox> allAmounts = [];
+    private readonly List<Fix> fixes = [];
+    private readonly List<Item> items = [];
+
+    private readonly WrapPanel fixStrip = new();
+    private readonly Border fixEditor = new();
+    private readonly StackPanel lengths = new(), people = new(), detail = new();
+    private readonly SpecialPicture picture = new() { MinHeight = 210 };
+    private readonly TextBlock title = new() { FontSize = 22, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock subtitle = new() { FontSize = 12.5, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock message = Message();
-    private readonly SpecialPicture picture = new() { Height = 170 };
-    private readonly TextBlock shown = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
-    private SizeRow? current;
-    private bool building;
+    private readonly Dictionary<TextBox, string> wrong = [];
+
+    /// <summary>Lo que hay que poner al día en lo que ya se ve al escribir, sin rehacerlo.</summary>
+    private readonly List<Action> live = [];
+
+    private Item? current;
+    private Fix? open;
+    private bool onlyThis;
+    private bool filling;
 
     public SpecialSizesWindow(PatternDocument doc, Func<ICommand, string?> run, Action<string?> choosePoints)
     {
         (this.doc, this.run, this.choosePoints) = (doc, run, choosePoints);
-        Setup(this, "Largos y tallas a medida", Math.Min(1060, SystemParameters.WorkArea.Width - 30));
+        Setup(this, "Largos y tallas a medida", Math.Min(1140, SystemParameters.WorkArea.Width - 30));
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
-        (MinWidth, MinHeight) = (860, 480);
-        Height = Math.Min(800, SystemParameters.WorkArea.Height - 40);
+        (MinWidth, MinHeight) = (900, 520);
+        Height = Math.Min(780, SystemParameters.WorkArea.Height - 40);
 
-        foreach (var a in doc.Alterations) alterations.Add(RowOf(a));
-        foreach (var s in doc.SpecialSizes) sizes.Add(RowOf(s, isNew: false));
+        foreach (var a in doc.Alterations) fixes.Add(new Fix(a, fixes.Count));
+        foreach (var s in doc.SpecialSizes)
+        {
+            var item = new Item(s, isNew: false);
+            foreach (var f in fixes) item.Amounts[f] = s.Amounts.GetValueOrDefault(f.Source.Name);
+            items.Add(item);
+        }
+        current = items.FirstOrDefault(i => i.Suffix is not null && i.Size == doc.Sizes.BaseName) ?? items.FirstOrDefault();
 
-        var points = Btn("Elegir puntos…", () => Points(null), "Cierra esta ventana y pasa al patrón, para hacer clic en los puntos que mueve un arreglo nuevo");
-        var left = new StackPanel
-        {
-            Children =
-            {
-                Card(new StackPanel { Children = { Heading("Cómo queda"), picture, shown } }),
-                Card(new StackPanel
-                {
-                    Children =
-                    {
-                        Heading("Arreglos"), alterationList,
-                        new Border { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Child = points },
-                        Hint("Un arreglo dice qué puntos se mueven al cambiar una medida: el largo de pierna, la cintura, la manga… Se prepara una vez y sirve para todas las tallas y clientes."),
-                    },
-                }),
-            },
-        };
-        var add = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        add.Children.Add(Btn("+  Un cliente", () => AddSize(custom: true), "Una talla a medida para una persona"));
-        add.Children.Add(Btn("+  Otra talla", () => AddSize(custom: false), "Una talla suelta, con el nombre que quieras"));
-        var right = new StackPanel
-        {
-            Children =
-            {
-                allPart,
-                Card(new StackPanel
-                {
-                    Children =
-                    {
-                        Heading("Tallas especiales"), new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 300, Content = sizeTable }, add,
-                        Hint("Escribe lo que cambia: 2 son dos centímetros más; -1,5, uno y medio menos. O lo que mide el cliente, con un igual delante: =76. Después salen en la orden, la marcada, el plotter y el costo como las demás."),
-                    },
-                }),
-            },
-        };
-        var columns = new Grid { Margin = new Thickness(20, 16, 14, 0), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(320) }, new ColumnDefinition { Width = new GridLength(16) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        Grid.SetColumn(right, 2);
-        columns.Children.Add(left);
-        columns.Children.Add(right);
+        // Arriba, los arreglos: de ellos sale todo lo demás.
+        var add = Btn("+  Preparar un arreglo", () => Points(null), "Pasa al patrón para hacer clic en los puntos que se mueven al cambiar una medida");
+        add.VerticalAlignment = VerticalAlignment.Top;
+        var strip = new DockPanel();
+        DockPanel.SetDock(add, Dock.Right);
+        strip.Children.Add(add);
+        strip.Children.Add(fixStrip);
+        var band = new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(24, 14, 18, 8), Child = new StackPanel { Children = { strip, fixEditor } } };
+
+        var left = new StackPanel { Margin = new Thickness(24, 18, 20, 12), Children = { lengths, people } };
+        // A la derecha, la talla elegida: el dibujo ocupa lo que sobre.
+        var head = new StackPanel { Children = { title, subtitle } };
+        var sheet = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition(), new RowDefinition { Height = GridLength.Auto } } };
+        var values = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 330, Content = detail };
+        picture.Margin = new Thickness(0, 10, 0, 10);
+        Grid.SetRow(picture, 1);
+        Grid.SetRow(values, 2);
+        sheet.Children.Add(head);
+        sheet.Children.Add(picture);
+        sheet.Children.Add(values);
+        var side = new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(22, 16, 22, 10), Child = sheet };
+        var columns = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 440 }, new ColumnDefinition { Width = new GridLength(400) } } };
+        Grid.SetColumn(side, 1);
+        columns.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = left });
+        columns.Children.Add(side);
 
         var ok = PrimaryBtn("Guardar", () =>
         {
@@ -96,36 +120,92 @@ internal sealed class SpecialSizesWindow : Window
         var cancel = Btn("Cancelar", Close);
         cancel.IsCancel = true;
         cancel.Margin = new Thickness(0);
-        var foot = new DockPanel { Margin = new Thickness(20, 10, 20, 14) };
+        var foot = new DockPanel();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, cancel } };
         DockPanel.SetDock(buttons, Dock.Right);
         foot.Children.Add(buttons);
         (message.Margin, message.VerticalAlignment) = (new Thickness(0, 0, 12, 0), VerticalAlignment.Center);
         foot.Children.Add(message);
-        DockPanel.SetDock(foot, Dock.Bottom);
-        Content = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = columns } } };
+        var bottom = new Border { BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 10, 22, 12), Child = foot };
+        DockPanel.SetDock(band, Dock.Top);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        Content = new DockPanel { Children = { band, bottom, columns } };
         Build();
     }
 
-    internal IReadOnlyList<SizeRow> Sizes => sizes;
-    internal IReadOnlyList<AlterationRow> Alterations => alterations;
+    // ---------- Para la prueba de humo ----------
+
+    internal IReadOnlyList<Item> Items => items;
     internal string Says => message.Text;
 
-    // ---------- Arreglos ----------
+    /// <summary>Casillas de lo que cambia y de lo que mide, en el orden de los arreglos.</summary>
+    internal List<TextBox> ChangeBoxes { get; } = [];
+    internal List<TextBox> MeasureBoxes { get; } = [];
+    internal TextBox? NameBox { get; private set; }
 
-    private AlterationRow RowOf(Alteration a)
+    internal void Choose(string name)
     {
-        var name = Box(a.Name);
-        name.LostKeyboardFocus += (_, _) => Build(); // las columnas de la tabla llevan su nombre
-        var measures = new List<(string, TextBox)>();
-        foreach (var size in doc.Sizes.Names)
-        {
-            var box = Box(a.Measures.TryGetValue(size, out var mm) ? Units.Format(mm) : "", 56);
-            System.Windows.Automation.AutomationProperties.SetName(box, $"{a.Name}: lo que mide la talla {size}");
-            box.TextChanged += (_, _) => Refresh();
-            measures.Add((size, box));
-        }
-        return new AlterationRow(a, name, measures);
+        current = items.First(i => i.Name == name);
+        Build();
+    }
+
+    internal void OpenFix(int index, params (string Size, string Measure)[] measures)
+    {
+        open = fixes[index];
+        foreach (var (size, text) in measures) open.Measures[size] = Units.TryParse(text, out var mm) ? mm : 0;
+        Build();
+    }
+
+    internal void CloseFix()
+    {
+        open = null;
+        Build();
+    }
+
+    // ---------- Cambiar lo que hay ----------
+
+    /// <summary>Un largo nuevo para todas las tallas, todavía sin medidas.</summary>
+    internal void AddLength(string? suffix = null)
+    {
+        var used = items.Select(i => i.Suffix?.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        suffix ??= new[] { "C", "L", "XL", "XC" }.Concat(Enumerable.Range(2, 50).Select(n => $"L{n}")).First(s => !used.Contains(s) && doc.Sizes.Names.All(n => !string.Equals(n, s, StringComparison.OrdinalIgnoreCase)));
+        foreach (var size in doc.Sizes.Names) Add(size, suffix);
+        current = items.First(i => i.Suffix == suffix && i.Size == doc.Sizes.BaseName);
+        onlyThis = false;
+        Build();
+        FocusFirst();
+    }
+
+    private Item Add(string size, string? suffix, string own = "", bool custom = false)
+    {
+        var item = new Item(new SpecialSize(suffix is null ? own : $"{size} {suffix}", size, new Dictionary<string, double>()) { Custom = custom }, isNew: true) { Suffix = suffix };
+        foreach (var f in fixes) item.Amounts[f] = 0;
+        items.Add(item);
+        return item;
+    }
+
+    internal void AddPerson()
+    {
+        var number = 1;
+        while (items.Any(i => string.Equals(i.Name, $"Cliente {number}", StringComparison.OrdinalIgnoreCase))) number++;
+        current = Add(doc.Sizes.BaseName, null, $"Cliente {number}", custom: true);
+        Build();
+        NameBox?.Focus();
+        NameBox?.SelectAll();
+    }
+
+    private void FocusFirst()
+    {
+        if (ChangeBoxes.Count == 0) return;
+        ChangeBoxes[0].Focus();
+        ChangeBoxes[0].SelectAll();
+    }
+
+    private void Remove(params Item[] which)
+    {
+        foreach (var i in which) items.Remove(i);
+        if (current is not null && !items.Contains(current)) current = items.FirstOrDefault(i => i.Suffix == which[0].Suffix) ?? items.FirstOrDefault();
+        Build();
     }
 
     private void Points(string? alteration)
@@ -135,243 +215,436 @@ internal sealed class SpecialSizesWindow : Window
         choosePoints(alteration);
     }
 
-    private void RemoveAlteration(AlterationRow row)
+    // ---------- Dibujar la ventana ----------
+
+    private static TextBlock Muted(string text, double size = 12) => new() { Text = text, FontSize = size, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap };
+
+    private static Ellipse Dot(Fix f, double size = 9) => new() { Width = size, Height = size, Fill = new SolidColorBrush(f.Color), VerticalAlignment = VerticalAlignment.Center };
+
+    private static ToggleButton Pill(ToggleButton button, object content, string? tip = null)
     {
-        var at = alterations.IndexOf(row);
-        alterations.RemoveAt(at);
-        foreach (var s in sizes) s.Amounts.RemoveAt(at);
-        Build();
+        (button.Style, button.Content, button.ToolTip) = ((Style)Application.Current.FindResource("PlotChip"), content, tip);
+        return button;
     }
 
-    private UIElement AlterationPart(AlterationRow row)
+    private static Button Quiet(string text, Action action, string tip)
     {
-        var a = row.Source;
-        var pieces = doc.Pieces.Count(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(id => doc.FindLine(id)?.PointIds.Any(a.Points.ContainsKey) == true));
-        var remove = Btn("✕", () => RemoveAlteration(row), "Quitar este arreglo");
-        remove.Margin = new Thickness(6, 0, 0, 0);
-        DockPanel.SetDock(remove, Dock.Right);
-        Detach(row.Name);
-        var head = new DockPanel { Children = { remove, row.Name } };
-        var points = Btn("Sus puntos…", () => Points(row.Name.Text.Trim()), "Cierra esta ventana y pasa al patrón, para ver y cambiar los puntos que mueve");
-        points.Padding = new Thickness(8, 3, 8, 3);
-        var what = new TextBlock
-        {
-            Text = a.Points.Count == 0 ? "Todavía no mueve ningún punto" : $"{(a.Points.Count == 1 ? "1 punto" : $"{a.Points.Count} puntos")} en {(pieces == 1 ? "1 pieza" : $"{pieces} piezas")}",
-            FontSize = 12, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
-        };
-        var grid = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var (size, box) in row.Measures)
-        {
-            Detach(box);
-            grid.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 4, 4), Children = { new TextBlock { Text = size, FontSize = 12, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center }, box } });
-        }
-        var measures = new Expander
-        {
-            Header = new TextBlock { Text = "Medidas de cada talla", FontSize = 12 }, IsExpanded = a.Measures.Count > 0, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0),
-            ToolTip = "Lo que mide en cada talla. Solo hace falta para escribir la medida del cliente con un igual", Content = grid,
-        };
-        return new Border
-        {
-            BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 8), Margin = new Thickness(0, 0, 0, 8),
-            Child = new StackPanel { Children = { head, new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { what, points } }, measures } },
-        };
-    }
-
-    // ---------- Tallas ----------
-
-    private SizeRow RowOf(SpecialSize s, bool isNew)
-    {
-        var name = Box(s.Name, 150);
-        var size = new ComboBox { ItemsSource = doc.Sizes.Names, SelectedItem = s.Size, Width = 78 };
-        var row = new SizeRow(s, isNew, name, size, [.. alterations.Select(a => AmountBox(s.Amounts.GetValueOrDefault(a.Source.Name)))]);
-        name.TextChanged += (_, _) => Refresh();
-        size.SelectionChanged += (_, _) => Refresh();
-        foreach (var box in (Control[])[name, size, .. row.Amounts]) Watch(box, row);
-        return row;
-    }
-
-    private static TextBox AmountBox(double mm) => Box(mm == 0 ? "" : Units.Format(mm), 100);
-
-    private void Watch(Control box, SizeRow row)
-    {
-        box.GotKeyboardFocus += (_, _) => Refresh(row);
-        if (box is TextBox text) text.TextChanged += (_, _) => Refresh(row);
-    }
-
-    internal void AddSize(bool custom)
-    {
-        var number = 1;
-        string Free() => custom ? $"Cliente {number}" : $"{doc.Sizes.BaseName} especial{(number == 1 ? "" : $" {number}")}";
-        while (sizes.Any(s => string.Equals(s.Name.Text.Trim(), Free(), StringComparison.OrdinalIgnoreCase))) number++;
-        var row = RowOf(new SpecialSize(Free(), doc.Sizes.BaseName, new Dictionary<string, double>()) { Custom = custom }, isNew: true);
-        sizes.Add(row);
-        Build();
-        Refresh(row);
-        row.Name.Focus();
-        row.Name.SelectAll();
-    }
-
-    /// <summary>El largo escrito arriba, en todas las tallas. Las que ya lo tenían toman lo nuevo.</summary>
-    internal void AddToAll(string letter, params string[] amounts)
-    {
-        if (letter.Length > 0) suffix.Text = letter;
-        for (var i = 0; i < Math.Min(amounts.Length, allAmounts.Count); i++) allAmounts[i].Text = amounts[i];
-        try
-        {
-            if (suffix.Text.Trim().Length == 0) throw new ArgumentException("Escribe qué se añade al nombre de la talla, por ejemplo «L».");
-            if (allAmounts.All(b => b.Text.Trim().Length == 0)) throw new ArgumentException("Escribe cuánto cambia, por ejemplo 5 o -5.");
-            foreach (var size in doc.Sizes.Names)
-            {
-                var name = $"{size} {suffix.Text.Trim()}";
-                var row = sizes.FirstOrDefault(s => string.Equals(s.Name.Text.Trim(), name, StringComparison.OrdinalIgnoreCase));
-                if (row is null) sizes.Add(row = RowOf(new SpecialSize(name, size, new Dictionary<string, double>()), isNew: true));
-                row.Size.SelectedItem = size;
-                for (var i = 0; i < alterations.Count; i++) row.Amounts[i].Text = allAmounts[i].Text.Trim();
-                current = row;
-            }
-            Build();
-        }
-        catch (ArgumentException e)
-        {
-            Note(message, e.Message, error: true);
-        }
+        var b = new Button { Style = (Style)Application.Current.FindResource("PanelRowButton"), Focusable = true, Content = new TextBlock { Text = text, Foreground = Res("MutedTextBrush"), FontSize = 12.5 }, ToolTip = tip };
+        System.Windows.Automation.AutomationProperties.SetName(b, tip);
+        b.Click += (_, _) => action();
+        return b;
     }
 
     private void Build()
     {
-        if (building) return;
-        building = true;
-        alterationList.Children.Clear();
-        foreach (var a in alterations) alterationList.Children.Add(AlterationPart(a));
-
-        // Un largo para todas.
-        allPart.Children.Clear();
-        if (alterations.Count > 0)
-        {
-            var typed = allAmounts.Select(b => b.Text).ToArray();
-            allAmounts.Clear();
-            Detach(suffix);
-            var fields = new WrapPanel { Children = { Field("Se añade al nombre", suffix, 130) } };
-            for (var i = 0; i < alterations.Count; i++)
-            {
-                var box = Box(i < typed.Length ? typed[i] : "", 78);
-                allAmounts.Add(box);
-                fields.Children.Add(Field($"{alterations[i].Name.Text} ({Units.Symbol})", box, 130));
-            }
-            var all = Btn("Añadir a todas las tallas", () => AddToAll(""), "Hace una talla con ese largo de cada talla de la tabla: 36 L, 38 L, 40 L…");
-            all.HorizontalAlignment = HorizontalAlignment.Left;
-            allPart.Children.Add(Card(new StackPanel { Children = { Heading("Un largo para todas las tallas"), fields, all, Hint("Por ejemplo, C con -5 para el corto y L con 5 para el largo.") } }));
-        }
-
-        // La tabla.
-        sizeTable.Children.Clear();
-        StackPanel Line() => new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        if (sizes.Count == 0) sizeTable.Children.Add(Hint(alterations.Count == 0 ? "Prepara antes un arreglo, a la izquierda." : "Todavía no hay ninguna. Añade un largo a todas las tallas, o un cliente."));
-        else
-        {
-            var head = Line();
-            foreach (var (text, width) in new[] { ("Nombre", 154.0), ("De la talla", 82.0) }.Concat(alterations.Select(a => (a.Name.Text, 104.0))))
-                head.Children.Add(new TextBlock { Text = text, ToolTip = text, Width = width, FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Padding = new Thickness(0, 0, 6, 3), VerticalAlignment = VerticalAlignment.Bottom });
-            sizeTable.Children.Add(head);
-        }
-        foreach (var row in sizes)
-        {
-            while (row.Amounts.Count < alterations.Count)
-            {
-                var box = AmountBox(0);
-                Watch(box, row);
-                row.Amounts.Add(box);
-            }
-            var line = Line();
-            foreach (var box in (Control[])[row.Name, row.Size, .. row.Amounts])
-            {
-                Detach(box);
-                box.Margin = new Thickness(0, 0, 4, 0);
-                line.Children.Add(box);
-            }
-            var remove = Btn("✕", () =>
-            {
-                sizes.Remove(row);
-                if (current == row) current = null;
-                Build();
-            }, "Quitar esta talla");
-            line.Children.Add(remove);
-            for (var i = 0; i < row.Amounts.Count; i++) System.Windows.Automation.AutomationProperties.SetName(row.Amounts[i], $"{row.Source.Name}: {alterations[i].Name.Text}");
-            sizeTable.Children.Add(line);
-        }
-        building = false;
+        filling = true;
+        live.Clear();
+        wrong.Clear();
+        BuildFixes();
+        BuildLengths();
+        BuildPeople();
+        BuildDetail();
+        filling = false;
         Refresh();
     }
 
-    private static void Detach(FrameworkElement e)
+    private void BuildFixes()
     {
-        if (e.Parent is Panel p) p.Children.Remove(e);
+        fixStrip.Children.Clear();
+        fixEditor.Child = null;
+        if (fixes.Count == 0)
+        {
+            fixStrip.Children.Add(new TextBlock
+            {
+                Text = "Empieza por preparar un arreglo: qué puntos del patrón se mueven al cambiar una medida, como el largo de pierna o la cintura. Se hace una vez y sirve para todas las tallas y todos los clientes.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 24, 8), MaxWidth = 640,
+            });
+            return;
+        }
+        foreach (var f in fixes)
+        {
+            var name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 13 };
+            live.Add(() => name.Text = f.Name);
+            var words = new StackPanel { Orientation = Orientation.Horizontal, Children = { Dot(f, 11), new Border { Width = 8 }, name, new Border { Width = 8 }, Muted(f.Source.Points.Count == 1 ? "1 punto" : $"{f.Source.Points.Count} puntos") } };
+            var chip = Pill(new ToggleButton { IsChecked = f == open, Padding = new Thickness(12, 7, 12, 7) }, words, "Su nombre, sus puntos y lo que mide en cada talla");
+            chip.Click += (_, _) =>
+            {
+                open = f == open ? null : f;
+                Build();
+            };
+            fixStrip.Children.Add(chip);
+        }
+        if (open is not { } chosen) return;
+
+        var title = Box(chosen.Name, 210);
+        title.TextChanged += (_, _) => Typed(title, () => chosen.Name = title.Text.Trim().Length > 0 ? title.Text : throw new ArgumentException("El arreglo necesita un nombre."));
+        var measures = new WrapPanel();
+        foreach (var size in doc.Sizes.Names)
+        {
+            var box = Box(chosen.Measures.TryGetValue(size, out var mm) ? Units.Format(mm) : "", 62);
+            System.Windows.Automation.AutomationProperties.SetName(box, $"{chosen.Name}: lo que mide la talla {size}");
+            box.TextChanged += (_, _) => Typed(box, () =>
+            {
+                if (box.Text.Trim().Length == 0) chosen.Measures.Remove(size);
+                else chosen.Measures[size] = Units.TryParse(box.Text, out var typed) && typed > 0 ? typed : throw new ArgumentException($"Lo que mide la talla {size} no es un número.");
+            });
+            // Al salir de la casilla, a la derecha aparece lo que mide el cliente.
+            box.LostKeyboardFocus += (_, _) =>
+            {
+                if (!wrong.ContainsKey(box)) BuildDetailAgain();
+            };
+            measures.Children.Add(Field(size, box, 68));
+        }
+        var row = new WrapPanel { Children = { Field("Nombre", title, 222) } };
+        var points = Btn("Ver y cambiar sus puntos…", () => Points(chosen.Name.Trim()), "Pasa al patrón, con este arreglo elegido");
+        var remove = Btn("Quitar", () =>
+        {
+            fixes.Remove(chosen);
+            foreach (var i in items) i.Amounts.Remove(chosen);
+            open = null;
+            Build();
+        }, "Quita el arreglo de todas las tallas");
+        foreach (var b in new[] { points, remove }) (b.VerticalAlignment, b.Margin) = (VerticalAlignment.Bottom, new Thickness(0, 0, 8, 9));
+        row.Children.Add(points);
+        row.Children.Add(remove);
+        fixEditor.Child = new Border
+        {
+            Background = Res("InspectorBackBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 10, 14, 4), Margin = new Thickness(0, 4, 6, 8),
+            Child = new StackPanel { Children = { row, Muted($"Lo que mide en cada talla ({Units.Symbol}). No hace falta ponerlo, pero así puedes escribir lo que mide el cliente en vez de la diferencia."), new Border { Height = 6 }, measures } },
+        };
+    }
+
+    private static TextBlock Title(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold };
+
+    /// <summary>El cuadro: cada fila, un largo; cada columna, una talla.</summary>
+    private void BuildLengths()
+    {
+        lengths.Children.Clear();
+        lengths.Children.Add(Title("Largos"));
+        lengths.Children.Add(Muted("Corto, largo… de cada talla. Lo que cambies vale para toda la fila."));
+        var names = doc.Sizes.Names;
+        var groups = items.Where(i => i.Suffix is not null).GroupBy(i => i.Suffix!, StringComparer.OrdinalIgnoreCase).ToArray();
+        var grid = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+        foreach (var _ in names) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = names.Count > 7 ? new GridLength(70) : new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+        void Put(UIElement e, int row, int column, int span = 1)
+        {
+            while (grid.RowDefinitions.Count <= row) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, column);
+            Grid.SetColumnSpan(e, span);
+            grid.Children.Add(e);
+        }
+        if (groups.Length > 0)
+            for (var k = 0; k < names.Count; k++)
+                Put(new TextBlock { Text = names[k], FontSize = 12.5, FontWeight = k == doc.Sizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal, Foreground = Res(k == doc.Sizes.BaseIndex ? "TextBrush" : "MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 6, 6), ToolTip = k == doc.Sizes.BaseIndex ? "Talla base" : null }, 0, k + 1);
+        for (var g = 0; g < groups.Length; g++)
+        {
+            Item[] mine = [.. groups[g]];
+            var row = 1 + g * 2;
+            var letter = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(3, 0, 3, 0) };
+            live.Add(() => letter.Text = mine[0].Suffix);
+            Put(new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 6), MinHeight = 34, Child = letter }, row, 0);
+            for (var k = 0; k < names.Count; k++)
+            {
+                var size = names[k];
+                if (mine.FirstOrDefault(i => i.Size == size) is not { } item)
+                {
+                    var suffix = mine[0].Suffix;
+                    var back = Quiet("+", () =>
+                    {
+                        var made = Add(size, suffix);
+                        foreach (var (f, mm) in mine[0].Amounts) made.Amounts[f] = mm;
+                        current = made;
+                        Build();
+                    }, $"Hacer también la {size} {suffix}");
+                    (back.Margin, back.HorizontalContentAlignment) = (new Thickness(0, 0, 6, 6), HorizontalAlignment.Center);
+                    Put(back, row, k + 1);
+                    continue;
+                }
+                var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = item == current ? FontWeights.SemiBold : FontWeights.Normal };
+                live.Add(() => text.Text = item.Name);
+                var pill = Pill(new RadioButton { GroupName = "talla", IsChecked = item == current, MinHeight = 34, Padding = new Thickness(4, 5, 4, 5) }, text);
+                pill.Click += (_, _) => Select(item);
+                Put(pill, row, k + 1);
+            }
+            var remove = Quiet("✕", () => Remove(mine), $"Quitar el largo {mine[0].Suffix} de todas las tallas");
+            remove.Margin = new Thickness(0, 0, 0, 6);
+            Put(remove, row, names.Count + 1);
+            var says = Changes(mine);
+            says.Margin = new Thickness(0, 0, 0, 14);
+            Put(says, row + 1, 1, names.Count);
+        }
+        if (groups.Length > 0) lengths.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = names.Count > 7 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = grid });
+        var add = Btn(groups.Length == 0 ? "+  Hacer un corto o un largo" : "+  Otro largo", () => AddLength(), "Hace una talla más con ese largo de cada talla de la tabla");
+        (add.HorizontalAlignment, add.Margin, add.IsEnabled) = (HorizontalAlignment.Left, new Thickness(0, groups.Length == 0 ? 12 : 0, 0, 0), fixes.Count > 0);
+        lengths.Children.Add(add);
+    }
+
+    /// <summary>Lo que cambia, con el color de cada arreglo: «● +5 cm  ● −2 cm».</summary>
+    private WrapPanel Changes(IReadOnlyList<Item> which)
+    {
+        var panel = new WrapPanel();
+        live.Add(() =>
+        {
+            panel.Children.Clear();
+            foreach (var f in fixes)
+            {
+                var all = which.Select(i => i.Amounts.GetValueOrDefault(f)).Distinct().ToArray();
+                if (all is [0]) continue;
+                panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), Children = { Dot(f, 8), new Border { Width = 6 }, Muted(all.Length > 1 ? $"{f.Name}: según la talla" : $"{Signed(all[0])} {Units.Symbol} de {f.Name}", 12.5) } });
+            }
+            if (panel.Children.Count == 0) panel.Children.Add(Muted("Todavía no cambia nada", 12.5));
+        });
+        return panel;
+    }
+
+    private static string Signed(double mm) => (mm < 0 ? "−" : "+") + Trimmed(Math.Abs(mm));
+
+    /// <summary>La medida sin ceros de sobra: 5, 2,5.</summary>
+    private static string Trimmed(double mm)
+    {
+        var text = Units.Format(mm);
+        return text.Contains(',') ? text.TrimEnd('0').TrimEnd(',') : text;
+    }
+
+    private void BuildPeople()
+    {
+        people.Children.Clear();
+        var heading = Title("Clientes");
+        heading.Margin = new Thickness(0, 26, 0, 0);
+        people.Children.Add(heading);
+        people.Children.Add(Muted("Una talla para una persona, con lo que hay que cambiarle."));
+        var cards = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var item in items.Where(i => i.Suffix is null))
+        {
+            var name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var size = Muted("");
+            var initials = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            live.Add(() =>
+            {
+                (name.Text, size.Text) = (item.Name, $"Talla {item.Size}");
+                initials.Text = string.Concat(item.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0], CultureInfo.CurrentCulture)));
+            });
+            var words = new StackPanel { Margin = new Thickness(11, 0, 0, 0), Children = { name, size } };
+            var row = new DockPanel { Children = { new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Background = Res("SegmentBackBrush"), VerticalAlignment = VerticalAlignment.Top, Child = initials }, words } };
+            var says = Changes([item]);
+            says.Margin = new Thickness(0, 8, 0, 0);
+            var card = Pill(new RadioButton { GroupName = "talla", IsChecked = item == current, Width = 226, Padding = new Thickness(12), Margin = new Thickness(0, 0, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top }, new StackPanel { Children = { row, says } });
+            card.Click += (_, _) => Select(item);
+            cards.Children.Add(card);
+        }
+        people.Children.Add(cards);
+        var add = Btn("+  Un cliente", AddPerson, "Una talla a medida para una persona");
+        (add.HorizontalAlignment, add.IsEnabled) = (HorizontalAlignment.Left, fixes.Count > 0);
+        people.Children.Add(add);
+    }
+
+    private void Select(Item item)
+    {
+        if (item == current) return;
+        if (current?.Suffix != item.Suffix) onlyThis = false;
+        current = item;
+        Build();
+    }
+
+    private void BuildDetailAgain()
+    {
+        if (filling) return;
+        Build();
+    }
+
+    /// <summary>A la derecha: el nombre y las medidas de la talla elegida.</summary>
+    private void BuildDetail()
+    {
+        detail.Children.Clear();
+        ChangeBoxes.Clear();
+        MeasureBoxes.Clear();
+        NameBox = null;
+        if (current is not { } item) return;
+        var group = item.Suffix is { } suffix ? items.Where(i => string.Equals(i.Suffix, suffix, StringComparison.OrdinalIgnoreCase)).ToArray() : [item];
+
+        var top = new WrapPanel();
+        if (item.Suffix is not null)
+        {
+            var letter = NameBox = Box(item.Suffix, 90);
+            letter.TextChanged += (_, _) => Typed(letter, () =>
+            {
+                if (letter.Text.Trim().Length == 0) throw new ArgumentException("Escribe qué se añade al nombre de la talla, por ejemplo «L».");
+                foreach (var i in group) i.Suffix = letter.Text.Trim();
+            });
+            top.Children.Add(Field("Se añade a la talla", letter, 126));
+            var all = Pill(new RadioButton { GroupName = "alcance", IsChecked = !onlyThis }, "Toda la fila", "Lo que cambies vale para este largo en todas las tallas");
+            var one = Pill(new RadioButton { GroupName = "alcance", IsChecked = onlyThis }, $"Solo la {item.Name}", "Lo que cambies vale solo para esta talla");
+            live.Add(() => one.Content = $"Solo la {item.Name}");
+            all.Checked += (_, _) => onlyThis = false;
+            one.Checked += (_, _) => onlyThis = true;
+            all.Margin = one.Margin = new Thickness(0, 0, 6, 0);
+            top.Children.Add(Field("Los cambios son para", new StackPanel { Orientation = Orientation.Horizontal, Children = { all, one } }));
+        }
+        else
+        {
+            var name = NameBox = Box(item.Own, 200);
+            name.TextChanged += (_, _) => Typed(name, () => item.Own = name.Text.Trim().Length > 0 ? name.Text : throw new ArgumentException("Escribe el nombre del cliente."));
+            top.Children.Add(Field("Nombre", name, 210));
+            var size = new ComboBox { ItemsSource = doc.Sizes.Names, SelectedItem = item.Size, Width = 90 };
+            size.SelectionChanged += (_, _) =>
+            {
+                if (filling || size.SelectedItem is not string chosen) return;
+                item.Size = chosen;
+                Build();
+            };
+            top.Children.Add(Field("Sale de la talla", size, 110));
+        }
+        detail.Children.Add(top);
+
+        foreach (var f in fixes)
+        {
+            var own = f.Measures.TryGetValue(item.Size, out var known) ? known : (double?)null;
+            var change = Box(item.Amounts[f] == 0 ? "" : Trimmed(item.Amounts[f]), 66);
+            change.TextAlignment = TextAlignment.Center;
+            System.Windows.Automation.AutomationProperties.SetName(change, $"{f.Name}: lo que cambia");
+            var measure = own is double m ? Box(Trimmed(m + item.Amounts[f]), 66) : null;
+            void Set(double mm)
+            {
+                foreach (var i in item.Suffix is null || onlyThis ? [item] : group) i.Amounts[f] = mm;
+            }
+            void Fill(TextBox box, string text)
+            {
+                filling = true;
+                box.Text = text;
+                filling = false;
+                wrong.Remove(box);
+            }
+            change.TextChanged += (_, _) => Typed(change, () =>
+            {
+                Set(SpecialSizes.ParseAmount(change.Text, f.Made, item.Size));
+                if (measure is not null) Fill(measure, Trimmed(own!.Value + item.Amounts[f]));
+            });
+            void Step(double by)
+            {
+                var mm = Math.Round(item.Amounts[f] + by, 6);
+                Set(mm);
+                Fill(change, mm == 0 ? "" : Trimmed(mm));
+                if (measure is not null) Fill(measure, Trimmed(own!.Value + mm));
+                Refresh();
+            }
+            RepeatButton Key(string text, double by)
+            {
+                var key = new RepeatButton { Content = text, Width = 30, Delay = 400, Interval = 90, ToolTip = $"{(by > 0 ? "Medio centímetro más" : "Medio centímetro menos")}", Focusable = false };
+                System.Windows.Automation.AutomationProperties.SetName(key, $"{f.Name}: {key.ToolTip}");
+                key.Click += (_, _) => Step(by);
+                return key;
+            }
+            ChangeBoxes.Add(change);
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 5, 0, 0) };
+            foreach (var e in new UIElement[] { Key("−", -5), new Border { Width = 4 }, change, new Border { Width = 4 }, Key("+", 5) }) line.Children.Add(e);
+            line.Children.Add(new TextBlock { Text = Units.Symbol, Foreground = Res("MutedTextBrush"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            if (measure is not null)
+            {
+                measure.TextAlignment = TextAlignment.Center;
+                System.Windows.Automation.AutomationProperties.SetName(measure, $"{f.Name}: lo que mide");
+                measure.TextChanged += (_, _) => Typed(measure, () =>
+                {
+                    if (!Units.TryParse(measure.Text, out var typed) || typed <= 0) throw new ArgumentException($"{f.Name}: lo que mide no es un número.");
+                    Set(Math.Round(typed - own!.Value, 6));
+                    Fill(change, item.Amounts[f] == 0 ? "" : Trimmed(item.Amounts[f]));
+                });
+                MeasureBoxes.Add(measure);
+                line.Children.Add(new TextBlock { Text = "mide", Foreground = Res("MutedTextBrush"), Margin = new Thickness(18, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(measure);
+            }
+            var name = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            live.Add(() => name.Text = f.Name);
+            detail.Children.Add(new StackPanel
+            {
+                Margin = new Thickness(0, 8, 0, 4),
+                Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { Dot(f, 10), new Border { Width = 8 }, name, Muted(own is double t ? $"   la {item.Size} mide {Trimmed(t)}" : "") } }, line },
+            });
+        }
+        if (item.Suffix is null && fixes.Count > 0 && MeasureBoxes.Count == 0) detail.Children.Add(Hint("Para escribir lo que mide el cliente en vez de la diferencia, pulsa arriba en el arreglo y pon lo que mide cada talla."));
+        var remove = Quiet(item.Suffix is null ? "Quitar este cliente" : $"Quitar solo la {item.Name}", () => Remove(item), "Se quita también de la orden y de la marcada al guardar");
+        (remove.HorizontalAlignment, remove.Margin) = (HorizontalAlignment.Left, new Thickness(-10, 8, 0, 0));
+        detail.Children.Add(remove);
     }
 
     // ---------- Leer, enseñar y guardar ----------
 
-    private (IReadOnlyList<Alteration> Alterations, IReadOnlyList<SpecialSize> Sizes, Dictionary<string, string> Renamed) Read()
+    /// <summary>Algo se ha escrito: se guarda si vale y, si no, se dice por qué y no se deja guardar la ventana.</summary>
+    private void Typed(TextBox box, Action read)
     {
-        var all = alterations.Select(r =>
-        {
-            var measures = new Dictionary<string, double>();
-            foreach (var (size, box) in r.Measures)
-            {
-                if (box.Text.Trim().Length == 0) continue;
-                if (!Units.TryParse(box.Text, out var mm)) throw new ArgumentException($"{r.Name.Text}: lo que mide la talla {size} no es un número.");
-                measures[size] = mm;
-            }
-            return r.Source with { Name = r.Name.Text.Trim(), Measures = measures };
-        }).ToArray();
-        if (all.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != all.Length) throw new ArgumentException("Hay dos arreglos con el mismo nombre.");
-        var renamed = new Dictionary<string, string>();
-        var list = sizes.Select(r =>
-        {
-            var size = (string)r.Size.SelectedItem;
-            var amounts = new Dictionary<string, double>();
-            for (var i = 0; i < all.Length; i++) amounts[all[i].Name] = SpecialSizes.ParseAmount(r.Amounts[i].Text, all[i], size);
-            var name = r.Name.Text.Trim();
-            if (!r.IsNew && name != r.Source.Name) renamed[r.Source.Name] = name;
-            return r.Source with { Name = name, Size = size, Amounts = amounts };
-        }).ToArray();
-        return (all, list, renamed);
-    }
-
-    /// <summary>Enseña la talla en la que se está escribiendo, encima de la talla de la que sale.</summary>
-    private void Refresh(SizeRow? row = null)
-    {
-        if (building) return;
-        if (row is not null) current = row;
-        current ??= sizes.Count > 0 ? sizes[0] : null;
-        Note(message, "");
+        if (filling) return;
         try
         {
-            var (all, list, _) = Read();
-            if (SpecialSizes.Validate(doc, all, list) is { } wrong) throw new ArgumentException(wrong);
-            var at = current is null ? -1 : sizes.IndexOf(current);
-            if (at < 0)
-            {
-                picture.Show([]);
-                shown.Text = "Aquí se ve la talla en la que estés escribiendo.";
-                return;
-            }
+            read();
+            wrong.Remove(box);
+        }
+        catch (ArgumentException e)
+        {
+            wrong[box] = e.Message;
+        }
+        Refresh();
+    }
+
+    private (IReadOnlyList<Alteration> Alterations, IReadOnlyList<SpecialSize> Sizes) Read()
+    {
+        if (wrong.Count > 0) throw new ArgumentException(wrong.Values.First());
+        Alteration[] all = [.. fixes.Select(f => f.Made)];
+        if (all.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != all.Length) throw new ArgumentException("Hay dos arreglos con el mismo nombre.");
+        SpecialSize[] list = [.. items.Select(i => i.Made)];
+        return SpecialSizes.Validate(doc, all, list) is { } error ? throw new ArgumentException(error) : (all, list);
+    }
+
+    private void Refresh()
+    {
+        if (filling) return;
+        foreach (var update in live) update();
+        Note(message, "");
+        (title.Text, subtitle.Text) = current is { } c ? (c.Name, $"Sale de la talla {c.Size}, que es la raya discontinua.")
+            : ("", fixes.Count == 0 ? "" : "Haz un largo o un cliente y aquí verás cómo queda.");
+        try
+        {
+            var (all, list) = Read();
             var copy = doc.CloneForPreview();
             new SetSpecialSizesCommand(all, list).Do(copy);
-            var (own, special) = (copy.ForSize(copy.TableSizeOf(copy.Sizes.Count + at)), copy.ForSize(copy.Sizes.Count + at));
-            picture.Show([.. copy.PiecesOnTable.Select(p => (Before: own.PieceCutLine(own.FindPiece(p.Id)!), After: special.PieceCutLine(special.FindPiece(p.Id)!))).Where(p => !p.Before.SequenceEqual(p.After))]);
-            shown.Text = $"{list[at].Name}: talla {list[at].Size}, {SpecialSizes.Describe(copy.SpecialSizes[at])}. La raya discontinua es la talla {list[at].Size}.";
+            var k = current is null ? copy.Sizes.BaseIndex : copy.Sizes.Count + items.IndexOf(current);
+            var (own, special) = (copy.ForSize(copy.TableSizeOf(k)), copy.ForSize(k));
+            picture.Show([.. copy.PiecesOnTable.Select(p => Piece(p, own, special)).OfType<SpecialPicture.Piece>()]);
         }
         catch (ArgumentException e)
         {
             Note(message, e.Message, error: true);
         }
+    }
+
+    /// <summary>La pieza, si la mueve algún arreglo: antes, después y lo que se mueve en cada sitio.</summary>
+    private SpecialPicture.Piece? Piece(PieceEntity piece, PatternDocument own, PatternDocument special)
+    {
+        var points = piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).SelectMany(id => own.FindLine(id)?.PointIds ?? []).Distinct().ToArray();
+        if (!points.Any(id => fixes.Any(f => f.Source.Points.ContainsKey(id)))) return null;
+        var marks = new List<SpecialPicture.Mark>();
+        foreach (var f in fixes)
+        {
+            var amount = current?.Amounts.GetValueOrDefault(f) ?? 0;
+            // Un rótulo por pieza y arreglo, en el punto que más se mueve; en los demás, solo la flecha.
+            var said = false;
+            foreach (var (id, share) in points.Where(f.Source.Points.ContainsKey).Select(id => (Id: id, Share: f.Source.Points[id])).OrderByDescending(p => p.Share.Length).ThenBy(p => own.FindPoint(p.Id)!.Position.X))
+            {
+                var by = share * amount;
+                marks.Add(new(special.FindPoint(id)!.Position, by, f.Color, said || by.Length < 0.01 ? null : $"{Trimmed(by.Length)} {Units.Symbol}"));
+                said = true;
+            }
+        }
+        return new(own.PieceCutLine(own.FindPiece(piece.Id)!), special.PieceCutLine(special.FindPiece(piece.Id)!), marks);
     }
 
     internal bool Apply()
     {
         try
         {
-            var (all, list, renamed) = Read();
+            var (all, list) = Read();
+            var renamed = items.Where(i => !i.IsNew && i.Name != i.Source.Name).ToDictionary(i => i.Source.Name, i => i.Name);
             if (run(new SetSpecialSizesCommand(all, list, renamed)) is { } error) throw new ArgumentException(error);
             return true;
         }
@@ -383,12 +656,16 @@ internal sealed class SpecialSizesWindow : Window
     }
 }
 
-/// <summary>Las piezas que cambian en una talla especial: la de siempre, discontinua, y encima la nueva.</summary>
+/// <summary>Las piezas que cambian: la talla de siempre, discontinua; encima, la nueva; y una flecha con su color donde se mueve cada punto.</summary>
 internal sealed class SpecialPicture : FrameworkElement
 {
-    private (IReadOnlyList<Vec2> Before, IReadOnlyList<Vec2> After)[] pieces = [];
+    internal sealed record Mark(Vec2 At, Vec2 By, Color Color, string? Text);
 
-    public void Show((IReadOnlyList<Vec2> Before, IReadOnlyList<Vec2> After)[] now)
+    internal sealed record Piece(IReadOnlyList<Vec2> Before, IReadOnlyList<Vec2> After, IReadOnlyList<Mark> Marks);
+
+    private Piece[] pieces = [];
+
+    public void Show(Piece[] now)
     {
         pieces = now;
         InvalidateVisual();
@@ -396,29 +673,23 @@ internal sealed class SpecialPicture : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (ActualWidth < 40 || ActualHeight < 40) return;
-        if (pieces.Length == 0)
-        {
-            var text = new FormattedText("No cambia ninguna pieza", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 13, Res("MutedTextBrush"), 1);
-            dc.DrawText(text, new Point((ActualWidth - text.Width) / 2, (ActualHeight - text.Height) / 2));
-            return;
-        }
-        const double air = 18;
+        if (ActualWidth < 60 || ActualHeight < 60 || pieces.Length == 0) return;
+        const double air = 34, edge = 26; // sitio para las flechas y sus rótulos
         var boxes = pieces.Select(p => p.Before.Concat(p.After).ToArray()).Select(v => (Min: new Vec2(v.Min(x => x.X), v.Min(x => x.Y)), Max: new Vec2(v.Max(x => x.X), v.Max(x => x.Y)))).ToArray();
         var wide = boxes.Sum(b => b.Max.X - b.Min.X);
         var tall = boxes.Max(b => b.Max.Y - b.Min.Y);
-        var k = Math.Min((ActualWidth - air * (pieces.Length + 1)) / Math.Max(wide, 1), (ActualHeight - 12) / Math.Max(tall, 1));
+        var k = Math.Min((ActualWidth - air * (pieces.Length - 1) - 2 * edge) / Math.Max(wide, 1), (ActualHeight - 2 * edge) / Math.Max(tall, 1));
         if (k <= 0) return;
         var x = (ActualWidth - wide * k - air * (pieces.Length - 1)) / 2;
-        var before = new Pen(Res("MutedTextBrush"), 1.2) { DashStyle = new DashStyle([4, 3], 0) };
-        var after = new Pen(Res("AccentBrush"), 1.8);
+        var before = new Pen(Res("MutedTextBrush"), 1.1) { DashStyle = new DashStyle([4, 3], 0) };
+        var after = new Pen(Res("AccentBrush"), 1.8) { LineJoin = PenLineJoin.Round };
         for (var i = 0; i < pieces.Length; i++)
         {
             var (min, max) = boxes[i];
             var (left, bottom) = (x, ActualHeight / 2 + (max.Y - min.Y) * k / 2);
+            Point At(Vec2 v) => new(left + (v.X - min.X) * k, bottom - (v.Y - min.Y) * k);
             void Draw(IReadOnlyList<Vec2> shape, Pen pen, Brush? fill)
             {
-                Point At(Vec2 v) => new(left + (v.X - min.X) * k, bottom - (v.Y - min.Y) * k);
                 var g = new StreamGeometry();
                 using (var ctx = g.Open())
                 {
@@ -429,7 +700,28 @@ internal sealed class SpecialPicture : FrameworkElement
             }
             Draw(pieces[i].After, after, Res("SegmentBackBrush"));
             Draw(pieces[i].Before, before, null);
+            foreach (var m in pieces[i].Marks) DrawMark(dc, At(m.At), m);
             x += (max.X - min.X) * k + air;
         }
+    }
+
+    /// <summary>Un punto y, si se mueve, una flecha hacia donde va. La flecha mide siempre lo mismo: cuánto es lo dice el rótulo.</summary>
+    private static void DrawMark(DrawingContext dc, Point at, Mark m)
+    {
+        var brush = new SolidColorBrush(m.Color);
+        dc.DrawEllipse(brush, null, at, 3.2, 3.2);
+        if (m.By.Length < 0.01) return;
+        var way = new Vector(m.By.X, -m.By.Y) / m.By.Length;
+        var side = new Vector(-way.Y, way.X);
+        var pen = new Pen(brush, 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        var (from, tip) = (at + way * 5, at + way * 17);
+        dc.DrawLine(pen, from, tip);
+        dc.DrawLine(pen, tip, tip - way * 5 + side * 4);
+        dc.DrawLine(pen, tip, tip - way * 5 - side * 4);
+        if (m.Text is null) return;
+        var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 12, Res("TextBrush"), 1);
+        // Al lado de la flecha si va de arriba abajo; encima, si va de lado.
+        var spot = Math.Abs(way.Y) > Math.Abs(way.X) ? new Point(tip.X + 8, (from.Y + tip.Y - text.Height) / 2 + way.Y * 3) : new Point((from.X + tip.X - text.Width) / 2, tip.Y - text.Height - 5);
+        dc.DrawText(text, spot);
     }
 }

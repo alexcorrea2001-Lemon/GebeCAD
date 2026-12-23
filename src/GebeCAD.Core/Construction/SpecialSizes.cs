@@ -49,6 +49,10 @@ public static class SpecialSizes
         return list;
     }
 
+    /// <summary>De qué largo es («L» en «40 L»), o null si no es uno: la de un cliente, o una con otro nombre.</summary>
+    public static string? SuffixOf(SpecialSize size) =>
+        !size.Custom && size.Name.StartsWith(size.Size + " ", StringComparison.OrdinalIgnoreCase) && size.Name[(size.Size.Length + 1)..].Trim() is { Length: > 0 } suffix ? suffix : null;
+
     /// <summary>
     /// Lo escrito en una casilla, en mm: «2» son dos centímetros más, «−1,5» uno y medio menos, y «=76», que el cliente mide 76: se resta lo que mide esa
     /// talla. Vacío es nada.
