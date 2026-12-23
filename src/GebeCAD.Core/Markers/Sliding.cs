@@ -60,10 +60,14 @@ internal static class Sliding
         if (bFront + gap <= aBack || bBack - gap >= aFront + max) return found;
 
         var last = Math.Min(max, bFront + gap - aBack + 1);
-        var times = new List<double> { 0, last };
-        Touches(a, b, gap, d, side, last, times);
-        Touches(b, a, gap, d * -1, side, last, times);
-        times.Sort();
+        var touches = new List<double> { last };
+        Touches(a, b, gap, d, side, last, touches);
+        Touches(b, a, gap, d * -1, side, last, touches);
+        touches.Sort();
+        // Sin repetidos: entre dos seguidos siempre hay un hueco que mirar.
+        var times = new List<double> { 0 };
+        foreach (var t in touches)
+            if (t - times[^1] > Tiny) times.Add(t);
 
         bool Hits(double t)
         {
@@ -72,52 +76,37 @@ internal static class Sliding
             for (var i = 0; i < moved.Length; i++) moved[i] = a[i] + by;
             return Clash(moved, b, gap);
         }
-        // Entre dos toques seguidos no cambia nada: basta con mirar un sitio. Con curvas los toques van muy juntos, así que se miran por trozos y,
-        // donde cambia, se afina.
-        var (before, was) = (0.0, Hits(0));
+        // Entre dos toques seguidos no cambia nada: basta con mirar en medio. Con curvas los toques van muy juntos, así que se miran por trozos y, donde
+        // cambia, se busca entre qué dos toques. Al buscar solo el primero se empieza sin montarse en nada.
+        var (before, was) = (0, !firstOnly && Hits(0));
         if (was) found.Add((0, last));
-        var from = 0.0;
+        var from = 0;
         for (var i = 1; i < times.Count; i++)
         {
-            var to = times[i];
-            if (to - from < Chunk && i < times.Count - 1) continue;
-            var middle = (from + to) / 2;
-            from = to;
-            if (middle - before < Tiny) continue;
-            var now = Hits(middle);
-            if (now && !was)
+            if (times[i] - times[from] < Chunk && i < times.Count - 1) continue;
+            // El último hueco del trozo es el que se mira: el que acaba en este toque.
+            var now = Hits((times[i - 1] + times[i]) / 2);
+            if (now != was)
             {
-                found.Add((Change(before, middle, free: before), last));
+                var at = times[Change(before, i - 1, now)];
+                if (now) found.Add((at, last));
+                else found[^1] = (found[^1].From, at);
                 if (firstOnly) return found;
             }
-            else if (!now && was) found[^1] = (found[^1].From, Change(before, middle, free: middle));
-            (before, was) = (middle, now);
+            (before, was, from) = (i - 1, now, i);
         }
         return found;
 
-        // El último sitio libre entre uno libre y otro que no: el toque exacto, si es uno de los calculados.
-        double Change(double low, double high, double free)
+        // El toque a partir del cual está como dice «now», sabiendo que en el hueco que sigue a «low» aún no lo estaba y en el de «high», sí.
+        int Change(int low, int high, bool now)
         {
-            var stuck = free == low ? high : low;
-            while (Math.Abs(stuck - free) > 0.002)
+            while (low < high)
             {
-                var half = (stuck + free) / 2;
-                if (Hits(half)) stuck = half;
-                else free = half;
+                var half = (low + high) / 2;
+                if (Hits((times[half] + times[half + 1]) / 2) == now) high = half;
+                else low = half + 1;
             }
-            // La tolerancia deja entrar un pelo: se vuelve al toque exacto más cercano, por el lado libre.
-            var under = free < stuck;
-            double? exact = null;
-            foreach (var t in times)
-            {
-                if (under ? t > free + 0.002 : t >= free - 0.002)
-                {
-                    if (!under) exact = t;
-                    break;
-                }
-                if (under) exact = t;
-            }
-            return exact is double touch && Math.Abs(touch - free) < 0.15 && !Hits(touch) ? touch : free;
+            return low;
         }
     }
 

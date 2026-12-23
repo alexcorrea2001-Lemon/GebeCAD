@@ -211,21 +211,20 @@ public static partial class MarkerGeometry
     /// <summary>¿Más cerca que <paramref name="gap"/>? (primero se descarta por la caja).</summary>
     internal static bool TooClose(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap)
     {
-        if (a.Max(v => v.X) + gap <= b.Min(v => v.X) || b.Max(v => v.X) + gap <= a.Min(v => v.X) ||
-            a.Max(v => v.Y) + gap <= b.Min(v => v.Y) || b.Max(v => v.Y) + gap <= a.Min(v => v.Y))
-            return false;
-        return Near(a, b) || Near(b, a);
+        var (pa, pb) = (a as Vec2[] ?? [.. a], b as Vec2[] ?? [.. b]);
+        var (aBox, bBox) = (Bounds(pa), Bounds(pb));
+        if (aBox.Max.X + gap <= bBox.Min.X || bBox.Max.X + gap <= aBox.Min.X || aBox.Max.Y + gap <= bBox.Min.Y || bBox.Max.Y + gap <= aBox.Min.Y) return false;
+        return Near(pa, pb, aBox, bBox) || Near(pb, pa, bBox, aBox);
 
         // La distancia más corta entre dos contornos que no se cruzan es siempre de una esquina a un lado. Solo cuentan los que están cerca de la otra pieza.
-        bool Near(IReadOnlyList<Vec2> corners, IReadOnlyList<Vec2> sides)
+        bool Near(Vec2[] corners, Vec2[] sides, (Vec2 Min, Vec2 Max) around, (Vec2 Min, Vec2 Max) box)
         {
-            var (min, max) = Box([sides]);
-            var (from, to) = Box([corners]);
+            var ((from, to), (min, max)) = (around, box);
             var close = corners.Where(v => v.X > min.X - gap && v.X < max.X + gap && v.Y > min.Y - gap && v.Y < max.Y + gap).ToArray();
             if (close.Length == 0) return false;
-            for (var i = 0; i < sides.Count; i++)
+            for (var i = 0; i < sides.Length; i++)
             {
-                var (p, q) = (sides[i], sides[(i + 1) % sides.Count]);
+                var (p, q) = (sides[i], sides[(i + 1) % sides.Length]);
                 if (Math.Max(p.X, q.X) < from.X - gap || Math.Min(p.X, q.X) > to.X + gap || Math.Max(p.Y, q.Y) < from.Y - gap || Math.Min(p.Y, q.Y) > to.Y + gap) continue;
                 var d = q - p;
                 var square = d.Dot(d);
@@ -302,33 +301,83 @@ public static partial class MarkerGeometry
     internal static bool InsideFabric(Vec2[] s, double width, double selvedge) =>
         s.All(v => v.X >= -Tol && v.Y >= selvedge - Tol && v.Y <= width - selvedge + Tol);
 
-    /// <summary>Dos contornos se solapan si se cruzan o uno tiene un vértice claramente dentro del otro. Tocarse no cuenta.</summary>
+    /// <summary>Dos contornos se solapan si se cruzan o uno tiene un trozo claramente dentro del otro. Tocarse no cuenta.</summary>
     public static bool Overlaps(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
     {
-        var ((aMin, aMax), (bMin, bMax)) = (Box([a]), Box([b]));
+        var (pa, pb) = (a as Vec2[] ?? [.. a], b as Vec2[] ?? [.. b]);
+        var ((aMin, aMax), (bMin, bMax)) = (Bounds(pa), Bounds(pb));
         if (aMax.X <= bMin.X || bMax.X <= aMin.X || aMax.Y <= bMin.Y || bMax.Y <= aMin.Y) return false;
-        // Montarse, solo pueden donde coinciden sus recuadros: con piezas grandes que se rozan, es una franja estrecha con muy pocos puntos.
+        // Montarse, solo pueden donde coinciden sus recuadros: en piezas que se rozan es una franja con muy pocos puntos.
         var (min, max) = (new Vec2(Math.Max(aMin.X, bMin.X), Math.Max(aMin.Y, bMin.Y)), new Vec2(Math.Min(aMax.X, bMax.X), Math.Min(aMax.Y, bMax.Y)));
-        bool Shared(Vec2 v) => v.X >= min.X && v.X <= max.X && v.Y >= min.Y && v.Y <= max.Y;
-        if (a.Any(v => Shared(v) && DeepInside(b, v)) || b.Any(v => Shared(v) && DeepInside(a, v))) return true;
-        (Vec2 P, Vec2 Q)[] SidesOf(IReadOnlyList<Vec2> s) => [.. Enumerable.Range(0, s.Count).Select(i => (P: s[i], Q: s[(i + 1) % s.Count]))
-            .Where(e => Math.Max(e.P.X, e.Q.X) >= min.X && Math.Min(e.P.X, e.Q.X) <= max.X && Math.Max(e.P.Y, e.Q.Y) >= min.Y && Math.Min(e.P.Y, e.Q.Y) <= max.Y)];
-        var (mine, others) = (SidesOf(a), SidesOf(b));
-        foreach (var (p1, p2) in mine)
-            foreach (var (q1, q2) in others)
+        var (ra, rb) = (new Strip(pa, min, max), new Strip(pb, min, max));
+        foreach (var v in pa)
+            if (rb.Deep(v)) return true;
+        foreach (var v in pb)
+            if (ra.Deep(v)) return true;
+        foreach (var (p1, p2) in ra.Near)
+            foreach (var (q1, q2) in rb.Near)
                 if (ProperCross(p1, p2, q1, q2)) return true;
         // Piezas alineadas (dos rectángulos iguales, uno corrido): sus lados van por encima de los de la otra y no hay esquinas dentro ni cruces limpios.
-        return GoesInside(mine, b, others) || GoesInside(others, a, mine) || DeepInside(b, InnerPoint(a)) || DeepInside(a, InnerPoint(b));
+        return GoesInside(ra, rb) || GoesInside(rb, ra) || rb.Deep(InnerPoint(pa)) || ra.Deep(InnerPoint(pb));
     }
 
-    /// <summary>
-    /// ¿Algún trozo de los lados de una pieza, entre los sitios donde toca a <paramref name="b"/>, va por dentro de ella? De las dos, solo los lados que
-    /// están donde coinciden sus recuadros.
-    /// </summary>
-    private static bool GoesInside((Vec2 P, Vec2 Q)[] sides, IReadOnlyList<Vec2> b, (Vec2 P, Vec2 Q)[] near)
+    private static (Vec2 Min, Vec2 Max) Bounds(Vec2[] s)
+    {
+        var (x1, y1, x2, y2) = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+        foreach (var v in s)
+        {
+            if (v.X < x1) x1 = v.X;
+            if (v.X > x2) x2 = v.X;
+            if (v.Y < y1) y1 = v.Y;
+            if (v.Y > y2) y2 = v.Y;
+        }
+        return (new Vec2(x1, y1), new Vec2(x2, y2));
+    }
+
+    /// <summary>Lo que hay que mirar de una pieza para saber si otra se le monta en ese recuadro: los lados que pasan por él y los que están a su altura.</summary>
+    private sealed class Strip
+    {
+        private readonly Vec2 min, max;
+        private readonly List<(Vec2 P, Vec2 Q)> rows = [];
+
+        public Strip(Vec2[] shape, Vec2 min, Vec2 max)
+        {
+            (this.min, this.max) = (min, max);
+            for (var i = 0; i < shape.Length; i++)
+            {
+                var (p, q) = (shape[i], shape[i + 1 == shape.Length ? 0 : i + 1]);
+                if (Math.Max(p.Y, q.Y) < min.Y - Tol || Math.Min(p.Y, q.Y) > max.Y + Tol) continue;
+                rows.Add((p, q));
+                if (Math.Max(p.X, q.X) >= min.X - Tol && Math.Min(p.X, q.X) <= max.X + Tol) Near.Add((p, q));
+            }
+        }
+
+        public List<(Vec2 P, Vec2 Q)> Near { get; } = [];
+
+        /// <summary>¿Está dentro de la pieza, claramente (no pegado al borde)?</summary>
+        public bool Deep(Vec2 v)
+        {
+            if (v.X < min.X || v.X > max.X || v.Y < min.Y || v.Y > max.Y) return false;
+            var inside = false;
+            foreach (var (p, q) in rows)
+                if ((p.Y > v.Y) != (q.Y > v.Y) && v.X < p.X + (q.X - p.X) * (v.Y - p.Y) / (q.Y - p.Y)) inside = !inside;
+            if (!inside) return false;
+            foreach (var (p, q) in Near)
+            {
+                var d = q - p;
+                var square = d.Dot(d);
+                var t = square < 1e-18 ? 0 : Math.Clamp((v - p).Dot(d) / square, 0, 1);
+                if (v.DistanceTo(p + d * t) <= Tol) return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>¿Algún trozo de los lados de una pieza, entre los sitios donde toca a <paramref name="b"/>, va por dentro de ella?</summary>
+    private static bool GoesInside(Strip a, Strip b)
     {
         var cuts = new List<double>();
-        foreach (var (p, end) in sides)
+        foreach (var (p, end) in a.Near)
         {
             var d = end - p;
             var length = d.Length;
@@ -337,7 +386,7 @@ public static partial class MarkerGeometry
             cuts.Add(0);
             cuts.Add(1);
             var (lowX, highX, lowY, highY) = (Math.Min(p.X, end.X) - Tol, Math.Max(p.X, end.X) + Tol, Math.Min(p.Y, end.Y) - Tol, Math.Max(p.Y, end.Y) + Tol);
-            foreach (var (q, next) in near)
+            foreach (var (q, next) in b.Near)
             {
                 if (Math.Max(q.X, next.X) < lowX || Math.Min(q.X, next.X) > highX || Math.Max(q.Y, next.Y) < lowY || Math.Min(q.Y, next.Y) > highY) continue;
                 if ((q - p).Dot(d) / (length * length) is > 0 and < 1 and var at && (p + d * at).DistanceTo(q) < Tol) cuts.Add(at);
@@ -349,23 +398,23 @@ public static partial class MarkerGeometry
             }
             cuts.Sort();
             for (var k = 1; k < cuts.Count; k++)
-                if ((cuts[k] - cuts[k - 1]) * length > 4 * Tol && DeepInside(b, p + d * ((cuts[k] + cuts[k - 1]) / 2))) return true;
+                if ((cuts[k] - cuts[k - 1]) * length > 4 * Tol && b.Deep(p + d * ((cuts[k] + cuts[k - 1]) / 2))) return true;
         }
         return false;
     }
 
     /// <summary>Un sitio de dentro de la pieza, lejos de su borde: el medio del tramo más ancho a varias alturas.</summary>
-    private static Vec2 InnerPoint(IReadOnlyList<Vec2> poly)
+    private static Vec2 InnerPoint(Vec2[] poly)
     {
-        var (low, high) = (poly.Min(v => v.Y), poly.Max(v => v.Y));
+        var (low, high) = (Bounds(poly).Min.Y, Bounds(poly).Max.Y);
         var (best, width) = (poly[0], 0.0);
         foreach (var part in new[] { 0.5, 0.27, 0.73 })
         {
             var y = low + (high - low) * part;
             var xs = new List<double>();
-            for (var i = 0; i < poly.Count; i++)
+            for (var i = 0; i < poly.Length; i++)
             {
-                var (p, q) = (poly[i], poly[(i + 1) % poly.Count]);
+                var (p, q) = (poly[i], poly[(i + 1) % poly.Length]);
                 if ((p.Y > y) != (q.Y > y)) xs.Add(p.X + (q.X - p.X) * (y - p.Y) / (q.Y - p.Y));
             }
             xs.Sort();
@@ -373,12 +422,6 @@ public static partial class MarkerGeometry
                 if (xs[i] - xs[i - 1] > width) (best, width) = (new Vec2((xs[i] + xs[i - 1]) / 2, y), xs[i] - xs[i - 1]);
         }
         return best;
-    }
-
-    private static bool DeepInside(IReadOnlyList<Vec2> poly, Vec2 v)
-    {
-        if (!Polygon.Contains(poly, v)) return false;
-        return Polyline.Closest([.. poly, poly[0]], v).Distance > Tol;
     }
 
     private static bool ProperCross(Vec2 p, Vec2 p2, Vec2 q, Vec2 q2)
