@@ -17,8 +17,14 @@ public enum MatchKind
     Plaid,
 }
 
-/// <summary>Línea de casado: en esa pieza, el cuadro o la raya tiene que caer igual sobre esa línea (interna o del contorno).</summary>
-public readonly record struct MatchLine(int PieceId, int LineId);
+/// <summary>
+/// Línea de casado: en esa pieza, el cuadro o la raya tiene que caer igual sobre esa línea (interna o del contorno). Con número 0 casa con la raya de la
+/// tela; del 1 al 15 (0.43), con las líneas del mismo número de las demás piezas de la prenda.
+/// </summary>
+public readonly record struct MatchLine(int PieceId, int LineId, int Number = 0)
+{
+    public const int MaxNumber = 15;
+}
 
 /// <summary>
 /// Orden de producción: lo que pide la fábrica sobre el modelo. Número, tejido (con su ancho y largo disponible),
@@ -80,6 +86,7 @@ public sealed record ProductionOrder(
         if (TotalGarments(doc.Sizes) == 0) return "Pon la cantidad de al menos una talla.";
         foreach (var m in MatchLines)
         {
+            if (m.Number is < 0 or > MatchLine.MaxNumber) return $"El número de una línea de casado va de 0 a {MatchLine.MaxNumber}.";
             if (doc.FindPiece(m.PieceId) is not { } piece) return "Hay una línea de casado de una pieza que ya no existe.";
             if (!piece.UsesLine(m.LineId) && !piece.UsesInternal(m.LineId)) return $"{piece.Name}: la línea de casado no es de esa pieza.";
         }

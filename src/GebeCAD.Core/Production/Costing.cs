@@ -22,7 +22,14 @@ public enum CostSource
 }
 
 /// <summary>Lo que dice la marcada: de qué tejido es, sus medidas y cuántas prendas lleva de cada talla. <c>Problem</c>: por qué no vale, o null.</summary>
-public sealed record MarkerMeasure(string Fabric, double WidthMm, double LengthMm, double EfficiencyPct, IReadOnlyList<int> Garments, string? Problem);
+public sealed record MarkerMeasure(string Fabric, double WidthMm, double LengthMm, double EfficiencyPct, IReadOnlyList<int> Garments, string? Problem)
+{
+    /// <summary>Hojas que se tienden cada vez que se corta la marcada: 2 con la tela enfrentada.</summary>
+    public int PliesPerLay { get; init; } = 1;
+
+    /// <summary>Tela que hay en cada centímetro de largo respecto a su ancho: el doble en tubular, que son dos hojas.</summary>
+    public int LayersPerWidth { get; init; } = 1;
+}
 
 /// <summary>
 /// Un tejido del costo. <c>LengthMm</c>: tela para todas las prendas, con la de más; <c>PerSizeMm</c>: la de una prenda de cada talla.
@@ -91,7 +98,11 @@ public static class Costing
         var problem = !Carries(doc, m, fabric, FabricsOf(doc)[0].Name) ? "las piezas por prenda no son las del modelo" : left == 1 ? "falta 1 pieza por colocar" : left > 1 ? $"faltan {left} piezas por colocar"
             : MarkerGeometry.Issues(doc, m).Count > 0 ? "hay piezas que se montan o se salen; corrígela" : null;
         return new MarkerMeasure(fabric, m.FabricWidthMm, MarkerGeometry.Length(doc, m), MarkerGeometry.EfficiencyPercent(doc, m),
-            [.. Enumerable.Range(0, doc.Sizes.Count).Select(m.QuantityOf)], problem);
+            [.. Enumerable.Range(0, doc.Sizes.Count).Select(m.QuantityOf)], problem)
+        {
+            PliesPerLay = MarkerGeometry.PliesPerLay(m.Options),
+            LayersPerWidth = m.Options is { Spread: FabricSpread.Tubular, PerPlacement: 2 } ? 2 : 1,
+        };
     }
 
     /// <summary>El costo con esos tejidos (los del modelo, o como están escritos en la ventana).</summary>
@@ -124,25 +135,27 @@ public static class Costing
         var extra = 1 + (f.ExtraPct ?? 0) / 100;
         double length;
         int? plies = null;
+        var layers = 1;
         string note;
         if (marker is { Problem: null, LengthMm: > 0, EfficiencyPct: > 0 })
         {
-            width = marker.WidthMm;
+            (width, layers) = (marker.WidthMm, marker.LayersPerWidth);
             efficiency = marker.EfficiencyPct;
             var without = sizes.Where(k => quantities[k] > 0 && marker.Garments[k] == 0).Select(k => doc.Sizes.Names[k]).ToArray();
             if (without.Length == 0)
             {
                 source = CostSource.Marker;
-                plies = sizes.Where(k => quantities[k] > 0).Max(k => (quantities[k] + marker.Garments[k] - 1) / marker.Garments[k]);
+                var lays = sizes.Where(k => quantities[k] > 0).Max(k => (quantities[k] + marker.Garments[k] - 1) / marker.Garments[k]);
+                plies = lays * marker.PliesPerLay;
                 length = marker.LengthMm * plies.Value;
                 note = $"De la marcada: {Metres(marker.LengthMm)} por capa × {plies} {(plies == 1 ? "capa" : "capas")}.";
-                var made = marker.Garments.Sum() * plies.Value;
+                var made = marker.Garments.Sum() * lays;
                 if (made > garments) note += $" En esas capas salen {made} prendas y se piden {garments}.";
             }
             else
             {
                 source = CostSource.MarkerEfficiency;
-                length = needed / (width * efficiency / 100);
+                length = needed / (width * layers * efficiency / 100);
                 note = $"Estimado con el aprovechamiento de la marcada: no lleva {(without.Length == 1 ? "la talla" : "las tallas")} {string.Join(", ", without)}.";
             }
         }
@@ -155,7 +168,7 @@ public static class Costing
         length *= extra;
         var perSize = areas.Select(a => length * a / needed).ToArray();
         double? cost = f.PricePerMetre is double price ? length / 1000 * price : null;
-        return new(f.Name, width, source, efficiency, plies, count, length, length / garments, (1 - needed / (length * width)) * 100, cost, cost / garments, perSize, note);
+        return new(f.Name, width, source, efficiency, plies, count, length, length / garments, (1 - needed / (length * width * layers)) * 100, cost, cost / garments, perSize, note);
     }
 
     private static double CutArea(PatternDocument doc, PieceEntity piece, int size)

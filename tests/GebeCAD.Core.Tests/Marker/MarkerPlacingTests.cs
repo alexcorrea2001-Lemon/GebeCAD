@@ -115,10 +115,10 @@ public class MarkerPlacingTests
     {
         Vec2[] u = [new(0, 0), new(300, 0), new(300, 100), new(100, 100), new(100, 200), new(300, 200), new(300, 300), new(0, 300)];
         Vec2[] small = [new(500, 100), new(600, 100), new(600, 200), new(500, 200)];
-        Assert.Equal(400, Sliding.Reach([small], [new Wall(u, 0)], new Vec2(-1, 0), 500)!.Value, 0.02);
+        Assert.Equal(400, Sliding.Reach([new Wall(small, 0)], [new Wall(u, 0)], new Vec2(-1, 0), 500)!.Value, 0.02);
         Vec2[] high = [.. small.Select(v => v + new Vec2(0, 30))];
-        Assert.Equal(200, Sliding.Reach([high], [new Wall(u, 0)], new Vec2(-1, 0), 500)!.Value, 0.02);
-        Assert.Null(Sliding.Reach([small], [new Wall(u, 0)], new Vec2(1, 0), 500)); // no hay nada en su camino
+        Assert.Equal(200, Sliding.Reach([new Wall(high, 0)], [new Wall(u, 0)], new Vec2(-1, 0), 500)!.Value, 0.02);
+        Assert.Null(Sliding.Reach([new Wall(small, 0)], [new Wall(u, 0)], new Vec2(1, 0), 500)); // no hay nada en su camino
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class MarkerPlacingTests
         // Un rombo que pasa cerca de una esquina: el sitio más cercano es de punta a lado, en diagonal.
         Vec2[] diamond = [new(300, 0), new(350, 50), new(300, 100), new(250, 50)];
         Vec2[] box = [new(0, 50), new(100, 50), new(100, 200), new(0, 200)];
-        var move = Sliding.Reach([diamond], [new Wall(box, 10)], new Vec2(-1, 0), 500)!.Value;
+        var move = Sliding.Reach([new Wall(diamond, 0)], [new Wall(box, 10)], new Vec2(-1, 0), 500)!.Value;
         var placed = diamond.Select(v => v - new Vec2(move, 0)).ToArray();
         Assert.Equal(10, Measurements.Closest(placed, true, box, true).Distance, 0.03);
     }

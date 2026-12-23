@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 23;
+    public const int FormatVersion = 24;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -595,6 +595,7 @@ public static class GbcSerializer
             w.WriteStartObject();
             w.WriteNumber("piece", ml.PieceId);
             w.WriteNumber("line", ml.LineId);
+            if (ml.Number != 0) w.WriteNumber("number", ml.Number);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -708,7 +709,7 @@ public static class GbcSerializer
                 oe.TryGetProperty("maxPlies", out _) ? Int(oe, "maxPlies") : null, Opt("minEfficiency"), Num(oe, "gap"),
                 Str(oe, "direction") switch { "oneWay" => GebeCAD.Core.Production.FabricDirection.OneWay, "bothWays" => GebeCAD.Core.Production.FabricDirection.BothWays, _ => throw Bad("dirección del tejido no válida") },
                 Str(oe, "match") switch { "none" => GebeCAD.Core.Production.MatchKind.None, "stripes" => GebeCAD.Core.Production.MatchKind.Stripes, "plaid" => GebeCAD.Core.Production.MatchKind.Plaid, _ => throw Bad("casado no válido") },
-                Items(oe, "matchLines").Select(m => new GebeCAD.Core.Production.MatchLine(Int(m, "piece"), Int(m, "line"))).ToArray(),
+                Items(oe, "matchLines").Select(m => new GebeCAD.Core.Production.MatchLine(Int(m, "piece"), Int(m, "line"), m.TryGetProperty("number", out _) ? Int(m, "number") : 0)).ToArray(),
                 quantities, Str(oe, "notes"));
             if (order.Validate(doc) is { } error) throw Bad("orden no válida (" + error.TrimEnd('.') + ")");
             doc.SetOrder(order);
@@ -745,6 +746,8 @@ public static class GbcSerializer
             w.WriteBoolean("flipped", p.Flipped);
             if (p.TiltDeg != 0) w.WriteNumber("tilt", p.TiltDeg);
             if (p.Group != 0) w.WriteNumber("group", p.Group);
+            if (p.Folded) w.WriteBoolean("folded", true);
+            if (p.Instance.Part is { } part) w.WriteNumber("part", part.Second ? 2 : 1);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -762,13 +765,55 @@ public static class GbcSerializer
             }
             w.WriteEndArray();
         }
+        if (m.Splits.Count > 0)
+        {
+            w.WriteStartArray("splits");
+            foreach (var (whole, part) in m.Splits.OrderBy(x => (x.Key.PieceId, x.Key.SizeIndex, x.Key.Copy)))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("piece", whole.PieceId);
+                w.WriteNumber("size", whole.SizeIndex);
+                w.WriteNumber("copy", whole.Copy);
+                w.WriteBoolean("across", part.Across);
+                w.WriteNumber("at", part.AtMm);
+                w.WriteNumber("seam", part.SeamMm);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        if (m.Limits.Count > 0)
+        {
+            w.WriteStartArray("limits");
+            foreach (var (piece, l) in m.Limits.Where(x => !x.Value.IsDefault).OrderBy(x => x.Key))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("piece", piece);
+                if (l.HalfTurn is { } turn) w.WriteBoolean("halfTurn", turn);
+                if (l.Flip is { } flip) w.WriteBoolean("flip", flip);
+                if (l.MaxTiltDeg is { } tilt) w.WriteNumber("maxTilt", tilt);
+                if (l.ExtraGapMm != 0) w.WriteNumber("gap", l.ExtraGapMm);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         if (m.Settings is { } o)
         {
             w.WriteStartObject("settings");
             w.WriteString("code", o.Code);
             w.WriteNumber("gap", o.GapMm);
             w.WriteNumber("selvedge", o.SelvedgeMm);
-            w.WriteBoolean("tubular", o.Tubular);
+            w.WriteString("spread", o.Spread.ToString());
+            w.WriteBoolean("doubled", o.Doubled);
+            w.WriteString("bundling", o.Bundling.ToString());
+            if (o.Pattern != GebeCAD.Core.Markers.FabricPattern.None)
+            {
+                w.WriteStartObject("pattern");
+                w.WriteNumber("stripe", o.Pattern.StripeMm);
+                w.WriteNumber("stripeOffset", o.Pattern.StripeOffsetMm);
+                w.WriteNumber("plaid", o.Pattern.PlaidMm);
+                w.WriteNumber("plaidOffset", o.Pattern.PlaidOffsetMm);
+                w.WriteEndObject();
+            }
             w.WriteBoolean("rotate180", o.Rotate180Allowed);
             w.WriteBoolean("flip", o.FlipAllowed);
             w.WriteString("category", o.Category);
@@ -796,25 +841,57 @@ public static class GbcSerializer
         doc.SetMarker(old with { Fabric = GebeCAD.Core.Production.Costing.FabricOfOld(doc, old) });
     }
 
+    private static T Named<T>(JsonElement e, string property) where T : struct, Enum =>
+        Enum.TryParse<T>(Str(e, property), out var value) && Enum.IsDefined(value) ? value : throw Bad($"{property} no válido");
+
     private static GebeCAD.Core.Markers.Marker ReadMarker(PatternDocument doc, JsonElement e)
     {
         var order = Items(e, "order").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var q) ? q : throw Bad("orden de marcada no válida")).ToArray();
         var copies = new Dictionary<int, int>();
         foreach (var c in Items(e, "copies"))
             if (!copies.TryAdd(Int(c, "piece"), Int(c, "count"))) throw Bad("piezas por prenda repetidas");
+        static GebeCAD.Core.Markers.MarkerInstance Instance(JsonElement x) => new(Int(x, "piece"), Int(x, "size"), Int(x, "copy"));
+        var splits = new Dictionary<GebeCAD.Core.Markers.MarkerInstance, GebeCAD.Core.Markers.PiecePart>();
+        if (e.TryGetProperty("splits", out _))
+            foreach (var x in Items(e, "splits"))
+                if (!splits.TryAdd(Instance(x), new GebeCAD.Core.Markers.PiecePart(Bool(x, "across"), Num(x, "at"), Num(x, "seam"), false))) throw Bad("pieza partida dos veces");
+        var limits = new Dictionary<int, GebeCAD.Core.Markers.PieceLimits>();
+        if (e.TryGetProperty("limits", out _))
+            foreach (var l in Items(e, "limits"))
+                if (!limits.TryAdd(Int(l, "piece"), new GebeCAD.Core.Markers.PieceLimits
+                    {
+                        HalfTurn = l.TryGetProperty("halfTurn", out _) ? Bool(l, "halfTurn") : null, Flip = l.TryGetProperty("flip", out _) ? Bool(l, "flip") : null,
+                        MaxTiltDeg = l.TryGetProperty("maxTilt", out _) ? Num(l, "maxTilt") : null, ExtraGapMm = l.TryGetProperty("gap", out _) ? Num(l, "gap") : 0,
+                    })) throw Bad("permisos de pieza repetidos");
+        GebeCAD.Core.Markers.MarkerInstance Placed(JsonElement p)
+        {
+            var whole = Instance(p);
+            if (!p.TryGetProperty("part", out _)) return whole;
+            if (!splits.TryGetValue(whole, out var part)) throw Bad("parte de una pieza que no está partida");
+            return whole with { Part = part with { Second = Int(p, "part") == 2 } };
+        }
         var placements = Items(e, "placements").Select(p => new GebeCAD.Core.Markers.Placement(
-            new GebeCAD.Core.Markers.MarkerInstance(Int(p, "piece"), Int(p, "size"), Int(p, "copy")),
+            Placed(p),
             new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"),
-            p.TryGetProperty("tilt", out _) ? Num(p, "tilt") : 0, p.TryGetProperty("group", out _) ? Int(p, "group") : 0)).ToArray();
+            p.TryGetProperty("tilt", out _) ? Num(p, "tilt") : 0, p.TryGetProperty("group", out _) ? Int(p, "group") : 0) { Folded = p.TryGetProperty("folded", out _) && Bool(p, "folded") }).ToArray();
         GebeCAD.Core.Markers.MarkerSettings? settings = null;
         if (e.TryGetProperty("settings", out var s))
-            settings = new GebeCAD.Core.Markers.MarkerSettings(Str(s, "code"), Num(s, "gap"), Num(s, "selvedge"), Bool(s, "tubular"),
+            settings = new GebeCAD.Core.Markers.MarkerSettings(Str(s, "code"), Num(s, "gap"), Num(s, "selvedge"),
+                s.TryGetProperty("spread", out _) ? Named<GebeCAD.Core.Markers.FabricSpread>(s, "spread") : Bool(s, "tubular") ? GebeCAD.Core.Markers.FabricSpread.Tubular : GebeCAD.Core.Markers.FabricSpread.Open,
                 Bool(s, "rotate180"), Bool(s, "flip"), Str(s, "category"),
                 s.TryGetProperty("maxPlies", out _) ? Int(s, "maxPlies") : null, s.TryGetProperty("maxSpread", out _) ? Num(s, "maxSpread") : null)
-                { MaxTiltDeg = s.TryGetProperty("maxTilt", out _) ? Num(s, "maxTilt") : 0 };
+            {
+                MaxTiltDeg = s.TryGetProperty("maxTilt", out _) ? Num(s, "maxTilt") : 0,
+                // Antes de la 0.43, un tubular contaba todas las piezas: se queda así.
+                Doubled = s.TryGetProperty("doubled", out _) ? Bool(s, "doubled") : !s.TryGetProperty("tubular", out _) || !Bool(s, "tubular"),
+                Bundling = s.TryGetProperty("bundling", out _) ? Named<GebeCAD.Core.Markers.Bundling>(s, "bundling") : default,
+                Pattern = s.TryGetProperty("pattern", out var pt) ? new GebeCAD.Core.Markers.FabricPattern(Num(pt, "stripe"), Num(pt, "stripeOffset"), Num(pt, "plaid"), Num(pt, "plaidOffset")) : GebeCAD.Core.Markers.FabricPattern.None,
+            };
         var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings)
         {
             Fabric = e.TryGetProperty("fabric", out _) ? Str(e, "fabric") : "",
+            Splits = splits,
+            Limits = limits,
             Flaws = e.TryGetProperty("flaws", out _) ? Items(e, "flaws").Select(f => new GebeCAD.Core.Markers.FabricFlaw(new Vec2(Num(f, "x1"), Num(f, "y1")), new Vec2(Num(f, "x2"), Num(f, "y2")))).ToArray() : [],
         };
         if (marker.Validate() is { } why) throw Bad("marcada no válida (" + why.TrimEnd('.') + ")");

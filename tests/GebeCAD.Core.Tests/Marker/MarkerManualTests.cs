@@ -58,7 +58,7 @@ public class MarkerManualTests
         Assert.Empty(MarkerGeometry.Issues(doc, ok));
 
         // Tubular: los bordes son dobleces, no orillos (sin resguardo).
-        var tube = M(settings with { Tubular = true }, new Placement(I(tall), new Vec2(0, 0), false, false));
+        var tube = M(settings with { Spread = FabricSpread.Tubular }, new Placement(I(tall), new Vec2(0, 0), false, false));
         Assert.Empty(MarkerGeometry.Issues(doc, tube));
     }
 
@@ -128,7 +128,7 @@ public class MarkerManualTests
     [Fact]
     public void Ajustes_de_la_marcada_se_guardan_y_la_orden_los_pasa()
     {
-        var settings = new MarkerSettings("M-1", 5, 10, true, false, false, "Punto fino", 40, 6000);
+        var settings = new MarkerSettings("M-1", 5, 10, FabricSpread.Tubular, false, false, "Punto fino", 40, 6000);
         stack.Execute(new SetMarkerCommand(doc.Marker with { Settings = settings }, "Ajustes"));
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(doc));
         Assert.Equal(settings, back.Marker.Options);

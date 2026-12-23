@@ -23,17 +23,28 @@ public static partial class MarkerGeometry
         return m.Fabric.Length == 0 || (cut?.Fabric ?? doc.Model.Fabrics[0].Name) == m.Fabric ? cut?.Quantity ?? 1 : 0;
     }
 
-    /// <summary>Todas las piezas que pide la orden (pieza × talla × copias).</summary>
+    /// <summary>
+    /// Todas las piezas que hay que colocar: pieza × talla × copias. Con la tela en dos hojas (0.43), la mitad; las partidas, en sus dos partes.
+    /// </summary>
     public static IReadOnlyList<MarkerInstance> RequiredInstances(PatternDocument doc, Marker m)
     {
         var list = new List<MarkerInstance>();
+        var placed = m.Options.PerPlacement == 1 ? null : ValidPlacements(doc, m).ToLookup(p => (p.Instance.PieceId, p.Instance.SizeIndex));
         foreach (var piece in doc.PiecesOnTable)
         {
             var copies = CopiesOf(doc, m, piece.Id);
             for (var k = 0; k < doc.Sizes.Count; k++)
                 if (GebeCAD.Core.Production.Cutting.CutsInSize(doc, piece.Id, k))
-                    for (var c = 0; c < m.QuantityOf(k) * copies; c++)
-                        list.Add(new MarkerInstance(piece.Id, k, c));
+                    foreach (var c in CopiesToPlace(doc, m, piece.Id, m.QuantityOf(k) * copies, placed is null ? [] : [.. placed[(piece.Id, k)]]))
+                    {
+                        var instance = new MarkerInstance(piece.Id, k, c);
+                        if (m.Splits.Count > 0 && m.Splits.TryGetValue(instance, out var part))
+                        {
+                            list.Add(instance with { Part = part });
+                            list.Add(instance with { Part = part with { Second = true } });
+                        }
+                        else list.Add(instance);
+                    }
         }
         return list;
     }
@@ -55,8 +66,7 @@ public static partial class MarkerGeometry
     /// </summary>
     public static IReadOnlyList<Vec2> InstanceShape(PatternDocument doc, MarkerInstance instance)
     {
-        var (cut, map, _) = InstanceMap(doc, instance);
-        return cut.Select(map.Apply).ToArray();
+        return ShapeOf(doc, new Placement(instance, Vec2.Zero, false, false));
     }
 
     /// <summary>Cómo pasa la pieza del patrón a su sitio de partida en la marcada: hilo a lo largo y esquina en (0, 0). Con su corte y lo que ocupa.</summary>
@@ -77,25 +87,10 @@ public static partial class MarkerGeometry
     /// Del patrón (en su talla) a donde está colocada la pieza en la tela, con su giro y su volteo. Lleva lo que va dentro de la pieza (0.41):
     /// piquetes, taladros, hilo y líneas.
     /// </summary>
-    public static Affine2 PlacedMap(PatternDocument doc, Placement p) => Placed(doc, p).Map;
-
-    private static (IReadOnlyList<Vec2> Cut, Affine2 Map) Placed(PatternDocument doc, Placement p)
+    public static Affine2 PlacedMap(PatternDocument doc, Placement p)
     {
-        var (cut, map, size) = InstanceMap(doc, p.Instance);
-        if (p.Flipped) map = map.Then(new Affine2(1, 0, 0, -1, new Vec2(0, size.Y)));
-        if (p.Rotated180) map = map.Then(new Affine2(-1, 0, 0, -1, size));
-        if (p.TiltDeg != 0)
-        {
-            map = map.Then(Affine2.Rotation(Vec2.Zero, p.TiltDeg * Math.PI / 180));
-            var low = new Vec2(double.MaxValue, double.MaxValue);
-            foreach (var v in cut)
-            {
-                var at = map.Apply(v);
-                low = new Vec2(Math.Min(low.X, at.X), Math.Min(low.Y, at.Y));
-            }
-            map = map.Then(Affine2.Translation(low * -1));
-        }
-        return (cut, map.Then(Affine2.Translation(p.Offset)));
+        var (_, first, _, rest) = Posed(doc, p);
+        return first.Then(rest);
     }
 
     /// <summary>Sentido del hilo de la pieza colocada (grados): 0 = a lo largo, 180 = al revés (girada), más lo que vaya inclinada.</summary>
@@ -105,7 +100,9 @@ public static partial class MarkerGeometry
 
     private static Vec2[] ShapeOf(PatternDocument doc, Placement p)
     {
-        var (cut, map) = Placed(doc, p);
+        var (cut, first, halves, rest) = Posed(doc, p);
+        if (halves.Length > 0) return [.. Clipped([.. cut.Select(first.Apply)], halves).Select(rest.Apply)];
+        var map = first.Then(rest);
         var shape = new Vec2[cut.Count];
         for (var i = 0; i < shape.Length; i++) shape[i] = map.Apply(cut[i]);
         return shape;
@@ -118,7 +115,7 @@ public static partial class MarkerGeometry
     public static (double Bottom, double Top, double Start, double End) EdgeDistances(PatternDocument doc, Marker m, int index)
     {
         var shape = PlacedShape(doc, m.Placements[index]);
-        return (shape.Min(v => v.Y), m.FabricWidthMm - shape.Max(v => v.Y), shape.Min(v => v.X), Length(doc, m) - shape.Max(v => v.X));
+        return (shape.Min(v => v.Y), m.LayWidthMm - shape.Max(v => v.Y), shape.Min(v => v.X), Length(doc, m) - shape.Max(v => v.X));
     }
 
     /// <summary>Pieza a pieza en la marcada: la pieza colocada más cercana y a qué distancia (null si no hay otra).</summary>
@@ -136,9 +133,9 @@ public static partial class MarkerGeometry
         return best;
     }
 
-    /// <summary>¿La pieza sale ya volteada al cogerla de la bandeja? Sí, la segunda de cada par (si la tela se puede voltear).</summary>
+    /// <summary>¿La pieza sale ya volteada al cogerla de la bandeja? Sí, la segunda de cada par (si se puede voltear y la tela no va en dos hojas).</summary>
     public static bool StartsFlipped(PatternDocument doc, Marker m, MarkerInstance instance) =>
-        m.Options.FlipAllowed && doc.Model.CutOf(instance.PieceId) is { Pairs: true } && instance.Copy % 2 == 1;
+        m.Options.PerPlacement == 1 && PermitsOf(m, instance.PieceId).Flip && doc.Model.CutOf(instance.PieceId) is { Pairs: true } && instance.Copy % 2 == 1;
 
     /// <summary>Largo de la marcada: hasta el final de la pieza más alejada.</summary>
     public static double Length(PatternDocument doc, Marker m)
@@ -153,7 +150,7 @@ public static partial class MarkerGeometry
         var length = Length(doc, m);
         if (length <= 0) return 0;
         var area = ValidPlacements(doc, m).Sum(p => Math.Abs(Polygon.SignedArea(PlacedShape(doc, p))));
-        return area / (length * m.FabricWidthMm) * 100;
+        return area / (length * m.LayWidthMm) * 100;
     }
 
     /// <summary>Índices (en <see cref="Marker.Placements"/>) de las piezas con algún problema (ver <see cref="Issues"/>).</summary>
@@ -177,13 +174,20 @@ public static partial class MarkerGeometry
         void Add(int i, string why) => issues.TryAdd(i, why);
         foreach (var (i, sh) in shapes)
         {
-            if (!InsideFabric(sh, m.FabricWidthMm, 0)) Add(i, "se sale de la tela");
-            else if (!InsideFabric(sh, m.FabricWidthMm, o.EffectiveSelvedgeMm)) Add(i, $"entra en el resguardo del orillo ({Cm(o.EffectiveSelvedgeMm)})");
+            var p = m.Placements[i];
+            var permits = PermitsOf(m, p.Instance.PieceId);
+            if (!InsideFabric(sh, m.LayWidthMm, 0, 0)) Add(i, "se sale de la tela");
+            else if (!InsideFabric(sh, m.LayWidthMm, o.LowSelvedgeMm, o.HighSelvedgeMm)) Add(i, $"entra en el resguardo del orillo ({Cm(o.SelvedgeMm)})");
             if (m.Flaws.Any(f => Overlaps(sh, f.Outline))) Add(i, "pisa una zona mala de la tela");
-            if (Math.Abs(m.Placements[i].TiltDeg) > o.MaxTiltDeg + 1e-6)
-                Add(i, $"inclinada {Degrees(Math.Abs(m.Placements[i].TiltDeg))}: el hilo no va a lo largo de la tela" + (o.MaxTiltDeg > 0 ? $" (como mucho, {Degrees(o.MaxTiltDeg)})" : ""));
-            if (m.Placements[i].Rotated180 && !o.Rotate180Allowed) Add(i, "girada 180°: la tela va en un sentido y el hilo queda al revés");
-            if (m.Placements[i].Flipped && !o.FlipAllowed) Add(i, "volteada: esta tela no se puede voltear");
+            if (p.Folded && (!CanFold(doc, m, p.Instance) || Math.Abs(OnFold(doc, m, p).Offset.Y - p.Offset.Y) > Tol)) Add(i, "es media pieza y no está en el doblez de la tela");
+            if (Math.Abs(p.TiltDeg) > permits.MaxTiltDeg + 1e-6)
+                Add(i, $"inclinada {Degrees(Math.Abs(p.TiltDeg))}: el hilo no va a lo largo de la tela" + (permits.MaxTiltDeg > 0 ? $" (como mucho, {Degrees(permits.MaxTiltDeg)})" : ""));
+            if (!permits.HalfTurn && p.Rotated180 != StartsRotated(doc, m, p.Instance))
+                Add(i, o.Bundling == Bundling.SameWay ? "girada 180°: la tela va en un sentido y el hilo queda al revés" : "no va en el sentido de su prenda");
+            if (p.Flipped && !permits.Flip) Add(i, "volteada: no se puede voltear");
+            foreach (var mark in MarksOf(doc, m, p))
+                if (OffBy(doc, m, p, mark, m.Placements.Take(i).Where(x => Exists(doc, x))) is double off && Math.Abs(off) > MatchTolerance)
+                    Add(i, $"no casa la raya {(mark.Along ? "a lo largo" : "a través")}: se va {Cm(Math.Abs(off))}");
         }
         for (var a = 0; a < shapes.Count; a++)
             for (var b = a + 1; b < shapes.Count; b++)
@@ -194,14 +198,16 @@ public static partial class MarkerGeometry
                     Add(shapes[a].Index, "se solapa con otra pieza");
                     Add(shapes[b].Index, "se solapa con otra pieza");
                 }
-                else if (o.GapMm > 0 && TooClose(sa, sb, o.GapMm))
+                else if (GapBetween(shapes[a].Index, shapes[b].Index) is > 0 and var gap && TooClose(sa, sb, gap))
                 {
-                    var why = $"demasiado cerca de otra pieza (separación {Cm(o.GapMm)})";
+                    var why = $"demasiado cerca de otra pieza (separación {Cm(gap)})";
                     Add(shapes[a].Index, why);
                     Add(shapes[b].Index, why);
                 }
             }
         return issues;
+
+        double GapBetween(int a, int b) => o.GapMm + PermitsOf(m, m.Placements[a].Instance.PieceId).ExtraGapMm + PermitsOf(m, m.Placements[b].Instance.PieceId).ExtraGapMm;
     }
 
     public static string Degrees(double angle) => angle.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + "°";
@@ -262,8 +268,9 @@ public static partial class MarkerGeometry
             }
             if (need > 0)
             {
-                plies = need;
-                total = length * need;
+                // Enfrentada, cada marcada se corta en parejas de hojas.
+                plies = need * PliesPerLay(o);
+                total = length * plies;
             }
             if (order.MinEfficiencyPct is { } min && length > 0 && EfficiencyPercent(doc, m) < min)
                 warnings.Add($"El aprovechamiento no llega al mínimo de la orden ({min:0.#} %).");
@@ -271,8 +278,13 @@ public static partial class MarkerGeometry
         var o = m.Options;
         if (plies is int pl && o.MaxPlies is int max && pl > max) warnings.Add($"Hacen falta {pl} capas y el máximo es {max}: parte el tendido.");
         if (o.MaxSpreadMm is double ml && length > ml) warnings.Add($"La marcada mide más que el largo máximo de tendido ({Cm(ml)}).");
+        if (Wasted(doc, m).ToArray() is { Length: > 0 } wasted)
+            warnings.Add($"{string.Join(", ", wasted)}: con la tela en dos hojas, de cada una que coloques sale otra del revés, que no vale.");
         return new MarkerStats(length, EfficiencyPercent(doc, m), garments, garments > 0 ? length / garments : 0, plies, total, warnings);
     }
+
+    /// <summary>Hojas de tela que se tienden para cortar la marcada una vez.</summary>
+    internal static int PliesPerLay(MarkerSettings o) => o.Spread == FabricSpread.FaceToFace && o.PerPlacement == 2 ? 2 : 1;
 
     /// <summary>
     /// Código sugerido: referencia del modelo, tejido de la orden, ancho (cm), tallas con su cantidad y fecha (aammdd).
@@ -298,8 +310,8 @@ public static partial class MarkerGeometry
     public static Placement BumpLeft(PatternDocument doc, Marker m, Placement candidate) =>
         SlideBlock(doc, m, [candidate], [.. ValidPlacements(doc, m).Where(p => p.Instance != candidate.Instance)], -1, 0)[0];
 
-    internal static bool InsideFabric(Vec2[] s, double width, double selvedge) =>
-        s.All(v => v.X >= -Tol && v.Y >= selvedge - Tol && v.Y <= width - selvedge + Tol);
+    internal static bool InsideFabric(Vec2[] s, double width, double low, double high) =>
+        s.All(v => v.X >= -Tol && v.Y >= low - Tol && v.Y <= width - high + Tol);
 
     /// <summary>Dos contornos se solapan si se cruzan o uno tiene un trozo claramente dentro del otro. Tocarse no cuenta.</summary>
     public static bool Overlaps(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)

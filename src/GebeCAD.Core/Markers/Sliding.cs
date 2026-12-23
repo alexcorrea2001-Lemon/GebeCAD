@@ -2,7 +2,7 @@ using GebeCAD.Core.Geometry;
 
 namespace GebeCAD.Core.Markers;
 
-/// <summary>Algo en lo que una pieza no se puede montar: su contorno, la separación que hay que dejarle y su recuadro.</summary>
+/// <summary>Un contorno, el hueco que pide a su alrededor y su recuadro. Entre dos se deja la suma de sus huecos.</summary>
 internal sealed class Wall
 {
     public Wall(IReadOnlyList<Vec2> shape, double gap)
@@ -15,6 +15,8 @@ internal sealed class Wall
     public double Gap { get; }
     public Vec2 Min { get; }
     public Vec2 Max { get; }
+
+    public Wall Moved(Vec2 by) => new(Shape.Select(v => v + by).ToArray(), Gap);
 }
 
 /// <summary>
@@ -33,26 +35,25 @@ internal static class Sliding
     /// Lo que se puede avanzar en esa dirección hasta tocar algo, o null si en <paramref name="max"/> no hay nada en el camino. Se supone que al
     /// empezar no se monta en nada.
     /// </summary>
-    public static double? Reach(IReadOnlyList<Vec2[]> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
+    public static double? Reach(IReadOnlyList<Wall> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
     {
         double? best = null;
         foreach (var a in moving)
         {
-            var box = MarkerGeometry.Bounds(a);
             // Primero lo más cercano: lo que quede detrás ya no hay que mirarlo.
-            foreach (var wall in others.Where(w => InTheWay(box, w, direction, best ?? max)).OrderBy(w => BoxRange((w.Min, w.Max), direction).Low))
-                if (InTheWay(box, wall, direction, best ?? max) && Blocked(a, wall.Shape, wall.Gap, direction, best ?? max, firstOnly: true) is [var first, ..]) best = first.From;
+            foreach (var wall in others.Where(w => InTheWay(a, w, direction, best ?? max)).OrderBy(w => BoxRange((w.Min, w.Max), direction).Low))
+                if (InTheWay(a, wall, direction, best ?? max) && Blocked(a.Shape, wall.Shape, a.Gap + wall.Gap, direction, best ?? max, firstOnly: true) is [var first, ..]) best = first.From;
         }
         return best;
     }
 
     /// <summary>Lo mínimo que hay que avanzar en esa dirección para no montarse en nada, o null si en <paramref name="max"/> no se consigue.</summary>
-    public static double? Escape(IReadOnlyList<Vec2[]> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
+    public static double? Escape(IReadOnlyList<Wall> moving, IReadOnlyList<Wall> others, Vec2 direction, double max)
     {
         var walls = new List<(double From, double To)>();
         foreach (var a in moving)
             foreach (var wall in others)
-                if (InTheWay(MarkerGeometry.Bounds(a), wall, direction, max)) walls.AddRange(Blocked(a, wall.Shape, wall.Gap, direction, max, firstOnly: false));
+                if (InTheWay(a, wall, direction, max)) walls.AddRange(Blocked(a.Shape, wall.Shape, a.Gap + wall.Gap, direction, max, firstOnly: false));
         walls.Sort();
         var at = 0.0;
         foreach (var (from, to) in walls)
@@ -62,6 +63,8 @@ internal static class Sliding
         }
         return at < max - Tiny ? at : null;
     }
+
+    public static bool Clash(Wall a, Wall b) => Clash(a.Shape, b.Shape, a.Gap + b.Gap);
 
     /// <summary>¿Se montan, o están más cerca que la separación?</summary>
     public static bool Clash(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap) => MarkerGeometry.Overlaps(a, b) || (gap > 0 && MarkerGeometry.TooClose(a, b, gap));
@@ -129,13 +132,14 @@ internal static class Sliding
     }
 
     /// <summary>Por su recuadro, ¿puede estorbarle en ese recorrido? Es rápido y descarta casi todo.</summary>
-    private static bool InTheWay((Vec2 Min, Vec2 Max) box, Wall wall, Vec2 d, double max)
+    private static bool InTheWay(Wall moving, Wall wall, Vec2 d, double max)
     {
+        var (box, gap) = ((moving.Min, moving.Max), moving.Gap + wall.Gap);
         var side = new Vec2(-d.Y, d.X);
         var ((aLow, aHigh), (bLow, bHigh)) = (BoxRange(box, side), BoxRange((wall.Min, wall.Max), side));
-        if (aHigh + wall.Gap <= bLow || bHigh + wall.Gap <= aLow) return false;
+        if (aHigh + gap <= bLow || bHigh + gap <= aLow) return false;
         var ((aBack, aFront), (bBack, bFront)) = (BoxRange(box, d), BoxRange((wall.Min, wall.Max), d));
-        return bFront + wall.Gap > aBack && bBack - wall.Gap < aFront + max;
+        return bFront + gap > aBack && bBack - gap < aFront + max;
     }
 
     private static (double Low, double High) BoxRange((Vec2 Min, Vec2 Max) box, Vec2 axis)

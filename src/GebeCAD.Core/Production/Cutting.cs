@@ -119,7 +119,7 @@ public static class Cutting
             MaxSpreadMm = order.MaxSpreadMm,
             Rotate180Allowed = order.Direction == FabricDirection.BothWays,
         };
-        var draft = new Marker(order.WidthMm, quantities, copies, [], settings) { Fabric = order.Fabric, Flaws = current.Flaws };
+        var draft = current with { FabricWidthMm = order.WidthMm, SizeQuantities = quantities, PieceCopies = copies, Settings = settings, Fabric = order.Fabric };
         var needed = MarkerGeometry.RequiredInstances(doc, draft).ToHashSet();
         return draft with { Placements = current.Placements.Where(p => needed.Contains(p.Instance)).ToArray() };
     }

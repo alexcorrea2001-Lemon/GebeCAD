@@ -312,7 +312,7 @@ public partial class MainWindow
         card.Children.Add(bar);
         card.Children.Add(Muted($"Tela aprovechada: {stats.EfficiencyPct.ToString("0.0", Spanish)} %"));
         string M(double mm) => (mm / 1000).ToString("0.000", Spanish) + " m";
-        card.Children.Add(Muted($"Ancho: {CmText(marker.FabricWidthMm)}" + (marker.Options.Tubular ? " (tubular, ancho plano)" : "")
+        card.Children.Add(Muted($"Ancho: {CmText(marker.FabricWidthMm)}" + (MarkerGeometry.SpreadName(marker.Options.Spread) is { } spread ? $" (tela {spread})" : "")
             + (stats.Garments > 0 ? $"\nPrendas: {stats.Garments}, a {M(stats.PerGarmentMm)} cada una" : "")
             + (stats.Plies is int plies ? $"\nCapas para la orden: {plies}\nTela en total: {M(stats.TotalFabricMm!.Value)}" : "")
             + (marker.Options.Code.Length > 0 ? $"\nCódigo: {marker.Options.Code}" : ""), 8));
