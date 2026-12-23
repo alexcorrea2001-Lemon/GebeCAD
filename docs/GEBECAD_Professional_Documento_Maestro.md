@@ -347,8 +347,8 @@ versión.
 6.  Tablas de medidas.
 7.  Reglas de patronaje.
 8.  Marcadas manuales.
-9.  Marcadas automáticas y optimización. **Fuera del alcance** por
-    decisión D-021; solo se contempla la marcada manual.
+9.  Marcadas automáticas y optimización. Estaban fuera por la decisión
+    D-021; el usuario las pidió el 2026-12-23 y están en la 0.44.
 10. Cálculo de consumo de tejido.
 11. Gestión de modelos, piezas y colecciones.
 12. Digitalización de patrones físicos.
@@ -392,8 +392,9 @@ que hace AccuMark en el trabajo de patronaje, con un manejo más sencillo y
 un acabado mejor. Esto se entiende como paridad de funciones, no de
 interfaz: no se copian pantallas, iconos, nombres ni código de AccuMark.
 
-Las exclusiones de D-021 siguen vigentes: marcada automática, 3D y
-lectura de archivos nativos de AccuMark.
+Las exclusiones de D-021 siguen vigentes: 3D y lectura de archivos
+nativos de AccuMark. La marcada automática dejó de estar excluida el
+2026-12-23, por decisión del usuario.
 
 Inventario de lo que se ve en los vídeos de referencia (27 vídeos,
 unas 6 h 20 min, revisados por muestreo) y en qué versión entra:
