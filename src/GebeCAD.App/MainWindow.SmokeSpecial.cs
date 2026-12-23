@@ -107,7 +107,7 @@ public partial class MainWindow
         made.OpenFix(0, ("38", "76"), ("40", "77"), ("42", "78"), ("44", "79"));
         made.UpdateLayout();
         if (shot("largos-arreglo.png") is { } fix) SaveWindowImage(made, fix);
-        made.CloseFix();
+        made.Choose("Ana Ruiz");
         made.MeasureBoxes[0].Text = "81";
         made.ChangeBoxes[1].Text = "4";
         Expect(made.ChangeBoxes[0].Text == "3", $"con lo que mide el cliente, cambia {made.ChangeBoxes[0].Text} y son 3.");
