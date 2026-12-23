@@ -58,8 +58,8 @@ internal static class Sliding
 
         var last = Math.Min(max, bFront + gap - aBack + 1);
         var times = new List<double> { 0, last };
-        Touches(a, b, gap, d, last, times);
-        Touches(b, a, gap, d * -1, last, times);
+        Touches(a, b, gap, d, side, last, times);
+        Touches(b, a, gap, d * -1, side, last, times);
         times.Sort();
         var from = times[0];
         for (var i = 1; i < times.Count; i++)
@@ -91,12 +91,17 @@ internal static class Sliding
     }
 
     /// <summary>Cuándo llega cada esquina de <paramref name="corners"/>, moviéndose según <paramref name="d"/>, a los lados de <paramref name="sides"/> (o a esa distancia).</summary>
-    private static void Touches(IReadOnlyList<Vec2> corners, IReadOnlyList<Vec2> sides, double gap, Vec2 d, double max, List<double> times)
+    private static void Touches(IReadOnlyList<Vec2> corners, IReadOnlyList<Vec2> sides, double gap, Vec2 d, Vec2 side, double max, List<double> times)
     {
         void Add(double t)
         {
             if (t > Tiny && t < max) times.Add(t);
         }
+        // A un lado solo pueden llegar las esquinas que pasan a su altura: con las esquinas ordenadas se va derecho a ellas.
+        var sorted = corners.ToArray();
+        var keys = new double[sorted.Length];
+        for (var i = 0; i < keys.Length; i++) keys[i] = sorted[i].Dot(side);
+        Array.Sort(keys, sorted);
         for (var j = 0; j < sides.Count; j++)
         {
             var (q1, q2) = (sides[j], sides[(j + 1) % sides.Count]);
@@ -106,9 +111,14 @@ internal static class Sliding
             var den = d.Cross(s);
             var parallel = Math.Abs(den) < 1e-12 * length;
             var off = new Vec2(-s.Y, s.X) * (gap / length);
-            for (var i = 0; i < corners.Count; i++)
+            var (h1, h2) = (q1.Dot(side), q2.Dot(side));
+            var (low, high) = (Math.Min(h1, h2) - gap - 0.02, Math.Max(h1, h2) + gap + 0.02);
+            var start = Array.BinarySearch(keys, low);
+            if (start < 0) start = ~start;
+            while (start > 0 && keys[start - 1] >= low) start--;
+            for (var i = start; i < sorted.Length && keys[i] <= high; i++)
             {
-                var p = corners[i];
+                var p = sorted[i];
                 if (gap > 0)
                 {
                     if (!parallel)

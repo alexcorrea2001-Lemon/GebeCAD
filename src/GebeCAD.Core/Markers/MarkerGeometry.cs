@@ -214,7 +214,29 @@ public static partial class MarkerGeometry
         if (a.Max(v => v.X) + gap <= b.Min(v => v.X) || b.Max(v => v.X) + gap <= a.Min(v => v.X) ||
             a.Max(v => v.Y) + gap <= b.Min(v => v.Y) || b.Max(v => v.Y) + gap <= a.Min(v => v.Y))
             return false;
-        return GebeCAD.Core.Construction.Measurements.Closest(a, true, b, true).Distance < gap - Tol;
+        return Near(a, b) || Near(b, a);
+
+        // La distancia más corta entre dos contornos que no se cruzan es siempre de una esquina a un lado. Solo cuentan los que están cerca de la otra pieza.
+        bool Near(IReadOnlyList<Vec2> corners, IReadOnlyList<Vec2> sides)
+        {
+            var (min, max) = Box([sides]);
+            var (from, to) = Box([corners]);
+            var close = corners.Where(v => v.X > min.X - gap && v.X < max.X + gap && v.Y > min.Y - gap && v.Y < max.Y + gap).ToArray();
+            if (close.Length == 0) return false;
+            for (var i = 0; i < sides.Count; i++)
+            {
+                var (p, q) = (sides[i], sides[(i + 1) % sides.Count]);
+                if (Math.Max(p.X, q.X) < from.X - gap || Math.Min(p.X, q.X) > to.X + gap || Math.Max(p.Y, q.Y) < from.Y - gap || Math.Min(p.Y, q.Y) > to.Y + gap) continue;
+                var d = q - p;
+                var square = d.Dot(d);
+                foreach (var v in close)
+                {
+                    var t = square < 1e-18 ? 0 : Math.Clamp((v - p).Dot(d) / square, 0, 1);
+                    if (v.DistanceTo(p + d * t) < gap - Tol) return true;
+                }
+            }
+            return false;
+        }
     }
 
     /// <summary>Datos de la marcada: largo, aprovechamiento, prendas, consumo y, con la orden, capas y tela total; y avisos.</summary>
@@ -283,17 +305,18 @@ public static partial class MarkerGeometry
     /// <summary>Dos contornos se solapan si se cruzan o uno tiene un vértice claramente dentro del otro. Tocarse no cuenta.</summary>
     public static bool Overlaps(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
     {
-        if (a.Max(v => v.X) <= b.Min(v => v.X) || b.Max(v => v.X) <= a.Min(v => v.X) ||
-            a.Max(v => v.Y) <= b.Min(v => v.Y) || b.Max(v => v.Y) <= a.Min(v => v.Y))
-            return false;
-        if (a.Any(v => DeepInside(b, v)) || b.Any(v => DeepInside(a, v))) return true;
-        for (var i = 0; i < a.Count; i++)
-        {
-            var p1 = a[i];
-            var p2 = a[(i + 1) % a.Count];
-            for (var j = 0; j < b.Count; j++)
-                if (ProperCross(p1, p2, b[j], b[(j + 1) % b.Count])) return true;
-        }
+        var ((aMin, aMax), (bMin, bMax)) = (Box([a]), Box([b]));
+        if (aMax.X <= bMin.X || bMax.X <= aMin.X || aMax.Y <= bMin.Y || bMax.Y <= aMin.Y) return false;
+        // Montarse, solo pueden donde coinciden sus recuadros: con piezas grandes que se rozan, es una franja estrecha con muy pocos puntos.
+        var (min, max) = (new Vec2(Math.Max(aMin.X, bMin.X), Math.Max(aMin.Y, bMin.Y)), new Vec2(Math.Min(aMax.X, bMax.X), Math.Min(aMax.Y, bMax.Y)));
+        bool Shared(Vec2 v) => v.X >= min.X && v.X <= max.X && v.Y >= min.Y && v.Y <= max.Y;
+        if (a.Any(v => Shared(v) && DeepInside(b, v)) || b.Any(v => Shared(v) && DeepInside(a, v))) return true;
+        (Vec2 P, Vec2 Q)[] SidesOf(IReadOnlyList<Vec2> s) => [.. Enumerable.Range(0, s.Count).Select(i => (P: s[i], Q: s[(i + 1) % s.Count]))
+            .Where(e => Math.Max(e.P.X, e.Q.X) >= min.X && Math.Min(e.P.X, e.Q.X) <= max.X && Math.Max(e.P.Y, e.Q.Y) >= min.Y && Math.Min(e.P.Y, e.Q.Y) <= max.Y)];
+        var others = SidesOf(b);
+        foreach (var (p1, p2) in SidesOf(a))
+            foreach (var (q1, q2) in others)
+                if (ProperCross(p1, p2, q1, q2)) return true;
         // Piezas alineadas (dos rectángulos iguales, uno corrido): sus lados van por encima de los de la otra y no hay esquinas dentro ni cruces limpios.
         return GoesInside(a, b) || GoesInside(b, a) || DeepInside(b, InnerPoint(a)) || DeepInside(a, InnerPoint(b));
     }
