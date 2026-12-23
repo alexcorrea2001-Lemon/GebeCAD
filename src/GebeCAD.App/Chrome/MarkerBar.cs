@@ -24,7 +24,9 @@ internal sealed class MarkerBar
     private readonly Action<string> execute;
     private readonly Action<string> showFabric;
     private readonly List<(string Id, Button Button)> buttons = [];
-    private readonly List<(FrameworkElement Group, List<TextBlock> Labels)> groups = [];
+
+    /// <summary>Los nombres que se quitan juntos cuando no caben; se quitan antes los de número más bajo.</summary>
+    private readonly List<(int Keep, List<TextBlock> Labels)> names = [];
     private readonly StackPanel strip = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel fabricTabs = new() { Orientation = Orientation.Horizontal };
     private readonly Grid frame = new() { ClipToBounds = true };
@@ -41,13 +43,15 @@ internal sealed class MarkerBar
         };
         TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file, fabricTabs } };
 
-        Group("Colocar", l => [Column(l, "mkGarment", "mkAllDown", "mkCopy"), Column(l, "mkTray", "mkClear", "mkRepeat"), Column(l, "mkAll", "mkRightOf")]);
-        Group("Arrimar", l => [Pad(), Rows(Tool("mkSlideOnDrop", l), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad()]);
-        Group("Girar", l => [Column(l, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", l), Tool("mkRight90", l),
-            new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } })]);
-        Group("Piezas", l => [Column(l, "mkGroup", "mkUngroup", "mkFold"), Column(l, "mkSplit", "mkJoin")]);
-        Group("Tela", l => [Column(l, "mkFabric", "mkFlaw", "mkOverride")]);
-        Group("Sacar y costo", l => [Column(l, "printScale", "exportPlt"), Column(l, "productionOrder", "costs")]);
+        // Los números dicen qué nombres se quedan más tiempo al estrechar la ventana: los que peor se adivinan por el dibujo.
+        Group("Colocar", Column(9, "mkGarment", "mkAllDown", "mkCopy"), Column(6, "mkTray", "mkClear", "mkRepeat"), Column(5, "mkAll", "mkRightOf"));
+        Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad());
+        var turns = Names(2);
+        Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
+        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin"));
+        Group("Tela", Column(8, "mkFabric", "mkFlaw", "mkOverride"));
+        Group("Sacar y costo", Column(1, "printScale", "exportPlt"), Column(1, "productionOrder", "costs"));
 
         frame.Children.Add(strip);
         frame.SizeChanged += (_, _) => Fit();
@@ -100,19 +104,16 @@ internal sealed class MarkerBar
 
     // ---------- Botones ----------
 
-    private void Group(string name, Func<List<TextBlock>, UIElement[]> content)
+    private void Group(string name, params UIElement[] parts)
     {
-        if (groups.Count > 0) strip.Children.Add(new Rectangle { Width = 1, Margin = new Thickness(2, 6, 2, 6), Fill = Res("CardBorderBrush") });
-        var labels = new List<TextBlock>();
+        if (strip.Children.Count > 0) strip.Children.Add(new Rectangle { Width = 1, Margin = new Thickness(2, 6, 2, 6), Fill = Res("CardBorderBrush") });
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = RowHeight * 3 };
-        foreach (var part in content(labels)) row.Children.Add(part);
-        var group = new StackPanel
+        foreach (var part in parts) row.Children.Add(part);
+        strip.Children.Add(new StackPanel
         {
             Margin = new Thickness(3, 3, 3, 1),
             Children = { row, new TextBlock { Text = name, FontSize = 10, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center } },
-        };
-        strip.Children.Add(group);
-        groups.Add((group, labels));
+        });
     }
 
     private static StackPanel Rows(params UIElement[] items)
@@ -122,7 +123,18 @@ internal sealed class MarkerBar
         return column;
     }
 
-    private StackPanel Column(List<TextBlock> labels, params string[] ids) => Rows([.. ids.Select(id => Tool(id, labels))]);
+    private List<TextBlock> Names(int keep)
+    {
+        var labels = new List<TextBlock>();
+        names.Add((keep, labels));
+        return labels;
+    }
+
+    private StackPanel Column(int keep, params string[] ids)
+    {
+        var labels = Names(keep);
+        return Rows([.. ids.Select(id => Tool(id, labels))]);
+    }
 
     /// <summary>Botón con su dibujo y su nombre; sin lista de nombres, solo el dibujo.</summary>
     private Button Tool(string id, List<TextBlock>? labels)
@@ -194,26 +206,32 @@ internal sealed class MarkerBar
         return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(4, 6, 2, 6), Child = keys };
     }
 
-    /// <summary>Con la ventana estrecha, los grupos de la derecha se quedan solo con los dibujos, para que todo quepa.</summary>
+    /// <summary>Con la ventana estrecha, unas columnas se quedan solo con los dibujos, para que todo quepa.</summary>
     private void Fit()
     {
         if (frame.ActualWidth <= 0) return;
         double Width()
         {
             // Dentro del mismo cálculo de la ventana, ocultar un nombre no avisa a lo que lo contiene: hay que decirlo.
-            foreach (var label in groups.SelectMany(g => g.Labels))
+            foreach (var label in names.SelectMany(n => n.Labels))
                 for (DependencyObject? up = label; up is not null && up != frame; up = VisualTreeHelper.GetParent(up) ?? LogicalTreeHelper.GetParent(up)) (up as UIElement)?.InvalidateMeasure();
             strip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return strip.DesiredSize.Width;
         }
-        foreach (var label in groups.SelectMany(g => g.Labels)) label.Visibility = Visibility.Visible;
-        for (var i = groups.Count - 1; i >= 0 && Width() > frame.ActualWidth; i--)
-            foreach (var label in groups[i].Labels) label.Visibility = Visibility.Collapsed;
+        foreach (var label in names.SelectMany(n => n.Labels)) label.Visibility = Visibility.Visible;
+        foreach (var (_, labels) in names.OrderBy(n => n.Keep))
+        {
+            if (Width() <= frame.ActualWidth) break;
+            foreach (var label in labels) label.Visibility = Visibility.Collapsed;
+        }
     }
+
+    /// <summary>Lo que ocupa y lo que hay (para la prueba de humo).</summary>
+    public string Room => $"ocupa {strip.ActualWidth:0} de {frame.ActualWidth:0}";
 
     /// <summary>¿Cabe todo? (para la prueba de humo).</summary>
     public bool Fits => strip.ActualWidth <= frame.ActualWidth + 1;
 
-    /// <summary>Grupos con sus nombres a la vista (para la prueba de humo).</summary>
-    public int Named => groups.Count(g => g.Labels.All(l => l.Visibility == Visibility.Visible));
+    /// <summary>Columnas con sus nombres a la vista (para la prueba de humo).</summary>
+    public int Named => names.Count(n => n.Labels.All(l => l.Visibility == Visibility.Visible));
 }
