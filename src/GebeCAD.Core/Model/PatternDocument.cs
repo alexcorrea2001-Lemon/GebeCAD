@@ -323,7 +323,7 @@ public sealed partial class PatternDocument
             copy.AddPointDirect(new PointEntity(p.Id, p.Name, position(p)) { Grade = p.Grade });
         foreach (var l in lines) copy.AddLineDirect(l);
         foreach (var piece in pieces) copy.AddPieceDirect(sized(piece));
-        (copy.alterations, copy.specialSizes) = (alterations, specialSizes);
+        (copy.alterations, copy.specialSizes, copy.measures) = (alterations, specialSizes, measures);
         copy.NextId = NextId;
         copy.model = model;
         copy.order = order;

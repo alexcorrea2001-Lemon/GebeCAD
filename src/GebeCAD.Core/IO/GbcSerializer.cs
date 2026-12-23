@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 26;
+    public const int FormatVersion = 27;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -57,6 +57,29 @@ public static class GbcSerializer
                 w.WriteString("size", s.Size);
                 if (s.Custom) w.WriteBoolean("custom", true);
                 WriteBySize("amounts", "alteration", s.Amounts);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            // Desde v27: medidas de la prenda.
+            w.WriteStartArray("measures");
+            foreach (var m in doc.Measures)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", m.Name);
+                w.WriteString("kind", m.Kind.ToString());
+                w.WriteNumber("times", m.Times);
+                w.WriteNumber("tolerance", m.ToleranceMm);
+                w.WriteStartArray("parts");
+                foreach (var p in m.Parts)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("from", p.From);
+                    w.WriteNumber("to", p.To);
+                    if (p.LineId != 0) w.WriteNumber("line", p.LineId);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                WriteBySize("wanted", "size", m.Wanted);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -567,6 +590,16 @@ public static class GbcSerializer
             var special = Items(root, "specialSizes").Select(s => new SpecialSize(Str(s, "name"), Str(s, "size"), By(s, "amounts", "alteration")) { Custom = s.TryGetProperty("custom", out var c) && c.ValueKind == JsonValueKind.True }).ToArray();
             if (GebeCAD.Core.Construction.SpecialSizes.Validate(doc, alterations, special) is { } wrong) throw Bad("tallas especiales no válidas (" + wrong.TrimEnd('.') + ")");
             doc.SetSpecial(alterations, special);
+            if (version >= 27)
+            {
+                // Lo que se medía puede no estar ya: se guarda igual y la tabla lo dice.
+                var measures = Items(root, "measures").Select(m => new GebeCAD.Core.Production.GarmentMeasure(Str(m, "name"),
+                    Enum.TryParse<GebeCAD.Core.Production.MeasureKind>(Str(m, "kind"), out var kind) && Enum.IsDefined(kind) ? kind : throw Bad("medida de un tipo desconocido"),
+                    [.. Items(m, "parts").Select(p => new GebeCAD.Core.Production.MeasurePart(Int(p, "from"), Int(p, "to"), p.TryGetProperty("line", out _) ? Int(p, "line") : 0))], Num(m, "times"))
+                    { ToleranceMm = Num(m, "tolerance"), Wanted = By(m, "wanted", "size") }).ToArray();
+                if (GebeCAD.Core.Production.MeasureTable.Validate(measures) is { } bad) throw Bad("medidas de la prenda no válidas (" + bad.TrimEnd('.') + ")");
+                doc.SetMeasures(measures);
+            }
         }
         if (version >= 11) ReadProduction(doc, root);
         if (version >= 12)

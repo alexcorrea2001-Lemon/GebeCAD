@@ -163,6 +163,9 @@ internal sealed class DrawingSurface : FrameworkElement
     public Func<SizeView> SizesShown { get; set; } = () => SizeView.All;
     /// <summary>Datos de puntos y líneas que se ven escritos («Datos en el dibujo», 0.37).</summary>
     public Func<GebeCAD.Core.Verification.InfoShow> InfoShown { get; set; } = () => GebeCAD.Core.Verification.InfoShow.None;
+    /// <summary>La medida de la prenda que se señala en su tabla (0.47): sus líneas y lo que mide.</summary>
+    public (IReadOnlyList<IReadOnlyList<Vec2>> Shapes, string Text)? MeasureShown { get; set; }
+
     public Func<int, int?> StackPointOf { get; set; } = _ => null;
 
     private static readonly Color[] SizeColors =
@@ -241,6 +244,12 @@ internal sealed class DrawingSurface : FrameworkElement
         using var dc = mouseLayer.RenderOpen();
         if (Editor is null) return;
         DrawHover(dc, Editor.Document);
+        if (MeasureShown is { Shapes: { Count: > 0 } shapes } shown)
+        {
+            foreach (var shape in shapes) Preview.Polyline(dc, View, shape, Preview.Highlight);
+            foreach (var end in shapes.SelectMany(s => new[] { s[0], s[^1] })) Preview.Marker(dc, View, end);
+            Preview.LabelAt(dc, View, Polyline.AtDistance(shapes[0], Polyline.Length(shapes[0]) / 2).Point, shown.Text);
+        }
         Tool?.Render(dc, View);
         Overlay?.Invoke(dc);
     }

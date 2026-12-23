@@ -24,6 +24,29 @@ public static class NestMatch
         return Math.Atan2(a.X * b.Y - a.Y * b.X, a.Dot(b)) * 180 / Math.PI;
     }
 
+    /// <summary>
+    /// Donde una recta larga sigue en curva sin apenas girar (el costado que entra en la sisa): también hay que partir ahí, porque una curva
+    /// que pasara por las dos se saldría de la recta.
+    /// </summary>
+    public static bool StraightMeetsCurve(IReadOnlyList<Vec2> ring, int i)
+    {
+        var n = ring.Count;
+        var (before, after) = (ring[(i - 1 + n) % n].DistanceTo(ring[i]), ring[i].DistanceTo(ring[(i + 1) % n]));
+        var (longest, shortest) = (Math.Max(before, after), Math.Min(before, after));
+        // Dos rectas largas que giran un poco: una curva dibujada así se separaría de sus cuerdas demasiado para ser una curva.
+        if (shortest * Math.Abs(TurnAt(ring, i)) * Math.PI / 180 / 8 > 0.6) return true;
+        if (longest < 15 || longest < 4 * shortest) return false;
+        // Un punto de más en medio de una recta no es nada de eso.
+        return Math.Abs(TurnAt(ring, i)) > 0.02 || Math.Abs(TurnAt(ring, (after < before ? i + 1 : i - 1 + n) % n)) > 0.02;
+    }
+
+    /// <summary>Por dónde se parte un contorno en líneas: sus esquinas y donde una recta entra en una curva. Al menos dos sitios.</summary>
+    public static int[] LineEnds(IReadOnlyList<Vec2> ring)
+    {
+        int[] ends = [.. Enumerable.Range(0, ring.Count).Where(i => Math.Abs(TurnAt(ring, i)) > 15 || StraightMeetsCurve(ring, i))];
+        return ends.Length >= 2 ? ends : ends.Length == 1 ? [.. new[] { ends[0], (ends[0] + (ring.Count / 2)) % ring.Count }.Order()] : [0, ring.Count / 2];
+    }
+
     /// <summary>Sitio de cada punto de <paramref name="a"/> en <paramref name="b"/>.</summary>
     public static Vec2[] Closed(Ring a, Ring b)
     {

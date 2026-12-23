@@ -80,7 +80,7 @@ public static class PieceMaking
         }
     }
 
-    private static string NameOr(PatternDocument doc, PieceNaming naming, string standard)
+    internal static string NameOr(PatternDocument doc, PieceNaming naming, string standard)
     {
         if (string.IsNullOrWhiteSpace(naming.Name)) return FreeName(doc, standard);
         return PieceEntity.ValidateName(naming.Name) is { } error ? throw new ArgumentException(error) : naming.Name.Trim();
@@ -93,6 +93,14 @@ public static class PieceMaking
         if (model.CutOf(pieceId) is not null) return Nothing();
         if (model.Fabrics.Count == 0) model = model with { Fabrics = [new Fabric(Fabric.CommonNames[0], 1500)] };
         return new SetModelCommand(model.WithCut(pieceId, new PieceCut(model.Fabrics[0].Name, 1, false, null)));
+    }
+
+    /// <summary>Añade la pieza al modelo en ese tejido (si no está, se añade con ese ancho), con las veces que se corta.</summary>
+    internal static ICommand AddToModel(PatternDocument doc, int pieceId, string fabric, double widthMm, PieceCut? like)
+    {
+        var model = doc.Model;
+        if (model.FabricNamed(fabric) is null) model = model with { Fabrics = [.. model.Fabrics.Count == 0 ? [new Fabric(Fabric.CommonNames[0], 1500)] : model.Fabrics, new Fabric(fabric, widthMm)] };
+        return new SetModelCommand(model.WithCut(pieceId, new PieceCut(fabric, like?.Quantity ?? 1, like?.Pairs ?? false, like?.Sizes)));
     }
 
     /// <summary>Copia de la pieza en el mismo sitio, con sus propias líneas.</summary>
@@ -119,7 +127,7 @@ public static class PieceMaking
     });
 
     /// <summary>Lleva las piezas, tal como están colocadas entre sí, a la derecha de lo que había antes de crearlas.</summary>
-    private static IEnumerable<Func<PatternDocument, ICommand>> Beside(PatternDocument before, Func<IReadOnlyList<int>> pieces, int count)
+    internal static IEnumerable<Func<PatternDocument, ICommand>> Beside(PatternDocument before, Func<IReadOnlyList<int>> pieces, int count)
     {
         var right = before.Bounds() is { } b ? b.Max.X + GapMm : 0;
         Vec2? move = null;
@@ -135,7 +143,7 @@ public static class PieceMaking
     }
 
     /// <summary>El hilo de una pieza nueva, dentro de ella: si no cabe, más corto y con la misma dirección.</summary>
-    private static ICommand FitGrain(PatternDocument d, int pieceId)
+    internal static ICommand FitGrain(PatternDocument d, int pieceId)
     {
         var piece = d.PieceOf(pieceId);
         return KeepGrainInside.IsInside(d, piece) || KeepGrainInside.Fit(d, piece) is not { } fit ? Nothing() : new SetGrainCommand(pieceId, fit.Start, fit.End);

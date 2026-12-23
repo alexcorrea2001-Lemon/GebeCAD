@@ -12,6 +12,17 @@ public sealed partial class PatternDocument
 
     public IReadOnlyList<Alteration> Alterations => alterations;
 
+    private IReadOnlyList<GebeCAD.Core.Production.GarmentMeasure> measures = [];
+
+    /// <summary>Medidas de la prenda (0.47).</summary>
+    public IReadOnlyList<GebeCAD.Core.Production.GarmentMeasure> Measures => measures;
+
+    internal void SetMeasures(IReadOnlyList<GebeCAD.Core.Production.GarmentMeasure> all)
+    {
+        measures = all;
+        Version++;
+    }
+
     public IReadOnlyList<SpecialSize> SpecialSizes => specialSizes;
 
     /// <summary>

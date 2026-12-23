@@ -69,7 +69,7 @@ public static class SeamOutline
         return result;
     }
 
-    private static IReadOnlyList<Vec2> Assemble(IReadOnlyList<IReadOnlyList<Vec2>> edges, List<Vec2>[] offsets, double maxSeam,
+    internal static IReadOnlyList<Vec2> Assemble(IReadOnlyList<IReadOnlyList<Vec2>> edges, List<Vec2>[] offsets, double maxSeam,
         double outward, IReadOnlyList<CornerShape> corners)
     {
         var n = edges.Count;

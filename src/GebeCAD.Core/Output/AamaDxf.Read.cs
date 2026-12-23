@@ -272,7 +272,7 @@ public static partial class AamaDxf
             Missing();
 
             // Contorno: una línea por cada dos esquinas, con los puntos justos para que la curva sea la misma en todas las tallas.
-            var outline = new Lines(places, doc.Sizes);
+            var outline = new GradedLines(places, doc.Sizes, CurveToleranceMm);
             for (var c = 0; c < corners.Count; c++)
             {
                 var (from, to) = (corners[c], corners[(c + 1) % corners.Count]);
@@ -322,7 +322,7 @@ public static partial class AamaDxf
                     var gap = Polyline.Closest([.. main.Cut, main.Cut[0]], ring[i]).Distance;
                     marked = main.Turns.Any(t => t.DistanceTo(ring[i]) <= gap * 1.2 + 0.1 && main.Notches.All(n => n.At.DistanceTo(t) > 0.05));
                 }
-                marked = marked || StraightMeetsCurve(ring, i);
+                marked = marked || NestMatch.StraightMeetsCurve(ring, i);
                 if (marked || (turn > 30 && (sew || main.Turns.Count == 0)) || turn > 60) list.Add(i);
             }
             if (list.Count < 2) list = [.. NestMatch.CornersOf(ring, 30)];
@@ -330,22 +330,6 @@ public static partial class AamaDxf
             if (list.Count == 0) list = [0, ring.Count / 2];
             list.Sort();
             return list;
-        }
-
-        /// <summary>
-        /// Donde una recta larga sigue en curva sin apenas girar (el costado que entra en la sisa): también hay que partir ahí, porque una curva
-        /// que pasara por las dos se saldría de la recta.
-        /// </summary>
-        private static bool StraightMeetsCurve(IReadOnlyList<Vec2> ring, int i)
-        {
-            var n = ring.Count;
-            var (before, after) = (ring[(i - 1 + n) % n].DistanceTo(ring[i]), ring[i].DistanceTo(ring[(i + 1) % n]));
-            var (longest, shortest) = (Math.Max(before, after), Math.Min(before, after));
-            // Dos rectas largas que giran un poco: una curva dibujada así se separaría de sus cuerdas demasiado para ser una curva.
-            if (shortest * Math.Abs(NestMatch.TurnAt(ring, i)) * Math.PI / 180 / 8 > 0.6) return true;
-            if (longest < 15 || longest < 4 * shortest) return false;
-            // Un punto de más en medio de una recta no es nada de eso.
-            return Math.Abs(NestMatch.TurnAt(ring, i)) > 0.02 || Math.Abs(NestMatch.TurnAt(ring, (after < before ? i + 1 : i - 1 + n) % n)) > 0.02;
         }
 
         private static Ring RingOf(IReadOnlyList<Vec2> ring, IReadOnlyList<int> corners) => new(ring, [.. NestMatch.CornersOf(ring, 12).Union(corners).Order()]);
@@ -518,7 +502,7 @@ public static partial class AamaDxf
                     places = NestMatch.Fill(known);
                 }
                 var closed = points.Count > 3 && points[0].NearlyEquals(points[^1], 1e-6);
-                var line = new Lines(places, doc.Sizes) { Loop = closed ? points.Count - 1 : null };
+                var line = new GradedLines(places, doc.Sizes, CurveToleranceMm) { Loop = closed ? points.Count - 1 : null };
                 int[] turns = [.. NestMatch.CornersOf(points, 20, closed: false)];
                 line.Add([.. Enumerable.Range(0, points.Count)], [0, .. turns, points.Count - 1], turns);
                 var command = line.Create("Línea interna");
@@ -630,47 +614,6 @@ public static partial class AamaDxf
                 var apart = Math.Max(file.Max(p => Polyline.Closest(closed, p).Distance), made.Where((_, i) => i % 4 == 0).Max(p => Polyline.Closest(closedFile, p).Distance));
                 if (apart > 1.5) warnings.Add($"En la talla {doc.Sizes.Names[k]} el contorno se separa hasta {(apart / 10).ToString("0.0", CultureInfo.GetCultureInfo("es-ES"))} cm del archivo: compruébala.");
             }
-        }
-    }
-
-    /// <summary>Líneas nuevas con sus puntos en todas las tallas: guarda solo los que hacen falta y les pone su regla.</summary>
-    private sealed class Lines(Vec2[][] places, SizeTable sizes)
-    {
-        private readonly List<int> vertices = [];
-        private readonly List<(LineKind, IReadOnlyList<VertexRef>, IReadOnlyCollection<int>)> lines = [];
-
-        /// <summary>Último punto de una línea que acaba donde empieza (es el mismo que el primero).</summary>
-        public int? Loop { get; init; }
-
-        /// <summary>Línea por esos puntos; <paramref name="keep"/> y <paramref name="corners"/> son sitios dentro de <paramref name="run"/>.</summary>
-        public void Add(IReadOnlyList<int> run, IReadOnlyList<int> keep, IReadOnlyList<int> corners)
-        {
-            var chosen = new SortedSet<int>(keep);
-            int[] cuts = [0, .. corners, run.Count - 1];
-            foreach (var (a, b) in cuts.Zip(cuts.Skip(1)))
-            {
-                var part = places.Select(p => (IReadOnlyList<Vec2>)[.. Enumerable.Range(a, b - a + 1).Select(i => p[run[i]])]).ToArray();
-                foreach (var i in CurveFit.Vertices(part, [.. keep.Where(k => k >= a && k <= b).Select(k => k - a)], CurveToleranceMm)) chosen.Add(a + i);
-            }
-            var list = chosen.ToArray();
-            lines.Add((list.Length == 2 ? LineKind.Straight : LineKind.Curve, [.. list.Select(i => VertexRef.New(Vertex(run[i])))], [.. corners.Select(c => Array.IndexOf(list, c))]));
-        }
-
-        private int Vertex(int i)
-        {
-            if (i == Loop) i = 0;
-            var at = vertices.IndexOf(i);
-            if (at >= 0) return at;
-            vertices.Add(i);
-            return vertices.Count - 1;
-        }
-
-        public int? IndexOf(int vertex) => vertices.IndexOf(vertex) is >= 0 and var i ? i : null;
-
-        public AddGeometryCommand Create(string text)
-        {
-            var grades = sizes.StepCount == 0 ? [] : vertices.Select(i => Steps([.. places.Select(p => p[i])], sizes)).Select(s => s.All(v => v.Length < 1e-4) ? null : (IReadOnlyList<Vec2>?)s).ToArray();
-            return AddGeometryCommand.WithCorners([.. vertices.Select(i => places[sizes.BaseIndex][i])], lines, text, grades);
         }
     }
 

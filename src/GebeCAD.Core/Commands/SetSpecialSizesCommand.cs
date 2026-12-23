@@ -15,6 +15,7 @@ public sealed class SetSpecialSizesCommand(IReadOnlyList<Alteration> alterations
     private IReadOnlyList<SpecialSize> sizesBefore = [];
     private (IReadOnlyList<Marker> All, string? Shown) markersBefore;
     private ProductionOrder? orderBefore;
+    private IReadOnlyList<GarmentMeasure> measuresBefore = [];
 
     public string Description => description;
 
@@ -27,6 +28,10 @@ public sealed class SetSpecialSizesCommand(IReadOnlyList<Alteration> alterations
         (alterationsBefore, sizesBefore, markersBefore, orderBefore) = (doc.Alterations, doc.SpecialSizes, doc.MarkerState, doc.Order);
         var old = doc.CutSizes.Names;
         doc.SetSpecial(clean, made);
+        measuresBefore = doc.Measures;
+        var names = doc.CutSizes.Names;
+        string Now(string n) => renamed is not null && renamed.TryGetValue(n, out var now) ? now : n;
+        doc.SetMeasures([.. doc.Measures.Select(m => m with { Wanted = m.Wanted.Where(w => names.Contains(Now(w.Key), StringComparer.OrdinalIgnoreCase)).ToDictionary(w => Now(w.Key), w => w.Value) })]);
         Follow(doc, old, n => renamed is not null && renamed.TryGetValue(n, out var now) ? now : n);
     }
 
@@ -35,6 +40,7 @@ public sealed class SetSpecialSizesCommand(IReadOnlyList<Alteration> alterations
         doc.SetSpecial(alterationsBefore, sizesBefore);
         doc.MarkerState = markersBefore;
         doc.SetOrder(orderBefore);
+        doc.SetMeasures(measuresBefore);
     }
 
     /// <summary>La orden y las marcadas, a la lista de tallas nueva.</summary>

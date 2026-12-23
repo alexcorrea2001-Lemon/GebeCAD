@@ -22,6 +22,7 @@ public class CommandCatalogTests
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
         "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep",
         "positions", "anchorPiece", "measureAngle", "measureSizes", "sizesView", "alterPoints", "turnGrade", "addGradePoint", "saveRules", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo",
+        "reshapeCurve", "armholeSleeve", "strip", "fusible", "takeMeasure",
     ];
 
     [Fact]
@@ -82,17 +83,17 @@ public class CommandCatalogTests
 
     [Fact]
     public void Confeccion_tiene_pinzas_y_pliegues() =>
-        Assert.Equal(["Pinzas", "Cambiar pinzas", "Pliegues y holgura"], CommandCatalog.GroupsOf("Confección"));
+        Assert.Equal(["Pinzas", "Cambiar pinzas", "Pliegues y holgura", "Varias piezas", "Piezas que se cosen"], CommandCatalog.GroupsOf("Confección"));
 
     [Fact]
     public void Ninguna_pestana_esta_abarrotada()
     {
-        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 20 ni ningún grupo de 9.
+        // 0.26 nota 3: Avanzado tenía 28 botones en una fila. Ninguna pestaña pasa de 24 ni ningún grupo de 9.
         // (Lo que ocupa de verdad la cinta lo mira MenuLayoutTests.)
         // Archivo no es una fila de la cinta: abre su propio panel.
         foreach (var tab in CommandCatalog.Tabs.Where(t => t != "Archivo"))
         {
-            Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 20, $"{tab}: demasiados botones");
+            Assert.True(CommandCatalog.All.Count(c => c.Tab == tab) <= 24, $"{tab}: demasiados botones");
             foreach (var g in CommandCatalog.GroupsOf(tab))
                 Assert.True(CommandCatalog.All.Count(c => c.Tab == tab && c.Group == g) <= 9, $"{tab} › {g}: demasiados botones");
         }

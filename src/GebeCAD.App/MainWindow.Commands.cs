@@ -59,6 +59,7 @@ public partial class MainWindow
                 new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 RefreshGradePanels(force: true);
                 break;
+            case "measureTable": ShowMeasures(); break;
             case "quickGrade": OpenQuickGrade(); break;
             case "nestPieces": OpenNestPieces(); break;
             case "specialSizes": NewSpecialSizesWindow().ShowDialog(); break;
@@ -165,7 +166,7 @@ public partial class MainWindow
         if (!tools.ContainsKey(key)) return;
         if (key != currentTool || Surface.Tool is null)
         {
-            tools[currentTool].Cancel();
+            tools[currentTool].Leave();
             ResetPointMode();
             Unpin();
             currentTool = key;

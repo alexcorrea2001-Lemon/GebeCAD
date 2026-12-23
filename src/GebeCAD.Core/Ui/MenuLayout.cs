@@ -22,6 +22,9 @@ public static class MenuLayout
     private static readonly MenuGroup Edit = G("Editar", "select", "delete", "copyPiece", "pastePiece", "undo", "redo");
     private static readonly MenuGroup Info = G("Información", "pointInfo", "lineInfo", "pieceInfo", "copyPointNumbers", "showInfo");
     private static readonly MenuGroup Pleats = G("Pliegues y holgura", "pleat", "gather", "ease", "slash", "fullness");
+    private static readonly MenuGroup Several = G("Varias piezas", "reshapeCurve", "armholeSleeve");
+    private static readonly MenuGroup Sewn = G("Piezas que se cosen", "strip", "fusible");
+    private static readonly MenuGroup Specs = G("Medidas de la prenda", "measureTable", "takeMeasure");
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
     private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
     private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "positions", "anchorPiece", "storePiece");
@@ -57,8 +60,8 @@ public static class MenuLayout
             G("Forma y nombres", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"),
         ]),
         new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView"), Folds]),
-        new("Confección", [NewDarts, ChangeDarts, Pleats]),
-        new("Medir", [Measure, Contour, Info, Check]),
+        new("Confección", [NewDarts, ChangeDarts, Pleats, Several, Sewn]),
+        new("Medir", [Measure, Specs, Contour, Info, Check]),
         new("Tallas", [Sizes, Special, Rules, AutoRules, Order]),
         new("Ver", [Zoom, Show, Help]),
     ];
@@ -80,10 +83,10 @@ public static class MenuLayout
             G("Nombres", "lineName", "copyLineNames"),
         ]),
         new("Pieza", [G("Crear", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"), G("Cambiar", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece"), Folds, Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
-        new("Costura", [G("Margen", "seam", "seamSpan", "seamTable"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView")]),
+        new("Costura", [G("Margen", "seam", "seamSpan", "seamTable"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView"), Several, Sewn]),
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),
-        new("Medir", [Measure, Contour, Check]),
+        new("Medir", [Measure, Specs, Contour, Check]),
         new("Tallas", [Sizes, Special, Rules, AutoRules]),
         new("Orden", [Order]),
         new("Ver", [Zoom, Show, Help]),

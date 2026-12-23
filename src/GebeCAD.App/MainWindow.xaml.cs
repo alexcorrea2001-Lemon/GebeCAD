@@ -170,6 +170,11 @@ public partial class MainWindow : Window
             ["positions"] = new PositionsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["anchorPiece"] = new AnchorPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignGrain"] = new AlignGrainTool(editor, ShowMessage),
+            ["reshapeCurve"] = new ReshapeCurveTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["armholeSleeve"] = new ArmholeSleeveTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["strip"] = new StripTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
+            ["fusible"] = new FusibleTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
+            ["takeMeasure"] = new TakeMeasureTool(editor, () => Surface.View, ShowMessage, ShowResult, () => { if (currentTool == "takeMeasure") BuildToolInputs(tools![currentTool].Inputs); }, () => { if (nowDoing.Length == 0) ShowMeasures(); }),
         };
         var sizesView = (SizesViewTool)tools["sizesView"];
         Surface.SizesShown = () => sizesView.Chosen;

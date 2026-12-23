@@ -53,4 +53,7 @@ internal interface ITool
 
     /// <summary>Admite valores exactos junto al cursor (doble botón o Tab).</summary>
     bool HasPopup => Inputs is not null;
+
+    /// <summary>Se pasa a otra herramienta: se suelta todo, también en las que con Esc van paso a paso hacia atrás.</summary>
+    void Leave() => Cancel();
 }

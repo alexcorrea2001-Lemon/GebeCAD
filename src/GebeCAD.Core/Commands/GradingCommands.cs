@@ -96,6 +96,7 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
     private IReadOnlyList<SpecialSize> specialBefore = [];
     private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markersBefore;
     private GebeCAD.Core.Production.ProductionOrder? orderBefore;
+    private IReadOnlyList<GebeCAD.Core.Production.GarmentMeasure> measuresBefore = [];
 
     public string Description => "Tabla de tallas";
 
@@ -135,6 +136,9 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
         doc.SetSpecial([.. doc.Alterations.Select(a => a with { Measures = a.Measures.Where(m => IndexOf(table, Now(m.Key)) >= 0).ToDictionary(m => Now(m.Key), m => m.Value) })],
             [.. doc.SpecialSizes.Select(s => s with { Size = Now(s.Size) }).Where(s => IndexOf(table, s.Size) >= 0 && IndexOf(table, s.Name) < 0)]);
         SetSpecialSizesCommand.Follow(doc, cut, Now);
+        measuresBefore = doc.Measures;
+        var left = doc.CutSizes;
+        doc.SetMeasures([.. doc.Measures.Select(m => m with { Wanted = m.Wanted.Where(w => IndexOf(left, Now(w.Key)) >= 0).ToDictionary(w => Now(w.Key), w => w.Value) })]);
     }
 
     public void Undo(PatternDocument doc)
@@ -144,6 +148,7 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
         doc.SetSpecial(alterationsBefore, specialBefore);
         doc.MarkerState = markersBefore;
         doc.SetOrder(orderBefore);
+        doc.SetMeasures(measuresBefore);
         foreach (var piece in piecesBefore) if (doc.FindPiece(piece.Id) is { } now && !ReferenceEquals(now, piece)) doc.ReplacePiece(piece);
         foreach (var (id, position, grade) in pointsBefore)
             if (doc.FindPoint(id) is { } p) (p.Position, p.Grade) = (position, grade);
