@@ -63,7 +63,8 @@ internal sealed class PlotWindow : Window
     private StackPanel usedPart = null!;
     private StackPanel rollPart = null!, sheetPart = null!;
     private readonly ScrollViewer scroller;
-    private UIElement? severalPart, joinPart;
+    private UniformGrid? severalPart;
+    private ToggleButton? joinPart;
     private PiecePlot piecePlot;
     private MarkerPlot markerPlot;
     private PlotPaper paper;
@@ -143,6 +144,8 @@ internal sealed class PlotWindow : Window
     internal void Use(PiecePlot next)
     {
         piecePlot = next;
+        ((RadioButton)severalPart!.Children[next.Nested ? 1 : 0]).IsChecked = true;
+        joinPart!.IsChecked = next.JoinGrades;
         ShowSizes();
         Recalculate();
     }
@@ -170,7 +173,7 @@ internal sealed class PlotWindow : Window
 
     private static Grid Two(UIElement left, UIElement right)
     {
-        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        var grid = new Grid { Margin = new Thickness(0, 0, 6, 0), ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
         Grid.SetColumn(right, 1);
         grid.Children.Add(left);
         grid.Children.Add(right);
@@ -270,6 +273,14 @@ internal sealed class PlotWindow : Window
         return box;
     }
 
+    /// <summary>Casilla a todo lo ancho, enrasada con los botones.</summary>
+    private static StackPanel Wide(string caption, UIElement input)
+    {
+        var field = DialogParts.Field(caption, input);
+        field.Margin = new Thickness(0, 0, 6, 8);
+        return field;
+    }
+
     private static Grid Pair(string a, UIElement first, string b, UIElement second)
     {
         var (left, right) = (DialogParts.Field(a, first), DialogParts.Field(b, second));
@@ -309,7 +320,7 @@ internal sealed class PlotWindow : Window
         sheetPart = new StackPanel { Children = { Pair("Hoja", sheetSize, "Posición", sheetTurn) } };
         rollPart = new StackPanel();
         if (width)
-            rollPart.Children.Add(DialogParts.Field($"Ancho del papel ({Units.Symbol})", Typed(Units.Format(piecePlot.PaperWidthMm), t => Sheets ? null : ReadLength(t, "Ancho del papel", v => piecePlot = piecePlot with { PaperWidthMm = v }))));
+            rollPart.Children.Add(Wide($"Ancho del papel ({Units.Symbol})", Typed(Units.Format(piecePlot.PaperWidthMm), t => Sheets ? null : ReadLength(t, "Ancho del papel", v => piecePlot = piecePlot with { PaperWidthMm = v }))));
         foreach (var r in new[] { toRoll, toSheets }) r.Checked += (_, _) => Later();
         rollPart.Margin = sheetPart.Margin = new Thickness(0, 4, 0, 0);
         return Section("Papel", new UniformGrid { Rows = 1, Children = { toRoll, toSheets } }, rollPart, sheetPart);
@@ -352,7 +363,7 @@ internal sealed class PlotWindow : Window
             Choose([("Gastar menos", null, PlotTurn.LessPaper), ("Sin girar", null, PlotTurn.None), ("Giradas 90°", null, PlotTurn.Quarter)], piecePlot.Turn, v => piecePlot = piecePlot with { Turn = v }),
             Chips(Chip("Dejarlas donde están en la mesa", piecePlot.Layout == PlotLayout.OnTable, v => piecePlot = piecePlot with { Layout = v ? PlotLayout.OnTable : PlotLayout.Arranged }, null,
                 "Sin colocarlas para ahorrar papel. Con varias tallas aparte no se puede: se montarían.")),
-            DialogParts.Field($"Separación entre piezas ({Units.Symbol})", gap),
+            Wide($"Separación entre piezas ({Units.Symbol})", gap),
             Scale(piecePlot.ScaleXPct, piecePlot.ScaleYPct, v => piecePlot = piecePlot with { ScaleXPct = v }, v => piecePlot = piecePlot with { ScaleYPct = v }));
         return new StackPanel { Children = { PaperSection(width: true), sizesPart, PiecesSection(), draw, write, place } };
     }
@@ -617,7 +628,7 @@ internal sealed class PlotWindow : Window
         usedPart.Visibility = share is null ? Visibility.Collapsed : Visibility.Visible;
         if (share is not double s) return;
         s = Math.Clamp(s, 0, 1);
-        usedText.Text = $"{(s * 100).ToString("0", Es)} % {(marker ? "de la tela, aprovechada" : "del papel, aprovechado")}";
+        usedText.Text = $"{(marker ? "Tela aprovechada" : "Papel aprovechado")}: {(s * 100).ToString("0", Es)} %";
         usedBar.Width = usedPart.Width * s;
     }
 

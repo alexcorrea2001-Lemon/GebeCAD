@@ -6,9 +6,10 @@ Imprimir y plotter, en una ventana nueva que enseña el papel antes de gastarlo.
 
 **Nuevo**
 
-- **Las tallas que quieras.** Antes el patrón solo salía en la talla base. Ahora: la base, todas, la más pequeña, la más grande, donde cambia el escalado, o las que escribas («38-42, 46»).
+- **El papel, a la vista.** El rollo sale de su bobina con la línea por donde se corta, y las hojas van numeradas con la franja por la que se pegan. Con reglas, cada talla de su color (solo en pantalla: se imprime en negro) y qué parte del papel aprovechas. Con el ratón encima de una pieza ves cuánto ocupa.
+- **Las tallas que quieras.** Antes el patrón solo salía en la talla base. Ahora cada talla tiene su botón: enciendes las que quieras, o de una vez todas, solo la base o aquellas donde cambia el escalado.
 - **Una encima de otra**: un dibujo por pieza con todas sus tallas, y si quieres, con cada punto unido al mismo de las demás. Si has apilado las tallas en un punto, salen así.
-- **Las piezas que quieras**, no siempre todas.
+- **Las piezas que quieras**, no siempre todas. Se eligen por su dibujo.
 - **Se colocan solas en el papel** para gastar menos: pones el ancho del rollo y la separación, y te dice cuánto papel es. También pueden ir como están en la mesa. Si una pieza no cabe de ancho, lo avisa.
 - **Hojas para pegar**: A4, A3, A2, A1, A0 o Carta, en vertical u horizontal. Busca la colocación que gasta menos hojas y no saca las que irían en blanco.
 - **Elegir qué se dibuja**: costura, líneas de dentro, hilo, piquetes, taladros, tus textos, nombres de los puntos y reglas de escalado.

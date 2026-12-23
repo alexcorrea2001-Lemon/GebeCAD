@@ -107,7 +107,7 @@ internal sealed class PlotPreview : FrameworkElement
     private void FitNow()
     {
         fitted = true;
-        var (left, top, right, bottom) = (RulerPx + 18, RulerPx + 18, onRoll ? SpoolPx + 52 : 18, 50.0);
+        var (left, top, right, bottom) = (RulerPx + 18, RulerPx + 18, onRoll ? SpoolPx + 52 : 18, 66.0);
         var (w, h) = (Math.Max(ActualWidth - left - right, 20), Math.Max(ActualHeight - top - bottom, 20));
         view.FitTo(box.Min, box.Max, w, h, 0);
         view.OffsetPx += new Vec2(left, top);
@@ -153,7 +153,7 @@ internal sealed class PlotPreview : FrameworkElement
         dc.DrawRectangle(Shade, null, new Rect(from.X + 2, from.Y + 4, spool - from.X, to.Y - from.Y));
         dc.DrawRectangle(Brushes.White, new Pen(PaperEdge, 1), new Rect(from, new Point(spool + 4, to.Y)));
         // Lo que no se gasta, apagado.
-        dc.DrawRectangle(Solid(0x14304050), null, new Rect(to.X, from.Y, Math.Max(0, spool - to.X), to.Y - from.Y));
+        dc.DrawRectangle(Solid(ThemeManager.IsDark ? 0x66304050u : 0x14304050u), null, new Rect(to.X, from.Y, Math.Max(0, spool - to.X), to.Y - from.Y));
 
         // La bobina, con su tubo asomando por los dos lados.
         var body = new Rect(spool, from.Y - 7, SpoolPx, to.Y - from.Y + 14);
@@ -180,6 +180,15 @@ internal sealed class PlotPreview : FrameworkElement
         var accent = DialogParts.Res("AccentBrush");
         var edge = new Pen(accent, 1) { DashStyle = new DashStyle([4, 3], 0) };
         foreach (var t in tiles) dc.DrawRectangle(null, edge, TileRect(t));
+        // La franja que se repite en dos hojas: por ahí se pegan.
+        dc.PushOpacity(0.14);
+        for (var i = 0; i < tiles.Count; i++)
+            for (var j = i + 1; j < tiles.Count; j++)
+            {
+                var shared = Rect.Intersect(TileRect(tiles[i]), TileRect(tiles[j]));
+                if (!shared.IsEmpty && shared.Width > 0.5 && shared.Height > 0.5) dc.DrawRectangle(accent, null, shared);
+            }
+        dc.Pop();
         for (var i = 0; i < tiles.Count; i++)
         {
             var rect = TileRect(tiles[i]);
@@ -200,11 +209,18 @@ internal sealed class PlotPreview : FrameworkElement
     private void DrawName(DrawingContext dc, PlotPiece piece)
     {
         var text = Text(piece.Text, 11.5, LabelInk, Strong);
-        if (text.Width + 8 > (piece.Max.X - piece.Min.X) * view.PixelsPerMm) return;
+        var room = (piece.Max.X - piece.Min.X) * view.PixelsPerMm - 12;
+        var across = text.Width;
+        if (across > room)
+        {
+            // No cabe en una línea: la talla, debajo del nombre.
+            if (room < text.MinWidth || 3 * text.Height > (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) return;
+            (text.MaxTextWidth, text.TextAlignment, across) = (room, TextAlignment.Center, room);
+        }
         var at = P(piece.Cuts.Count > 0 ? Polygon.Centroid(piece.Cuts[0].Outline) : (piece.Min + piece.Max) * 0.5);
         var back = new Rect(at.X - text.Width / 2 - 5, at.Y - text.Height / 2 - 1, text.Width + 10, text.Height + 2);
         dc.DrawRoundedRectangle(LabelBack, null, back, 4, 4);
-        dc.DrawText(text, new Point(back.X + 5, back.Y + 1));
+        dc.DrawText(text, new Point(at.X - across / 2, back.Y + 1));
     }
 
     /// <summary>El dibujo que está bajo el ratón: marcado, con lo que ocupa.</summary>
