@@ -340,6 +340,9 @@ public class MarkerSpreadTests
         Assert.Null(twice.Validate());
         Assert.Equal(0, Math.IEEERemainder(twice.Placements[3].Offset.X - 100, 70), 6); // la raya cae igual
         Assert.True(twice.Placements[3].Offset.X >= 1200);
+        // Con una zona mala detrás, se corre hasta no pisarla.
+        twice = MarkerGeometry.Repeated(doc, m with { Flaws = [new FabricFlaw(new Vec2(1400, 100), new Vec2(1600, 300))] });
+        Assert.DoesNotContain("zona mala", string.Join("; ", MarkerGeometry.Issues(doc, twice).Values));
     }
 
     [Fact]

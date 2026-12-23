@@ -512,13 +512,20 @@ public static partial class MarkerGeometry
         return [.. Enumerable.Range(0, m.Placements.Count).Where(i => i != index && Exists(doc, m.Placements[i]) && BoxOf(doc, [m.Placements[i]]) is var b && (b.Min.X + b.Max.X) / 2 > edge)];
     }
 
-    /// <summary>La misma marcada otra vez detrás, con el doble de prendas. Con rayas a través, se corre hasta que vuelven a caer igual.</summary>
+    /// <summary>La misma marcada otra vez detrás, con el doble de prendas. Con rayas a través, se corre hasta que vuelven a caer igual, y si hay zonas malas, hasta que no pisa ninguna.</summary>
     public static Marker Repeated(PatternDocument doc, Marker m)
     {
         var placed = ValidPlacements(doc, m);
         if (placed.Count == 0) throw new ArgumentException("Todavía no hay nada colocado que repetir.");
         var by = Length(doc, m) + m.Options.GapMm;
         if (m.Options.Pattern.PlaidMm > 0) by = Math.Ceiling(by / m.Options.Pattern.PlaidMm - 1e-9) * m.Options.Pattern.PlaidMm;
+        if (m.Flaws.Count > 0)
+        {
+            Vec2[][] shapes = [.. placed.Select(p => ShapeOf(doc, p))];
+            bool Hits(double x) => shapes.Any(s => m.Flaws.Any(f => Overlaps([.. s.Select(v => v + new Vec2(x, 0))], f.Outline)));
+            var end = m.Flaws.Max(f => f.Max.X) + 1;
+            while (by < end && Hits(by)) by += m.Options.Pattern.PlaidMm > 0 ? m.Options.Pattern.PlaidMm : 10;
+        }
         var groups = placed.Max(p => p.Group);
         MarkerInstance Next(MarkerInstance i) => i with { Copy = i.Copy + m.QuantityOf(i.SizeIndex) * CopiesOf(doc, m, i.PieceId) };
         var splits = new Dictionary<MarkerInstance, PiecePart>(m.Splits);
