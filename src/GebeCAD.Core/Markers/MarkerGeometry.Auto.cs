@@ -188,8 +188,10 @@ public static partial class MarkerGeometry
                 now = Slide(doc, now, all, -1, up);
             }
             var length = Length(doc, now);
-            if (length > before + 1e-6 || Issues(doc, now).Count > wrong) break;
-            best = now;
+            var left = Issues(doc, now).Count;
+            // Si quita algo que estaba en rojo, vale aunque se alargue una pizca.
+            if (left > wrong || (left == wrong && length > before + 1e-6)) break;
+            (best, wrong) = (now, left);
             if (stop.IsCancellationRequested || before - length < 0.5) break;
         }
         return best;

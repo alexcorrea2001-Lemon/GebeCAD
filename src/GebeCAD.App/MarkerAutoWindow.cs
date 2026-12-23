@@ -171,7 +171,7 @@ internal sealed class MarkerAutoWindow : Window
         (options.IsEnabled, accept.IsEnabled, start.Content, bar.Value, bar.Visibility) = (false, false, "Parar", 0, Visibility.Visible);
         Note(message, "");
         // Con una copia del patrón: mientras busca, esta ventana y la de detrás siguen usando el suyo.
-        var copy = doc.CloneForPreview();
+        var copy = doc.CloneApart();
         // Las mejoras llegan muy seguidas al principio: se enseña la última, unas cuantas veces por segundo.
         Marker? latest = null;
         var show = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };

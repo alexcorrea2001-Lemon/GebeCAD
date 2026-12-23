@@ -281,6 +281,12 @@ public sealed partial class PatternDocument
     /// <summary>Copia independiente del documento, para probar una operación sin tocar el original.</summary>
     public PatternDocument CloneForPreview() => CopyForSize(Sizes.BaseIndex, new GeometryCache(geometry));
 
+    /// <summary>
+    /// Copia para trabajar en otro hilo (0.44). No comparte lo ya calculado: dos hilos apuntando a la vez en la misma memoria la estropean, y las piezas
+    /// salen de vez en cuando con otra forma.
+    /// </summary>
+    public PatternDocument CloneApart() => CopyForSize(Sizes.BaseIndex, new GeometryCache());
+
     /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
     public PatternDocument WithPointAt(int pointId, Vec2 position)
     {

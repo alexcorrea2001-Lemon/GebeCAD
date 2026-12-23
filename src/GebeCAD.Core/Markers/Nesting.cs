@@ -9,6 +9,12 @@ namespace GebeCAD.Core.Markers;
 /// </summary>
 internal sealed class NestShape
 {
+    /// <summary>
+    /// Lo que se ensancha cada franja (mm). Se busca con números de menos decimales, que a varios metros del principio se equivocan en alguna diezmilésima:
+    /// sin este margen, dos lados rectos podían quedar montados esa pizca.
+    /// </summary>
+    private const double Margin = 0.005;
+
     /// <summary>Un trozo seguido de franjas, desde <c>First</c>.</summary>
     internal readonly record struct Run(int First, float[] Low, float[] High);
 
@@ -63,7 +69,7 @@ internal sealed class NestShape
                 var end = k;
                 while (end < count && rows[end].Count > layer) end++;
                 var (lows, highs) = (new float[end - k], new float[end - k]);
-                for (var i = k; i < end; i++) (lows[i - k], highs[i - k]) = (MathF.BitDecrement((float)rows[i][layer].Low), MathF.BitIncrement((float)rows[i][layer].High));
+                for (var i = k; i < end; i++) (lows[i - k], highs[i - k]) = ((float)(rows[i][layer].Low - Margin), (float)(rows[i][layer].High + Margin));
                 runs.Add(new Run(k - pad, lows, highs));
                 k = end;
             }

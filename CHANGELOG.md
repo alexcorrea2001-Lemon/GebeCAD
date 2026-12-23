@@ -1,5 +1,23 @@
 # Historial de versiones
 
+## [0.44.0]
+
+La marcada se coloca sola. Está en Marcada › Colocar sola (tecla A).
+
+**Nuevo**
+
+- **Colocar sola**: le dices cuánto tiempo busca (10 segundos, 1 minuto, 5 minutos o los que escribas) y prueba miles de maneras de encajar las piezas. Mientras busca ves la mejor que lleva, con su largo y la tela que aprovecha. Puedes pararla cuando quieras. La tuya no cambia hasta que pulses «Usar esta marcada», y se puede deshacer.
+- **No se salta nada** de lo que hayas puesto en «Tela y permisos»: tendido, sentido de las prendas, permisos de cada pieza, separación, orillo, rayas y cuadros, y zonas malas. Las piezas unidas van juntas.
+- **Todas o solo las de la bandeja**: puedes colocar tú las grandes y que ella rellene los huecos con las demás.
+- **Al doblez** las piezas que tienen lomo, si la tela va doblada o es tubular.
+- Si la que ya tenías es mejor que la que ha encontrado, te lo dice.
+- **Compactar**: arrima todas las piezas, o las elegidas, mientras la marcada se acorte. No las gira ni las cambia de orden.
+
+**Arreglado**
+
+- Una media pieza puesta en el doblez y girada media vuelta se iba contra los orillos. Ahora sigue en el doblez.
+- «Repetir la marcada» ponía la segunda encima de las zonas malas. Ahora las salta.
+
 ## [0.43.0]
 
 La marcada: cómo se tiende la tela, qué se le permite a cada pieza, y rayas y cuadros que casan. Está en Marcada › Tela y permisos.

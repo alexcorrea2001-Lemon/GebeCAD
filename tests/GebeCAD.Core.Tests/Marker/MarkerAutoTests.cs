@@ -224,6 +224,23 @@ public class MarkerAutoTests
         Assert.Equal(laid.Placements.Select(p => (p.Rotated180, p.Flipped, p.TiltDeg)), tight.Placements.Select(p => (p.Rotated180, p.Flipped, p.TiltDeg)));
     }
 
+    /// <summary>Con lados rectos y lejos del principio, un número con pocos decimales dejaba dos piezas montadas una diezmilésima. Ninguna de las que enseña puede ir así.</summary>
+    [Fact]
+    public void Mientras_busca_tampoco_monta_ninguna()
+    {
+        var belt = Piece("Cinturilla", [new(0, 4000), new(437.3, 4000), new(437.3, 4061.7), new(0, 4061.7)], [], null);
+        var yoke = Piece("Canesú", [new(0, 5000), new(283.9, 5000), new(283.9, 5113.1), new(0, 5113.1)], [], null);
+        var m = M(garments: 2) with { FabricWidthMm = 700, PieceCopies = new Dictionary<int, int> { [back] = 0, [belt] = 2, [yoke] = 2 }, Flaws = [new FabricFlaw(new Vec2(0, 0), new Vec2(4000, 700))] };
+        var seen = 0;
+        for (var seed = 1; seed <= 8; seed++)
+            Right(MarkerGeometry.PlaceAll(doc, m, For(0.15) with { Seed = seed }, x =>
+            {
+                seen++;
+                Assert.Empty(MarkerGeometry.Issues(doc, x));
+            }));
+        Assert.True(seen > 8);
+    }
+
     /// <summary>Las franjas cubren siempre la pieza: por eso, si no coinciden, no se montan.</summary>
     [Fact]
     public void Las_franjas_cubren_la_pieza_entera()
@@ -238,6 +255,8 @@ public class MarkerAutoTests
                 var inside = strips.Runs.Any(r => k >= r.First && k < r.First + r.Low.Length && x >= r.Low[k - r.First] && x <= r.High[k - r.First]);
                 if (Polygon.Contains(shape, new Vec2(x, y))) Assert.True(inside, $"Falta {x};{y}.");
             }
+        // Y sobra una pizca: más de lo que se puede equivocar un número con pocos decimales a cien metros del principio.
+        Assert.True(strips.Left < -0.004 && strips.Right > 100.004);
         // Con hueco, también lo que queda a esa distancia.
         var wide = NestShape.Of([shape], 5, 0, 20, 12, false);
         Assert.True(wide.Bottom < 0 && wide.Top > 20 && wide.Left <= -11 && wide.Right >= 112);
