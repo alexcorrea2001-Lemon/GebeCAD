@@ -12,7 +12,7 @@ namespace GebeCAD.App.Tools;
 /// Puntos de un arreglo (0.45), como las reglas de arreglo de AccuMark: por cada centímetro que se pida, qué parte se mueve cada punto. Un clic en un
 /// punto o en una línea lo pone; otro con lo mismo escrito, lo quita. Enseña cómo queda la pieza con lo que se escriba en «Probar con».
 /// </summary>
-internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : GradeTool(editor, view, report, note)
+internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, Action inputsChanged) : GradeTool(editor, view, report, note)
 {
     private const int Which = 0, NewName = 1, Across = 2, Up = 3, Try_ = 4;
 
@@ -58,6 +58,7 @@ internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Ac
         if (!Run(() => new SetSpecialSizesCommand(remove ? SpecialSizes.WithoutPoints(Doc.Alterations, name, points) : SpecialSizes.WithPoints(Doc.Alterations, name, points, share), Doc.SpecialSizes, null, "Puntos del arreglo"))) return;
         Choose(SpecialSizes.Find(Doc.Alterations, name)?.Name);
         Inputs.Values[NewName] = "";
+        inputsChanged(); // el nuevo ya está en la lista
         var of = Chosen?.Points.Count ?? 0;
         Tell($"{Chosen?.Name}: {(of == 1 ? "1 punto" : $"{of} puntos")}. Cuánto se pide en cada talla se pone en «Largos y a medida».");
     }
