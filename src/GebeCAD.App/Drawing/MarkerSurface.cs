@@ -313,7 +313,7 @@ internal sealed class MarkerSurface : FrameworkElement
     {
         var map = MarkerGeometry.PlacedMap(doc, p);
         var sized = doc.ForSize(p.Instance.SizeIndex);
-        return PlotDrawing.Details(sized, sized.PieceOf(p.Instance.PieceId)).Where(d => d.Kind != PlotKind.Sew).Select(d => d with { Points = d.Points.Select(map.Apply).ToArray() });
+        return PlotDrawing.Details(sized, sized.FindPiece(p.Instance.PieceId)!).Where(d => d.Kind != PlotKind.Sew).Select(d => d with { Points = d.Points.Select(map.Apply).ToArray() });
     }
 
     private static (Geometry Thin, Geometry Ink) Split(IReadOnlyList<PlotPath> paths) =>
