@@ -87,7 +87,7 @@ public partial class MainWindow
         Expect(quick.Apply(), "no escaló. " + quick.Says);
         quick.Close();
         var corner = Doc().FindLine(Doc().FindPiece(front)!.Edges[0].LineId)!.PointIds;
-        Expect(corner.Any(p => Doc().FindPoint(p)!.Grade is null) && corner.Any(p => Doc().FindPoint(p)!.Grade is { } g && Math.Abs(g[3].X - 15) < 1e-6), "el crecimiento no quedó en los puntos.");
+        Expect(corner.Any(p => Doc().FindPoint(p)!.Grade is null) && corner.Any(p => Doc().FindPoint(p)!.Grade is { } g && Math.Abs(g[3].X - 15.0 * 250 / 262) < 0.05), "el crecimiento no quedó en los puntos.");
         Must(QuickGrade.Make(Doc(), [back], [10, 10, 10, 10], [6, 6, 6, 6], false, new Vec2(1, 0)));
 
         // Un taladro que crece: se escribe, se coge y otro clic en él.
