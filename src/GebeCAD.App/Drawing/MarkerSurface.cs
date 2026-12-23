@@ -6,6 +6,8 @@ using GebeCAD.App.Tools;
 using GebeCAD.Core.Commands;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Markers;
+using GebeCAD.Core.Model;
+using GebeCAD.Core.Output;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
@@ -271,6 +273,8 @@ internal sealed class MarkerSurface : FrameworkElement
             DrawLabel(dc, shape, $"{piece.Name} · {doc.Sizes.Names[p.Instance.SizeIndex]}", dpi);
         }
 
+        DrawInside(dc, Inside(doc, held?.FromIndex));
+
         if (length > 0)
         {
             dc.DrawLine(LengthPen, P(View.WorldToScreen(new Vec2(length, -40))), P(View.WorldToScreen(new Vec2(length, marker.FabricWidthMm + 40))));
@@ -287,7 +291,41 @@ internal sealed class MarkerSurface : FrameworkElement
             var collides = others.Any(o => doc.FindPiece(o.Instance.PieceId) is not null && o.Instance.SizeIndex < doc.Sizes.Count
                 && MarkerGeometry.Overlaps(shape, MarkerGeometry.PlacedShape(doc, o)));
             DrawShape(dc, shape, collides ? ProblemFill : new SolidColorBrush(Color.FromArgb(0x90, 0x1F, 0xA3, 0x9A)), SelectedPen);
+            DrawInside(dc, Split([.. InsideOf(doc, candidate)]));
         }
+    }
+
+    // ── Lo de dentro de cada pieza (0.41): hilo, líneas, piquetes y taladros ──
+
+    private (PatternDocument Doc, int Version, int? Moving, Geometry Thin, Geometry Ink)? inside;
+
+    /// <summary>De todas las piezas colocadas, en mm. Se guarda hasta que cambia algo: mover la vista o una pieza en la mano no lo rehace.</summary>
+    private (Geometry Thin, Geometry Ink) Inside(PatternDocument doc, int? moving)
+    {
+        if (inside is { } known && known.Doc == doc && known.Version == doc.Version && known.Moving == moving) return (known.Thin, known.Ink);
+        var paths = Marker.Placements.Where((p, i) => i != moving && doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.Sizes.Count).SelectMany(p => InsideOf(doc, p)).ToArray();
+        var made = Split(paths);
+        inside = (doc, doc.Version, moving, made.Thin, made.Ink);
+        return made;
+    }
+
+    private static IEnumerable<PlotPath> InsideOf(PatternDocument doc, Placement p)
+    {
+        var map = MarkerGeometry.PlacedMap(doc, p);
+        var sized = doc.ForSize(p.Instance.SizeIndex);
+        return PlotDrawing.Details(sized, sized.PieceOf(p.Instance.PieceId)).Where(d => d.Kind != PlotKind.Sew).Select(d => d with { Points = d.Points.Select(map.Apply).ToArray() });
+    }
+
+    private static (Geometry Thin, Geometry Ink) Split(IReadOnlyList<PlotPath> paths) =>
+        (PlotInk.Lines(paths.Where(d => d.Kind is PlotKind.Grain or PlotKind.Internal)), PlotInk.Lines(paths.Where(d => d.Kind is not (PlotKind.Grain or PlotKind.Internal))));
+
+    private void DrawInside(DrawingContext dc, (Geometry Thin, Geometry Ink) lines)
+    {
+        var scale = View.PixelsPerMm;
+        dc.PushTransform(PlotInk.Map(P(View.WorldToScreen(Vec2.Zero)), scale));
+        dc.DrawGeometry(null, FrozenPen(Color.FromArgb(0x90, 0x2B, 0x33, 0x3D), 0.8 / scale), lines.Thin);
+        dc.DrawGeometry(null, FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.4 / scale), lines.Ink);
+        dc.Pop();
     }
 
     private void DrawShape(DrawingContext dc, IReadOnlyList<Vec2> shape, Brush fill, Pen pen)

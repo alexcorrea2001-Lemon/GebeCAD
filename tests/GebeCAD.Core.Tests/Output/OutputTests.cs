@@ -130,7 +130,7 @@ public class OutputTests
     [Fact]
     public void Plt_a_escala_con_40_unidades_por_mm()
     {
-        var sheet = Plotting.FromPattern(doc, doc.Sizes.BaseIndex);
+        var sheet = PiecePlotting.Build(doc, PiecePlot.Default, When).Sheet;
         var plt = Hpgl.Write(sheet);
         Assert.StartsWith("IN;", plt);
         var b = sheet.Bounds;
@@ -144,9 +144,8 @@ public class OutputTests
     public void Marcada_al_plotter_con_su_marco()
     {
         stack.Execute(new SetMarkerCommand(doc.Marker with { Placements = [new Placement(new MarkerInstance(front, 2, 0), new Vec2(10, 10), false, false)] }, "M"));
-        var sheet = Plotting.FromMarker(doc, doc.Marker);
-        Assert.Contains(sheet.Paths, p => p.Kind == PlotKind.Frame);
-        Assert.Equal(doc.Marker.FabricWidthMm, sheet.Bounds.Max.Y - sheet.Bounds.Min.Y, 6);
+        var frame = Assert.Single(MarkerPlotting.Build(doc, doc.Marker, MarkerPlot.Default, When).Paths, p => p.Kind == PlotKind.Frame);
+        Assert.Equal(doc.Marker.FabricWidthMm, frame.Points.Max(p => p.Y) - frame.Points.Min(p => p.Y), 6);
     }
 
     [Fact]

@@ -62,8 +62,8 @@ public partial class MainWindow
             case "library": OpenLibrary(); break;
             case "importDxf": ImportDxf(); break;
             case "exportDxf": ExportDxf(); break;
-            case "exportPlt": ExportPlt(); break;
-            case "printScale": PrintScale(); break;
+            case "exportPlt": OpenPlot(sheets: false); break;
+            case "printScale": OpenPlot(sheets: true); break;
             case "model":
                 new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 break;

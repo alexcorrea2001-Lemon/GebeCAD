@@ -56,6 +56,11 @@ internal sealed class UiSettings
     /// <summary>Moneda del costo (0.40); null = la de Windows.</summary>
     public string? Currency { get; set; }
 
+    /// <summary>Lo último elegido en «Imprimir y plotter» (0.41); null = lo de serie.</summary>
+    public GebeCAD.Core.Output.PiecePlot? PiecePlot { get; set; }
+    public GebeCAD.Core.Output.MarkerPlot? MarkerPlot { get; set; }
+    public PlotPaper? PlotPaper { get; set; }
+
     // Medidas
     public string Unit { get; set; } = "cm";
 
@@ -144,6 +149,9 @@ internal sealed class UiSettings
         RecentFiles = GebeCAD.Core.Ui.RecentFiles.Remove(RecentFiles, "").Take(GebeCAD.Core.Ui.RecentFiles.Max).ToArray();
         Currency = Currency?.Trim() is { Length: > 0 and <= 8 } currency && !currency.Any(char.IsControl) ? currency : null;
         if (string.IsNullOrWhiteSpace(PatternFolder)) PatternFolder = null;
+        PiecePlot = PiecePlot?.Normalized();
+        MarkerPlot = MarkerPlot?.Normalized();
+        if (PlotPaper is not null && PlotPaper.Sheets.All(p => p.Name != PlotPaper.Sheet)) PlotPaper = null;
         return this;
     }
 

@@ -719,10 +719,10 @@ public sealed partial class PatternDocument
     }
 
     /// <summary>Texto de una anotación con los comodines resueltos: {pieza} = nombre, {talla} = talla base, {corte} = «Cortar 2 · Principal».</summary>
-    public string AnnotationText(PieceEntity piece, Annotation annotation)
+    public string AnnotationText(PieceEntity piece, Annotation annotation, string? sizeName = null)
     {
         var text = annotation.Text.Replace("{pieza}", piece.Name, StringComparison.OrdinalIgnoreCase)
-            .Replace("{talla}", Sizes.BaseName, StringComparison.OrdinalIgnoreCase)
+            .Replace("{talla}", sizeName ?? Sizes.BaseName, StringComparison.OrdinalIgnoreCase)
             .Replace("{corte}", GebeCAD.Core.Production.Cutting.Label(this, piece) ?? "", StringComparison.OrdinalIgnoreCase);
         if (!text.Contains("{fruncido", StringComparison.OrdinalIgnoreCase)) return text;
         // Fruncido: el primero de la pieza (lo que mide ahora su tramo y su medida final).

@@ -200,7 +200,7 @@ public class NotchTableTests
     public void El_plotter_dibuja_la_forma()
     {
         Shape(4);
-        Assert.Contains(Plotting.FromPattern(doc, doc.Sizes.BaseIndex).Paths, p => p.Kind == PlotKind.Notch && p.Points.Count == 4);
+        Assert.Contains(PiecePlotting.Build(doc, PiecePlot.Default, DateTime.UnixEpoch).Sheet.Paths, p => p.Kind == PlotKind.Notch && p.Points.Count == 4);
     }
 
     [Fact]

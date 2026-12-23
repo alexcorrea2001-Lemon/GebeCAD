@@ -40,14 +40,34 @@ public static class MarkerGeometry
     /// </summary>
     public static IReadOnlyList<Vec2> InstanceShape(PatternDocument doc, MarkerInstance instance)
     {
+        var (cut, map, _) = InstanceMap(doc, instance);
+        return cut.Select(map.Apply).ToArray();
+    }
+
+    /// <summary>Cómo pasa la pieza del patrón a su sitio de partida en la marcada: hilo a lo largo y esquina en (0, 0). Con su corte y lo que ocupa.</summary>
+    private static (IReadOnlyList<Vec2> Cut, Affine2 Map, Vec2 Size) InstanceMap(PatternDocument doc, MarkerInstance instance)
+    {
         var sized = doc.ForSize(instance.SizeIndex);
         var piece = sized.FindPiece(instance.PieceId) ?? throw new ArgumentException("La pieza ya no existe.");
         var cut = sized.PieceCutLine(piece);
         var g = piece.GrainEnd - piece.GrainStart;
         var angle = g.Length > 1e-9 ? -Math.Atan2(g.Y, g.X) : 0;
-        var turned = Math.Abs(angle) < 1e-12 ? cut : cut.Select(Affine2.Rotation(Vec2.Zero, angle).Apply).ToArray();
+        var turn = Math.Abs(angle) < 1e-12 ? Affine2.Identity : Affine2.Rotation(Vec2.Zero, angle);
+        var turned = cut.Select(turn.Apply).ToArray();
         var min = new Vec2(turned.Min(p => p.X), turned.Min(p => p.Y));
-        return turned.Select(p => p - min).ToArray();
+        return (cut, turn.Then(Affine2.Translation(min * -1)), new Vec2(turned.Max(p => p.X), turned.Max(p => p.Y)) - min);
+    }
+
+    /// <summary>
+    /// Del patrón (en su talla) a donde está colocada la pieza en la tela, con su giro y su volteo. Lleva lo que va dentro de la pieza (0.41):
+    /// piquetes, taladros, hilo y líneas.
+    /// </summary>
+    public static Affine2 PlacedMap(PatternDocument doc, Placement p)
+    {
+        var (_, map, size) = InstanceMap(doc, p.Instance);
+        if (p.Flipped) map = map.Then(new Affine2(1, 0, 0, -1, new Vec2(0, size.Y)));
+        if (p.Rotated180) map = map.Then(new Affine2(-1, 0, 0, -1, size));
+        return map.Then(Affine2.Translation(p.Offset));
     }
 
     /// <summary>Sentido del hilo de la pieza colocada (grados): 0 = a lo largo, 180 = al revés (girada).</summary>

@@ -22,8 +22,8 @@ public static class CommandCatalog
         new("saveAs", "Guardar como…", "Archivo", "", "Ctrl+Mayús+S", "", "grabar copia nombre", "Guarda el proyecto con otro nombre", A),
         new("importDxf", "Importar DXF…", "Archivo", "", null, "IconImportDxf", "dxf aama astm abrir importar accumark lectra optitex", "Abre un patrón en DXF AAMA o ASTM (talla base)", A),
         new("exportDxf", "Exportar DXF…", "Archivo", "", null, "IconExportDxf", "dxf aama astm guardar exportar accumark lectra optitex", "Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas", A),
-        new("printScale", "Imprimir a escala real…", "Archivo", "", "Ctrl+P", "IconPrint", "imprimir escala real 1:1 hojas pegar plotter pdf", "Imprime el patrón o la marcada a tamaño real, en hojas que se pegan, con un cuadro para comprobar la escala", A),
-        new("exportPlt", "Exportar para plotter (PLT)…", "Archivo", "", null, "IconPlotter", "plotter hpgl plt trazador", "Guarda el patrón o la marcada en HP-GL (.plt) a escala real para el plotter", A),
+        new("printScale", "Imprimir…", "Archivo", "", "Ctrl+P", "IconPrint", "imprimir escala real 1:1 hojas pegar plotter pdf tallas nido vista previa", "Imprime el patrón o la marcada: las tallas y las piezas que quieras, viendo antes cómo sale", A),
+        new("exportPlt", "Plotter (PLT)…", "Archivo", "", null, "IconPlotter", "plotter hpgl plt trazador exportar tallas nido papel rollo", "Coloca las piezas o la marcada en el papel del plotter y lo guarda en HP-GL (.plt)", A),
         new("settings", "Ajustes…", "Archivo", "", "Ctrl+,", "", "preferencias opciones configuracion unidades", "Unidades, rejilla, tallas por defecto, guardado automático", A),
         new("exit", "Salir", "Archivo", "", null, "", "cerrar", "Cierra GEBECAD", A),
 
