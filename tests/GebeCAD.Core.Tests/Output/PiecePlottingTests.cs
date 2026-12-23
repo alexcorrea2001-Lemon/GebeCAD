@@ -13,7 +13,7 @@ public class PiecePlottingTests
     private static readonly DateTime When = new(2026, 12, 23, 9, 0, 0);
     private readonly PatternDocument doc = new(new SizeTable(["36", "38", "40", "42", "44"], 2));
     private readonly UndoStack stack;
-    private readonly int front, back;
+    private readonly int front, back, corner;
     private readonly int[] frontPoints;
 
     public PiecePlottingTests()
@@ -21,8 +21,11 @@ public class PiecePlottingTests
         stack = new UndoStack(doc);
         (front, frontPoints) = Rect(0, 0, 300, 600, "Delantero");
         (back, _) = Rect(500, 0, 300, 600, "Espalda");
-        // La esquina de arriba a la derecha del delantero crece 5 mm a lo ancho y 10 a lo alto en cada talla.
-        stack.Execute(new SetGradeCommand(frontPoints[2], Enumerable.Repeat(new Vec2(5, 10), 4).ToArray()));
+        // El delantero crece 5 mm a lo ancho y 10 a lo alto en cada talla, hacia la derecha y hacia arriba.
+        foreach (var id in frontPoints)
+            if (doc.PointOf(id).Position is var at && at != Vec2.Zero)
+                stack.Execute(new SetGradeCommand(id, Enumerable.Repeat(new Vec2(at.X > 0 ? 5 : 0, at.Y > 0 ? 10 : 0), 4).ToArray()));
+        corner = frontPoints.Single(id => doc.PointOf(id).Position.NearlyEquals(new Vec2(300, 600)));
     }
 
     private (int Piece, int[] Points) Rect(double x, double y, double w, double h, string name)
@@ -47,7 +50,7 @@ public class PiecePlottingTests
 
     private static PlotPath[] Cuts(PlotResult r) => r.Sheet.Paths.Where(p => p.Kind == PlotKind.Cut).ToArray();
 
-    /// <summary>La costura de cada talla. Crece justo lo que dice la regla; el corte, en las esquinas, alguna décima distinta.</summary>
+    /// <summary>Lo que ocupa la costura de cada talla.</summary>
     private static (Vec2 Min, Vec2 Max)[] SewBoxes(PlotResult r) => r.Sheet.Paths.Where(p => p.Kind == PlotKind.Sew).Select(p => Box(p.Points)).ToArray();
 
     private static void DoNotTouch(PlotResult r, double gap)
@@ -103,7 +106,7 @@ public class PiecePlottingTests
     [Fact]
     public void Una_encima_de_otra_apiladas_en_el_punto_elegido()
     {
-        var r = Build(Plot with { Sizes = PlotSizes.All, Nested = true, Turn = PlotTurn.None }, [front], new Dictionary<int, int> { [front] = frontPoints[2] });
+        var r = Build(Plot with { Sizes = PlotSizes.All, Nested = true, Turn = PlotTurn.None }, [front], new Dictionary<int, int> { [front] = corner });
         var boxes = SewBoxes(r);
         Assert.All(boxes, b => Assert.True(b.Max.NearlyEquals(boxes[0].Max, 0.01)));
         Assert.Equal(-40, boxes[4].Min.Y - boxes[0].Min.Y, 3);

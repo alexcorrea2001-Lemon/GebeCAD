@@ -15,8 +15,9 @@ public static class PaperLayout
     {
         if (turn != PlotTurn.LessPaper) return Pack(sizes, paperWidthMm, gapMm, _ => turn == PlotTurn.Quarter).Places;
         bool Fits(double across) => across <= paperWidthMm + 1e-6;
-        // Tres intentos: todas como están, todas giradas, y cada una como quede más atrás. Una que solo cabe de una manera va siempre así.
-        bool? Forced(int i) => (Fits(sizes[i].Y), Fits(sizes[i].X)) switch { (true, false) => false, (false, true) => true, _ => null };
+        // Tres intentos: todas como están, todas giradas, y cada una como quede más atrás. Una que solo cabe de una manera va siempre así,
+        // y la que no cabe de ninguna, con su lado estrecho a lo ancho: es el papel que haría falta.
+        bool? Forced(int i) => (Fits(sizes[i].Y), Fits(sizes[i].X)) switch { (true, false) => false, (false, true) => true, (false, false) => sizes[i].X < sizes[i].Y, _ => null };
         return new Func<int, bool?>[] { i => Forced(i) ?? false, i => Forced(i) ?? true, Forced }
             .Select(how => Pack(sizes, paperWidthMm, gapMm, how)).MinBy(r => Math.Round(r.Length, 3)).Places;
     }
