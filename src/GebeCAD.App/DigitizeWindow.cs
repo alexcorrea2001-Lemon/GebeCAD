@@ -35,6 +35,7 @@ internal sealed class DigitizeWindow : Window
     private readonly Func<ICommand, string?> run;
     private readonly PhotoCanvas canvas = new();
     private readonly StackPanel options = new();
+    private readonly ScrollViewer scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock message = Message();
     private readonly TextBlock hint = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
     private readonly Border hintBar, busy, welcome, zoom;
@@ -97,10 +98,11 @@ internal sealed class DigitizeWindow : Window
             _ = Read(fit: false);
         };
 
+        scroller.Content = new Border { Padding = new Thickness(18, 16, 12, 8), Child = options };
         var left = new Border
         {
             Width = 366, Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0),
-            Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 16, 12, 8), Child = options } },
+            Child = scroller,
         };
         DockPanel.SetDock(left, Dock.Left);
         var row = new DockPanel { LastChildFill = false };
@@ -169,6 +171,8 @@ internal sealed class DigitizeWindow : Window
     }
 
     internal void Accept() => Create();
+
+    internal void ScrollDown() => scroller.ScrollToEnd();
 
     // ---------- Fotos ----------
 
@@ -422,7 +426,7 @@ internal sealed class DigitizeWindow : Window
             });
             return line;
         }
-        var part = Section(second is null ? "Foto" : "Fotos", Line(first!, second is null ? "Pulsa «Cambiar» para elegir otra" : "La que se ve", Small("Cambiar…", ChoosePhotos)));
+        var part = Section(second is null ? "Foto" : "Fotos", Line(first!, second is null ? "Se ve enderezada, como desde arriba" : "La que se ve, enderezada", Small("Cambiar…", ChoosePhotos)));
         if (second is not null)
             part.Children.Add(Line(second, session?.UsesBoth == true ? "Las medidas salen de las dos" : "No se está usando", Small("Quitar", () =>
             {
@@ -556,7 +560,7 @@ internal sealed class DigitizeWindow : Window
         part.Children.Add(new TextBlock { Text = $"{Units.Format(line.LengthMm)} {Units.Symbol}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -4, 0, 2) });
         part.Children.Add(Words(session!.Pieces.Count == 1 && piece.Sides.Count > 1 ? "Pulsa otro lado en la foto para elegirlo." : "Pulsa cualquier lado en la foto para elegirlo."));
 
-        TextBox Value(string tag, double? mm, Action<double> set, string button, string caption, Panel into, UIElement? more = null)
+        TextBox Value(string tag, double? mm, Action<double> set, string button, string caption, Panel into, Button? more = null)
         {
             var box = Box(mm is { } v ? Units.Format(v) : "", 82);
             box.Tag = tag;
@@ -574,7 +578,11 @@ internal sealed class DigitizeWindow : Window
             var press = Small(button, Apply, tag + "Apply");
             press.Margin = new Thickness(8, 0, 6, 0);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { box, press } };
-            if (more is not null) row.Children.Add(more);
+            if (more is not null)
+            {
+                more.Margin = new Thickness(0, 0, 6, 0);
+                row.Children.Add(more);
+            }
             into.Children.Add(new StackPanel { Margin = new Thickness(0, 2, 0, 9), Children = { Caption(caption), row } });
             return box;
         }

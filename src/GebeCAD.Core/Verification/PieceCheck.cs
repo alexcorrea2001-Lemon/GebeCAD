@@ -63,7 +63,7 @@ public static class PieceCheck
         return result;
     }
 
-    private static bool SelfCrossing(IReadOnlyList<Vec2> closed)
+    internal static bool SelfCrossing(IReadOnlyList<Vec2> closed)
     {
         var n = closed.Count - 1;
         for (var i = 0; i < n; i++)

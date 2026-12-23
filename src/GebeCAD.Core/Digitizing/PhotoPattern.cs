@@ -2,6 +2,7 @@ using GebeCAD.Core.Commands;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
+using GebeCAD.Core.Verification;
 
 namespace GebeCAD.Core.Digitizing;
 
@@ -37,8 +38,8 @@ public static class PhotoPattern
     }
 
     /// <summary>Los puntos con los que basta para ese lado. Cuanto más largo, menos se siguen las ondas del papel.</summary>
-    public static IReadOnlyList<int> Vertices(TracedSide side) =>
-        CurveFit.Vertices([side.Points], [0, side.Points.Count - 1], Math.Clamp(side.LengthMm * 0.002, 0.4, 1));
+    public static IReadOnlyList<int> Vertices(TracedSide side, double loose = 1) =>
+        CurveFit.Vertices([side.Points], [0, side.Points.Count - 1], Math.Clamp(side.LengthMm * 0.002, 0.4, 1) * loose);
 
     /// <summary>A dónde va cada pieza: girada según su hilo y a la derecha de lo que ya hay.</summary>
     public static IReadOnlyList<Affine2> Moves(PatternDocument doc, IReadOnlyList<PhotoPieceRequest> requests)
@@ -73,7 +74,23 @@ public static class PhotoPattern
             [.. requests.Select((r, i) => (Func<PatternDocument, ICommand>)(d => One(r, (moves ??= Moves(d, requests))[i])))]);
     }
 
+    /// <summary>
+    /// La pieza con las curvas tan pegadas al papel como se pueda: si al meter el margen la costura se cruzara (ondas del borde más cerradas que el
+    /// margen), se siguen un poco menos. Se prueba en un patrón aparte.
+    /// </summary>
     private static SequenceCommand One(PhotoPieceRequest request, Affine2 move)
+    {
+        foreach (var loose in new[] { 1.0, 1.7, 3, 5 })
+        {
+            var trial = new PatternDocument();
+            One(request, move, loose).Do(trial);
+            var sew = trial.PieceSewLine(trial.Pieces[0]);
+            if (!PieceCheck.SelfCrossing(sew[0].NearlyEquals(sew[^1]) ? sew : [.. sew, sew[0]])) return One(request, move, loose);
+        }
+        return One(request, move, 1);
+    }
+
+    private static SequenceCommand One(PhotoPieceRequest request, Affine2 move, double loose)
     {
         var name = request.Name.Trim();
         if (PieceEntity.ValidateName(name) is { } bad) throw new ArgumentException(bad);
@@ -91,7 +108,7 @@ public static class PhotoPattern
             var path = request.Sides[i].Points;
             var middle = new List<int>();
             if (path.Count > 2)
-                foreach (var k in Vertices(request.Sides[i]))
+                foreach (var k in Vertices(request.Sides[i], loose))
                     if (k > 0 && k < path.Count - 1)
                     {
                         middle.Add(points.Count);

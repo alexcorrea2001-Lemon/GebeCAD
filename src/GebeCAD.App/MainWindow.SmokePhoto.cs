@@ -73,7 +73,7 @@ public partial class MainWindow
         var facing = PhotoFile.Open(Save("Vista.jpg", Scene(PhotoSample.Facing(), new Vec2(-120, -70), 0, new Vec2(-275, 0), 5, 2)));
         Expect(facing is { Width: 2000, Height: 1500, Camera: not null, Dpi: null }, $"la foto se ha abierto mal ({facing.Width} × {facing.Height}, cámara {facing.Camera}).");
         window.Use(facing);
-        Expect(window.Session is { Problem: null, Pieces.Count: 1 } && window.Session.Pieces[0].Sides.Count == 7, $"no ha salido la pieza: {window.Session!.Problem} {(window.Session.Pieces.Count > 0 ? window.Session.Pieces[0].Sides.Count : 0)} lados.");
+        Expect(window.Session is { Problem: null, Pieces.Count: 1 } && window.Session.Pieces[0].Sides.Count(s => s.IsStraight) == 7, $"no ha salido la pieza: {window.Session!.Problem} {(window.Session.Pieces.Count > 0 ? window.Session.Pieces[0].Sides.Count : 0)} lados.");
         var long_ = window.Session.Pieces[0].Sides.Max(s => s.LengthMm);
         Expect(Math.Abs(long_ - 460.2) < 4, $"el lado largo sale a {long_:0.0} mm y mide 460,2.");
         Picture(window, "digitalizar-foto.png");
@@ -95,6 +95,8 @@ public partial class MainWindow
         Expect(piece.Grain is { } g && g.End.X < g.Start.X, "la flecha del hilo no se marca.");
         window.BoxOf("name0")!.Text = "Vista delantero";
         Picture(window, "digitalizar-lado.png");
+        window.ScrollDown();
+        Picture(window, "digitalizar-lado-abajo.png");
         window.Accept();
         AfterDigitizing(window);
         Expect(Doc().Pieces is [{ Name: "Vista delantero", Edges.Count: 7 } made] && Math.Abs(made.GrainEnd.Y - made.GrainStart.Y) < 1e-6 && made.GrainEnd.X > made.GrainStart.X, "la pieza no ha entrado como era.");

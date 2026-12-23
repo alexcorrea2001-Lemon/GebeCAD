@@ -1,5 +1,28 @@
 # Historial de versiones
 
+## [0.50.0]
+
+Del patrón de papel a la pantalla: haces una foto con un folio al lado y las piezas salen a su tamaño real.
+
+**Nuevo**
+
+- **Digitalizar foto** (Archivo › Digitalizar foto): endereza la foto con el folio, encuentra las piezas y saca su contorno, con sus esquinas, sus rectas y sus curvas. También valen un A3 y el tamaño Carta.
+- **Con dos fotos mide mejor**: si haces dos de las mismas piezas moviendo el folio, las medidas salen de las dos a la vez.
+- **El margen de costura se mide solo** por la raya de lápiz que va junto al borde. El borde del papel es la línea de corte y la costura queda por dentro. Se puede cambiar en un lado o en todos.
+- **Medida real**: si mides un lado con la cinta, escríbelo y toda la foto se ajusta a él.
+- **Media pieza**: di qué lado va al doblez y la pieza entra como simétrica.
+- **Hilo**: marca la flecha y la pieza se gira para dejarlo horizontal. Los piquetes cortados en el papel también salen.
+- En cada lado puedes decir si es recto o curvo, y quitar o poner esquinas.
+- Sin folio también se puede: con una medida que sepas entre dos puntos, o con un escaneo y su resolución.
+- **Foto de fondo**: la foto queda debajo de sus piezas, a su tamaño, para calcar las pinzas y lo que haya dibujado dentro con las herramientas de siempre. Se esconde en Ver › Mostrar.
+
+**Ten en cuenta**
+
+- El papel tiene que estar plano y ser más claro que el suelo o la mesa. Un reflejo junto al borde puede dejar un bulto: la app lo quita y lo señala con un círculo naranja.
+- Las pinzas y las líneas de dentro no se sacan solas: se calcan encima de la foto.
+- La foto de fondo no se guarda con el patrón. Al cerrarlo, se quita.
+- Las fotos no salen de tu ordenador.
+
 ## [0.49.0]
 
 Piezas simétricas: dibujas media espalda o medio delantero y la otra mitad se hace sola. Y varios detalles que ahorran clics al dibujar.

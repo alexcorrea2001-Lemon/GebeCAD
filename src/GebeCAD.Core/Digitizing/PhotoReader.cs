@@ -29,7 +29,7 @@ public sealed record PhotoReading(IReadOnlyList<PhotoPiece> Pieces, PhotoPlane P
 /// <summary>De la foto a las piezas en su tamaño real (0.50).</summary>
 public static class PhotoReader
 {
-    public const string NoSheet = "No encuentro el folio en la foto. Tiene que verse entero, plano, separado de las piezas y sin nada encima. También puedes marcar tú sus esquinas.";
+    public const string NoSheet = "No encuentro el folio en la foto. Tiene que verse entero, plano, separado de las piezas y sin nada encima. También puedes marcar tú sus esquinas, o decir una medida que sepas.";
 
     public static PhotoReading Read(PhotoImage photo, PhotoScale scale, CameraGuess camera)
     {

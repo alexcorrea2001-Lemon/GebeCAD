@@ -160,7 +160,10 @@ public static class OutlineSides
         var length = a.DistanceTo(b);
         if (length < 1) return false;
         var d = (b - a).Normalized();
-        return path.Max(p => Math.Abs(d.Cross(p - a))) <= Math.Clamp(length * 0.005, 0.8, 2.2);
+        var allowed = Math.Clamp(length * 0.005, 0.8, 2.2);
+        // Un bultito en un sitio no lo hace curvo: en una curva de verdad se separa casi todo el lado.
+        var gaps = path.Select(p => Math.Abs(d.Cross(p - a))).Order().ToArray();
+        return gaps[(int)((gaps.Length - 1) * 0.82)] <= allowed && gaps[^1] <= 2.5 * allowed;
     }
 
     /// <summary>El camino sin el temblor del borde, de una esquina exacta a la otra.</summary>

@@ -2,6 +2,7 @@ using GebeCAD.Core.Commands;
 using GebeCAD.Core.Digitizing;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
+using GebeCAD.Core.Verification;
 
 namespace GebeCAD.Core.Tests.Digitizing;
 
@@ -108,6 +109,26 @@ public class PhotoPatternTests
         // Una sisa cerrada (radio 3 cm) también es una curva sola.
         Vec2[] tight = [new(0, 0), new(300, 0), new(300, 100), .. Enumerable.Range(0, 31).Select(i => i * Math.PI / 60).Select(a => new Vec2(230 - (30 * Math.Sin(a)), 130 - (30 * Math.Cos(a)))), new(200, 300), new(0, 300)];
         Assert.Equal(6, OutlineSides.Of(tight).Count(s => s.LengthMm > 0));
+    }
+
+    [Fact]
+    public void Un_borde_con_ondas_no_deja_la_costura_cruzada()
+    {
+        // Un lado corto con ondas de 1 mm (un reflejo): si se siguieran, al meter el margen la costura haría un nudo.
+        Vec2[] waves = [.. Enumerable.Range(0, 27).Select(i => new Vec2(i * 2, i is 0 or 26 ? 0 : 1.1 * Math.Sin(i * 0.9)))];
+        TracedSide[] sides = [new(waves, false), new([new(52, 0), new(52, 60)], true), new([new(52, 60), new(0, 60)], true), new([new(0, 60), new(0, 0)], true)];
+        var stack = Stack();
+        stack.Execute(PhotoPattern.Create([new PhotoPieceRequest("Cuello", sides, [10, 10, 10, 10])]));
+        Assert.Empty(PieceCheck.Issues(stack.Document).SelectMany(i => i.Value));
+    }
+
+    [Fact]
+    public void Un_lado_recto_con_un_bultito_sigue_siendo_recto()
+    {
+        Vec2[] ring = [new(0, 0), new(60, 0), new(65, -1.4), new(75, -1.4), new(80, 0), new(140, 0), new(140, 200), new(0, 200)];
+        Assert.All(OutlineSides.Of(ring), x => Assert.True(x.IsStraight));
+        Vec2[] arc = [.. Enumerable.Range(0, 15).Select(i => new Vec2(i * 10, -1.5 * Math.Sin(i * Math.PI / 14))), new(140, 200), new(0, 200)];
+        Assert.Single(OutlineSides.Of(arc), x => !x.IsStraight);
     }
 
     [Fact]
