@@ -99,16 +99,18 @@ public static class PhotoPattern
         double[] seams = [.. request.SeamsMm.Select((s, i) => i == request.FoldSide ? 0 : s)];
         foreach (var s in seams) if (PieceEntity.ValidateSeam(s) is { } wrong) throw new ArgumentException(wrong);
 
+        var paths = SeamInside.Paths(request.Sides, seams) ?? throw new ArgumentException($"«{name}»: ese margen no cabe por dentro de la pieza.");
+
         // Las esquinas las comparten dos lados; las curvas, con los puntos justos.
         var points = new List<Vec2>();
         var lines = new List<(LineKind, IReadOnlyList<VertexRef>, IReadOnlyCollection<int>)>();
-        for (var i = 0; i < n; i++) points.Add(move.Apply(request.Sides[i].Points[0]));
+        for (var i = 0; i < n; i++) points.Add(move.Apply(paths[i][0]));
         for (var i = 0; i < n; i++)
         {
-            var path = request.Sides[i].Points;
+            var path = paths[i];
             var middle = new List<int>();
-            if (path.Count > 2)
-                foreach (var k in Vertices(request.Sides[i], loose))
+            if (!request.Sides[i].IsStraight && path.Count > 2)
+                foreach (var k in Vertices(new TracedSide(paths[i], request.Sides[i].IsStraight), loose))
                     if (k > 0 && k < path.Count - 1)
                     {
                         middle.Add(points.Count);
@@ -128,7 +130,6 @@ public static class PhotoPattern
             var side = i;
             if (seams[side] > 0) steps.Add(d => new SetSeamCommand(create!.CreatedId, d.PieceOf(create.CreatedId).EdgeIndexOf(draw.CreatedLineIds[side]), seams[side]));
         }
-        if (seams.Any(s => s > 0)) steps.Add(d => Fitting(name, () => SeamEdits.DrawnIsCut(d, create!.CreatedId, null)));
         if (request.Grain is { } grain) steps.Add(_ => new SetGrainCommand(create!.CreatedId, move.Apply(grain.Start), move.Apply(grain.End)));
         foreach (var at in request.Notches) steps.Add(d => Notch(d, create!.CreatedId, move.Apply(at)));
         if (request.FoldSide is { } fold) steps.Add(d => PieceEdits.MakeMirrored(d, create!.CreatedId, draw.CreatedLineIds[fold], MirrorNotches.None));
@@ -139,27 +140,5 @@ public static class PhotoPattern
     {
         var near = d.PieceOf(pieceId).Edges.Select(e => (e.LineId, Hit: Polyline.Closest(d.LinePolyline(d.LineOf(e.LineId)), at))).MinBy(x => x.Hit.Distance);
         return new AddNotchCommand(pieceId, near.LineId, near.Hit.Along);
-    }
-
-    /// <summary>Un margen que no cabe se dice con el nombre de la pieza.</summary>
-    private static ICommand Fitting(string name, Func<ICommand> make) => new Named(name, make());
-
-    private sealed class Named(string name, ICommand inner) : ICommand
-    {
-        public string Description => inner.Description;
-
-        public void Do(PatternDocument doc)
-        {
-            try
-            {
-                inner.Do(doc);
-            }
-            catch (ArgumentException e)
-            {
-                throw new ArgumentException($"«{name}»: {e.Message}");
-            }
-        }
-
-        public void Undo(PatternDocument doc) => inner.Undo(doc);
     }
 }

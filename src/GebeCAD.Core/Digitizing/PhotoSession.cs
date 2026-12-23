@@ -82,27 +82,8 @@ public sealed class DigitizedPiece
     }
 
     /// <summary>Por dónde irá la costura con los márgenes puestos (contorno cerrado, para enseñarlo).</summary>
-    public IReadOnlyList<Vec2> SewingLine()
-    {
-        var n = Sides.Count;
-        var way = Polygon.SignedArea([.. Sides.SelectMany(s => s.Points.Skip(1))]) > 0 ? 1.0 : -1.0;
-        double Margin(int i) => i == FoldSide ? 0 : margins[i];
-        Vec2 In(Vec2 t) => new Vec2(-t.Y, t.X) * way;
-        var ring = new List<Vec2>();
-        for (var i = 0; i < n; i++)
-        {
-            var (points, before) = (Sides[i].Points, (i + n - 1) % n);
-            var last = Sides[before].Points;
-            var (ta, tb) = ((last[^1] - last[^2]).Normalized(), (points[1] - points[0]).Normalized());
-            var (pa, pb) = (points[0] + (In(ta) * Margin(before)), points[0] + (In(tb) * Margin(i)));
-            var cross = ta.Cross(tb);
-            ring.Add(Math.Abs(cross) < 0.05 ? (pa + pb) * 0.5 : pa + (ta * ((pb - pa).Cross(tb) / cross)));
-            for (var k = 1; k < points.Count - 1; k++)
-                if (points[k].DistanceTo(points[0]) > Margin(before) && points[k].DistanceTo(points[^1]) > Margin((i + 1) % n))
-                    ring.Add(points[k] + (In((points[k + 1] - points[k - 1]).Normalized()) * Margin(i)));
-        }
-        return ring;
-    }
+    public IReadOnlyList<Vec2> SewingLine() =>
+        SeamInside.Paths(Sides, [.. margins.Select((m, i) => i == FoldSide ? 0 : m)]) is { } paths ? [.. paths.SelectMany(p => p.Skip(1))] : [];
 
     internal void Scale(double factor)
     {

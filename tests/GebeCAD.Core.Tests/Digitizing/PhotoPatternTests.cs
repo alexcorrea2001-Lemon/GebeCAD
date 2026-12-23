@@ -111,6 +111,26 @@ public class PhotoPatternTests
         Assert.Equal(6, OutlineSides.Of(tight).Count(s => s.LengthMm > 0));
     }
 
+    [Theory]
+    [InlineData(10)]
+    [InlineData(20)]
+    public void El_corte_queda_en_el_borde_del_papel_tambien_en_las_curvas(double margin)
+    {
+        var sides = OutlineSides.Of(PhotoSample.Front().Outline);
+        // Escote corto que arranca recto, como el de una espalda: sus puntos quedaban apretados junto a la esquina.
+        Vec2[] neck = [.. Enumerable.Range(0, 31).Select(i => i / 30.0).Select(t => new Vec2(60 * t, 200 + (30 * Math.Pow(t, 4))))];
+        TracedSide[] back = [new([new(0, 0), new(0, 200)], true), new(neck, false), new([new(60, 230), new(200, 190)], true), new([new(200, 190), new(200, 0)], true), new([new(200, 0), new(0, 0)], true)];
+        foreach (var piece in new[] { sides, back })
+        {
+            var stack = Stack();
+            stack.Execute(PhotoPattern.Create([new PhotoPieceRequest("A", piece, [.. piece.Select(_ => margin)])]));
+            var cut = stack.Document.PieceCutLine(stack.Document.Pieces.Single());
+            Vec2[] paper = [.. piece.SelectMany(s => s.Points.Skip(1))];
+            Assert.True(PhotoTests.Errors(cut, paper)[^1] < 1.2, $"el corte se sale {PhotoTests.Errors(cut, paper)[^1]:0.00} mm del papel");
+            Assert.True(PhotoTests.Errors(paper, cut)[^1] < 1.5, $"falta corte: {PhotoTests.Errors(paper, cut)[^1]:0.00} mm");
+        }
+    }
+
     [Fact]
     public void Un_borde_con_ondas_no_deja_la_costura_cruzada()
     {

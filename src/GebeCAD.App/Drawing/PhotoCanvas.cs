@@ -159,7 +159,7 @@ internal sealed class PhotoCanvas : FrameworkElement
             dc.DrawGeometry(null, OffPen, Path(outline, true));
             return;
         }
-        if (piece.Margins.Any(m => m > 0)) dc.DrawGeometry(null, SewPen, Path(piece.SewingLine(), true));
+        if (piece.Margins.Any(m => m > 0) && piece.SewingLine() is { Count: > 2 } sewing) dc.DrawGeometry(null, SewPen, Path(sewing, true));
         dc.DrawGeometry(null, mine ? EdgePen : OtherPen, Path(outline, true));
         if (piece.FoldSide is { } fold) dc.DrawGeometry(null, FoldPen, Path(piece.Sides[fold].Points, false));
         if (hot is { } h && h.Piece == index && h != Selected && h.Side < piece.Sides.Count) dc.DrawGeometry(null, EdgePen, Path(piece.Sides[h.Side].Points, false));
