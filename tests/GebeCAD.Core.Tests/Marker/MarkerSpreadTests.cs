@@ -128,7 +128,32 @@ public class MarkerSpreadTests
         Assert.Equal(open.WastePct, tube.WastePct, 6);
     }
 
+    /// <summary>Una zona mala lejos no hace dejar vacía toda la tela que hay antes: se rodea.</summary>
+    [Fact]
+    public void Bajar_todas_rodea_las_zonas_malas()
+    {
+        var m = M(MarkerSettings.Default) with { Flaws = [new FabricFlaw(new Vec2(100, 120), new Vec2(200, 300)), new FabricFlaw(new Vec2(3000, 0), new Vec2(3100, 900))] };
+        var all = MarkerGeometry.LaidOut(doc, m, MarkerGeometry.Unplaced(doc, m));
+        Assert.Empty(MarkerGeometry.Unplaced(doc, all));
+        Assert.Empty(MarkerGeometry.Issues(doc, all));
+        Assert.True(MarkerGeometry.Length(doc, all) < 3000);
+        // De orillo a orillo: no hay más remedio que ponerse detrás.
+        m = M(MarkerSettings.Default) with { Flaws = [new FabricFlaw(new Vec2(50, 0), new Vec2(80, 1000))] };
+        all = MarkerGeometry.LaidOut(doc, m, MarkerGeometry.Unplaced(doc, m));
+        Assert.Empty(MarkerGeometry.Issues(doc, all));
+    }
+
     // ---------- En el doblez ----------
+
+    [Fact]
+    public void Varias_a_la_vez_en_el_doblez_no_se_montan()
+    {
+        var m = M(On(FabricSpread.Folded) with { GapMm = 5 }, P(I(back), 40, 0), P(I(back, 1), 40, 200), P(I(front), 380, 0));
+        var folded = MarkerGeometry.Folded(doc, m, [0, 1]);
+        Assert.All(folded.Placements.Take(2), p => Assert.True(p.Folded));
+        Assert.Empty(MarkerGeometry.Issues(doc, folded));
+        Assert.Equal(40, folded.Placements[0].Offset.X, 6);
+    }
 
     [Fact]
     public void Media_pieza_en_el_doblez()

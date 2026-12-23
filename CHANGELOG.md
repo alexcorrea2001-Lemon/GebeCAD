@@ -22,6 +22,7 @@ La marcada: cómo se tiende la tela, qué se le permite a cada pieza, y rayas y 
 **Cambia**
 
 - Los ajustes de la marcada estaban en el panel de la derecha. Ahora tienen su ventana, con un dibujo de cómo queda la tela, y en el panel queda un resumen.
+- «Bajar todas» rodea las zonas malas. Antes empezaba detrás de la última y dejaba vacía la tela de antes.
 - Si la ventana es estrecha, los nombres de los botones se quitan poco a poco, y no por grupos enteros.
 
 Los proyectos de antes se abren igual. Las marcadas en tubular siguen pidiendo las mismas piezas que pedían.

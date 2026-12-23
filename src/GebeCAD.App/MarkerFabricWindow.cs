@@ -163,7 +163,7 @@ internal sealed class MarkerFabricWindow : Window
     private static StackPanel Fields(params (string Caption, UIElement Box)[] fields)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (caption, box) in fields) row.Children.Add(Field(caption, box, 128));
+        foreach (var (caption, box) in fields) row.Children.Add(Field(caption, box, 116));
         return row;
     }
 
@@ -244,7 +244,7 @@ internal sealed class MarkerFabricWindow : Window
     private Border PiecesPart()
     {
         var table = new Grid();
-        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(126), new GridLength(126), new GridLength(64), new GridLength(64) }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(138), new GridLength(138), new GridLength(64), new GridLength(64) }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         void Put(UIElement item, int row, int column)
         {
             Grid.SetRow(item, row);

@@ -277,7 +277,7 @@ public static partial class MarkerGeometry
             .Select(g => new PendingGarment(g.Key.SizeIndex, g.Key.Number, [.. g]))];
 
     /// <summary>
-    /// Baja esas piezas a la tela, en columnas detrás de lo que ya hay y sin montarse, para irlas arrimando. No busca el mejor sitio: solo las pone a mano.
+    /// Baja esas piezas a la tela, en columnas detrás de lo que ya hay y sin montarse y rodeando las zonas malas, para irlas arrimando. No busca el mejor sitio: solo las pone a mano.
     /// La segunda de cada par sale ya volteada.
     /// </summary>
     public static Marker LaidOut(PatternDocument doc, Marker m, IReadOnlyList<MarkerInstance> pieces)
@@ -285,7 +285,6 @@ public static partial class MarkerGeometry
         var (guard, top) = (m.Options.LowSelvedgeMm, m.LayWidthMm - m.Options.HighSelvedgeMm);
         var air = Math.Max(10, m.Options.GapMm) + 2 * m.Limits.Values.Select(l => l.ExtraGapMm).DefaultIfEmpty(0).Max();
         var end = Length(doc, m);
-        if (m.Flaws.Count > 0) end = Math.Max(end, m.Flaws.Max(f => f.Max.X));
         var x = end > 0 ? end + 50 : 0;
         var (y, wide) = (guard, 0.0);
         var list = m.Placements.ToList();
@@ -293,16 +292,28 @@ public static partial class MarkerGeometry
         {
             var p = new Placement(instance, Vec2.Zero, StartsRotated(doc, m, instance), StartsFlipped(doc, m, instance));
             var size = BoxOf(doc, [p]).Max;
-            if (y > guard && y + size.Y > top)
+            var extra = PermitsOf(m, instance.PieceId).ExtraGapMm;
+            Vec2 by;
+            while (true)
             {
-                x += wide + air;
-                (y, wide) = (guard, 0);
+                // Ya en un sitio en el que case: hasta una raya más arriba y más a la derecha.
+                p = p with { Offset = new Vec2(x, y) };
+                var (offX, offY) = Missing(doc, m, [p], list);
+                var pattern = m.Options.Pattern;
+                by = new Vec2(offX is double ox ? ox < -1e-6 ? ox + pattern.PlaidMm : ox : 0, offY is double oy ? oy < -1e-6 ? oy + pattern.StripeMm : oy : 0);
+                var (low, high) = (p.Offset + by, p.Offset + by + size);
+                if (y > guard && high.Y > top)
+                {
+                    x += wide + air;
+                    (y, wide) = (guard, 0);
+                    continue;
+                }
+                var hit = m.Flaws.Where(f => f.Min.X < high.X + extra && f.Max.X > low.X - extra && f.Min.Y < high.Y + extra && f.Max.Y > low.Y - extra).Select(f => (FabricFlaw?)f).FirstOrDefault();
+                if (hit is not { } flaw) break;
+                // Por encima de la zona mala si cabe; si no, en otra columna o detrás de ella.
+                if (flaw.Max.Y + extra + 1 + size.Y <= top) y = flaw.Max.Y + extra + 1;
+                else (x, y, wide) = (wide > 0 ? x + wide + air : flaw.Max.X + extra + 1, guard, 0);
             }
-            // Ya en un sitio en el que case: hasta una raya más arriba y más a la derecha.
-            p = p with { Offset = new Vec2(x, y) };
-            var (offX, offY) = Missing(doc, m, [p], list);
-            var pattern = m.Options.Pattern;
-            var by = new Vec2(offX is double ox ? ox < -1e-6 ? ox + pattern.PlaidMm : ox : 0, offY is double oy ? oy < -1e-6 ? oy + pattern.StripeMm : oy : 0);
             list.Add(p with { Offset = p.Offset + by });
             y += by.Y + size.Y + air;
             wide = Math.Max(wide, by.X + size.X);

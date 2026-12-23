@@ -240,6 +240,7 @@ public partial class MainWindow
         MarkerArea.Choose([.. Now().Placements.Select(p => p.Instance).Where(i => i.PieceId == yoke)], add: false);
         MarkerArea.PressKey(Key.D, ModifierKeys.None);
         Expect(Now().Placements.Count(p => p.Folded) == Now().Placements.Count(p => p.Instance.PieceId == yoke) && Now().Placements.Any(p => p.Folded), "el canesú no se puso en el doblez. " + MessageText.Text);
+        Expect(Wrong() == 0, "en el doblez se montan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
         MarkerArea.FitToFabric();
         Picture("marcada-doblez.png");
         cloth = NewFabricWindow();

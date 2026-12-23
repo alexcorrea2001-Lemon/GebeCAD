@@ -117,7 +117,7 @@ public static partial class MarkerGeometry
         return sized.FindPiece(instance.PieceId) is { } piece && FoldAt(sized, piece, InstanceMap(doc, instance).Map) is not null;
     }
 
-    /// <summary>Dobla las piezas elegidas y las lleva al doblez, o las vuelve a abrir si ya lo estaban.</summary>
+    /// <summary>Dobla las piezas elegidas y las lleva al doblez, a la derecha de lo que ya haya allí, o las vuelve a abrir si ya lo estaban.</summary>
     public static Marker Folded(PatternDocument doc, Marker m, IReadOnlyCollection<int> chosen)
     {
         var all = chosen.Where(i => Exists(doc, m.Placements[i])).ToArray();
@@ -131,7 +131,16 @@ public static partial class MarkerGeometry
                     : "Para poner una pieza en el doblez, la tela tiene que ir doblada a lo largo o ser tubular. Se elige en «Tela y permisos».");
             var x = BoxOf(doc, [p]).Min.X;
             var now = p with { Folded = !open, TiltDeg = open ? p.TiltDeg : 0, Group = 0, Offset = Vec2.Zero };
-            m = With(m, [i], Fitted(doc, m, [now with { Offset = new Vec2(x, open ? p.Offset.Y : 0) }]));
+            var fitted = Fitted(doc, m, [now with { Offset = new Vec2(x, open ? p.Offset.Y : 0) }]);
+            if (!open)
+            {
+                Wall[] shape = [MovingWall(doc, m, fitted[0])];
+                Wall[] walls = [.. Walls(doc, m, [.. m.Placements.Where((o, j) => j != i && Exists(doc, o))]), .. FlawWalls(m)];
+                var end = walls.Select(w => w.Max.X).DefaultIfEmpty(0).Max() + BoxOf(doc, fitted).Max.X + 100;
+                if (walls.Any(w => Sliding.Clash(shape[0], w)) && Sliding.Escape(shape, walls, new Vec2(1, 0), end) is double by)
+                    fitted = [fitted[0] with { Offset = fitted[0].Offset + new Vec2(by, 0) }];
+            }
+            m = With(m, [i], fitted);
         }
         return m;
     }
