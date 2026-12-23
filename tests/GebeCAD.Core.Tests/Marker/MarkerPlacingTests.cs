@@ -301,6 +301,28 @@ public class MarkerPlacingTests
 
     private static Vec2 Middle(IReadOnlyList<Vec2> s) => new((s.Min(v => v.X) + s.Max(v => v.X)) / 2, (s.Min(v => v.Y) + s.Max(v => v.Y)) / 2);
 
+    /// <summary>Una orden normal: 60 piezas con curvas. Arrimarlas todas en diagonal no puede hacer esperar.</summary>
+    [Fact]
+    public void Arrimar_muchas_piezas_es_rapido()
+    {
+        var (sleeveDoc, undo) = (new PatternDocument(), (UndoStack?)null);
+        undo = new UndoStack(sleeveDoc);
+        var draw = AddGeometryCommand.WithCorners([new(0, 0), new(180, 25), new(400, 0), new(430, 150), new(310, 260), new(215, 300), new(120, 260), new(-30, 150)],
+            [(LineKind.Curve, [VertexRef.New(0), VertexRef.New(1), VertexRef.New(2)], []), (LineKind.Straight, [VertexRef.New(2), VertexRef.New(3)], []),
+             (LineKind.Curve, [VertexRef.New(3), VertexRef.New(4), VertexRef.New(5), VertexRef.New(6), VertexRef.New(7)], []), (LineKind.Straight, [VertexRef.New(7), VertexRef.New(0)], [])], "Manga");
+        undo.Execute(draw);
+        undo.Execute(new CreatePieceCommand(draw.CreatedLineIds, "Manga", 10));
+        var m = sleeveDoc.Marker with { SizeQuantities = [0, 0, 60, 0, 0] };
+        m = MarkerGeometry.LaidOut(sleeveDoc, m, MarkerGeometry.Unplaced(sleeveDoc, m));
+        var points = MarkerGeometry.PlacedShape(sleeveDoc, m.Placements[0]).Count;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var slid = MarkerGeometry.Slide(sleeveDoc, m, Enumerable.Range(0, 60), -1, -1);
+        var seconds = clock.Elapsed.TotalSeconds;
+        Assert.Empty(MarkerGeometry.Issues(sleeveDoc, slid));
+        Assert.True(MarkerGeometry.Length(sleeveDoc, slid) < MarkerGeometry.Length(sleeveDoc, m));
+        Assert.True(seconds < 1.0, $"Tarda {seconds:0.00} s con {points} puntos por pieza.");
+    }
+
     // ---------- Archivo ----------
 
     [Fact]

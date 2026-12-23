@@ -130,6 +130,7 @@ public partial class MainWindow
     private void RunMarker(string id)
     {
         if (!markerMode) MarkerModeButton.IsChecked = true;
+        ClearNotice();
         var doc = editor.Document;
         if (MarkerCatalog.Slides.FirstOrDefault(x => x.Id == id) is { Id: not null } slide) MarkerArea.Slide(slide.Dx, slide.Dy);
         else
@@ -164,6 +165,13 @@ public partial class MainWindow
         MarkerArea.Focus();
     }
 
+    /// <summary>El aviso de lo anterior ya no viene a cuento.</summary>
+    private void ClearNotice()
+    {
+        MessageText.Text = "";
+        toast.Hide();
+    }
+
     /// <summary>Teclas de la marcada: se atienden aunque el foco esté en la barra o en el panel, menos al escribir en una casilla.</summary>
     private bool MarkerKey(KeyEventArgs e)
     {
@@ -181,6 +189,7 @@ public partial class MainWindow
             case Key.OemMinus: ZoomActive(0.8); return true;
             case Key.G when Keyboard.Modifiers == ModifierKeys.None: RunMarker("mkGarment"); return true;
         }
+        ClearNotice();
         // Con el foco en un botón, las flechas y demás siguen siendo de la marcada.
         if (!MarkerArea.PressKey(e.Key, Keyboard.Modifiers)) return false;
         MarkerArea.Focus();

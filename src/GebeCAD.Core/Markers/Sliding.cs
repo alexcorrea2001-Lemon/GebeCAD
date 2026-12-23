@@ -19,7 +19,8 @@ internal static class Sliding
     {
         double? best = null;
         foreach (var a in moving)
-            foreach (var (b, gap) in others)
+            // Primero lo más cercano: lo que quede detrás ya no hay que mirarlo.
+            foreach (var (b, gap) in others.OrderBy(o => Range(o.Shape, direction).Low))
                 if (Blocked(a, b, gap, direction, best ?? max, firstOnly: true) is [var first, ..]) best = first.From;
         return best;
     }

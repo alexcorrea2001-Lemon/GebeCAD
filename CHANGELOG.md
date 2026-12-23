@@ -1,5 +1,34 @@
 # Historial de versiones
 
+## [0.42.0]
+
+La marcada, con su propia barra y las formas de colocar de AccuMark.
+
+**Nuevo**
+
+- **Una marcada por tejido.** Antes el proyecto solo guardaba una, y al hacer la del forro se perdía la de la tela principal. Ahora hay una pestaña por tejido del modelo, con su largo. Cada una sabe qué piezas le tocan.
+- **Su propia barra.** Al entrar en Marcada, el menú de dibujar deja su sitio a lo que sirve para colocar piezas.
+- **Arrimar hacia cualquier lado**: arriba, abajo, izquierda, derecha y en diagonal, con el teclado numérico (el 7 hacia arriba a la izquierda, el 8 hacia arriba…) o con los botones. En diagonal, al tocar otra pieza resbala hasta donde puede. El 5 la centra en su hueco.
+- **Si sueltas una pieza un poco encima de otra**, al arrimar sale justo hasta tocarla.
+- **Mover poco a poco** con las flechas. Tú dices cuánto; con Mayús, diez veces más.
+- **Girar** 90°, o inclinar los grados que escribas. En los ajustes pones cuánto se puede inclinar como mucho en esa tela. De entrada es 0, para que el hilo vaya siempre a lo largo.
+- **Saltar los límites**: si hace falta girar o voltear aunque los ajustes digan que no. La pieza queda en rojo, para que se vea.
+- **Elegir varias** con un rectángulo o con Mayús y clic, y moverlas, girarlas o arrimarlas a la vez.
+- **Unir piezas**, para que se muevan y giren como una sola.
+- **Bajar una prenda** entera, o todo lo que queda en la bandeja, de una vez.
+- **Copiar otra marcada**, de este patrón o de otro, aunque sean otras tallas: cada pieza va donde estaba la que se llama igual o es de su misma categoría.
+- **Zonas malas**: marca el trozo de tela con una tara, con el ratón o escribiendo sus medidas, y las piezas lo respetan al arrimar.
+
+**Cambia**
+
+- Una pieza colocada se elige con un clic y se mueve arrastrándola. Antes el clic ya la cogía.
+- La bandeja enseña cada pieza con su dibujo y el color de su talla.
+- En la marcada, las teclas + y − del teclado numérico inclinan y el 0 gira, como en AccuMark. Para acercar, la rueda o las otras + y −.
+- El costo usa la marcada de cada tejido, no solo una.
+- Con las tallas y piezas del modelo cambiadas, la marcada va detrás sin tener que volver a escribirlas.
+
+Los proyectos de antes se abren igual: su marcada pasa a la pestaña del tejido de sus piezas.
+
 ## [0.41.0]
 
 Imprimir y plotter, en una ventana nueva que enseña el papel antes de gastarlo. Está en Archivo › Imprimir (Ctrl+P) y Archivo › Plotter.
