@@ -269,7 +269,7 @@ public static partial class MarkerGeometry
             if (need > 0)
             {
                 // Enfrentada, cada marcada se corta en parejas de hojas.
-                plies = need * PliesPerLay(o);
+                plies = need * PliesPerLay(m.Options);
                 total = length * plies;
             }
             if (order.MinEfficiencyPct is { } min && length > 0 && EfficiencyPercent(doc, m) < min)
