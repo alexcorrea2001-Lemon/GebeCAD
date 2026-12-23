@@ -93,21 +93,22 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
     public void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
     {
         var (m, id, wasMoved) = (mode, dragId, moved);
+        var delta = Delta();
         mode = Drag.None;
         moved = false;
         switch (m)
         {
-            case Drag.Point when wasMoved && Delta() is { } d && d.Length > 0:
+            case Drag.Point when wasMoved && delta is { } d && d.Length > 0:
                 editor.TryExecute(new MovePointCommand(id, d));
                 break;
-            case Drag.Line when wasMoved && Delta() is { } d && d.Length > LineEdits.SameSpotMm:
+            case Drag.Line when wasMoved && delta is { } d && d.Length > LineEdits.SameSpotMm:
                 editor.TryExecute(LineEdits.Translate(editor.Document, id, d));
                 break;
             case Drag.Box when wasMoved:
                 SelectBox(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 break;
             case Drag.Box:
-                if (editor.Document.PieceAt(worldMm) is { } piece) editor.SelectPiece(piece.Id);
+                if ((editor.Document.PieceAt(worldMm) ?? editor.Document.OtherHalfAt(worldMm)) is { } piece) editor.SelectPiece(piece.Id);
                 else editor.ClearSelection();
                 break;
         }
@@ -118,6 +119,9 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
         var d = currentWorld - pressWorld;
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             d = Math.Abs(d.X) >= Math.Abs(d.Y) ? new Vec2(d.X, 0) : new Vec2(0, d.Y);
+        // Un punto arrastrado cae en la rejilla, si se pega a ella (0.49).
+        else if (mode == Drag.Point && editor.SnapGridMm is double step && editor.Document.FindPoint(dragId) is { } point)
+            d = PiecePlacing.GridPoint(point.Position + d, step) - point.Position;
         return d;
     }
 
@@ -182,6 +186,7 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
             {
                 var cut = preview.PieceCutLine(piece);
                 Preview.Polyline(dc, v, [.. cut, cut[0]], Preview.Pen);
+                if (preview.OtherHalf(piece) is { Count: > 0 } other) Preview.Polyline(dc, v, [.. other, other[0]], Preview.Pen);
             }
             catch (ArgumentException)
             {

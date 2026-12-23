@@ -40,9 +40,11 @@ internal sealed class PerimeterTool(Editor editor, Func<ViewTransform> view, Act
             report("Haz clic en una pieza.");
             return;
         }
-        var (sew, cut) = Outline.Perimeters(editor.Document, hit.Piece);
+        // Una pieza simétrica se mide entera (0.49).
+        var whole = editor.Document.Whole;
+        var (sew, cut) = Outline.Perimeters(whole, whole.FindPiece(hit.Piece.Id)!);
         editor.SelectPiece(hit.Piece.Id);
-        showResult($"{hit.Piece.Name}: perímetro de costura {VerifyPick.Cm(sew)} · de corte {VerifyPick.Cm(cut)}");
+        showResult($"{hit.Piece.Name}{(editor.Document.IsMirrored(hit.Piece) ? ", entera" : "")}: perímetro de costura {VerifyPick.Cm(sew)} · de corte {VerifyPick.Cm(cut)}");
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) { }
@@ -107,7 +109,8 @@ internal sealed class NotchGapsTool(Editor editor, Func<ViewTransform> view, Act
             report("Haz clic en una pieza.");
             return;
         }
-        var gaps = Outline.NotchGaps(editor.Document, hit.Piece);
+        var whole = editor.Document.Whole;
+        var gaps = Outline.NotchGaps(whole, whole.FindPiece(hit.Piece.Id)!);
         editor.SelectPiece(hit.Piece.Id);
         shown = hit.Piece;
         showResult(gaps.Count == 0
@@ -122,13 +125,15 @@ internal sealed class NotchGapsTool(Editor editor, Func<ViewTransform> view, Act
     public void Render(DrawingContext dc, ViewTransform v)
     {
         // Número de orden de cada piquete, para saber a cuál se refiere cada distancia.
-        if (shown is null || editor.Document.FindPiece(shown.Id) is not { } piece) return;
-        var gaps = Outline.NotchGaps(editor.Document, piece);
+        if (shown is null || editor.Document.FindPiece(shown.Id) is null) return;
+        var whole = editor.Document.Whole;
+        var piece = whole.FindPiece(shown.Id)!;
+        var gaps = Outline.NotchGaps(whole, piece);
         for (var k = 0; k < gaps.Count; k++)
         {
             try
             {
-                var (outer, _) = editor.Document.NotchGeometry(piece, piece.Notches[gaps[k].From]);
+                var (outer, _) = whole.NotchGeometry(piece, piece.Notches[gaps[k].From]);
                 Preview.LabelAt(dc, v, outer, (k + 1).ToString(CultureInfo.InvariantCulture));
             }
             catch (ArgumentException)

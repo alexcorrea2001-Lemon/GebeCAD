@@ -132,6 +132,30 @@ public static class ContourSwap
         return along <= 0.05 || along >= Polyline.Length(poly) - 0.05 ? new ApplyEditCommand("", _ => new EditBatch()) : LineEdits.Split(d, lineId, true, along);
     }
 
+    /// <summary>Recorta de una vez todas las líneas de dentro de la pieza que se salen de ella (0.49). De cada una se queda el trozo de dentro más largo.</summary>
+    public static ICommand ClipAll(PatternDocument doc, int pieceId)
+    {
+        var piece = doc.PieceOf(pieceId);
+        var ring = doc.PieceSewLine(piece);
+        var contour = Closed(doc, piece);
+        var steps = new List<Func<PatternDocument, ICommand>>();
+        foreach (var inner in piece.Internals)
+        {
+            var poly = doc.LinePolyline(doc.LineOf(inner.LineId));
+            var length = Polyline.Length(poly);
+            double[] cuts = [0, .. Polyline.Intersections(poly, contour).Select(h => Polyline.Closest(poly, h).Along).Where(x => x > LineEdits.SameSpotMm && x < length - LineEdits.SameSpotMm).Order(), length];
+            if (cuts.Length == 2) continue;
+            var parts = cuts.Zip(cuts.Skip(1)).Where(p => p.Second - p.First > LineEdits.SameSpotMm).Select(p => (Length: p.Second - p.First, Middle: Polyline.AtDistance(poly, (p.First + p.Second) / 2).Point)).ToArray();
+            // Si por los dos lados del cruce está dentro, solo toca el borde.
+            var inside = parts.Where(p => Polygon.Contains(ring, p.Middle)).ToArray();
+            if (inside.Length == 0 || inside.Length == parts.Length) continue;
+            var keep = inside.MaxBy(p => p.Length).Middle;
+            steps.Add(d => Clip(d, inner.LineId, keep));
+        }
+        if (steps.Count == 0) throw new ArgumentException($"Ninguna línea de dentro se sale de «{piece.Name}».");
+        return new SequenceCommand("Recortar líneas", [.. steps]);
+    }
+
     /// <summary>Recorta una línea de dentro por donde cruza el contorno y se queda con el trozo de <paramref name="keep"/>.</summary>
     public static ApplyEditCommand Clip(PatternDocument doc, int lineId, Vec2 keep)
     {

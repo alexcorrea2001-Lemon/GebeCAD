@@ -23,15 +23,20 @@ public sealed class UndoStack(PatternDocument document)
 
     public event Action? StateChanged;
 
+    /// <summary>Piezas que con el último cambio han dejado de ser simétricas (0.49), para avisar.</summary>
+    public event Action<IReadOnlyList<string>>? MirrorLost;
+
     public void Execute(ICommand command)
     {
         // Los piquetes se quedan en su sitio y el hilo no se queda fuera de su pieza al cambiar el contorno.
-        command = new KeepGrainInside(KeepNotches.Around(command));
+        var mirror = new KeepMirror(KeepNotches.Around(command));
+        command = new KeepGrainInside(mirror);
         command.Do(Document);
         if (savedAt > done.Count) savedAt = -1;
         done.Add(command);
         undone.Clear();
         Notify();
+        if (mirror.Lost.Count > 0) MirrorLost?.Invoke(mirror.Lost);
     }
 
     public void Undo()

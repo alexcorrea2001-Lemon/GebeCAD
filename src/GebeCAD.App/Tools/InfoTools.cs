@@ -317,6 +317,7 @@ internal sealed class LineInfoTool(Editor editor, Func<ViewTransform> view, Acti
                 [.. Letters.Select(c => LineLabels.Known.FirstOrDefault(k => k.Letter == c).Use is { } use ? $"{c} · {use}" : c.ToString())]));
         if (form.SeamMm is double seam) list.Add(new("seam", $"Margen de costura ({Units.Symbol})", InfoFieldKind.Text, Units.Format(seam)));
         if (form.Fold is bool fold) list.Add(new("fold", "Es la línea del lomo", InfoFieldKind.Check, fold ? "1" : ""));
+        if (form.OneSide is bool only) list.Add(new("oneSide", "Solo en esta mitad (la pieza es simétrica)", InfoFieldKind.Check, only ? "1" : ""));
         list.Add(new("kind", "", InfoFieldKind.Note, $"{(form.SeamMm is not null ? "Del contorno" : form.Label is not null ? "De dentro" : "Suelta")} · {line.KindLabel} · {line.PointIds.Count} puntos · {Cm(Doc.LineLength(line))}"));
         return list;
     }
@@ -331,6 +332,7 @@ internal sealed class LineInfoTool(Editor editor, Func<ViewTransform> view, Acti
         if (form.SeamMm is double seam && value("seam") != Units.Format(seam))
             form = form with { SeamMm = Units.TryParse(value("seam"), out var mm) ? mm : throw new ArgumentException("El margen no es una medida.") };
         if (form.Fold is not null) form = form with { Fold = value("fold") == "1" };
+        if (form.OneSide is not null) form = form with { OneSide = value("oneSide") == "1" };
         return InfoEdits.Line(Doc, id, form);
     }
 

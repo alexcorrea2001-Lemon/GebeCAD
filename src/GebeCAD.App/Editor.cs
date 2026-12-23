@@ -26,6 +26,9 @@ internal sealed class Editor
     /// <summary>Cambió el documento, la selección o el estado de guardado.</summary>
     public event Action? Changed;
 
+    /// <summary>Piezas que han dejado de ser simétricas al quedarse sin lomo (0.49).</summary>
+    public event Action<IReadOnlyList<string>>? MirrorLost;
+
     public void Reset(PatternDocument doc)
     {
         if (Document is not null)
@@ -42,6 +45,7 @@ internal sealed class Editor
             if (!documentTold) Changed?.Invoke();
             documentTold = false;
         };
+        Undo.MirrorLost += names => MirrorLost?.Invoke(names);
         doc.Changed += OnDocumentChanged;
         doc.ViewChange += OnViewChanged;
         SelectedPointId = null;
@@ -169,7 +173,17 @@ internal sealed class Editor
 
     /// <summary>Imán: el punto existente bajo el cursor (su id y posición) o la posición libre.</summary>
     public (int? ExistingId, Vec2 Position) Snap(Vec2 screenPx, Vec2 worldMm, ViewTransform view) =>
-        HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, HitFoldedPoint(screenPx, view) ?? worldMm);
+        HitPoint(screenPx, view) is { } p ? (p.Id, p.Position) : (null, HitFoldedPoint(screenPx, view) ?? OnGrid(screenPx, worldMm, view));
+
+    /// <summary>Cada cuánto está la rejilla si los puntos se pegan a ella (0.49); null si no se pegan.</summary>
+    public double? SnapGridMm { get; set; }
+
+    /// <summary>Cada cuánto está la rejilla.</summary>
+    public double GridStepMm { get; set; } = GebeCAD.Core.Construction.PiecePlacing.GridMm;
+
+    /// <summary>El cruce de la rejilla más cercano. Encima de una línea no: ahí se señala un sitio de la línea.</summary>
+    private Vec2 OnGrid(Vec2 screenPx, Vec2 worldMm, ViewTransform view) =>
+        SnapGridMm is double step && !ExactClick && HitLine(screenPx, view) is null ? GebeCAD.Core.Construction.PiecePlacing.GridPoint(worldMm, step) : worldMm;
 
     private (PatternDocument Doc, int Version)? foldedFor;
     private readonly Dictionary<int, GebeCAD.Core.Construction.FoldedView?> folded = [];
@@ -207,7 +221,7 @@ internal sealed class Editor
         if (HitPoint(screenPx, view) is { } p) return (p.Id, p.Position, null);
         if (HitFoldedPoint(screenPx, view) is { } seen) return (null, seen, null);
         if (HitLine(screenPx, view) is { } l) return (null, Polyline.Closest(Document.LinePolyline(l), worldMm).Point, l.Id);
-        return (null, worldMm, null);
+        return (null, OnGrid(screenPx, worldMm, view), null);
     }
 
     /// <summary>Restringe la dirección desde <paramref name="from"/> a múltiplos de 45° (con Mayús).</summary>

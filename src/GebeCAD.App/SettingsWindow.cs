@@ -15,6 +15,10 @@ internal sealed class SettingsWindow : Window
     private readonly ComboBox menuBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox accentBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox gridBox = Check("Mostrar la rejilla");
+    private readonly TextBox gridStepBox = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock gridStepLabel = Label("");
+    private readonly CheckBox snapGridBox = Check("Pegar a la rejilla (los puntos nuevos y los que arrastres caen en sus cruces)");
+    private readonly CheckBox rulersBox = Check("Regla en los bordes del dibujo");
     private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
     private readonly CheckBox snapBox = Check("Imán a los puntos (al hacer clic cerca de un punto, se usa ese punto)");
     private readonly TextBox seamBox = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
@@ -81,6 +85,10 @@ internal sealed class SettingsWindow : Window
         unitBox.SelectionChanged += (_, _) => ConvertSeamToSelectedUnit();
 
         gridBox.IsChecked = working.ShowGrid;
+        gridStepBox.Text = seamUnit.Format(working.GridStepMm);
+        gridStepLabel.Text = $"Cada cuánto va la rejilla ({seamUnit.Symbol})";
+        snapGridBox.IsChecked = working.SnapToGrid;
+        rulersBox.IsChecked = working.ShowRulers;
         namesBox.IsChecked = working.ShowPointNames;
         snapBox.IsChecked = working.SnapToPoints;
         seamBox.Text = seamUnit.Format(working.DefaultSeamMm);
@@ -98,7 +106,7 @@ internal sealed class SettingsWindow : Window
         panel.Children.Add(Card("Apariencia", Label("Modo de color"), themeBox, Spacer(), Label("Color de acento (herramienta elegida, botones principales)"), accentBox,
             Hint("«Como Windows» sigue el modo claro u oscuro y el color de acento que tengas en Windows. Se ve al momento; «Cancelar» lo deja como estaba.")));
         panel.Children.Add(Card("Medidas", Label("Unidad para escribir y ver las medidas"), unitBox));
-        panel.Children.Add(Card("Dibujo", gridBox, namesBox, snapBox));
+        panel.Children.Add(Card("Dibujo", gridBox, gridStepLabel, gridStepBox, Spacer(), snapGridBox, rulersBox, namesBox, snapBox));
         panel.Children.Add(Card("Proyectos nuevos", seamLabel, seamBox, Spacer(),
             Label("Tallas, de menor a mayor, separadas por comas"), sizesBox, Spacer(), Label("Talla base"), baseBox));
         panel.Children.Add(Card("Seguridad del trabajo", Label("Copia de recuperación automática"), autosaveBox,
@@ -170,6 +178,8 @@ internal sealed class SettingsWindow : Window
     {
         var newUnit = LengthUnit.FromCode(SelectedUnitCode);
         if (seamUnit.TryParse(seamBox.Text, out var mm)) seamBox.Text = newUnit.Format(mm);
+        if (seamUnit.TryParse(gridStepBox.Text, out var step)) gridStepBox.Text = newUnit.Format(step);
+        gridStepLabel.Text = $"Cada cuánto va la rejilla ({newUnit.Symbol})";
         seamUnit = newUnit;
         seamLabel.Text = $"Margen de costura de las piezas nuevas ({seamUnit.Symbol})";
     }
@@ -190,6 +200,9 @@ internal sealed class SettingsWindow : Window
         themeBox.SelectedIndex = (int)d.Theme;
         accentBox.SelectedIndex = GebeCAD.Core.Ui.ThemePalette.AccentNames.ToList().IndexOf(d.Accent);
         gridBox.IsChecked = d.ShowGrid;
+        gridStepBox.Text = seamUnit.Format(d.GridStepMm);
+        snapGridBox.IsChecked = d.SnapToGrid;
+        rulersBox.IsChecked = d.ShowRulers;
         namesBox.IsChecked = d.ShowPointNames;
         snapBox.IsChecked = d.SnapToPoints;
         seamBox.Text = seamUnit.Format(d.DefaultSeamMm);
@@ -210,6 +223,12 @@ internal sealed class SettingsWindow : Window
             seamBox.Focus();
             return;
         }
+        if (!seamUnit.TryParse(gridStepBox.Text, out var gridMm) || gridMm is not (>= 1 and <= 1000))
+        {
+            errorText.Text = "La rejilla tiene que ir cada 0,1 cm como poco y cada 100 cm como mucho.";
+            gridStepBox.Focus();
+            return;
+        }
         var sizes = ParseSizes();
         var baseIndex = Array.IndexOf(sizes, baseBox.SelectedItem as string);
         if (SizeTable.Validate(sizes, baseIndex) is { } sizeError)
@@ -222,6 +241,9 @@ internal sealed class SettingsWindow : Window
         working.Theme = SelectedTheme;
         working.Accent = SelectedAccent;
         working.ShowGrid = gridBox.IsChecked == true;
+        working.GridStepMm = gridMm;
+        working.SnapToGrid = snapGridBox.IsChecked == true;
+        working.ShowRulers = rulersBox.IsChecked == true;
         working.ShowPointNames = namesBox.IsChecked == true;
         working.SnapToPoints = snapBox.IsChecked == true;
         working.DefaultSeamMm = seamMm;

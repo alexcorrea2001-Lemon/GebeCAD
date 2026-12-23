@@ -32,6 +32,9 @@ public enum DartAxis
     Square,
 }
 
+/// <summary>Taladros de una pinza (0.49): cuánto se meten hacia dentro, para que no se vean al coserla, y si van también en las patas.</summary>
+public sealed record DartDrills(double InsetMm, bool Legs);
+
 /// <summary>Pinzas: crear, trasladar y ajustar. Cada operación es un comando deshacible.</summary>
 public static partial class Darts
 {
@@ -47,7 +50,7 @@ public static partial class Darts
     /// la boca (o hasta el clic) menos el retroceso. El tramo de borde de la boca sale del contorno.
     /// </summary>
     public static ICommand Create(PatternDocument doc, int pieceId, int lineId, Vec2 mouthClick, Vec2 apexClick,
-        double mouthMm, double? lengthMm, double backoffMm, DartPress press, bool marks, DartAxis axis = DartAxis.Free)
+        double mouthMm, double? lengthMm, double backoffMm, DartPress press, bool marks, DartAxis axis = DartAxis.Free, DartDrills? drills = null)
     {
         var piece = doc.PieceOf(pieceId);
         if (!(mouthMm > 0) || !double.IsFinite(mouthMm)) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
@@ -104,7 +107,28 @@ public static partial class Darts
             d => first = LineEdits.Split(d, lineId, true, s1),
             d => second = LineEdits.Split(d, Middle(), true, s2 - s1),
             d => new ApplyEditCommand("Pinza", dd => Open(dd, pieceId, Middle(), apex, press, marks)),
+            d => marks && drills is { } inside ? InsetDrills(d, pieceId, apex, inside) : new CheckDart(pieceId),
             d => new CheckDart(pieceId));
+    }
+
+    /// <summary>El taladro de la punta, metido hacia dentro de la pinza, y si se pide, uno en cada pata.</summary>
+    private static ApplyEditCommand InsetDrills(PatternDocument doc, int pieceId, Vec2 apex, DartDrills drills) => new("Pinza", d =>
+    {
+        var piece = d.PieceOf(pieceId);
+        var shape = piece.Darts.Select(x => DartGeometry.Shape(d, piece, x)).MinBy(s => s.Apex.DistanceTo(apex));
+        var batch = new EditBatch();
+        Vec2[] corners = drills.Legs ? [shape.Apex, shape.MouthA, shape.MouthB] : [shape.Apex];
+        batch.ReplacedPieces.Add(piece.WithDrills([.. piece.Drills.Where(x => x.Position.DistanceTo(shape.Apex) > 0.05), .. Inset([shape.Apex, shape.MouthA, shape.MouthB], corners, drills.InsetMm).Select(p => new Drill(p, DrillDiameterMm))]));
+        return batch;
+    });
+
+    /// <summary>Esas esquinas de la pinza, metidas hacia su centro.</summary>
+    private static IEnumerable<Vec2> Inset(Vec2[] shape, Vec2[] corners, double mm)
+    {
+        if (!double.IsFinite(mm) || mm < 0) throw new ArgumentException("Lo que se mete el taladro no puede ser negativo.");
+        var center = shape.Aggregate((a, b) => a + b) * (1.0 / shape.Length);
+        if (corners.Any(c => c.DistanceTo(center) < mm)) throw new ArgumentException("El taladro se mete demasiado: no cabe dentro de la pinza.");
+        return corners.Select(c => mm < 1e-9 ? c : c + (center - c).Normalized() * mm);
     }
 
     /// <summary>Dirección de una pinza a escuadra con el borde o siguiendo el hilo (sin mirar hacia qué lado).</summary>
@@ -638,7 +662,7 @@ public static partial class Darts
     /// Pinza de doble punta o de entalle: un rombo dentro de la pieza, con el eje paralelo al hilo,
     /// el vaciado repartido mitad a cada lado del centro y un vértice arriba y otro abajo. Con marcas, taladro en cada vértice.
     /// </summary>
-    public static ICommand Diamond(PatternDocument doc, int pieceId, Vec2 center, double depthMm, double upMm, double downMm, bool marks, Vec2? axis = null)
+    public static ICommand Diamond(PatternDocument doc, int pieceId, Vec2 center, double depthMm, double upMm, double downMm, bool marks, Vec2? axis = null, double insetMm = 0)
     {
         if (!(depthMm > 0) || !double.IsFinite(depthMm)) throw new ArgumentException("Escribe el ancho de la pinza (cm).");
         if (!(upMm > MinLengthMm) || !(downMm > MinLengthMm) || !double.IsFinite(upMm) || !double.IsFinite(downMm))
@@ -646,6 +670,7 @@ public static partial class Darts
         var piece = doc.PieceOf(pieceId);
         var corners = DiamondCorners(piece, center, depthMm, upMm, downMm, axis);
         var sew = doc.PieceSewLine(piece);
+        Vec2[] holes = marks ? [.. Inset(corners, corners, insetMm)] : [];
         if (corners.Any(c => !Polygon.Contains(sew, c))) throw new ArgumentException("La pinza no cabe dentro de la pieza.");
         return new ApplyEditCommand("Pinza de doble punta", d =>
         {
@@ -660,7 +685,7 @@ public static partial class Darts
             var lines = Enumerable.Range(0, 4).Select(i => new LineEntity(batch.NewId(d), [ids[i], ids[(i + 1) % 4]], LineKind.Straight, null)).ToArray();
             batch.AddedLines.AddRange(lines);
             var updated = pc.WithInternals([.. pc.Internals, .. lines.Select(l => new InternalLine(l.Id, false))]);
-            if (marks) updated = updated.WithDrills([.. pc.Drills, .. corners.Select(c => new Drill(c, DrillDiameterMm))]);
+            if (marks) updated = updated.WithDrills([.. pc.Drills, .. holes.Select(c => new Drill(c, DrillDiameterMm))]);
             batch.ReplacedPieces.Add(updated);
             return batch;
         });

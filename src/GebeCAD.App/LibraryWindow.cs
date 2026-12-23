@@ -719,6 +719,7 @@ internal sealed class PiecesPicture : FrameworkElement
     public static IReadOnlyList<(int Id, Vec2[] Outline)> Shapes(PatternDocument doc)
     {
         var list = new List<(int, Vec2[])>();
+        doc = doc.Whole;
         foreach (var piece in doc.Pieces)
         {
             try

@@ -113,7 +113,7 @@ public static partial class MarkerGeometry
     public static bool CanFold(PatternDocument doc, Marker m, MarkerInstance instance)
     {
         if (m.Options.Spread is not (FabricSpread.Folded or FabricSpread.Tubular) || instance.Part is not null) return false;
-        var sized = doc.ForSize(instance.SizeIndex);
+        var sized = doc.ForSize(instance.SizeIndex).Whole;
         return sized.FindPiece(instance.PieceId) is { } piece && FoldAt(sized, piece, InstanceMap(doc, instance).Map) is not null;
     }
 
@@ -199,7 +199,7 @@ public static partial class MarkerGeometry
         }
         if (p.Folded)
         {
-            var sized = doc.ForSize(p.Instance.SizeIndex);
+            var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
             if (FoldAt(sized, sized.PieceOf(p.Instance.PieceId), first) is double y) list.Add(new Half(new Vec2(0, -1), -y));
         }
         return [.. list];
@@ -226,7 +226,7 @@ public static partial class MarkerGeometry
     /// <summary>Lo de dentro de una pieza colocada, ya en la tela y sin lo que cae fuera si está partida o doblada: costura, líneas, hilo, piquetes y taladros.</summary>
     public static IReadOnlyList<PlotPath> PlacedPaths(PatternDocument doc, Placement p)
     {
-        var sized = doc.ForSize(p.Instance.SizeIndex);
+        var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
         var details = PlotDrawing.Details(sized, sized.PieceOf(p.Instance.PieceId));
         var (_, first, halves, rest) = Posed(doc, p);
         if (halves.Length == 0)
@@ -379,7 +379,7 @@ public static partial class MarkerGeometry
         PatternDocument? sized = null;
         foreach (var line in order.MatchLines.Where(l => l.PieceId == p.Instance.PieceId))
         {
-            sized ??= doc.ForSize(p.Instance.SizeIndex);
+            sized ??= doc.ForSize(p.Instance.SizeIndex).Whole;
             if (sized.FindLine(line.LineId) is not { } entity) continue;
             var points = sized.LinePolyline(entity);
             var map = PlacedMap(doc, p);

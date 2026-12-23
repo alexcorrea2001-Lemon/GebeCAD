@@ -330,6 +330,7 @@ public sealed partial class PatternDocument
         copy.pointRules = pointRules;
         (copy.focus, copy.othersHidden, copy.hiddenLines) = (focus, othersHidden, hiddenLines);
         (copy.groups, copy.snapshots) = (groups, snapshots);
+        copy.mirrorIds = mirrorIds;
         return copy;
     }
 
@@ -425,7 +426,7 @@ public sealed partial class PatternDocument
 
     /// <summary>Línea de corte (contorno más el margen de cada tramo) como polígono cerrado.</summary>
     public IReadOnlyList<Vec2> PieceCutLine(PieceEntity piece) =>
-        Cached(cutLines, piece, true, () => SeamOutline.Build(PieceEdgePolylines(piece), piece.SeamMm,
+        Cached(cutLines, piece, true, () => SeamOutline.Build(PieceEdgePolylines(piece), SeamsOf(piece),
             piece.Darts.Where(d => GebeCAD.Core.Construction.DartGeometry.Problem(this, piece, d) is null)
                 .Select(d => new DartFold(piece.EdgeIndexOf(d.LegALineId), d.Press == DartPress.TowardA)).ToArray(),
             piece.Pleats.Select(p => GebeCAD.Core.Construction.Pleats.Fold(this, piece, p)).OfType<SeamFold>().ToArray(),
@@ -463,6 +464,7 @@ public sealed partial class PatternDocument
             try
             {
                 foreach (var v in PieceCutLine(piece)) Add(v);
+                foreach (var v in OtherHalf(piece)) Add(v);
             }
             catch (ArgumentException)
             {
@@ -521,7 +523,7 @@ public sealed partial class PatternDocument
         var at = Math.Clamp(NotchPosition(notch), 0, Polyline.Length(poly));
         var ccw = Polygon.SignedArea(PieceSewLine(piece)) >= 0;
         Vec2 center, inward;
-        if (notch.Bisector) (center, inward) = BisectorNotch(piece, edgeIndex, at < Polyline.Length(poly) / 2);
+        if (notch.Bisector) (center, inward) = FoldNotch(piece, edgeIndex, at < Polyline.Length(poly) / 2) ?? BisectorNotch(piece, edgeIndex, at < Polyline.Length(poly) / 2);
         else
         {
             var (point, tangent) = Polyline.AtDistance(poly, at);
@@ -691,6 +693,28 @@ public sealed partial class PatternDocument
     /// Piquete por la mitad del ángulo en una esquina: sale de la esquina de la línea de corte (donde se cruzan
     /// los márgenes de los dos tramos) y entra hacia la esquina del contorno.
     /// </summary>
+    /// <summary>Piquete en la punta del lomo de una pieza simétrica (0.49): va por el lomo, como al verla entera.</summary>
+    private (Vec2 Outer, Vec2 Inward)? FoldNotch(PieceEntity piece, int edgeIndex, bool atLineStart)
+    {
+        if (piece.MirrorLineId == 0 || MirrorAxis(piece) is not { } axis) return null;
+        var fold = MirrorEdges(piece);
+        var atStart = atLineStart != piece.Edges[edgeIndex].Reversed;
+        var n = piece.Edges.Count;
+        var next = atStart ? (edgeIndex - 1 + n) % n : (edgeIndex + 1) % n;
+        // La esquina es la del lomo: uno de los dos tramos es lomo y el otro no.
+        if (fold.Contains(edgeIndex) == fold.Contains(next)) return null;
+        var side = fold.Contains(edgeIndex) ? next : edgeIndex;
+        var starts = side == edgeIndex ? atStart : !atStart;
+        var poly = Polyline.Dedupe(PieceEdgePolylines(piece)[side]);
+        var corner = starts ? poly[0] : poly[^1];
+        var tangent = starts ? (poly[1] - poly[0]).Normalized() : (poly[^1] - poly[^2]).Normalized();
+        var outward = Polygon.SignedArea(PieceSewLine(piece)) >= 0 ? new Vec2(tangent.Y, -tangent.X) : new Vec2(-tangent.Y, tangent.X);
+        var u = (axis.B - axis.A).Normalized();
+        var along = u.Dot(outward) >= 0 ? u : u * -1;
+        var lean = Math.Max(along.Dot(outward), 0.05);
+        return (corner + along * (SeamAt(piece, side, starts != piece.Edges[side].Reversed ? 0 : 1) / lean), along * -1);
+    }
+
     private (Vec2 Outer, Vec2 Inward) BisectorNotch(PieceEntity piece, int edgeIndex, bool atLineStart)
     {
         var polys = PieceEdgePolylines(piece).Select(p => Polyline.Dedupe(p)).ToArray();

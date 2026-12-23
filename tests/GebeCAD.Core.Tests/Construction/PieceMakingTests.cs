@@ -225,6 +225,11 @@ public class PieceMakingTests : LinesFixture
         Assert.Null(Doc.FindLine(far));
         Stack.Undo();
         Stack.Execute(PieceMaking.Fold(Doc, piece, CutPath.Along(line), new Vec2(10, 50), false, true, 0));
+        // 0.49: queda simétrica. Se trabaja esa mitad y sale entera.
+        Assert.Equal(8000, Area(piece), 3);
+        Assert.True(Doc.IsMirrored(Doc.PieceOf(piece)));
+        Assert.Equal(16000, Math.Abs(Polygon.SignedArea(Doc.Whole.PieceSewLine(Doc.Whole.PieceOf(piece)))), 3);
+        Stack.Execute(PieceMaking.OpenFold(Doc, piece));
         Assert.Equal(16000, Area(piece), 3);
         Assert.Single(Doc.PieceOf(piece).Internals, i => i.Fold);
         // Ya tiene lomo: se dobla por él sin decir la línea, y abrirla lo quita.

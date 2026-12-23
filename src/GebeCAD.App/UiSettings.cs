@@ -67,6 +67,13 @@ internal sealed class UiSettings
     // Dibujo
     public bool ShowGrid { get; set; } = true;
 
+    /// <summary>Cada cuánto va la rejilla (0.49), y si los puntos nuevos caen en sus cruces.</summary>
+    public double GridStepMm { get; set; } = 10;
+    public bool SnapToGrid { get; set; }
+
+    /// <summary>Regla en centímetros en los bordes del dibujo (0.49).</summary>
+    public bool ShowRulers { get; set; } = true;
+
     /// <summary>Escalado del punto: ver el total de cada talla desde la base en vez de salto a salto.</summary>
     public bool GradeTotals { get; set; }
     public bool ShowPointNames { get; set; }
@@ -132,6 +139,7 @@ internal sealed class UiSettings
             DefaultBaseIndex = SizeTable.Default.BaseIndex;
         }
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
+        if (!(GridStepMm is >= 1 and <= 1000)) GridStepMm = 10;
         if (!Enum.IsDefined(Theme)) Theme = GebeCAD.Core.Ui.AppTheme.System;
         if (Accent is null || !GebeCAD.Core.Ui.ThemePalette.AccentNames.Contains(Accent)) Accent = GebeCAD.Core.Ui.ThemePalette.DefaultAccent;
         CollapsedSections ??= [];

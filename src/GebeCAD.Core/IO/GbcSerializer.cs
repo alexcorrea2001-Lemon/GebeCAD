@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 28;
+    public const int FormatVersion = 29;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -1180,6 +1180,14 @@ public static class GbcSerializer
         var tapers = s.Tapers.Where(t => piece.UsesLine(t.LineId)).ToArray();
         if (s.CornersOff) w.WriteBoolean("cornersOff", true);
         if (s.Hidden) w.WriteBoolean("seamHidden", true);
+        // Desde v29: pieza simétrica (de la que se guarda media) y las líneas que van solo en esa mitad.
+        if (piece.MirrorLineId != 0)
+        {
+            w.WriteNumber("mirror", piece.MirrorLineId);
+            w.WriteStartArray("oneSide");
+            foreach (var id in s.OneSide.Where(piece.UsesInternal)) w.WriteNumberValue(id);
+            w.WriteEndArray();
+        }
         if (corners.Length > 0)
         {
             w.WriteStartArray("corners");
@@ -1231,7 +1239,12 @@ public static class GbcSerializer
         var tapers = e.TryGetProperty("tapers", out _)
             ? Items(e, "tapers").Select(x => new SeamTaper(Int(x, "line"), Num(x, "start"), Num(x, "end"))).ToArray() : [];
         if (tapers.Any(t => (PieceEntity.ValidateSeam(t.StartMm) ?? PieceEntity.ValidateSeam(t.EndMm)) is not null)) throw Bad("margen en cuña no válido");
-        var style = new SeamStyle(corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray(), tapers.Where(t => piece.UsesLine(t.LineId)).ToArray(), Flag("cornersOff"), Flag("seamHidden"));
+        var style = new SeamStyle(corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray(), tapers.Where(t => piece.UsesLine(t.LineId)).ToArray(), Flag("cornersOff"), Flag("seamHidden"))
+        {
+            MirrorLineId = Match(e, "mirror"),
+            OneSide = e.TryGetProperty("oneSide", out _) ? [.. Items(e, "oneSide").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw Bad("número no válido")).Where(piece.UsesInternal)] : [],
+        };
+        if (style.MirrorLineId != 0 && !piece.UsesLine(style.MirrorLineId)) throw Bad("el lomo de una pieza simétrica no es de su contorno");
         return style.Equals(SeamStyle.None) ? piece : piece.WithStyle(style);
     }
 

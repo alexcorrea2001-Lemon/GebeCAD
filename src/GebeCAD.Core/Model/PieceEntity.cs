@@ -194,6 +194,9 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     /// <summary>Fruncidos de la pieza.</summary>
     public IReadOnlyList<Gather> Gathers { get; }
 
+    /// <summary>Tramo del contorno que hace de lomo si la pieza es simétrica (0.49), o 0.</summary>
+    public int MirrorLineId => Style.MirrorLineId is var id && id != 0 && UsesLine(id) ? id : 0;
+
     /// <summary>¿La línea es un tramo del contorno?</summary>
     public bool UsesLine(int lineId) => Edges.Any(e => e.LineId == lineId);
 

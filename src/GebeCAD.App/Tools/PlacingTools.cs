@@ -154,7 +154,7 @@ internal sealed class MovePieceTool(Editor editor, Func<ViewTransform> view, Act
     {
         if (Mode == ToPoint) return Cursor;
         if (Mode != ToGrid) return Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && grab is { } g ? Editor.ConstrainAngle(g, at) : at;
-        var grid = PiecePlacing.GridPoint(at);
+        var grid = PiecePlacing.GridPoint(at, Editor.GridStepMm);
         try
         {
             return new Vec2(EditRun.OptionalMm(Inputs, X) ?? grid.X, EditRun.OptionalMm(Inputs, Y) ?? grid.Y);

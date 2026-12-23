@@ -73,14 +73,21 @@ public readonly record struct SeamCorner(int PointId, CornerKind Kind, double Si
 /// <summary>Margen en cuña: de una medida en el inicio de la línea a otra en su final.</summary>
 public readonly record struct SeamTaper(int LineId, double StartMm, double EndMm);
 
-/// <summary>Lo especial del margen de una pieza: esquinas, cuñas, y si se quitan de la vista.</summary>
+/// <summary>Lo especial del borde de una pieza: esquinas, cuñas, si se quitan de la vista y, si es simétrica (0.49), por dónde va el lomo.</summary>
 public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<SeamTaper> Tapers, bool CornersOff = false, bool Hidden = false)
 {
     public static SeamStyle None { get; } = new([], []);
 
-    public bool Equals(SeamStyle? o) => o is not null && CornersOff == o.CornersOff && Hidden == o.Hidden && Corners.SequenceEqual(o.Corners) && Tapers.SequenceEqual(o.Tapers);
+    /// <summary>Línea del contorno que hace de lomo: la pieza es simétrica y solo se guarda media. 0 si no lo es.</summary>
+    public int MirrorLineId { get; init; }
 
-    public override int GetHashCode() => HashCode.Combine(Corners.Count, Tapers.Count, CornersOff, Hidden);
+    /// <summary>Líneas de dentro que van solo en la mitad dibujada, no en la otra.</summary>
+    public IReadOnlyList<int> OneSide { get; init; } = [];
+
+    public bool Equals(SeamStyle? o) => o is not null && CornersOff == o.CornersOff && Hidden == o.Hidden && Corners.SequenceEqual(o.Corners) && Tapers.SequenceEqual(o.Tapers)
+        && MirrorLineId == o.MirrorLineId && OneSide.SequenceEqual(o.OneSide);
+
+    public override int GetHashCode() => HashCode.Combine(Corners.Count, Tapers.Count, CornersOff, Hidden, MirrorLineId, OneSide.Count);
 
     /// <summary>Pone esa esquina en lugar de la que hubiera en su punto; una normal y sin piquete es no tener ninguna.</summary>
     public SeamStyle With(SeamCorner corner)
@@ -102,10 +109,13 @@ public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<
     {
         Corners = Corners.Select(c => c with { PointId = point(c.PointId), LineId = c.LineId == 0 ? 0 : line(c.LineId) }).ToArray(),
         Tapers = Tapers.Select(t => t with { LineId = line(t.LineId) }).ToArray(),
+        MirrorLineId = MirrorLineId == 0 ? 0 : line(MirrorLineId),
+        OneSide = OneSide.Select(line).ToArray(),
     };
 
     /// <summary>Junta lo de dos piezas (o de dos mitades).</summary>
-    public SeamStyle Merged(SeamStyle other) => this with { Corners = [.. Corners, .. other.Corners], Tapers = [.. Tapers, .. other.Tapers] };
+    public SeamStyle Merged(SeamStyle other) => this with { Corners = [.. Corners, .. other.Corners], Tapers = [.. Tapers, .. other.Tapers],
+        MirrorLineId = MirrorLineId != 0 ? MirrorLineId : other.MirrorLineId, OneSide = [.. OneSide, .. other.OneSide] };
 }
 
 /// <summary>Fila de la tabla de costuras: las líneas que se llaman así llevan ese margen.</summary>

@@ -361,14 +361,25 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
 /// <summary>Recortar línea (0.30): clic en el trozo que se queda.</summary>
 internal sealed class ClipLineTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
-    public override ToolInputs Inputs { get; } = new("Recortar línea");
+    public override ToolInputs Inputs { get; } = new("Recortar línea") { OptionTexts = ["Todas las de la pieza de una vez"] };
 
-    protected override bool HasInputs => false;
+    public override bool HasPopup => false;
 
-    public override string Hint => "Recortar línea: haz clic en el trozo de la línea que se queda; lo que sale de la pieza se quita";
+    public override string Hint => Inputs.Option ? "Recortar línea: haz clic en la pieza; se recorta todo lo de dentro que se sale de ella"
+        : "Recortar línea: haz clic en el trozo de la línea que se queda; lo que sale de la pieza se quita";
+
+    /// <summary>La pieza de la línea o del sitio bajo el ratón.</summary>
+    private PieceEntity? PieceUnder(Vec2 screenPx, Vec2 worldMm) =>
+        Editor.HitLine(screenPx, View) is { } line && Doc.PiecesInUse.FirstOrDefault(p => p.UsesInternal(line.Id) || p.UsesLine(line.Id)) is { } piece ? piece : Doc.PieceAt(worldMm);
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
+        if (Inputs.Option)
+        {
+            if (PieceUnder(screenPx, worldMm) is { } piece) Run(() => ContourSwap.ClipAll(Doc, piece.Id));
+            else Say("Haz clic en una pieza.");
+            return;
+        }
         if (LineUnder(screenPx) is { } line) Run(() => ContourSwap.Clip(Doc, line.Id, worldMm));
     }
 
@@ -376,6 +387,11 @@ internal sealed class ClipLineTool(Editor editor, Func<ViewTransform> view, Acti
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
+        if (Inputs.Option)
+        {
+            if (PieceUnder(MouseScreen, Mouse) is { } piece) Ghost(dc, v, $"todas|{piece.Id}", d => ContourSwap.ClipAll(d, piece.Id));
+            return;
+        }
         if (Editor.HitLine(MouseScreen, v) is not { } line) return;
         var at = Mouse;
         Ghost(dc, v, $"{line.Id}|{at}", d => ContourSwap.Clip(d, line.Id, at));

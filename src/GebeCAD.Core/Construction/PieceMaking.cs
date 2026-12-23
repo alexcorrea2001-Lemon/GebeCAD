@@ -617,12 +617,13 @@ public static class PieceMaking
 
     /// <summary>
     /// Dobla la pieza por una recta y se queda con la parte de <paramref name="keep"/>, con el mismo nombre. Con
-    /// <paramref name="foldInternals"/>, las líneas y los taladros de la otra parte pasan reflejados. Con <paramref name="mirror"/>, la
-    /// pieza sale entera, igual por los dos lados del lomo.
+    /// <paramref name="foldInternals"/>, las líneas y los taladros de la otra parte pasan reflejados. Con <paramref name="mirror"/>
+    /// (0.49), la pieza queda simétrica: se trabaja esa mitad y la otra se hace sola.
     /// </summary>
     public static ICommand Fold(PatternDocument doc, int pieceId, CutPath path, Vec2 keep, bool foldInternals, bool mirror, double seamMm)
     {
         var original = doc.PieceOf(pieceId);
+        if (original.MirrorLineId != 0) throw new ArgumentException($"«{original.Name}» ya es simétrica: se trabaja con media. Para doblarla por otro sitio, sácala entera antes con «Pieza simétrica».");
         if (path.LineId is int own && doc.LineOf(own).PointIds.Count != 2) throw new ArgumentException("La línea por la que se dobla tiene que ser recta.");
         int kept = 0, other = 0, line = 0;
         var steps = CutSteps(() => pieceId, path, id => id, seamMm, (a, b, l) => (kept, other, line) = (a, b, l));
@@ -647,13 +648,14 @@ public static class PieceMaking
         }));
         steps.Add(_ => Discard(other));
         steps.Add(d => FitGrain(d, pieceId));
-        if (mirror) steps.Add(d => PieceEdits.Unfold(d, pieceId, line));
+        if (mirror) steps.Add(d => PieceEdits.MakeMirrored(d, pieceId, line, MirrorNotches.None));
         return new SequenceCommand("Doblar pieza", [.. steps]);
     }
 
     /// <summary>Abrir: la pieza se queda entera y deja de tener lomo (su línea pasa a ser una de dentro normal).</summary>
     public static ICommand OpenFold(PatternDocument doc, int pieceId)
     {
+        if (doc.PieceOf(pieceId).MirrorLineId != 0) return PieceEdits.OpenMirrored(doc, pieceId);
         if (FoldLine(doc.PieceOf(pieceId)) is null) throw new ArgumentException("Esa pieza no tiene línea de lomo.");
         return Edit("Abrir pieza", d =>
         {

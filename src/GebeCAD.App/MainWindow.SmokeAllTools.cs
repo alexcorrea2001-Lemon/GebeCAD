@@ -98,7 +98,7 @@ public partial class MainWindow
         }, () => Has(340, -70));
         Check("alignPoints", () => { Click(0, -200); Click(150, -200); Click(330, -90); tools["alignPoints"].Finish(); }, () => Has(330, -200));
         var before = Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(Doc().Pieces[0])));
-        Check("unfold", () => Click(0, 100), () => Math.Abs(Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(Doc().Pieces.First(p => p.Name == "Delantero")))) - 2 * before) < 1);
+        Check("unfold", () => Click(0, 100), () => Math.Abs(Math.Abs(Polygon.SignedArea(Doc().Whole.PieceSewLine(Doc().Whole.Pieces.First(p => p.Name == "Delantero")))) - 2 * before) < 1);
         Check("pieceInfo", () => Click(100, 250), () => infoPanel is not null);
         Check("extractPiece", () => Click(100, 250), () => Says("no hay zonas"));
     }

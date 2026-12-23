@@ -176,6 +176,10 @@ public static class SewnParts
             _ => draw, _ => create = new CreatePieceCommand(draw.CreatedLineIds, name, 0),
             _ => new SetGrainCommand(create!.CreatedId, piece.GrainStart, piece.GrainEnd), d => PieceMaking.FitGrain(d, create!.CreatedId),
         };
+        // La de una pieza simétrica es simétrica también, si llega al lomo.
+        if (doc.MirrorAxis(piece) is { } axis)
+            steps.Add(d => d.PieceOf(create!.CreatedId).Edges.Select(e => e.LineId).FirstOrDefault(id => d.RunsAlong(id, axis.A, axis.B)) is var fold && fold != 0
+                ? PieceEdits.MakeMirrored(d, create!.CreatedId, fold, MirrorNotches.None) : new ApplyEditCommand("", _ => new EditBatch()));
         steps.AddRange(PieceMaking.Beside(doc, () => [create!.CreatedId], 1));
         if (naming.AddToModel) steps.Add(d => PieceMaking.AddToModel(d, create!.CreatedId, "Entretela", 900, d.Model.CutOf(pieceId)));
         return new SequenceCommand("Entretela", [.. steps]);
@@ -197,7 +201,7 @@ public static class SewnParts
     {
         var cut = doc.PieceCutLine(piece);
         if (inset < 0.01) return [.. cut];
-        var folds = piece.Internals.Where(i => i.Fold).Select(i => doc.LinePolyline(doc.LineOf(i.LineId))).ToArray();
+        var folds = piece.Internals.Where(i => i.Fold).Select(i => i.LineId).Concat(doc.MirrorEdges(piece).Select(i => piece.Edges[i].LineId)).Select(id => doc.LinePolyline(doc.LineOf(id))).ToArray();
         var ends = NestMatch.LineEnds(cut);
         var edges = new List<IReadOnlyList<Vec2>>();
         for (var c = 0; c < ends.Length; c++)

@@ -71,8 +71,8 @@ internal static class DartPick
 /// </summary>
 internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
-    private const int Width = 0, Length = 1, Back = 2, Ini = 3, Fin = 4, Way = 5;
-    private const int Marks = 0, PressB = 1;
+    private const int Width = 0, Length = 1, Back = 2, Ini = 3, Fin = 4, Way = 5, Inside = 6;
+    private const int Marks = 0, PressB = 1, Legs = 2;
 
     private (int PieceId, LinePlace Place)? first;
 
@@ -91,11 +91,12 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
             ("Acortar la punta (cm, vacío = nada)", ""),
             ("Ini: sitio de la pinza en la línea (cm, vacío = con el ratón)", ""),
             ("Fin: sitio de la pinza en la línea (cm, vacío = con el ratón)", ""),
-            ("Hacia dónde apunta", "0"))
+            ("Hacia dónde apunta", "0"),
+            ("Taladro metido hacia dentro de la pinza (cm, vacío = en la punta)", ""))
         {
-            Map = [null, (DataField.Dist, "largo"), null, (DataField.Ini, "dónde va"), (DataField.Fin, ""), null],
+            Map = [null, (DataField.Dist, "largo"), null, (DataField.Ini, "dónde va"), (DataField.Fin, ""), null, null],
             Choices = [(Way, () => ["A escuadra con el borde", "Siguiendo el hilo", "Hacia donde haga clic"])],
-            OptionTexts = ["Con marcas (dos piquetes en el borde y un taladro en la punta)", "Plancharla hacia el otro lado"],
+            OptionTexts = ["Con marcas (dos piquetes en el borde y un taladro en la punta)", "Plancharla hacia el otro lado", "Un taladro también en cada pata"],
             ButtonText = "Aplicar",
         };
         made.Options[Marks] = true;
@@ -159,7 +160,8 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
 
     private ICommand Make(PatternDocument doc, (int PieceId, LinePlace Place) a, Vec2 to, double width) =>
         Darts.Create(doc, a.PieceId, a.Place.LineId, a.Place.At, to, width, EditRun.OptionalMm(Inputs, Length), EditRun.OptionalMm(Inputs, Back) ?? 0,
-            Inputs.Options[PressB] ? DartPress.TowardB : DartPress.TowardA, Inputs.Options[Marks], Axis);
+            Inputs.Options[PressB] ? DartPress.TowardB : DartPress.TowardA, Inputs.Options[Marks], Axis,
+            Inputs.IsEmpty(Inside) && !Inputs.Options[Legs] ? null : new DartDrills(EditRun.OptionalMm(Inputs, Inside) ?? 0, Inputs.Options[Legs]));
 
     /// <summary>Dirección de la pinza; null si va hacia el clic.</summary>
     private Vec2? Direction((int PieceId, LinePlace Place) a) => Axis == DartAxis.Free ? null

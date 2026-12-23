@@ -526,7 +526,7 @@ internal sealed class FoldPieceTool(Editor editor, Func<ViewTransform> view, Act
     public override ToolInputs Inputs { get; } = new("Doblar pieza", ("Cómo", "0"), ("Margen en el doblez (cm, vacío = sin margen)", ""))
     {
         Choices = [(Way, () => ["Por una línea de dentro", "Casando dos puntos", "Abrir: quitar el lomo"])],
-        OptionTexts = ["Pasar a esta mitad las líneas de la otra", "Sacarla entera, igual por los dos lados"],
+        OptionTexts = ["Pasar a esta mitad las líneas de la otra", "Dejarla simétrica: la otra mitad se hace sola"],
     };
 
     private int Mode => Inputs.Choice(Way);

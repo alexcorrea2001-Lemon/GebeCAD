@@ -26,7 +26,7 @@ public static class MenuLayout
     private static readonly MenuGroup Sewn = G("Piezas que se cosen", "baseSleeve", "strip", "fusible");
     private static readonly MenuGroup Specs = G("Medidas de la prenda", "measureTable", "takeMeasure");
     private static readonly MenuGroup NewDarts = G("Pinzas", "dart", "dartFromMarks", "dartFullness", "diamondDart", "dartSeries");
-    private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "dartCap", "removeDart");
+    private static readonly MenuGroup ChangeDarts = G("Cambiar pinzas", "adjustDart", "equalDart", "transferDart", "spreadDart", "combineDart", "foldDart", "copyDart", "dartCap", "removeDart");
     private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "positions", "anchorPiece", "storePiece");
     private static readonly MenuGroup Change = G("Pieza", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece");
     private static readonly MenuGroup Folds = G("Plegar para ver", "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep");
@@ -36,7 +36,7 @@ public static class MenuLayout
     private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup", "snapshotPiece", "comparePiece");
     private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut", "zoomPiece", "zoomReal");
     private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
-    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames", "hideLines", "showLines");
+    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "snapGrid", "showRulers", "showPointNames", "hideLines", "showLines");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");

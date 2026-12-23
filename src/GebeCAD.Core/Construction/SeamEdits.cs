@@ -141,7 +141,8 @@ public static class SeamEdits
                 return points[id] = made;
             }
             var sew = new List<InternalLine>();
-            foreach (var e in p.Edges)
+            var fold = d.MirrorEdges(p);
+            foreach (var e in p.Edges.Where((_, i) => !fold.Contains(i)))
             {
                 var l = d.LineOf(e.LineId);
                 var ids = l.PointIds.Select(Copy).ToArray();
@@ -149,7 +150,8 @@ public static class SeamEdits
                 batch.AddedLines.Add(line);
                 sew.Add(new InternalLine(line.Id, false));
             }
-            batch.ReplacedPieces.Add(p.WithSeams(p.SeamMm.Select(_ => 0.0).ToArray()).WithInternals([.. p.Internals, .. sew]).WithStyle(SeamStyle.None));
+            batch.ReplacedPieces.Add(p.WithSeams(p.SeamMm.Select(_ => 0.0).ToArray()).WithInternals([.. p.Internals, .. sew])
+                .WithStyle(SeamStyle.None with { MirrorLineId = p.MirrorLineId, OneSide = p.Style.OneSide }));
             return batch;
         });
     }

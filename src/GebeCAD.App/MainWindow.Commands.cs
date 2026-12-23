@@ -110,6 +110,19 @@ public partial class MainWindow
                 Surface.ShowGrid = settings.ShowGrid;
                 Surface.InvalidateVisual();
                 break;
+            case "snapGrid":
+                settings.SnapToGrid = !settings.SnapToGrid;
+                settings.Save();
+                editor.SnapGridMm = settings.SnapToGrid ? settings.GridStepMm : null;
+                ShowResult(settings.SnapToGrid ? $"Los puntos caen en la rejilla, cada {Units.Format(settings.GridStepMm)} {Units.Symbol}. La medida se cambia en Ajustes." : "Los puntos ya no se pegan a la rejilla.");
+                break;
+            case "showRulers":
+                settings.ShowRulers = !settings.ShowRulers;
+                settings.Save();
+                Surface.ShowRulers = settings.ShowRulers;
+                UpdateHint();
+                Surface.InvalidateVisual();
+                break;
             case "showPointNames":
                 settings.ShowPointNames = !settings.ShowPointNames;
                 settings.Save();
@@ -164,6 +177,8 @@ public partial class MainWindow
     {
         "showGrading" => GradingToggle.IsChecked == true,
         "showGrid" => settings.ShowGrid,
+        "snapGrid" => settings.SnapToGrid,
+        "showRulers" => settings.ShowRulers,
         "showPointNames" => settings.ShowPointNames,
         "mkFlaw" => MarkerArea.DrawingFlaw,
         "mkSlideOnDrop" => MarkerArea.AutoBump,

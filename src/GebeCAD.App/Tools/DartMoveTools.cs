@@ -34,6 +34,8 @@ internal abstract class DartStepTool(Editor editor, Func<ViewTransform> view, Ac
         return true;
     }
 
+    protected void Pick(int pieceId, int index) => Picked = (pieceId, index);
+
     public override void Cancel()
     {
         Picked = null;
@@ -221,6 +223,58 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
             Preview.Marker(dc, v, p.At);
             Ghost(dc, v, $"{Picked}|{p}|{pivot}|{hold}|{tip}", d => Make(d, p, tip));
             if (tip is double l) Preview.LabelAt(dc, v, Cursor, $"Largo {Cm(l)}");
+        }
+    }
+}
+
+/// <summary>Copiar pinza (0.49; «Copy Dart» en AccuMark 2024): clic en la pinza y clic en el borde de cualquier pieza. Se puede seguir poniendo más.</summary>
+internal sealed class CopyDartTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : DartStepTool(editor, view, report, note)
+{
+    private const int Ini = 0, Fin = 1;
+
+    public override ToolInputs Inputs { get; } = new("Copiar pinza", ("Ini: dónde se pone (cm, vacío = con el ratón)", ""), ("Fin: dónde se pone (cm, vacío = con el ratón)", ""))
+    {
+        Map = [(DataField.Ini, "dónde se pone"), (DataField.Fin, "")],
+        OptionTexts = ["Inclinada al revés, como en un espejo"],
+    };
+
+    public override string Hint => PickedPiece is null ? "Copiar pinza: haz clic en una pata de la pinza que se copia"
+        : "Copiar pinza: haz clic en el borde donde va la otra, en esta pieza o en otra (Esc para acabar)";
+
+    protected override void Click(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (PickedPiece is null)
+        {
+            Cancel();
+            PickDart(screenPx);
+            return;
+        }
+        if (EdgePlace(screenPx, worldMm, Ini, Fin, null) is not { } to) return;
+        var from = (Picked!.Value.PieceId, PickedDart);
+        if (!Run(() => Make(Doc, to.PieceId, to.Place))) return;
+        Tell("Pinza copiada. Haz clic en otro borde para poner otra igual.");
+        // Al poner otra en la misma pieza, la copiada puede cambiar de número.
+        if (Doc.FindPiece(from.PieceId) is { } piece && piece.Darts.ToList().FindIndex(d => d.ApexPointId == from.PickedDart.ApexPointId) is var index and >= 0) Pick(from.PieceId, index);
+        else Cancel();
+    }
+
+    private ICommand Make(PatternDocument doc, int pieceId, LinePlace place) =>
+        Darts.Copy(doc, Picked!.Value.PieceId, Picked.Value.Index, pieceId, place.LineId, place.At, Inputs.Option);
+
+    public override double? Live(DataField field) => PickedPiece is not null ? LivePlace(field) : null;
+
+    public override void Render(DrawingContext dc, ViewTransform v)
+    {
+        GlowDart(dc, v);
+        if (PickedPiece is null || Editor.HitPieceEdge(MouseScreen, Mouse, v) is not { } edge) return;
+        try
+        {
+            var place = PlaceOn(edge.Line, MouseScreen, Mouse, Ini, Fin);
+            Preview.Marker(dc, v, place.At);
+            Ghost(dc, v, $"{Picked}|{edge.Piece.Id}|{place}|{Inputs.Option}", d => Make(d, edge.Piece.Id, place));
+        }
+        catch (ArgumentException)
+        {
         }
     }
 }

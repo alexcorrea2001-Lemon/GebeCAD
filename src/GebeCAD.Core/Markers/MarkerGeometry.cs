@@ -72,7 +72,7 @@ public static partial class MarkerGeometry
     /// <summary>Cómo pasa la pieza del patrón a su sitio de partida en la marcada: hilo a lo largo y esquina en (0, 0). Con su corte y lo que ocupa.</summary>
     private static (IReadOnlyList<Vec2> Cut, Affine2 Map, Vec2 Size) InstanceMap(PatternDocument doc, MarkerInstance instance)
     {
-        var sized = doc.ForSize(instance.SizeIndex);
+        var sized = doc.ForSize(instance.SizeIndex).Whole;
         var piece = sized.FindPiece(instance.PieceId) ?? throw new ArgumentException("La pieza ya no existe.");
         var cut = sized.PieceCutLine(piece);
         var g = piece.GrainEnd - piece.GrainStart;

@@ -259,7 +259,7 @@ public partial class MainWindow
         // Tela doblada, con un canesú dibujado por la mitad y puesto en el doblez.
         var half = Construct.Rectangle(new Vec2(1800, 0), 260, 90);
         Must(half);
-        Must(PieceEdits.CreateTrace(editor.Document, half.CreatedLineIds, [], half.CreatedLineIds[0], 10, "Canesú"));
+        Must(PieceEdits.CreateTrace(editor.Document, half.CreatedLineIds, [], half.CreatedLineIds[0], 10, "Canesú", mirrored: true));
         var yoke = editor.Document.Pieces[^1].Id;
         Must(new SetModelCommand(editor.Document.Model with { Cuts = new Dictionary<int, PieceCut>(editor.Document.Model.Cuts) { [yoke] = new("Principal", 1, false, null) } }));
         cloth = NewFabricWindow();

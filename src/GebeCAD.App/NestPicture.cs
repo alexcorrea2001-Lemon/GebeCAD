@@ -47,7 +47,7 @@ internal sealed class NestPicture : FrameworkElement
     /// <summary>Las tallas de una pieza del documento. Donde una talla no se puede dibujar, su costura.</summary>
     public static Layer[] Of(PatternDocument doc, int pieceId) => [.. Enumerable.Range(0, doc.Sizes.Count).Select(k =>
     {
-        var sized = doc.ForSize(k);
+        var sized = doc.ForSize(k).Whole;
         var piece = sized.FindPiece(pieceId)!;
         IReadOnlyList<Vec2> outline;
         try
@@ -62,7 +62,7 @@ internal sealed class NestPicture : FrameworkElement
     })];
 
     /// <summary>Solo la talla base (para las piezas sueltas).</summary>
-    public static Layer[] OnlyBase(PatternDocument doc, int pieceId) =>
+    public static Layer[] OnlyBase(PatternDocument document, int pieceId) => document.Whole is var doc &&
         doc.FindPiece(pieceId) is { } piece ? [new Layer(doc.PieceSewLine(piece), [.. piece.Internals.Select(i => doc.FindLine(i.LineId)).OfType<LineEntity>().Select(doc.LinePolyline)], [])] : [];
 
     protected override void OnRender(DrawingContext dc)

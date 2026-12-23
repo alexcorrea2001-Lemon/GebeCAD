@@ -113,7 +113,7 @@ internal sealed class RemoveDartTool(Editor editor, Func<ViewTransform> view, Ac
 /// <summary>Pinza de doble punta: clic en el centro, dentro de la pieza, y sus dos largos, escritos o con el ratón.</summary>
 internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
 {
-    private const int Width = 0, First = 1, Second = 2, Way = 3;
+    private const int Width = 0, First = 1, Second = 2, Way = 3, Inside = 4;
 
     private (int PieceId, Vec2 At)? center;
     private double? one;
@@ -127,9 +127,9 @@ internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, A
             ("Ancho en el centro (cm)", "3"),
             ("Largo hacia un lado (cm, vacío = con el ratón)", ""),
             ("Largo hacia el otro (cm, vacío = con el ratón)", ""),
-            ("Cómo va", "0"))
+            ("Cómo va", "0"), ("Taladros metidos hacia dentro (cm, vacío = en las puntas)", ""))
         {
-            Map = [(DataField.Dist, "ancho"), null, null, null],
+            Map = [(DataField.Dist, "ancho"), null, null, null, null],
             Choices = [(Way, () => ["Siguiendo el hilo", "En vertical", "En horizontal"])],
             OptionTexts = ["Con marcas (un taladro en cada punta y a los lados)"],
             ButtonText = "Aplicar",
@@ -203,7 +203,7 @@ internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, A
     {
         var (up, down) = Lengths(mouse);
         var c = center!.Value;
-        return Darts.Diamond(doc, c.PieceId, c.At, EditRun.Mm(Inputs, Width), up, down, Inputs.Options[0], Axis(Doc.FindPiece(c.PieceId)!));
+        return Darts.Diamond(doc, c.PieceId, c.At, EditRun.Mm(Inputs, Width), up, down, Inputs.Options[0], Axis(Doc.FindPiece(c.PieceId)!), EditRun.OptionalMm(Inputs, Inside) ?? 0);
     }
 
     public override void Cancel()

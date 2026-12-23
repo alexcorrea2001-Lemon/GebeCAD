@@ -61,6 +61,11 @@ internal sealed class DrawingSurface : FrameworkElement
         double[] dashDot = [8, 3, 1.5, 3];
         Background = B(c.Background);
         MinorPen = P(c.GridMinor, 1);
+        RulerBack = DialogParts.Res("InspectorBackBrush");
+        RulerText = DialogParts.Res("MutedTextBrush");
+        RulerPen = new Pen(RulerText, 1);
+        RulerEdge = new Pen(DialogParts.Res("CardBorderBrush"), 1);
+        RulerMouse = new Pen(DialogParts.Res("AccentBrush"), 1.5);
         MajorPen = P(c.GridMajor, 1);
         MetrePen = P(c.GridMetre, 1);
         AxisPen = P(c.Axis, 1);
@@ -154,6 +159,17 @@ internal sealed class DrawingSurface : FrameworkElement
     public ITool? Tool { get; set; }
 
     public bool ShowGrid { get; set; } = true;
+    public double GridStepMm { get; set; } = 10;
+
+    /// <summary>Regla en los bordes (0.49).</summary>
+    public bool ShowRulers { get; set; }
+
+    /// <summary>Lo que ocupa la regla en cada borde (píxeles).</summary>
+    public const double RulerPx = 20;
+
+    private Brush RulerBack = null!, RulerText = null!;
+    private Pen RulerPen = null!, RulerEdge = null!, RulerMouse = null!;
+    private Vec2? mouseAt;
     public bool ShowPointNames { get; set; } = true;
 
     /// <summary>Dibujar todas las tallas superpuestas (nido de escalado).</summary>
@@ -221,7 +237,7 @@ internal sealed class DrawingSurface : FrameworkElement
         foreach (var piece in pieceIds.Select(doc.FindPiece).OfType<PieceEntity>())
             try
             {
-                all.AddRange(Editor.Folded(piece) is { } seen ? seen.Panels.SelectMany(p => p.Seen) : doc.PieceCutLine(piece));
+                all.AddRange(Editor.Folded(piece) is { } seen ? seen.Panels.SelectMany(p => p.Seen) : doc.PieceCutLine(piece).Concat(doc.OtherHalf(piece)));
             }
             catch (ArgumentException)
             {
@@ -299,6 +315,43 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         Tool?.Render(dc, View);
         Overlay?.Invoke(dc);
+        if (ShowRulers) DrawRulers(dc);
+    }
+
+    /// <summary>Regla arriba y a la izquierda, en la unidad de los ajustes, con el sitio del ratón marcado en las dos.</summary>
+    private void DrawRulers(DrawingContext dc)
+    {
+        var (w, h) = (ActualWidth, ActualHeight);
+        if (w < 80 || h < 80) return;
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var unit = Units.Current.MmPerUnit;
+        dc.DrawRectangle(RulerBack, null, new Rect(0, 0, w, RulerPx));
+        dc.DrawRectangle(RulerBack, null, new Rect(0, 0, RulerPx, h));
+        var corner = View.ScreenToWorld(new Vec2(RulerPx, RulerPx));
+        foreach (var t in RulerScale.Ticks(corner.X, View.PixelsPerMm, w - RulerPx, false, unit))
+        {
+            var x = Math.Round(RulerPx + t.Px) + 0.5;
+            dc.DrawLine(RulerPen, new Point(x, RulerPx - TickLength(t.Level)), new Point(x, RulerPx));
+            if (t.Label is { } text) TextShapes.Draw(dc, texts.Get(text, 9.5, RulerText, dpi), new Point(x + 3, 0));
+        }
+        foreach (var t in RulerScale.Ticks(corner.Y, View.PixelsPerMm, h - RulerPx, true, unit))
+        {
+            var y = Math.Round(RulerPx + t.Px) + 0.5;
+            dc.DrawLine(RulerPen, new Point(RulerPx - TickLength(t.Level), y), new Point(RulerPx, y));
+            if (t.Label is not { } text) continue;
+            // De abajo arriba, como en un plano.
+            dc.PushTransform(new RotateTransform(-90, 0, y));
+            TextShapes.Draw(dc, texts.Get(text, 9.5, RulerText, dpi), new Point(3, y));
+            dc.Pop();
+        }
+        dc.DrawRectangle(RulerBack, null, new Rect(0, 0, RulerPx, RulerPx));
+        dc.DrawLine(RulerEdge, new Point(RulerPx, RulerPx + 0.5), new Point(w, RulerPx + 0.5));
+        dc.DrawLine(RulerEdge, new Point(RulerPx + 0.5, RulerPx), new Point(RulerPx + 0.5, h));
+        if (mouseAt is not { } m) return;
+        if (m.X > RulerPx) dc.DrawLine(RulerMouse, new Point(m.X, 0), new Point(m.X, RulerPx));
+        if (m.Y > RulerPx) dc.DrawLine(RulerMouse, new Point(0, m.Y), new Point(RulerPx, m.Y));
+
+        static double TickLength(int level) => level switch { 2 => 12, 1 => 7, _ => 4 };
     }
 
     /// <summary>Punto o línea bajo el ratón: resaltados, y el nombre del punto aunque los nombres estén apagados.</summary>
@@ -344,7 +397,11 @@ internal sealed class DrawingSurface : FrameworkElement
         var folded = new Dictionary<int, GebeCAD.Core.Construction.FoldedView>();
         foreach (var piece in doc.PiecesInUse)
             if (Editor.Folded(piece) is { } seen) folded[piece.Id] = seen;
-            else DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+            else
+            {
+                if (doc.IsMirrored(piece)) DrawOtherHalf(dc, doc, piece, piece.Id == Editor.SelectedPieceId);
+                DrawPiece(dc, piece, piece.Id == Editor.SelectedPieceId, dpi);
+            }
         var flat = LinesOf(doc.PiecesInUse.Where(p => folded.ContainsKey(p.Id)));
         flat.ExceptWith(LinesOf(doc.PiecesInUse.Where(p => !folded.ContainsKey(p.Id))));
         var away = folded.Values.SelectMany(f => f.Points.Keys).ToHashSet();
@@ -353,7 +410,8 @@ internal sealed class DrawingSurface : FrameworkElement
         // Las piezas en las que no se trabaja (0.48) se ven en claro, sin puntos ni marcas.
         var (offLines, hiddenPoints) = doc.UntouchableGeometry();
 
-        var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId).ToHashSet();
+        var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId)
+            .Concat(doc.PiecesInUse.Where(doc.IsMirrored).SelectMany(p => doc.MirrorEdges(p).Select(i => p.Edges[i].LineId))).ToHashSet();
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
         var contour = doc.PiecesInUse.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
@@ -469,6 +527,64 @@ internal sealed class DrawingSurface : FrameworkElement
         var at = new Point(mid.X - label.Width / 2, mid.Y - label.Height - 4);
         dc.DrawRoundedRectangle(LabelBackBrush, null, new Rect(at.X - 3, at.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
         TextShapes.Draw(dc, label, at);
+    }
+
+    /// <summary>
+    /// La otra mitad de una pieza simétrica (0.49): la misma, reflejada y en claro, con lo que lleva por dentro. No se toca: se trabaja en la dibujada. En
+    /// el lomo, la marca de siempre: una línea con dos flechas que lo señalan.
+    /// </summary>
+    private void DrawOtherHalf(DrawingContext dc, PatternDocument doc, PieceEntity piece, bool selected)
+    {
+        if (doc.MirrorMap(piece) is not { } map || doc.MirrorAxis(piece) is not { } axis) return;
+        // De la pantalla a la pantalla, pasando por el lomo.
+        var (o, x, y) = (View.WorldToScreen(map.Apply(View.ScreenToWorld(Vec2.Zero))), View.WorldToScreen(map.Apply(View.ScreenToWorld(new Vec2(1, 0)))), View.WorldToScreen(map.Apply(View.ScreenToWorld(new Vec2(0, 1)))));
+        dc.PushOpacity(selected ? 0.55 : 0.4);
+        dc.PushTransform(new MatrixTransform(x.X - o.X, x.Y - o.Y, y.X - o.X, y.Y - o.Y, o.X, o.Y));
+        try
+        {
+            var fold = doc.MirrorEdges(piece);
+            var cut = ScreenPath.Of(piece.Style.Hidden ? doc.PieceSewLine(piece) : doc.PieceCutLine(piece), View);
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                ctx.BeginFigure(P(cut[0]), true, true);
+                for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(cut[i]), true, false);
+            }
+            g.Freeze();
+            dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
+            for (var i = 0; i < piece.Edges.Count; i++)
+                if (!fold.Contains(i) && doc.FindLine(piece.Edges[i].LineId) is { } edge) Preview.Polyline(dc, View, doc.LinePolyline(edge), CutPen);
+            var pleats = piece.Pleats.SelectMany(p => p.LineIds).ToHashSet();
+            foreach (var inner in piece.Internals.Where(i => !piece.Style.OneSide.Contains(i.LineId)))
+                if (doc.FindLine(inner.LineId) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), pleats.Contains(line.Id) ? PleatPen : LinePen);
+            foreach (var notch in piece.Notches)
+                foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, NotchPen);
+            foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
+        }
+        catch (ArgumentException)
+        {
+            // Mientras el contorno no cierra no hay nada que reflejar.
+        }
+        dc.Pop();
+        dc.Pop();
+
+        var (a, b) = (View.WorldToScreen(axis.A), View.WorldToScreen(axis.B));
+        var length = a.DistanceTo(b);
+        if (length < 60) return;
+        var u = (b - a) * (1 / length);
+        var n = new Vec2(-u.Y, u.X);
+        // La marca va hacia dentro de la mitad dibujada.
+        if ((View.WorldToScreen(Polygon.Centroid(doc.PieceSewLine(piece))) - a).Dot(n) < 0) n *= -1;
+        var arm = Math.Min(length * 0.3, 90);
+        var mid = (a + b) * 0.5;
+        var (from, to) = (mid - u * arm, mid + u * arm);
+        dc.DrawLine(GrainPen, P(from + n * 16), P(to + n * 16));
+        foreach (var end in new[] { from, to })
+        {
+            dc.DrawLine(GrainPen, P(end + n * 16), P(end + n * 2));
+            dc.DrawLine(GrainPen, P(end + n * 2), P(end + n * 9 + u * 4));
+            dc.DrawLine(GrainPen, P(end + n * 2), P(end + n * 9 - u * 4));
+        }
     }
 
     private void DrawPiece(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, bool selected, double dpi)
@@ -615,6 +731,12 @@ internal sealed class DrawingSurface : FrameworkElement
                     {
                         var cut = sized.PieceCutLine(piece);
                         Preview.Polyline(dc, View, Moved([.. cut, cut[0]], by), pen);
+                        if (sized.MirrorMap(piece) is { } map)
+                        {
+                            Preview.Polyline(dc, View, Moved([.. cut.Select(map.Apply), map.Apply(cut[0])], by), pen);
+                            foreach (var l in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId).Except(piece.Style.OneSide)))
+                                if (sized.FindLine(l) is { } line) Preview.Polyline(dc, View, Moved([.. sized.LinePolyline(line).Select(map.Apply)], by), pen);
+                        }
                         foreach (var drill in piece.Drills.Where(x => x.Grade is not null)) DrawDrill(dc, View, drill.Position + by, drill.DiameterMm, pen);
                     }
                     catch (ArgumentException)
@@ -754,8 +876,8 @@ internal sealed class DrawingSurface : FrameworkElement
     {
         var min = View.ScreenToWorld(new Vec2(0, h));
         var max = View.ScreenToWorld(new Vec2(w, 0));
-        DrawGridLevel(dc, 10, MinorPen, min, max, w, h);
-        DrawGridLevel(dc, 100, MajorPen, min, max, w, h);
+        DrawGridLevel(dc, GridStepMm, MinorPen, min, max, w, h);
+        DrawGridLevel(dc, GridStepMm * 10, MajorPen, min, max, w, h);
         DrawGridLevel(dc, 1000, MetrePen, min, max, w, h);
 
         var o = View.WorldToScreen(Vec2.Zero);
@@ -848,6 +970,7 @@ internal sealed class DrawingSurface : FrameworkElement
     private void MoveTo(Vec2 s)
     {
         var world = View.ScreenToWorld(s);
+        mouseAt = s;
         if (Editor is not null)
         {
             hoverPointId = Editor.HitPoint(s, View)?.Id;

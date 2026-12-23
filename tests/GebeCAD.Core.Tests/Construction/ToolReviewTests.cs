@@ -280,6 +280,58 @@ public class ToolReviewTests
         Assert.True(wrong.Count == 0, $"{wrong.Count} fallos:\n" + string.Join("\n", wrong));
     }
 
+    /// <summary>Lo que tiene sentido que deje de ser simétrico (sacarla entera) o que no se deje hacer con media pieza.</summary>
+    private static readonly string[] EndsMirror = ["Desdoblar"];
+
+    [Fact]
+    public void Todas_las_operaciones_respetan_una_pieza_simetrica()
+    {
+        var wrong = new List<string>();
+        foreach (var (name, make) in Operations())
+            foreach (var way in Ways)
+            {
+                var t = new Table(way);
+                t.Stack.Execute(PieceEdits.MakeMirrored(t.Doc, t.A, t.L1[5], MirrorNotches.Both));
+                var clean = Text(t.Doc);
+                var step = "al hacerlo";
+                try
+                {
+                    t.Stack.Execute(make(t));
+                    step = "al mirarla entera";
+                    var after = Text(t.Doc);
+                    foreach (var k in Enumerable.Range(0, t.Doc.Sizes.Count))
+                    {
+                        var whole = t.Doc.ForSize(k).Whole;
+                        foreach (var piece in t.Doc.Pieces.Where(t.Doc.IsMirrored))
+                        {
+                            var half = t.Doc.ForSize(k).PieceOf(piece.Id);
+                            if (t.Doc.ForSize(k).MirrorProblem(half) is { } problem) wrong.Add($"{name}, {way}, talla {k}: {problem}");
+                            else if (Math.Abs(Area(whole, piece.Id) - 2 * Area(t.Doc.ForSize(k), piece.Id)) > 20) wrong.Add($"{name}, {way}, talla {k}: «{piece.Name}» entera mide {Area(whole, piece.Id):0}, y dos mitades {2 * Area(t.Doc.ForSize(k), piece.Id):0}");
+                        }
+                    }
+                    if (!t.Doc.Pieces.Any(t.Doc.IsMirrored) && !EndsMirror.Contains(name)) wrong.Add($"{name}, {way}: ya no hay ninguna pieza simétrica");
+                    if (Text(GbcSerializer.Deserialize(GbcSerializer.Serialize(t.Doc))) != after) wrong.Add($"{name}, {way}: al guardar y abrir cambia");
+                    step = "al deshacer";
+                    t.Stack.Undo();
+                    if (Text(t.Doc) != clean) wrong.Add($"{name}, {way}: al deshacer no queda como estaba");
+                    t.Stack.Redo();
+                    if (Text(t.Doc) != after) wrong.Add($"{name}, {way}: al rehacer no queda igual");
+                }
+                catch (ArgumentException e) when (step == "al hacerlo")
+                {
+                    if (!e.Message.Contains("simétrica")) wrong.Add($"{name}, {way}: no se pudo: {e.Message}");
+                    if (Text(t.Doc) != clean) wrong.Add($"{name}, {way}: no se pudo, y deja algo cambiado");
+                }
+                catch (Exception e)
+                {
+                    wrong.Add($"{name}, {way}: {step}: {e.GetType().Name} {e.Message} {string.Join(" < ", (e.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim().Split(" in ")[0]))}");
+                }
+            }
+        Assert.True(wrong.Count == 0, $"{wrong.Count} fallos:\n" + string.Join("\n", wrong));
+
+        static double Area(PatternDocument doc, int piece) => Math.Abs(Polygon.SignedArea(doc.PieceCutLine(doc.PieceOf(piece))));
+    }
+
     /// <summary>Ponen la pieza nueva a la derecha de la pantalla, o llaman «de arriba» a la que queda arriba: ahí solo se mira que sean las mismas piezas.</summary>
     private static bool PlacedOnScreen(string name) => name.StartsWith("Cortar pieza", StringComparison.Ordinal) || name is "Vista";
 

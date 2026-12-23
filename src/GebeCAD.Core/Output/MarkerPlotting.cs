@@ -73,7 +73,7 @@ public static class MarkerPlotting
         }
         foreach (var p in placements)
         {
-            var sized = doc.ForSize(p.Instance.SizeIndex);
+            var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
             var piece = sized.PieceOf(p.Instance.PieceId);
             var map = MarkerGeometry.PlacedMap(doc, p).Then(scale);
             var cut = MarkerGeometry.PlacedShape(doc, p);

@@ -131,7 +131,7 @@ public static partial class AamaDxf
 
     private static Drawn? Draw(PatternDocument doc, int pieceId, int sizeIndex)
     {
-        var sized = doc.ForSize(sizeIndex);
+        var sized = doc.ForSize(sizeIndex).Whole;
         var piece = sized.FindPiece(pieceId)!;
         IReadOnlyList<Vec2> cut;
         try

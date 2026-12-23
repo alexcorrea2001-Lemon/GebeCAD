@@ -15,8 +15,9 @@ public sealed record PointForm(string Name, int? Number, string Attributes, int 
     public const int OwnRule = -1;
 }
 
-/// <summary>Datos de una línea. <c>Label</c> y <c>Fold</c>, solo en las de dentro; <c>SeamMm</c>, solo en las del contorno.</summary>
-public sealed record LineForm(string Name, string? Label, double? SeamMm, bool? Fold);
+/// <summary>Datos de una línea. <c>Label</c> y <c>Fold</c>, solo en las de dentro; <c>SeamMm</c>, solo en las del contorno; <c>OneSide</c> (0.49), solo
+/// en las de dentro de una pieza simétrica: va nada más que en la mitad dibujada.</summary>
+public sealed record LineForm(string Name, string? Label, double? SeamMm, bool? Fold, bool? OneSide = null);
 
 public sealed record PieceForm(string Name, string Category, string Description);
 
@@ -149,7 +150,9 @@ public static class InfoEdits
         var contour = doc.Pieces.FirstOrDefault(p => p.UsesLine(lineId));
         var inner = contour is null ? doc.Pieces.FirstOrDefault(p => p.UsesInternal(lineId)) : null;
         return new LineForm(line.Name ?? "", inner is null ? null : line.Label ?? LineLabels.Default,
-            contour?.SeamMm[contour.EdgeIndexOf(lineId)], inner?.Internals.First(i => i.LineId == lineId).Fold);
+            contour is null || doc.MirrorEdges(contour).Contains(contour.EdgeIndexOf(lineId)) ? null : contour.SeamMm[contour.EdgeIndexOf(lineId)],
+            inner is null || inner.MirrorLineId != 0 ? null : inner.Internals.First(i => i.LineId == lineId).Fold,
+            inner is null || inner.MirrorLineId == 0 ? null : inner.Style.OneSide.Contains(lineId));
     }
 
     public static ICommand? Line(PatternDocument doc, int lineId, LineForm form)
@@ -179,6 +182,8 @@ public static class InfoEdits
                 batch.ReplacedPieces.Add(piece.WithInternals([.. piece.Internals.Select(i => i.LineId == lineId ? i with { Fold = wanted } : i)]));
                 return batch;
             }));
+        if (now.OneSide is bool only && form.OneSide is bool side && side != only)
+            steps.Add(d => PieceEdits.OneSide(d, d.Pieces.First(p => p.UsesInternal(lineId)).Id, lineId, side));
         return All("Datos de la línea", steps);
     }
 

@@ -57,6 +57,25 @@ internal sealed class GeometryCache(GeometryCache? parent = null)
         return sized;
     }
 
+    private GeometryCache? opened;
+
+    /// <summary>Lo calculado con las piezas simétricas enteras (0.49).</summary>
+    public GeometryCache Opened => opened ??= new GeometryCache(this);
+
+    private readonly Dictionary<int, (PieceEntity From, LineEntity?[] Lines, Vec2[] At, WholePiece Made)> wholes = [];
+
+    /// <summary>La pieza simétrica, entera. Si no ha cambiado desde la última vez, la misma (así sirve lo calculado con ella).</summary>
+    public WholePiece WholeOf(PatternDocument doc, PieceEntity piece, MirrorIds ids)
+    {
+        LineEntity?[] lines = [.. LinesOf(piece).Concat(piece.Gathers.SelectMany(g => g.BastingLineIds)).Select(doc.FindLine)];
+        Vec2[] at = [.. lines.SelectMany(l => l is null ? [] : doc.LineVertices(l))];
+        if (wholes.TryGetValue(piece.Id, out var known) && ReferenceEquals(known.From, piece) && known.Lines.SequenceEqual(lines, ReferenceEqualityComparer.Instance) && known.At.SequenceEqual(at))
+            return known.Made;
+        var made = WholePiece.Build(doc, piece, ids);
+        wholes[piece.Id] = (piece, lines, at, made);
+        return made;
+    }
+
     private GeometryCache? Next => parent;
 
     private static IEnumerable<int> LinesOf(PieceEntity piece) =>

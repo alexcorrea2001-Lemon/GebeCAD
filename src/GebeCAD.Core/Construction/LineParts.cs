@@ -124,6 +124,7 @@ public static class LineParts
     /// <summary>El margen en cuña de una línea partida se reparte: la segunda mitad sigue donde acaba la primera.</summary>
     private static SeamStyle SplitTaper(SeamStyle style, int lineId, int firstId, int secondId, double t)
     {
+        if (style.MirrorLineId == lineId) style = style with { MirrorLineId = firstId };
         if (style.TaperOf(lineId) is not { } taper) return style;
         var middle = taper.StartMm + (taper.EndMm - taper.StartMm) * t;
         return (style with { Tapers = style.Tapers.Where(x => x.LineId != lineId).ToArray() })

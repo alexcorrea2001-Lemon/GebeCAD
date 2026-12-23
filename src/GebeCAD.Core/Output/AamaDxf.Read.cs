@@ -474,6 +474,8 @@ public static partial class AamaDxf
             for (var i = 0; i < source.Main.Inner.Count; i++)
             {
                 var (layer, points) = source.Main.Inner[i];
+                // La línea de espejo sobre el borde (0.49): el archivo trae media pieza, y eso es una pieza simétrica.
+                if (IsMirrorEdge(layer, points)) continue;
                 var mine = source.Main.Inner.Where(x => x.Layer == layer).ToList();
                 var order = mine.FindIndex(x => ReferenceEquals(x.Points, points));
                 Vec2[][] places;
@@ -533,6 +535,13 @@ public static partial class AamaDxf
             return known.Count(k => k is not null) < 2 ? null : [.. NestMatch.Fill(known).Select(p => p[0])];
         }
 
+        private bool IsMirrorEdge(string layer, IReadOnlyList<Vec2> points)
+        {
+            if (layer != "6" || points.Count < 2) return false;
+            Vec2[] ring = [.. source.Main.Cut, source.Main.Cut[0]];
+            return new[] { 0.02, 0.25, 0.5, 0.75, 0.98 }.All(t => Polyline.Closest(ring, points[0] + (points[^1] - points[0]) * t).Distance < 0.5);
+        }
+
         private PieceEntity Finished(PatternDocument d, PieceEntity piece, bool sew, IReadOnlyList<InternalLine> internals)
         {
             var edges = piece.Edges.Select(e => (e.LineId, Poly: d.LinePolyline(d.LineOf(e.LineId)))).ToArray();
@@ -562,6 +571,14 @@ public static partial class AamaDxf
                 .WithDrills([.. source.Main.Drills.Select((p, i) => DotPlaces(p, i, "13", s => s.Drills) is { } at ? new Drill(at[doc.Sizes.BaseIndex], 3, DotSteps(p, i, "13", s => s.Drills)) : new Drill(p, 3))]);
             if (source.Block.Entities.FirstOrDefault(e => e.Layer == "7" && e.Points.Count >= 2) is { } grain)
                 updated = updated.WithGrain(source.Map.Apply(grain.Points[0]), source.Map.Apply(grain.Points[^1]));
+            foreach (var (layer, points) in source.Main.Inner)
+            {
+                if (!IsMirrorEdge(layer, points)) continue;
+                var fold = updated.Edges.Select(x => x.LineId).Where(id => d.LineVertices(d.LineOf(id)).All(v => Polyline.Closest([points[0], points[^1]], v).Distance < 0.5)).ToArray();
+                if (fold.Length == 0) continue;
+                var mirrored = updated.WithStyle(updated.Style with { MirrorLineId = fold.MaxBy(id => d.LineLength(d.LineOf(id))) });
+                if (d.MirrorProblem(mirrored) is null) return mirrored;
+            }
             return updated;
         }
 

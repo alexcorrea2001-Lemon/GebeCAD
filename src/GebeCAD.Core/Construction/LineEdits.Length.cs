@@ -47,6 +47,44 @@ public static partial class LineEdits
         return Math.Max(Polyline.Closest(poly, cursor).Along, 0);
     }
 
+    /// <summary>
+    /// Alarga la línea por ese extremo hasta que toque la que tiene delante (0.49), o la que se diga: esa puede también cruzarla, y entonces la acorta
+    /// hasta ahí. <paramref name="near"/>: si se encuentran en varios sitios, el más cercano a ese.
+    /// </summary>
+    public static ApplyEditCommand ExtendTo(PatternDocument doc, int lineId, bool atStart, int? targetId = null, Vec2? near = null)
+    {
+        var line = doc.LineOf(lineId);
+        var poly = doc.LinePolyline(line).ToList();
+        if (atStart) poly.Reverse();
+        var length = Polyline.Length(poly);
+        var end = poly[^1];
+        Vec2[] ray = [end, end + Polyline.AtDistance(poly, length).Tangent * 100000];
+        var hits = new List<(double Length, Vec2 At)>();
+        if (targetId is int target)
+        {
+            if (target == lineId) throw new ArgumentException("Elige otra línea: hasta dónde se alarga.");
+            var wall = doc.LinePolyline(doc.LineOf(target));
+            hits.AddRange(Polyline.Intersections(ray, wall).Select(p => (length + p.DistanceTo(end), p)));
+            hits.AddRange(Polyline.Intersections(poly, wall).Select(p => (Polyline.Closest(poly, p).Along, p)));
+        }
+        else
+        {
+            var hidden = doc.UntouchableGeometry().Lines;
+            hits.AddRange(doc.Lines.Where(l => l.Id != lineId && !hidden.Contains(l.Id)).SelectMany(l => Polyline.Intersections(ray, doc.LinePolyline(l))).Select(p => (length + p.DistanceTo(end), p)));
+        }
+        hits.RemoveAll(h => Math.Abs(h.Length - length) <= SameSpotMm || h.Length <= 0.1);
+        if (hits.Count == 0)
+            throw new ArgumentException(targetId is null ? "Por ese lado no hay ninguna línea en el camino." : "Esas dos líneas no se encuentran, ni alargando la primera por ese lado.");
+        var to = near is { } at ? hits.MinBy(h => h.At.DistanceTo(at)) : hits.MinBy(h => Math.Abs(h.Length - length));
+        return new ApplyEditCommand("Alargar hasta la línea", d =>
+        {
+            var batch = LengthBatch(d, d.LineOf(lineId), atStart, to.Length);
+            // Una curva alargada cambia un poco de forma: se fija la punta justo en la otra línea.
+            batch.MovedPoints[atStart ? line.StartPointId : line.EndPointId] = to.At;
+            return batch;
+        });
+    }
+
     private static EditBatch LengthBatch(PatternDocument doc, LineEntity line, bool atStart, double target)
     {
         var batch = new EditBatch();

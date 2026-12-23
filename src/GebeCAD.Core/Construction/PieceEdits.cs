@@ -10,10 +10,10 @@ public static partial class PieceEdits
     /// <summary>
     /// Crea una pieza con las líneas del contorno (en cualquier orden) y, si se dan, líneas internas.
     /// Con <paramref name="foldLineId"/> la pieza sale entera, reflejada sobre esa recta del contorno,
-    /// que queda como línea interna de lomo.
+    /// que queda como línea interna de lomo; con <paramref name="mirrored"/> (0.49) queda como pieza simétrica, de la que se trabaja media.
     /// </summary>
     public static ICommand CreateTrace(PatternDocument doc, IReadOnlyList<int> contourLineIds, IReadOnlyList<int> internalLineIds,
-        int? foldLineId, double seamMm, string? name = null)
+        int? foldLineId, double seamMm, string? name = null, bool mirrored = false)
     {
         if (foldLineId is int f)
         {
@@ -36,7 +36,7 @@ public static partial class PieceEdits
                 return b;
             }));
         }
-        if (foldLineId is int fold) steps.Add(d => Unfold(d, create.CreatedId, fold));
+        if (foldLineId is int fold) steps.Add(d => mirrored ? MakeMirrored(d, create.CreatedId, fold, MirrorNotches.None) : Unfold(d, create.CreatedId, fold));
         return new SequenceCommand("Crear trazo", steps.ToArray());
     }
 
@@ -44,68 +44,87 @@ public static partial class PieceEdits
     public static ApplyEditCommand Unfold(PatternDocument doc, int pieceId, int foldLineId)
     {
         var piece = doc.PieceOf(pieceId);
-        var k = piece.EdgeIndexOf(foldLineId);
-        if (k < 0) throw new ArgumentException("El lomo tiene que ser un tramo del contorno de la pieza.");
-        if (doc.LineOf(foldLineId).PointIds.Count != 2) throw new ArgumentException("El lomo tiene que ser un tramo recto.");
+        if (!piece.UsesLine(foldLineId)) throw new ArgumentException("El lomo tiene que ser un tramo del contorno de la pieza.");
+        var ends = doc.LineVertices(doc.LineOf(foldLineId));
+        if (!doc.RunsAlong(foldLineId, ends[0], ends[^1])) throw new ArgumentException("El lomo tiene que ser un tramo recto.");
         if (piece.Edges.Count < 2) throw new ArgumentException("La pieza no tiene nada que desdoblar.");
         return new ApplyEditCommand("Desdoblar", d =>
         {
-            var p = d.PieceOf(pieceId);
-            var foldIndex = p.EdgeIndexOf(foldLineId);
-            var axis = d.LineVertices(d.LineOf(foldLineId));
             var batch = new EditBatch();
-            var mirror = new Mirrorer(d, batch, axis[0], axis[1]);
-            var n = p.Edges.Count;
-            // Tramos del contorno que caen sobre el lomo (p. ej. un bajo ya partido por otro desdoblado):
-            // forman parte del lomo, seguidos al tramo elegido.
-            bool OnAxis(int edge) => d.LineVertices(d.LineOf(p.Edges[edge].LineId)).All(v => Distance(v, axis[0], axis[1]) <= LineEdits.SameSpotMm);
-            var first = foldIndex;
-            var last = foldIndex;
-            while ((last + 1) % n != first && OnAxis((last + 1) % n)) last = (last + 1) % n;
-            while ((first - 1 + n) % n != last && OnAxis((first - 1 + n) % n)) first = (first - 1 + n) % n;
-            var runLength = (last - first + n) % n + 1;
-            if (runLength >= n) throw new ArgumentException("La pieza no tiene nada que desdoblar.");
-            var run = Enumerable.Range(0, runLength).Select(k => (first + k) % n).ToHashSet();
-            var order = Enumerable.Range(1, n - runLength).Select(i => (last + i) % n).ToArray();
-            if (order.Any(OnAxis)) throw new ArgumentException("El contorno toca el lomo en otro sitio; no se puede desdoblar por ahí.");
-            var runLines = run.Select(i => p.Edges[i].LineId).ToHashSet();
-            var edges = new List<PieceEdge>();
-            var seams = new List<double>();
-            foreach (var i in order)
-            {
-                edges.Add(p.Edges[i]);
-                seams.Add(p.SeamMm[i]);
-            }
-            foreach (var i in order.Reverse())
-            {
-                edges.Add(new PieceEdge(mirror.Line(p.Edges[i].LineId), !p.Edges[i].Reversed));
-                seams.Add(p.SeamMm[i]);
-            }
-            var notches = p.Notches.Concat(p.Notches.Where(nt => !runLines.Contains(nt.LineId))
-                .Select(nt => nt with { LineId = mirror.Line(nt.LineId), AngleDeg = -nt.AngleDeg, CrossLineId = 0 })).ToList();
-            notches.RemoveAll(nt => runLines.Contains(nt.LineId));
-            var internals = p.Internals.ToList();
-            foreach (var i in p.Internals)
-                if (mirror.Line(i.LineId) is var m && m != i.LineId) internals.Add(i with { LineId = m });
-            foreach (var id in runLines) internals.Add(new InternalLine(id, true));
-            // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
-            var drills = p.Drills.Concat(p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills).ToArray();
-            // Las pinzas salen también en la mitad nueva. Se recorre al revés: la pata que llega al ápice es la
-            // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
-            var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),
-                dt.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA))).ToArray();
-            // Pliegues y fruncidos también salen en la mitad nueva (el fruncido se recorre al revés: sus extremos se cambian).
-            var pleats = p.Pleats.Concat(p.Pleats.Select(pl => pl with { LineIds = pl.LineIds.Select(mirror.Line).ToArray() })).ToArray();
-            var gathers = p.Gathers.Concat(p.Gathers.Select(g => g with
-            {
-                StartPointId = mirror.Point(g.EndPointId),
-                EndPointId = mirror.Point(g.StartPointId),
-                BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
-            })).ToArray();
-            batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers,
-                p.Style.Merged(p.Style.Mapped(mirror.Point, mirror.Line) is var half ? half with { Corners = half.Corners.Where(c => p.Style.Corners.All(x => x.PointId != c.PointId)).ToArray(), Tapers = half.Tapers.Where(t => p.Style.TaperOf(t.LineId) is null).ToArray() } : half)));
+            Unfold(d, batch, d.PieceOf(pieceId), foldLineId, null, graded: true);
             return batch;
         });
+    }
+
+    /// <summary>La pieza entera, en <paramref name="batch"/>. <paramref name="ids"/>: qué número lleva cada punto («p») y línea («l») de la otra mitad.</summary>
+    internal static void Unfold(PatternDocument d, EditBatch batch, PieceEntity p, int foldLineId, Func<char, int, int>? ids, bool graded)
+    {
+        var ends = d.LineVertices(d.LineOf(foldLineId));
+        var (a, b) = (ends[0], ends[^1]);
+        var mirror = new Mirrorer(d, batch, a, b, ids, graded ? d.LineOf(foldLineId) : null);
+        var n = p.Edges.Count;
+        // Tramos del contorno que caen sobre el lomo (p. ej. un bajo ya partido por otro desdoblado): forman parte del lomo, seguidos al tramo elegido.
+        var run = d.RunOf(p, p.EdgeIndexOf(foldLineId), a, b);
+        if (run.Count >= n) throw new ArgumentException("La pieza no tiene nada que desdoblar.");
+        var order = Enumerable.Range(1, n - run.Count).Select(i => (run[^1] + i) % n).ToArray();
+        if (order.Any(i => d.RunsAlong(p.Edges[i].LineId, a, b))) throw new ArgumentException("El contorno toca el lomo en otro sitio; no se puede desdoblar por ahí.");
+        var runLines = run.Select(i => p.Edges[i].LineId).ToHashSet();
+        var edges = new List<PieceEdge>();
+        var seams = new List<double>();
+        foreach (var i in order)
+        {
+            edges.Add(p.Edges[i]);
+            seams.Add(p.SeamMm[i]);
+        }
+        foreach (var i in order.Reverse())
+        {
+            edges.Add(new PieceEdge(mirror.Line(p.Edges[i].LineId), !p.Edges[i].Reversed));
+            seams.Add(p.SeamMm[i]);
+        }
+        bool OnFold(Vec2 v) => mirror.Reflect(v).DistanceTo(v) <= LineEdits.SameSpotMm;
+        // Lo que está justo en el lomo sale una vez, no dos.
+        bool NotchOnFold(Notch nt) => d.LinePolyline(d.LineOf(nt.LineId)) is var poly && OnFold(Polyline.AtDistance(poly, Math.Clamp(d.NotchPosition(nt), 0, Polyline.Length(poly))).Point);
+        var notches = p.Notches.Where(nt => !runLines.Contains(nt.LineId)).ToList();
+        notches.AddRange(notches.Where(nt => !NotchOnFold(nt)).Select(nt => nt with { LineId = mirror.Line(nt.LineId), AngleDeg = -nt.AngleDeg, CrossLineId = 0 }).ToArray());
+        // Un piquete puesto en la punta del propio lomo pasa a la esquina del tramo de al lado.
+        foreach (var nt in p.Notches.Where(nt => nt.Bisector && runLines.Contains(nt.LineId)))
+            if (AtNextEdge(d, p, nt, order) is { } moved) notches.Add(moved);
+        var internals = p.Internals.ToList();
+        foreach (var i in p.Internals.Where(i => !p.Style.OneSide.Contains(i.LineId)))
+            if (mirror.Line(i.LineId) is var m && m != i.LineId) internals.Add(i with { LineId = m });
+        foreach (var i in run) internals.Add(new InternalLine(p.Edges[i].LineId, true));
+        // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
+        var turned = p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills;
+        var drills = p.Drills.Concat(turned.Where((_, i) => !OnFold(p.Drills[i].Position))).ToArray();
+        // Las pinzas salen también en la mitad nueva. Se recorre al revés: la pata que llega al ápice es la
+        // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
+        var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),
+            dt.Press == DartPress.TowardA ? DartPress.TowardB : DartPress.TowardA))).ToArray();
+        // Pliegues y fruncidos también salen en la mitad nueva (el fruncido se recorre al revés: sus extremos se cambian).
+        var pleats = p.Pleats.Concat(p.Pleats.Where(pl => !pl.LineIds.Any(p.Style.OneSide.Contains)).Select(pl => pl with { LineIds = pl.LineIds.Select(mirror.Line).ToArray() })).ToArray();
+        var gathers = p.Gathers.Concat(p.Gathers.Select(g => g with
+        {
+            StartPointId = mirror.Point(g.EndPointId),
+            EndPointId = mirror.Point(g.StartPointId),
+            BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
+        })).ToArray();
+        var own = p.Style with { MirrorLineId = 0, OneSide = [] };
+        var half = own.Mapped(mirror.Point, mirror.Line);
+        batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers,
+            own.Merged(half with { Corners = half.Corners.Where(c => own.Corners.All(x => x.PointId != c.PointId)).ToArray(), Tapers = half.Tapers.Where(t => own.TaperOf(t.LineId) is null).ToArray() })));
+    }
+
+    private static Notch? AtNextEdge(PatternDocument d, PieceEntity p, Notch notch, int[] order)
+    {
+        var line = d.LineOf(notch.LineId);
+        var point = notch.AlongMm < d.LineLength(line) / 2 ? line.StartPointId : line.EndPointId;
+        foreach (var i in new[] { order[0], order[^1] })
+        {
+            var next = d.LineOf(p.Edges[i].LineId);
+            if (next.StartPointId == point) return notch with { LineId = next.Id, AlongMm = 0 };
+            if (next.EndPointId == point) return notch with { LineId = next.Id, AlongMm = d.LineLength(next) };
+        }
+        return null;
     }
 
     /// <summary>Copia la pieza reflejada respecto a una recta (izquierda / derecha), con costuras, piquetes, internas e hilo.</summary>
@@ -147,7 +166,11 @@ public static partial class PieceEdits
     }
 
     /// <summary>Refleja líneas respecto a una recta, creando cada punto reflejado una sola vez.</summary>
-    internal sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b)
+    /// <remarks>
+    /// <paramref name="ids"/>: qué número lleva lo reflejado (si no, uno nuevo del documento). <paramref name="axisLine"/> (0.49): la línea del eje. Si se
+    /// mueve al cambiar de talla, cada punto se refleja en el eje de cada talla; si no, bastaba con reflejar su regla.
+    /// </remarks>
+    internal sealed class Mirrorer(PatternDocument doc, EditBatch batch, Vec2 a, Vec2 b, Func<char, int, int>? ids = null, LineEntity? axisLine = null)
     {
         private readonly Dictionary<int, int> points = [];
         private readonly Dictionary<int, int> lines = [];
@@ -163,14 +186,33 @@ public static partial class PieceEdits
         /// <summary>Un vector (incremento de escalado) reflejado: sin traslación.</summary>
         private Vec2 ReflectVector(Vec2 v) => u * (2 * (v.X * u.X + v.Y * u.Y)) - v;
 
+        private (Vec2 A, Vec2 B)[]? axes;
+
+        private (Vec2 A, Vec2 B)[] Axes => axes ??= axisLine is null || doc.Sizes.StepCount == 0 ? []
+            : [.. Enumerable.Range(0, doc.Sizes.Count).Select(k => (doc.GradedPosition(doc.PointOf(axisLine.StartPointId), k), doc.GradedPosition(doc.PointOf(axisLine.EndPointId), k)))];
+
+        private IReadOnlyList<Vec2>? GradeOf(PointEntity p, Vec2 reflected)
+        {
+            // Lo normal: el lomo no se mueve de su recta en ninguna talla.
+            if (Axes.All(x => Math.Abs(u.Cross(x.A - a)) < 1e-9 && Math.Abs(u.Cross(x.B - a)) < 1e-9)) return p.Grade?.Select(ReflectVector).ToArray();
+            Vec2 At(int k)
+            {
+                var (from, to) = Axes[k];
+                var v = (to - from).Normalized();
+                var at = doc.GradedPosition(p, k);
+                return (from + v * v.Dot(at - from)) * 2 - at;
+            }
+            return Grading.FromTotals([.. Enumerable.Range(0, doc.Sizes.Count).Select(k => At(k) - reflected)], doc.Sizes);
+        }
+
         public int Point(int id)
         {
             if (points.TryGetValue(id, out var known)) return known;
             var p = doc.PointOf(id);
             var r = Reflect(p.Position);
             if (r.DistanceTo(p.Position) <= LineEdits.SameSpotMm) return points[id] = id;
-            var newId = batch.NewId(doc);
-            batch.AddedPoints.Add((newId, r, p.Grade?.Select(ReflectVector).ToArray()));
+            var newId = ids?.Invoke('p', id) ?? batch.NewId(doc);
+            batch.AddedPoints.Add((newId, r, ids is not null ? null : GradeOf(p, r)));
             batch.Turned[newId] = (p.Id, ReflectVector);
             return points[id] = newId;
         }
@@ -180,10 +222,10 @@ public static partial class PieceEdits
         {
             if (lines.TryGetValue(id, out var known)) return known;
             var line = doc.LineOf(id);
-            var ids = line.PointIds.Select(Point).ToArray();
-            if (ids.SequenceEqual(line.PointIds)) return lines[id] = id;
-            var newId = batch.NewId(doc);
-            batch.AddedLines.Add(new LineEntity(newId, ids, line.Kind, line.Corners, line.Name, line.Label));
+            var points = line.PointIds.Select(Point).ToArray();
+            if (points.SequenceEqual(line.PointIds)) return lines[id] = id;
+            var newId = ids?.Invoke('l', id) ?? batch.NewId(doc);
+            batch.AddedLines.Add(new LineEntity(newId, points, line.Kind, line.Corners, line.Name, line.Label));
             return lines[id] = newId;
         }
     }

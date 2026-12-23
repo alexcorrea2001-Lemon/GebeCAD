@@ -18,6 +18,9 @@
     <Geometry x:Key="IconParallel">M3,14 L14,3 M10,21 L21,10</Geometry>
     <Geometry x:Key="IconMeasurePieces">M2,6 L8,6 L8,18 L2,18 Z M16,6 L22,6 L22,18 L16,18 Z M9,12 L15,12 M11,10 L9,12 L11,14 M13,10 L15,12 L13,14</Geometry>
     <Geometry x:Key="IconMeasureLines">M3,5 L21,5 M3,19 L21,19 M12,7 L12,17 M10,9 L12,7 L14,9 M10,15 L12,17 L14,15</Geometry>
+    <Geometry x:Key="IconCopyDart">M2,5 L4,5 L7,15 L10,5 L12,5 M12,9 L14,9 L17,19 L20,9 L22,9 M15,2.5 L19,2.5 L19,6.5 M19,2.5 L15.5,6</Geometry>
+    <Geometry x:Key="IconSnapGrid">M4,3 L4,21 M12,3 L12,6 M12,18 L12,21 M20,3 L20,21 M3,4 L21,4 M3,12 L6,12 M18,12 L21,12 M3,20 L21,20 M12,8.5 A3.5,3.5 0 1 1 12,15.5 A3.5,3.5 0 1 1 12,8.5</Geometry>
+    <Geometry x:Key="IconRulers">M3,3 L21,3 L21,8 L8,8 L8,21 L3,21 Z M11,3 L11,5.5 M14.5,3 L14.5,5.5 M18,3 L18,5.5 M3,11 L5.5,11 M3,14.5 L5.5,14.5 M3,18 L5.5,18</Geometry>
     <Geometry x:Key="IconDartCap">M2,8 L8,8 L12,3 L16,8 L22,8 M8,8 L12,21 L16,8</Geometry>
     <Geometry x:Key="IconRemoveDart">M2,4 L22,4 M8,4 L12,16 L16,4 M5,13 L11,19 M11,13 L5,19</Geometry>
     <Geometry x:Key="IconDiamondDart">M12,2 L16,12 L12,22 L8,12 Z M3,12 L21,12</Geometry>
@@ -194,7 +197,7 @@
     <Geometry x:Key="IconCopyLine">M3,13 L13,3 M8,21 L18,11 M18,11 L18,15 M18,11 L14,11</Geometry>
     <Geometry x:Key="IconMirrorLine">M12,3 L12,21 M4,6 L9,17 M20,6 L15,17</Geometry>
     <Geometry x:Key="IconTrace">M12,3 L12,21 M12,3 L19,5 L20,12 L17,21 L12,21 M12,3 L5,5 L4,12 L7,21 L12,21</Geometry>
-    <Geometry x:Key="IconUnfold">M12,3 L12,21 M12,4 L19,6 L18,20 L12,20 M9,8 L5,12 L9,16 M5,12 L11,12</Geometry>
+    <Geometry x:Key="IconUnfold">M12,2 L12,22 M12,5 L5,7 L3.5,19 L12,19 M14,5.6 L15.8,6.1 M17.6,6.6 L19,7 L19.2,8.4 M19.4,10.4 L19.6,12.2 M19.9,14.2 L20.1,16 M20.3,17.8 L20.5,19 L19.2,19 M17,19 L14.4,19</Geometry>
     <Geometry x:Key="IconMirrorPiece">M12,2 L12,22 M9,5 L4,7 L5,19 L9,19 Z M15,5 L20,7 L19,19 L15,19 Z</Geometry>
     <Geometry x:Key="IconCutPiece">M5,4 L19,4 L19,20 L5,20 Z M3,15 L21,9</Geometry>
     <Geometry x:Key="IconJoinPieces">M3,5 L11,5 L11,19 L3,19 Z M13,5 L21,5 L21,19 L13,19 Z M9,12 L15,12</Geometry>

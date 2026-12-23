@@ -23,7 +23,8 @@ public sealed partial class PatternDocument
 
     /// <summary>Margen de un tramo en un sitio de su línea (0 = en su inicio, 1 = en su final).</summary>
     public double SeamAt(PieceEntity piece, int edgeIndex, double t) =>
-        piece.Style.TaperOf(piece.Edges[edgeIndex].LineId) is { } taper ? taper.StartMm + (taper.EndMm - taper.StartMm) * Math.Clamp(t, 0, 1) : piece.SeamMm[edgeIndex];
+        piece.MirrorLineId != 0 && MirrorEdges(piece).Contains(edgeIndex) ? 0
+        : piece.Style.TaperOf(piece.Edges[edgeIndex].LineId) is { } taper ? taper.StartMm + (taper.EndMm - taper.StartMm) * Math.Clamp(t, 0, 1) : piece.SeamMm[edgeIndex];
 
     /// <summary>Índice del tramo que llega a ese punto, o −1 si no es una esquina del contorno.</summary>
     public int CornerIndex(PieceEntity piece, int pointId) =>

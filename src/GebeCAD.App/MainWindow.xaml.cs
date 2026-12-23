@@ -56,6 +56,7 @@ public partial class MainWindow : Window
             ["offsetLine"] = new OffsetLineTool(editor, () => Surface.View, ShowMessage),
             ["curve2"] = new Curve2PointsTool(editor, () => Surface.View, ShowMessage),
             ["dartFromMarks"] = new DartFromMarksTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["copyDart"] = new CopyDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["dartCap"] = new DartCapTool(editor, () => Surface.View, ShowMessage),
             ["removeDart"] = new RemoveDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["diamondDart"] = new DiamondDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -146,7 +147,7 @@ public partial class MainWindow : Window
             ["movePoints"] = new MovePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignPoints"] = new AlignPointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["trace"] = new TraceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
-            ["unfold"] = new UnfoldTool(editor, () => Surface.View, ShowMessage),
+            ["unfold"] = new MirroredPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["mirrorPiece"] = new MirrorPieceTool(editor, () => Surface.View, ShowMessage),
             ["cutPiece"] = new SplitPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
             ["joinPieces"] = new JoinPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
@@ -204,6 +205,8 @@ public partial class MainWindow : Window
         Closed += (_, _) => Chrome.ThemeManager.Changed -= OnThemeChanged;
         Surface.ViewChanged += UpdateZoomText;
         Surface.ToolStateChanged += UpdateHint;
+        // Después de lo que diga la herramienta, para que no lo tape.
+        editor.MirrorLost += names => Dispatcher.BeginInvoke(() => ShowMessage($"{string.Join(", ", names.Select(n => $"«{n}»"))} ya no es simétrica: se ha quedado sin el lomo y solo saldría la mitad."));
         Surface.ActionStarting += toast.Hide;
         ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(viewBadge);
         ((System.Windows.Controls.Grid)Surface.Parent).Children.Add(toast);
@@ -297,6 +300,9 @@ public partial class MainWindow : Window
 
         if (!smokeTest && (Chrome.ThemeManager.Choice != s.Theme || Chrome.ThemeManager.Accent != s.Accent)) Chrome.ThemeManager.Apply(s.Theme, s.Accent);
         Surface.ShowGrid = s.ShowGrid;
+        Surface.GridStepMm = editor.GridStepMm = s.GridStepMm;
+        Surface.ShowRulers = s.ShowRulers;
+        editor.SnapGridMm = s.SnapToGrid ? s.GridStepMm : null;
         Surface.ShowPointNames = s.ShowPointNames;
         editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
         if (!quickBar.Ids.SequenceEqual(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar))) quickBar.SetCommands(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar));
@@ -414,10 +420,13 @@ public partial class MainWindow : Window
             if (!PieceName.IsKeyboardFocused) PieceName.Text = piece.Name;
             try
             {
-                var sew = editor.Document.PieceSewLine(piece);
-                var cut = editor.Document.PieceCutLine(piece);
+                // Una pieza simétrica (0.49) se mide entera.
+                var mirrored = editor.Document.IsMirrored(piece);
+                var shown = editor.Document.Whole;
+                var sew = shown.PieceSewLine(shown.FindPiece(piece.Id)!);
+                var cut = shown.PieceCutLine(shown.FindPiece(piece.Id)!);
                 var seams = piece.SeamMm.Distinct().Select(Units.Format);
-                PieceInfoText.Text =
+                PieceInfoText.Text = (mirrored ? "Simétrica: las medidas son de la pieza entera\n" : "") +
                     $"Perímetro de costura: {Units.Format(Polygon.Perimeter(sew))} {Units.Symbol}"
                     + (piece.Darts.Count > 0 ? " (con las patas de las pinzas; por eso puede ser mayor que el de corte)" : "") + "\n" +
                     $"Perímetro de corte: {Units.Format(Polygon.Perimeter(cut))} {Units.Symbol}\n" +
@@ -480,6 +489,9 @@ public partial class MainWindow : Window
     private void UpdateHint()
     {
         if (GuideHost.Content is null) GuideHost.Content = guide;
+        // La regla de los bordes (0.49) no se tapa.
+        var edge = !markerMode && Surface.ShowRulers ? Drawing.DrawingSurface.RulerPx : 0;
+        GuideHost.Margin = new Thickness(10 + edge, 8 + edge, 10, 0);
         if (markerMode)
         {
             guide.ShowMarker(Units.Text(MarkerArea.Hint));
@@ -519,6 +531,7 @@ public partial class MainWindow : Window
                 _ when line.StartsWith("Perímetro de costura", StringComparison.Ordinal) => ("IconPerimeter", false),
                 _ when line.StartsWith("Perímetro de corte", StringComparison.Ordinal) => ("IconPerimeter2", false),
                 _ when line.StartsWith("Área", StringComparison.Ordinal) => ("IconRectangle", false),
+                _ when line.StartsWith("Simétrica", StringComparison.Ordinal) => ("IconUnfold", false),
                 _ when line.StartsWith("Margen", StringComparison.Ordinal) => ("IconSeam", false),
                 _ when line.StartsWith("Tramos", StringComparison.Ordinal) => ("IconLine", true),
                 _ when line.StartsWith("Taladros", StringComparison.Ordinal) => ("IconDrill", false),

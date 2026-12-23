@@ -256,7 +256,7 @@ public static class PiecePlotting
         var main = sizes.Contains(doc.CutSizes.BaseIndex) ? doc.CutSizes.BaseIndex : sizes[0];
         foreach (var k in sizes)
         {
-            var sized = doc.ForSize(k);
+            var sized = doc.ForSize(k).Whole;
             var graded = sized.PieceOf(piece.Id);
             var place = Affine2.Translation(stack is int point && sizes.Count > 1 ? SizeView.StackOffset(doc, point, k) : Vec2.Zero).Then(map);
             void Add(PlotPath p) => paths.Add(p with { Points = p.Points.Select(place.Apply).ToArray() });
@@ -276,17 +276,17 @@ public static class PiecePlotting
                     var angle = a.AngleDeg + (turned ? 90 : 0);
                     texts.Add(new PlotText(place.Apply(a.Position), sized.AnnotationText(graded, a, name), a.HeightMm * Math.Min(plot.ScaleXPct, plot.ScaleYPct) / 100, PieceEntity.NormalizeAngle(angle)));
                 }
-            foreach (var id in PointsOf(doc, graded))
+            foreach (var id in PointsOf(sized, graded))
             {
                 var at = place.Apply(sized.PointOf(id).Position);
-                if (plot.PointNames) texts.Add(new PlotText(at + new Vec2(5, 4), doc.PointOf(id).Name, 3.5));
+                if (plot.PointNames) texts.Add(new PlotText(at + new Vec2(5, 4), sized.PointOf(id).Name, 3.5));
                 if (plot.RuleNumbers && doc.RuleNumberOf(id) is int rule) texts.Add(new PlotText(at + new Vec2(5, -4), $"R{rule}", 3.5));
             }
         }
         if (plot.JoinGrades && sizes.Count > 1)
-            foreach (var id in PointsOf(doc, piece))
+            foreach (var id in PointsOf(doc.Whole, doc.Whole.PieceOf(piece.Id)))
             {
-                var track = sizes.Select(k => map.Apply(doc.ForSize(k).PointOf(id).Position + (stack is int point ? SizeView.StackOffset(doc, point, k) : Vec2.Zero))).ToArray();
+                var track = sizes.Select(k => map.Apply(doc.ForSize(k).Whole.PointOf(id).Position + (stack is int point ? SizeView.StackOffset(doc, point, k) : Vec2.Zero))).ToArray();
                 if (track.Any(p => !p.NearlyEquals(track[0], 1e-6))) paths.Add(new PlotPath(PlotKind.Guide, track, false));
             }
         var lines = Lines(doc, piece, sizes, plot, when);
@@ -328,7 +328,7 @@ public static class PiecePlotting
         if (plot.Data.HasFlag(PlotData.Measures))
         {
             var k = sizes.Contains(doc.CutSizes.BaseIndex) ? doc.CutSizes.BaseIndex : sizes[0];
-            var cut = doc.ForSize(k).PieceCutLine(doc.ForSize(k).PieceOf(piece.Id));
+            var cut = doc.ForSize(k).Whole.PieceCutLine(doc.ForSize(k).Whole.PieceOf(piece.Id));
             Add(PlotData.Measures, 5, sizes.Count > 1 ? $"Talla {doc.CutSizes.Names[k]}" : null, $"Área {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("#,0", Es)} cm²",
                 $"Contorno {(Polygon.Perimeter(cut) / 10).ToString("0.#", Es)} cm");
         }

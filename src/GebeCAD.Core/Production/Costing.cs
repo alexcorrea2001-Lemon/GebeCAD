@@ -173,7 +173,7 @@ public static class Costing
 
     private static double CutArea(PatternDocument doc, PieceEntity piece, int size)
     {
-        var sized = doc.ForSize(size);
+        var sized = doc.ForSize(size).Whole;
         return Math.Abs(Polygon.SignedArea(sized.PieceCutLine(sized.PieceOf(piece.Id))));
     }
 
