@@ -7,19 +7,34 @@ namespace GebeCAD.Core.Markers;
 public sealed record MarkerStats(double LengthMm, double EfficiencyPct, int Garments, double PerGarmentMm, int? Plies, double? TotalFabricMm, IReadOnlyList<string> Warnings);
 
 /// <summary>Cálculos de la marcada: piezas pedidas, formas colocadas, solapes, largo, aprovechamiento y arrimado.</summary>
-public static class MarkerGeometry
+public static partial class MarkerGeometry
 {
     private const double Tol = 0.01;
+
+    /// <summary>
+    /// Cuántas de esa pieza lleva cada prenda en esta marcada: las escritas o, si no se han cambiado, las del modelo (ninguna si es de otro tejido).
+    /// Las piezas sin tejido van con el primero, para no olvidarlas.
+    /// </summary>
+    public static int CopiesOf(PatternDocument doc, Marker m, int pieceId)
+    {
+        if (m.PieceCopies.TryGetValue(pieceId, out var written)) return written;
+        if (doc.Model.Fabrics.Count == 0) return 1;
+        var cut = doc.Model.CutOf(pieceId);
+        return m.Fabric.Length == 0 || (cut?.Fabric ?? doc.Model.Fabrics[0].Name) == m.Fabric ? cut?.Quantity ?? 1 : 0;
+    }
 
     /// <summary>Todas las piezas que pide la orden (pieza × talla × copias).</summary>
     public static IReadOnlyList<MarkerInstance> RequiredInstances(PatternDocument doc, Marker m)
     {
         var list = new List<MarkerInstance>();
         foreach (var piece in doc.PiecesOnTable)
+        {
+            var copies = CopiesOf(doc, m, piece.Id);
             for (var k = 0; k < doc.Sizes.Count; k++)
                 if (GebeCAD.Core.Production.Cutting.CutsInSize(doc, piece.Id, k))
-                for (var c = 0; c < m.QuantityOf(k) * m.CopiesOf(piece.Id); c++)
-                    list.Add(new MarkerInstance(piece.Id, k, c));
+                    for (var c = 0; c < m.QuantityOf(k) * copies; c++)
+                        list.Add(new MarkerInstance(piece.Id, k, c));
+        }
         return list;
     }
 
@@ -62,29 +77,38 @@ public static class MarkerGeometry
     /// Del patrón (en su talla) a donde está colocada la pieza en la tela, con su giro y su volteo. Lleva lo que va dentro de la pieza (0.41):
     /// piquetes, taladros, hilo y líneas.
     /// </summary>
-    public static Affine2 PlacedMap(PatternDocument doc, Placement p)
+    public static Affine2 PlacedMap(PatternDocument doc, Placement p) => Placed(doc, p).Map;
+
+    private static (IReadOnlyList<Vec2> Cut, Affine2 Map) Placed(PatternDocument doc, Placement p)
     {
-        var (_, map, size) = InstanceMap(doc, p.Instance);
+        var (cut, map, size) = InstanceMap(doc, p.Instance);
         if (p.Flipped) map = map.Then(new Affine2(1, 0, 0, -1, new Vec2(0, size.Y)));
         if (p.Rotated180) map = map.Then(new Affine2(-1, 0, 0, -1, size));
-        return map.Then(Affine2.Translation(p.Offset));
+        if (p.TiltDeg != 0)
+        {
+            map = map.Then(Affine2.Rotation(Vec2.Zero, p.TiltDeg * Math.PI / 180));
+            var low = new Vec2(double.MaxValue, double.MaxValue);
+            foreach (var v in cut)
+            {
+                var at = map.Apply(v);
+                low = new Vec2(Math.Min(low.X, at.X), Math.Min(low.Y, at.Y));
+            }
+            map = map.Then(Affine2.Translation(low * -1));
+        }
+        return (cut, map.Then(Affine2.Translation(p.Offset)));
     }
 
-    /// <summary>Sentido del hilo de la pieza colocada (grados): 0 = a lo largo, 180 = al revés (girada).</summary>
-    public static double GrainAngle(PatternDocument doc, Placement p) => p.Rotated180 ? 180 : 0;
+    /// <summary>Sentido del hilo de la pieza colocada (grados): 0 = a lo largo, 180 = al revés (girada), más lo que vaya inclinada.</summary>
+    public static double GrainAngle(PatternDocument doc, Placement p) => (p.Rotated180 ? 180 : 0) + p.TiltDeg;
 
-    public static IReadOnlyList<Vec2> PlacedShape(PatternDocument doc, Placement p) => Place(InstanceShape(doc, p.Instance), p);
+    public static IReadOnlyList<Vec2> PlacedShape(PatternDocument doc, Placement p) => ShapeOf(doc, p);
 
-    private static Vec2[] Place(IReadOnlyList<Vec2> shape, Placement p)
+    private static Vec2[] ShapeOf(PatternDocument doc, Placement p)
     {
-        var w = shape.Max(v => v.X);
-        var h = shape.Max(v => v.Y);
-        return shape.Select(v =>
-        {
-            if (p.Flipped) v = new Vec2(v.X, h - v.Y);
-            if (p.Rotated180) v = new Vec2(w - v.X, h - v.Y);
-            return v + p.Offset;
-        }).ToArray();
+        var (cut, map) = Placed(doc, p);
+        var shape = new Vec2[cut.Count];
+        for (var i = 0; i < shape.Length; i++) shape[i] = map.Apply(cut[i]);
+        return shape;
     }
 
     /// <summary>
@@ -147,7 +171,7 @@ public static class MarkerGeometry
         {
             var p = m.Placements[i];
             if (doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.Sizes.Count) continue;
-            shapes.Add((i, Place(InstanceShape(doc, p.Instance), p)));
+            shapes.Add((i, ShapeOf(doc, p)));
         }
         var issues = new Dictionary<int, string>();
         void Add(int i, string why) => issues.TryAdd(i, why);
@@ -155,6 +179,9 @@ public static class MarkerGeometry
         {
             if (!InsideFabric(sh, m.FabricWidthMm, 0)) Add(i, "se sale de la tela");
             else if (!InsideFabric(sh, m.FabricWidthMm, o.EffectiveSelvedgeMm)) Add(i, $"entra en el resguardo del orillo ({Cm(o.EffectiveSelvedgeMm)})");
+            if (m.Flaws.Any(f => Overlaps(sh, f.Outline))) Add(i, "pisa una zona mala de la tela");
+            if (Math.Abs(m.Placements[i].TiltDeg) > o.MaxTiltDeg + 1e-6)
+                Add(i, $"inclinada {Degrees(Math.Abs(m.Placements[i].TiltDeg))}: el hilo no va a lo largo de la tela" + (o.MaxTiltDeg > 0 ? $" (como mucho, {Degrees(o.MaxTiltDeg)})" : ""));
             if (m.Placements[i].Rotated180 && !o.Rotate180Allowed) Add(i, "girada 180°: la tela va en un sentido y el hilo queda al revés");
             if (m.Placements[i].Flipped && !o.FlipAllowed) Add(i, "volteada: esta tela no se puede voltear");
         }
@@ -177,10 +204,12 @@ public static class MarkerGeometry
         return issues;
     }
 
+    public static string Degrees(double angle) => angle.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + "°";
+
     private static string Cm(double mm) => (mm / 10).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " cm";
 
     /// <summary>¿Más cerca que <paramref name="gap"/>? (primero se descarta por la caja).</summary>
-    private static bool TooClose(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap)
+    internal static bool TooClose(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b, double gap)
     {
         if (a.Max(v => v.X) + gap <= b.Min(v => v.X) || b.Max(v => v.X) + gap <= a.Min(v => v.X) ||
             a.Max(v => v.Y) + gap <= b.Min(v => v.Y) || b.Max(v => v.Y) + gap <= a.Min(v => v.Y))
@@ -232,7 +261,8 @@ public static class MarkerGeometry
     {
         var parts = new List<string>();
         if (doc.Model.Reference.Length > 0) parts.Add(doc.Model.Reference);
-        if (doc.Order is { } order && order.Fabric.Length > 0) parts.Add(order.Fabric);
+        if (doc.Model.Fabrics.Count > 1 && m.Fabric.Length > 0) parts.Add(m.Fabric);
+        else if (doc.Order is { } order && order.Fabric.Length > 0) parts.Add(order.Fabric);
         parts.Add((m.FabricWidthMm / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
         for (var k = 0; k < doc.Sizes.Count; k++)
             if (m.QuantityOf(k) > 0) parts.Add($"{doc.Sizes.Names[k]}x{m.QuantityOf(k)}");
@@ -241,51 +271,13 @@ public static class MarkerGeometry
     }
 
     /// <summary>
-    /// Desplaza la pieza hacia la izquierda hasta que toca otra pieza o el inicio de la tela.
-    /// Si en su posición actual ya choca con algo, la deja como está.
+    /// Desplaza la pieza hacia la izquierda hasta que toca otra pieza, una zona mala o el inicio de la tela. Si está encima de otra, sale hacia la
+    /// derecha justo hasta tocarla.
     /// </summary>
-    public static Placement BumpLeft(PatternDocument doc, Marker m, Placement candidate)
-    {
-        var shape = Place(InstanceShape(doc, candidate.Instance), candidate with { Offset = Vec2.Zero });
-        var others = ValidPlacements(doc, m).Where(p => p.Instance != candidate.Instance)
-            .Select(p => PlacedShape(doc, p).ToArray()).ToList();
-        var gap = m.Options.GapMm;
-        bool Free(double x)
-        {
-            var moved = shape.Select(v => v + new Vec2(x, candidate.Offset.Y)).ToArray();
-            return others.All(o => !Overlaps(moved, o) && (gap <= 0 || !TooClose(moved, o, gap)));
-        }
-        var x0 = candidate.Offset.X;
-        if (x0 <= 0 || !Free(x0)) return candidate;
+    public static Placement BumpLeft(PatternDocument doc, Marker m, Placement candidate) =>
+        SlideBlock(doc, m, [candidate], [.. ValidPlacements(doc, m).Where(p => p.Instance != candidate.Instance)], -1, 0)[0];
 
-        const double step = 5;
-        var free = x0;
-        var blocked = double.NaN;
-        for (var x = x0 - step; ; x -= step)
-        {
-            if (x <= 0)
-            {
-                if (Free(0)) return candidate with { Offset = new Vec2(0, candidate.Offset.Y) };
-                blocked = 0;
-                break;
-            }
-            if (!Free(x))
-            {
-                blocked = x;
-                break;
-            }
-            free = x;
-        }
-        for (var i = 0; i < 40; i++)
-        {
-            var mid = (free + blocked) / 2;
-            if (Free(mid)) free = mid;
-            else blocked = mid;
-        }
-        return candidate with { Offset = new Vec2(free, candidate.Offset.Y) };
-    }
-
-    private static bool InsideFabric(Vec2[] s, double width, double selvedge) =>
+    internal static bool InsideFabric(Vec2[] s, double width, double selvedge) =>
         s.All(v => v.X >= -Tol && v.Y >= selvedge - Tol && v.Y <= width - selvedge + Tol);
 
     /// <summary>Dos contornos se solapan si se cruzan o uno tiene un vértice claramente dentro del otro. Tocarse no cuenta.</summary>

@@ -31,12 +31,6 @@ public sealed partial class PatternDocument
     /// <summary>Siguiente identificador libre. Nunca retrocede, así los ids no se reutilizan.</summary>
     public int NextId { get; internal set; } = 1;
 
-    private GebeCAD.Core.Markers.Marker? marker;
-
-    /// <summary>Marcada del proyecto (la de por defecto si aún no se ha definido ninguna).</summary>
-    public GebeCAD.Core.Markers.Marker Marker => marker ?? GebeCAD.Core.Markers.Marker.CreateDefault(Sizes);
-
-    internal void SetMarker(GebeCAD.Core.Markers.Marker m) => marker = m;
 
     private GradeRule[] gradeRules = [];
 
@@ -328,7 +322,8 @@ public sealed partial class PatternDocument
         copy.pieceInfos = pieceInfos;
         copy.folds = folds;
         copy.seamTable = seamTable;
-        copy.marker = marker;
+        copy.markers = markers;
+        copy.shownMarker = shownMarker;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;

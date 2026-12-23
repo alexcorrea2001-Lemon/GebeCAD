@@ -67,32 +67,43 @@ public static class Costing
 
     private static int PerGarment(PatternDocument doc, PieceEntity piece) => doc.Model.CutOf(piece.Id)?.Quantity ?? 1;
 
-    /// <summary>Lo que se sabe por la marcada, o null si no hay nada colocado o no es de ningún tejido del modelo.</summary>
-    public static MarkerMeasure? Measure(PatternDocument doc)
+    /// <summary>¿Lleva la marcada las piezas de ese tejido, todas y ninguna más?</summary>
+    private static bool Carries(PatternDocument doc, Marker m, string fabric, string first) =>
+        doc.PiecesOnTable.Any(p => FabricOf(doc, p, first) == fabric)
+        && doc.PiecesOnTable.All(p => MarkerGeometry.CopiesOf(doc, m, p.Id) == (FabricOf(doc, p, first) == fabric ? PerGarment(doc, p) : 0));
+
+    /// <summary>De qué tejido es una marcada que no lo dice (las de antes de la 0.42): el de las piezas que lleva o, si no cuadra, el de la orden o el primero.</summary>
+    internal static string FabricOfOld(PatternDocument doc, Marker m)
     {
-        var m = doc.Marker;
-        if (m.SizeQuantities.Sum() == 0 || MarkerGeometry.ValidPlacements(doc, m).Count == 0) return null;
         var fabrics = FabricsOf(doc);
-        // Es del tejido cuyas piezas lleva, todas y ninguna más.
-        var fabric = fabrics.FirstOrDefault(f => doc.PiecesOnTable.Any(p => FabricOf(doc, p, fabrics[0].Name) == f.Name)
-            && doc.PiecesOnTable.All(p => m.CopiesOf(p.Id) == (FabricOf(doc, p, fabrics[0].Name) == f.Name ? PerGarment(doc, p) : 0)));
-        if (fabric is null) return null;
+        return (fabrics.FirstOrDefault(f => Carries(doc, m, f.Name, fabrics[0].Name)) ?? fabrics.FirstOrDefault(f => f.Name == doc.Order?.Fabric) ?? fabrics[0]).Name;
+    }
+
+    /// <summary>Lo que se sabe por las marcadas: una por cada tejido del modelo que tenga algo colocado en la suya.</summary>
+    public static IReadOnlyList<MarkerMeasure> Measures(PatternDocument doc) =>
+        [.. FabricsOf(doc).Select(f => Measure(doc, f.Name)).OfType<MarkerMeasure>()];
+
+    private static MarkerMeasure? Measure(PatternDocument doc, string fabric)
+    {
+        var m = doc.MarkerOf(fabric);
+        if (m.SizeQuantities.Sum() == 0 || MarkerGeometry.ValidPlacements(doc, m).Count == 0) return null;
         var left = MarkerGeometry.Unplaced(doc, m).Count;
-        var problem = left == 1 ? "falta 1 pieza por colocar" : left > 1 ? $"faltan {left} piezas por colocar"
+        var problem = !Carries(doc, m, fabric, FabricsOf(doc)[0].Name) ? "las piezas por prenda no son las del modelo" : left == 1 ? "falta 1 pieza por colocar" : left > 1 ? $"faltan {left} piezas por colocar"
             : MarkerGeometry.Issues(doc, m).Count > 0 ? "hay piezas que se montan o se salen; corrígela" : null;
-        return new MarkerMeasure(fabric.Name, m.FabricWidthMm, MarkerGeometry.Length(doc, m), MarkerGeometry.EfficiencyPercent(doc, m),
+        return new MarkerMeasure(fabric, m.FabricWidthMm, MarkerGeometry.Length(doc, m), MarkerGeometry.EfficiencyPercent(doc, m),
             [.. Enumerable.Range(0, doc.Sizes.Count).Select(m.QuantityOf)], problem);
     }
 
     /// <summary>El costo con esos tejidos (los del modelo, o como están escritos en la ventana).</summary>
-    public static CostSheet Of(PatternDocument doc, IReadOnlyList<Fabric> fabrics, MarkerMeasure? marker, IReadOnlyList<Expense>? expenses = null)
+    public static CostSheet Of(PatternDocument doc, IReadOnlyList<Fabric> fabrics, IReadOnlyList<MarkerMeasure>? markers, IReadOnlyList<Expense>? expenses = null)
     {
         if (fabrics.Count == 0) throw new ArgumentException("No hay ningún tejido.");
         var order = doc.Order is { } o && o.TotalGarments(doc.Sizes) > 0 ? doc.Order : null;
-        var quantities = Enumerable.Range(0, doc.Sizes.Count).Select(k => order?.QuantityOf(doc.Sizes.Names[k]) ?? doc.Marker.QuantityOf(k)).ToArray();
+        var first = doc.MarkerOf(fabrics[0].Name);
+        var quantities = Enumerable.Range(0, doc.Sizes.Count).Select(k => order?.QuantityOf(doc.Sizes.Names[k]) ?? first.QuantityOf(k)).ToArray();
         if (quantities.Sum() == 0) quantities[doc.Sizes.BaseIndex] = 1;
         var garments = quantities.Sum();
-        var rows = fabrics.Select(f => One(doc, fabrics[0].Name, f, order, quantities, garments, marker)).ToArray();
+        var rows = fabrics.Select(f => One(doc, fabrics[0].Name, f, order, quantities, garments, markers?.FirstOrDefault(m => m.Fabric == f.Name))).ToArray();
         var priced = rows.Where(r => r.Cost is not null).ToArray();
         double? total = priced.Length == 0 ? null : priced.Sum(r => r.Cost!.Value);
         return new CostSheet(garments, order is not null, quantities, rows, total, total / garments, [.. rows.Where(r => r.Pieces > 0 && r.Cost is null).Select(r => r.Fabric)], expenses ?? doc.Model.Expenses);
@@ -114,7 +125,7 @@ public static class Costing
         double length;
         int? plies = null;
         string note;
-        if (marker is not null && marker.Fabric == f.Name && marker is { Problem: null, LengthMm: > 0, EfficiencyPct: > 0 })
+        if (marker is { Problem: null, LengthMm: > 0, EfficiencyPct: > 0 })
         {
             width = marker.WidthMm;
             efficiency = marker.EfficiencyPct;
@@ -138,7 +149,7 @@ public static class Costing
         else
         {
             length = needed / (width * efficiency / 100);
-            note = marker is not null && marker.Fabric == f.Name && marker.Problem is { } why ? $"Estimado: en la marcada {why}."
+            note = marker?.Problem is { } why ? $"Estimado: en la marcada {why}."
                 : source == CostSource.Typed ? "Estimado con el aprovechamiento escrito." : $"Estimado al {AssumedEfficiencyPct:0} %. Para el dato exacto, haz su marcada.";
         }
         length *= extra;

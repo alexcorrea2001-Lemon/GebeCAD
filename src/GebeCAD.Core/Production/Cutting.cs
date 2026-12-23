@@ -80,12 +80,34 @@ public static class Cutting
     }
 
     /// <summary>
+    /// Marcada sin empezar de un tejido (0.42): su ancho, y las prendas de la orden o, sin orden, las de la marcada que ya esté hecha. Las piezas por
+    /// prenda no se escriben: salen del modelo.
+    /// </summary>
+    public static Marker NewMarker(PatternDocument doc, string fabric)
+    {
+        var start = Marker.CreateDefault(doc.Sizes) with { Fabric = fabric };
+        if (doc.Model.Fabrics.FirstOrDefault(f => f.Name == fabric) is { } own) start = start with { FabricWidthMm = own.WidthMm };
+        if (doc.Order is { } order && order.TotalGarments(doc.Sizes) > 0)
+        {
+            start = start with { SizeQuantities = [.. doc.Sizes.Names.Select(order.QuantityOf)] };
+            if (order.Fabric == fabric)
+                start = start with
+                {
+                    FabricWidthMm = order.WidthMm,
+                    Settings = MarkerSettings.Default with { GapMm = order.GapMm, MaxPlies = order.MaxPlies, MaxSpreadMm = order.MaxSpreadMm, Rotate180Allowed = order.Direction == FabricDirection.BothWays },
+                };
+        }
+        else if (doc.Markers.FirstOrDefault(m => m.SizeQuantities.Sum() > 0) is { } made) start = start with { SizeQuantities = made.SizeQuantities };
+        return start;
+    }
+
+    /// <summary>
     /// Marcada para la orden: su ancho, la cantidad por talla y, como piezas por prenda, las del modelo (0 si la pieza es
     /// de otro tejido). Se quitan las piezas colocadas que ya no hacen falta.
     /// </summary>
     public static Marker ToMarker(PatternDocument doc, ProductionOrder order)
     {
-        var current = doc.Marker;
+        var current = doc.MarkerOf(order.Fabric);
         var rows = PiecesToCut(doc, order).ToDictionary(r => r.Piece.Id);
         var copies = doc.Pieces.ToDictionary(p => p.Id, p => rows.TryGetValue(p.Id, out var r) ? r.PerGarment : 0);
         var quantities = doc.Sizes.Names.Select(order.QuantityOf).ToArray();
@@ -97,7 +119,7 @@ public static class Cutting
             MaxSpreadMm = order.MaxSpreadMm,
             Rotate180Allowed = order.Direction == FabricDirection.BothWays,
         };
-        var draft = new Marker(order.WidthMm, quantities, copies, [], settings);
+        var draft = new Marker(order.WidthMm, quantities, copies, [], settings) { Fabric = order.Fabric, Flaws = current.Flaws };
         var needed = MarkerGeometry.RequiredInstances(doc, draft).ToHashSet();
         return draft with { Placements = current.Placements.Where(p => needed.Contains(p.Instance)).ToArray() };
     }

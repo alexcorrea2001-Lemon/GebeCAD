@@ -104,7 +104,7 @@ public static class MarkerPlotting
         static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         string Cm(double mm) => (mm / 10).ToString("0.#", Es) + " cm";
         var order = doc.Order is { Number.Length: > 0 } o ? "Orden " + o.Number : null;
-        var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Order?.Fabric);
+        var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Model.Fabrics.Count > 0 ? m.Fabric : doc.Order?.Fabric);
         if (first.Length > 0) yield return first;
         var sizes = Enumerable.Range(0, doc.Sizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.Sizes.Names[k]} × {m.QuantityOf(k)}");
         yield return Join("Tallas " + string.Join(", ", sizes), pieces + (pieces == 1 ? " pieza" : " piezas"));

@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 22;
+    public const int FormatVersion = 23;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -181,7 +181,10 @@ public static class GbcSerializer
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            WriteMarker(w, doc.Marker);
+            w.WriteStartArray("markers");
+            foreach (var m in doc.Markers) WriteMarker(w, m);
+            w.WriteEndArray();
+            w.WriteString("markerShown", doc.Marker.Fabric);
             w.WriteStartArray("rules");
             foreach (var r in doc.GradeRules)
             {
@@ -469,7 +472,6 @@ public static class GbcSerializer
         if (version >= 3)
             foreach (var e in Arr(root, "pieces")) doc.InsertPiece(ReadPiece(doc, e));
 
-        if (version >= 5) doc.SetMarker(ReadMarker(doc, Prop(root, "marker")));
         if (version >= 10)
         {
             DimensionEnd End(JsonElement e)
@@ -497,6 +499,13 @@ public static class GbcSerializer
                 ? id : throw Bad("pieza guardada aparte que no existe")).ToArray();
             doc.SetStored(stored);
         }
+        if (version >= 23)
+        {
+            var all = Items(root, "markers").Select(m => ReadMarker(doc, m)).ToArray();
+            if (all.Any(m => m.Fabric.Length == 0) || all.Select(m => m.Fabric).Distinct().Count() != all.Length) throw Bad("marcadas sin tejido o con el mismo");
+            doc.MarkerState = (all, Str(root, "markerShown"));
+        }
+        else if (version >= 5) ReadOldMarker(doc, ReadMarker(doc, Prop(root, "marker")));
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");
@@ -708,7 +717,8 @@ public static class GbcSerializer
 
     private static void WriteMarker(Utf8JsonWriter w, GebeCAD.Core.Markers.Marker m)
     {
-        w.WriteStartObject("marker");
+        w.WriteStartObject();
+        w.WriteString("fabric", m.Fabric);
         w.WriteNumber("width", m.FabricWidthMm);
         w.WriteStartArray("order");
         foreach (var q in m.SizeQuantities) w.WriteNumberValue(q);
@@ -733,9 +743,25 @@ public static class GbcSerializer
             w.WriteNumber("y", p.Offset.Y);
             w.WriteBoolean("rotated", p.Rotated180);
             w.WriteBoolean("flipped", p.Flipped);
+            if (p.TiltDeg != 0) w.WriteNumber("tilt", p.TiltDeg);
+            if (p.Group != 0) w.WriteNumber("group", p.Group);
             w.WriteEndObject();
         }
         w.WriteEndArray();
+        if (m.Flaws.Count > 0)
+        {
+            w.WriteStartArray("flaws");
+            foreach (var f in m.Flaws)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("x1", f.Min.X);
+                w.WriteNumber("y1", f.Min.Y);
+                w.WriteNumber("x2", f.Max.X);
+                w.WriteNumber("y2", f.Max.Y);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         if (m.Settings is { } o)
         {
             w.WriteStartObject("settings");
@@ -746,11 +772,28 @@ public static class GbcSerializer
             w.WriteBoolean("rotate180", o.Rotate180Allowed);
             w.WriteBoolean("flip", o.FlipAllowed);
             w.WriteString("category", o.Category);
+            if (o.MaxTiltDeg != 0) w.WriteNumber("maxTilt", o.MaxTiltDeg);
             if (o.MaxPlies is { } pl) w.WriteNumber("maxPlies", pl);
             if (o.MaxSpreadMm is { } sp) w.WriteNumber("maxSpread", sp);
             w.WriteEndObject();
         }
         w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// La única marcada de los proyectos de antes de la 0.42. No decía su tejido, y una pieza sin cantidad escrita era una por prenda, fuera del tejido que
+    /// fuera: se escribe, para que la marcada se quede como estaba. Si no se había tocado, no se guarda y sale del modelo.
+    /// </summary>
+    private static void ReadOldMarker(PatternDocument doc, GebeCAD.Core.Markers.Marker old)
+    {
+        if (old.Equals(GebeCAD.Core.Markers.Marker.CreateDefault(doc.Sizes))) return;
+        if (doc.Model.Fabrics.Count > 0)
+        {
+            var copies = old.PieceCopies.ToDictionary(kv => kv.Key, kv => kv.Value);
+            foreach (var piece in doc.Pieces) copies.TryAdd(piece.Id, 1);
+            old = old with { PieceCopies = copies };
+        }
+        doc.SetMarker(old with { Fabric = GebeCAD.Core.Production.Costing.FabricOfOld(doc, old) });
     }
 
     private static GebeCAD.Core.Markers.Marker ReadMarker(PatternDocument doc, JsonElement e)
@@ -761,13 +804,19 @@ public static class GbcSerializer
             if (!copies.TryAdd(Int(c, "piece"), Int(c, "count"))) throw Bad("piezas por prenda repetidas");
         var placements = Items(e, "placements").Select(p => new GebeCAD.Core.Markers.Placement(
             new GebeCAD.Core.Markers.MarkerInstance(Int(p, "piece"), Int(p, "size"), Int(p, "copy")),
-            new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"))).ToArray();
+            new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"),
+            p.TryGetProperty("tilt", out _) ? Num(p, "tilt") : 0, p.TryGetProperty("group", out _) ? Int(p, "group") : 0)).ToArray();
         GebeCAD.Core.Markers.MarkerSettings? settings = null;
         if (e.TryGetProperty("settings", out var s))
             settings = new GebeCAD.Core.Markers.MarkerSettings(Str(s, "code"), Num(s, "gap"), Num(s, "selvedge"), Bool(s, "tubular"),
                 Bool(s, "rotate180"), Bool(s, "flip"), Str(s, "category"),
-                s.TryGetProperty("maxPlies", out _) ? Int(s, "maxPlies") : null, s.TryGetProperty("maxSpread", out _) ? Num(s, "maxSpread") : null);
-        var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings);
+                s.TryGetProperty("maxPlies", out _) ? Int(s, "maxPlies") : null, s.TryGetProperty("maxSpread", out _) ? Num(s, "maxSpread") : null)
+                { MaxTiltDeg = s.TryGetProperty("maxTilt", out _) ? Num(s, "maxTilt") : 0 };
+        var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings)
+        {
+            Fabric = e.TryGetProperty("fabric", out _) ? Str(e, "fabric") : "",
+            Flaws = e.TryGetProperty("flaws", out _) ? Items(e, "flaws").Select(f => new GebeCAD.Core.Markers.FabricFlaw(new Vec2(Num(f, "x1"), Num(f, "y1")), new Vec2(Num(f, "x2"), Num(f, "y2")))).ToArray() : [],
+        };
         if (marker.Validate() is { } why) throw Bad("marcada no válida (" + why.TrimEnd('.') + ")");
         return marker;
     }

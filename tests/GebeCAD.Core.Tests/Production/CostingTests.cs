@@ -46,7 +46,7 @@ public class CostingTests
             [.. Enumerable.Range(0, pieces).Select(i => new Placement(new MarkerInstance(front, size, i), new Vec2(i * step, 0), false, false))]), "Marcada"));
     }
 
-    private CostSheet Sheet(params Fabric[] fabrics) => Costing.Of(doc, fabrics.Length > 0 ? fabrics : doc.Model.Fabrics, Costing.Measure(doc));
+    private CostSheet Sheet(params Fabric[] fabrics) => Costing.Of(doc, fabrics.Length > 0 ? fabrics : doc.Model.Fabrics, Costing.Measures(doc));
 
     [Fact]
     public void Sin_marcada_se_estima_con_el_aprovechamiento()
@@ -201,7 +201,7 @@ public class CostingTests
         stack.Execute(new SetModelCommand(GarmentModel.Empty));
         var fabrics = Costing.FabricsOf(doc);
         Assert.Equal([new Fabric("Principal", 1500)], fabrics);
-        var sheet = Costing.Of(doc, fabrics, Costing.Measure(doc));
+        var sheet = Costing.Of(doc, fabrics, Costing.Measures(doc));
         Assert.Equal(1, sheet.Garments);
         Assert.Equal(2, sheet.Fabrics[0].Pieces);
         Assert.Equal((14400 + 2800) / (1500 * 0.8), sheet.Fabrics[0].LengthMm, 6);

@@ -24,7 +24,7 @@ internal sealed class CostWindow : Window
     private readonly Func<ICommand, string?> run;
     private readonly Action<string> openFile, saveCurrency;
     private readonly IReadOnlyList<Fabric> fabrics;
-    private readonly MarkerMeasure? marker;
+    private readonly IReadOnlyList<MarkerMeasure> markers;
     private readonly TextBox currency = Box("", 56);
     private readonly TextBlock message = Message();
     private readonly TextBlock perGarment = new() { FontSize = 34, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -2, 0, 0) };
@@ -51,7 +51,7 @@ internal sealed class CostWindow : Window
         FontSize = 13;
         var doc = Doc;
         fabrics = Costing.FabricsOf(doc);
-        marker = Costing.Measure(doc);
+        markers = Costing.Measures(doc);
         currency.Text = currencyNow;
         currency.TextAlignment = TextAlignment.Center;
         currency.VerticalContentAlignment = VerticalAlignment.Center;
@@ -209,7 +209,7 @@ internal sealed class CostWindow : Window
 
         FrameworkElement efficiency = Input(row.Efficiency, Muted("%"), Costing.AssumedEfficiencyPct.ToString("0", Es));
         // El de la marcada no se escribe: es el que sale de verdad.
-        if (marker is { Problem: null } && marker.Fabric == f.Name)
+        if (markers.FirstOrDefault(m => m.Fabric == f.Name) is { Problem: null } marker)
         {
             row.Efficiency.Text = marker.EfficiencyPct.ToString("0.#", Es);
             row.Efficiency.IsReadOnly = true;
@@ -220,7 +220,7 @@ internal sealed class CostWindow : Window
             efficiency = both;
         }
         var name = new DockPanel();
-        var width = Muted($"{(Costing.Of(Doc, fabrics, marker).Fabrics[rows.Count].WidthMm / Units.Current.MmPerUnit).ToString("0.##", Es)} {Units.Symbol} de ancho", TextAlignment.Right);
+        var width = Muted($"{(Costing.Of(Doc, fabrics, markers).Fabrics[rows.Count].WidthMm / Units.Current.MmPerUnit).ToString("0.##", Es)} {Units.Symbol} de ancho", TextAlignment.Right);
         width.VerticalAlignment = VerticalAlignment.Bottom;
         DockPanel.SetDock(width, Dock.Right);
         name.Children.Add(width);
@@ -298,7 +298,7 @@ internal sealed class CostWindow : Window
                 return v;
             }
             string? error = null;
-            var efficiency = r.Efficiency.IsReadOnly ? Math.Round(marker!.EfficiencyPct, 1) : Number(r.Efficiency, "el aprovechamiento", 100, true, ref error);
+            var efficiency = r.Efficiency.IsReadOnly ? Math.Round(markers.First(m => m.Fabric == r.Fabric.Name).EfficiencyPct, 1) : Number(r.Efficiency, "el aprovechamiento", 100, true, ref error);
             var extra = Number(r.Extra, "la tela de más", 100, false, ref error);
             var price = Number(r.Price, "el precio por metro", Fabric.MaxPrice, false, ref error);
             if (error is not null) return (null, [], error);
@@ -324,7 +324,7 @@ internal sealed class CostWindow : Window
         var (read, others, error) = Read();
         Note(message, error ?? "", error: true);
         if (read is null) return;
-        var sheet = Costing.Of(Doc, read, marker, others);
+        var sheet = Costing.Of(Doc, read, markers, others);
         string Money(double? v) => v is double amount ? Costing.Money(amount, mark) : "—";
         for (var i = 0; i < rows.Count; i++)
         {
@@ -437,7 +437,7 @@ internal sealed class CostWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            File.WriteAllText(dialog.FileName, CostPage.Html(Doc, Costing.Of(Doc, Doc.Model.Fabrics, marker), currency.Text.Trim(), DateTime.Now), new UTF8Encoding(true));
+            File.WriteAllText(dialog.FileName, CostPage.Html(Doc, Costing.Of(Doc, Doc.Model.Fabrics, markers), currency.Text.Trim(), DateTime.Now), new UTF8Encoding(true));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

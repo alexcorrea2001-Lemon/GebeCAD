@@ -7,6 +7,7 @@ namespace GebeCAD.Core.Commands;
 public sealed class SetModelCommand(GarmentModel model) : ICommand
 {
     private GarmentModel? before;
+    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markers;
 
     public string Description => "Modelo";
 
@@ -14,17 +15,24 @@ public sealed class SetModelCommand(GarmentModel model) : ICommand
     {
         var clean = Cutting.Pruned(doc, model);
         if (clean.Validate(doc) is { } error) throw new ArgumentException(error);
-        before = doc.Model;
+        (before, markers) = (doc.Model, doc.MarkerState);
+        var names = Costing.FabricsOf(doc).Select(f => f.Name).ToArray();
         doc.SetModel(clean);
+        doc.MoveMarkers(names, before.Fabrics.Count > 0);
     }
 
-    public void Undo(PatternDocument doc) => doc.SetModel(before!);
+    public void Undo(PatternDocument doc)
+    {
+        doc.SetModel(before!);
+        doc.MarkerState = markers;
+    }
 }
 
 /// <summary>Pone, cambia o quita (null) la orden de producción.</summary>
 public sealed class SetOrderCommand(ProductionOrder? order) : ICommand
 {
     private ProductionOrder? before;
+    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markers;
 
     public string Description => order is null ? "Quitar orden" : "Orden de producción";
 
@@ -32,17 +40,23 @@ public sealed class SetOrderCommand(ProductionOrder? order) : ICommand
     {
         var clean = order is null ? null : Cutting.Pruned(doc, order);
         if (clean?.Validate(doc) is { } error) throw new ArgumentException(error);
-        before = doc.Order;
+        (before, markers) = (doc.Order, doc.MarkerState);
+        var names = Costing.FabricsOf(doc).Select(f => f.Name).ToArray();
         doc.SetOrder(clean);
+        doc.MoveMarkers(names, doc.Model.Fabrics.Count > 0);
     }
 
-    public void Undo(PatternDocument doc) => doc.SetOrder(before);
+    public void Undo(PatternDocument doc)
+    {
+        doc.SetOrder(before);
+        doc.MarkerState = markers;
+    }
 }
 
 /// <summary>Lleva la orden a la marcada: ancho, cantidad por talla y piezas por prenda del tejido de la orden.</summary>
 public sealed class OrderToMarkerCommand : ICommand
 {
-    private GebeCAD.Core.Markers.Marker? before;
+    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) before;
 
     public string Description => "Orden a la marcada";
 
@@ -51,11 +65,11 @@ public sealed class OrderToMarkerCommand : ICommand
         if (doc.Order is not { } order) throw new ArgumentException("Primero rellena la orden de producción.");
         var marker = Cutting.ToMarker(doc, order);
         if (marker.Validate() is { } error) throw new ArgumentException(error);
-        before = doc.Marker;
+        before = doc.MarkerState;
         doc.SetMarker(marker);
     }
 
-    public void Undo(PatternDocument doc) => doc.SetMarker(before!);
+    public void Undo(PatternDocument doc) => doc.MarkerState = before;
 }
 
 /// <summary>Envía piezas al menú (las guarda aparte, fuera de la mesa) o las vuelve a sacar.</summary>
