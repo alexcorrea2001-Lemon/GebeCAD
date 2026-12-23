@@ -194,6 +194,7 @@ public static class PieceMoves
                     var p = d.PointOf(id);
                     batch.MovedPoints[id] = f.Apply(p.Position);
                     if (p.Grade is not null) batch.Regraded[id] = Grade(p);
+                    batch.Turned[id] = (id, f.Linear);
                 }
                 foreach (var id in d.MarksOf(piece)) batch.MovedPoints[id] = f.Apply(d.PointOf(id).Position);
                 var (drills, notes) = piece.MarksMoved(f.Apply, f.Linear);
@@ -217,12 +218,14 @@ public static class PieceMoves
                 {
                     batch.MovedPoints[id] = f.Apply(p.Position);
                     if (p.Grade is not null) batch.Regraded[id] = Grade(p);
+                    batch.Turned[id] = (id, f.Linear);
                     continue;
                 }
                 var newId = batch.NewId(d);
                 pointMap[id] = newId;
                 batch.AddedPoints.Add((newId, f.Apply(p.Position), Grade(p)));
                 batch.PointInfos[newId] = d.InfoOfPoint(id);
+                batch.Turned[newId] = (id, f.Linear);
             }
             var lineMap = new Dictionary<int, int>();
             foreach (var l in lines)

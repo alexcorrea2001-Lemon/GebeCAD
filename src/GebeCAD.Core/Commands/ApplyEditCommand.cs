@@ -40,6 +40,7 @@ public sealed class ApplyEditCommand(string description, Func<PatternDocument, E
             doc.InsertPoint(new PointEntity(id, $"P{id}", position) { Grade = grade });
         foreach (var (id, position) in b.MovedPoints) doc.SetPosition(id, position);
         foreach (var (id, grade) in b.Regraded) doc.PointOf(id).Grade = grade;
+        doc.TurnAlterations(b.Turned);
         foreach (var l in b.ReplacedLines) doc.ReplaceLine(l);
         foreach (var l in b.AddedLines) doc.InsertLine(l);
         foreach (var id in b.RemovedLines) doc.RemoveLine(id);

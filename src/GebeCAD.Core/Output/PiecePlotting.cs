@@ -191,20 +191,20 @@ public static class PiecePlotting
     /// <summary>Tallas que pide el ajuste, por orden de la tabla. Avisa (excepción) si se escribió una que no está.</summary>
     public static IReadOnlyList<int> SizesOf(PatternDocument doc, PiecePlot plot)
     {
-        var all = Enumerable.Range(0, doc.Sizes.Count).ToArray();
+        var all = Enumerable.Range(0, doc.CutSizes.Count).ToArray();
         switch (plot.Sizes)
         {
-            case PlotSizes.Base: return [doc.Sizes.BaseIndex];
+            case PlotSizes.Base: return [doc.CutSizes.BaseIndex];
             case PlotSizes.Smallest: return [0];
             case PlotSizes.Largest: return [doc.Sizes.Count - 1];
             case PlotSizes.Breaks: return SizeView.Breaks.Visible(doc);
             case PlotSizes.Chosen:
                 // Primero, nombres tal cual (los hay con guion o con espacio); si no, lo escrito a mano: «38-42, 46».
-                var exact = plot.Chosen.Split(PiecePlot.Between).Select(n => GarmentModel.IndexOf(doc.Sizes, n)).ToArray();
+                var exact = plot.Chosen.Split(PiecePlot.Between).Select(n => GarmentModel.IndexOf(doc.CutSizes, n)).ToArray();
                 if (exact.All(k => k >= 0)) return [.. exact.Distinct().Order()];
-                var (sizes, error) = Cutting.ParseSizes(doc.Sizes, plot.Chosen);
+                var (sizes, error) = Cutting.ParseSizes(doc.CutSizes, plot.Chosen);
                 if (error is not null) throw new ArgumentException(error);
-                return sizes is null ? all : [.. sizes.Select(n => GarmentModel.IndexOf(doc.Sizes, n))];
+                return sizes is null ? all : [.. sizes.Select(n => GarmentModel.IndexOf(doc.CutSizes, n))];
             default: return all;
         }
     }
@@ -227,7 +227,7 @@ public static class PiecePlotting
             var cut = sizes.Where(k => Cutting.CutsInSize(doc, piece.Id, k)).ToArray();
             if (cut.Length == 0)
             {
-                warnings.Add($"«{piece.Name}» no sale: el modelo no la corta en {(sizes.Count == 1 ? "la talla " : "las tallas ")}{Cutting.SizesText(doc.Sizes, [.. sizes.Select(k => doc.Sizes.Names[k])])}.");
+                warnings.Add($"«{piece.Name}» no sale: el modelo no la corta en {(sizes.Count == 1 ? "la talla " : "las tallas ")}{Cutting.SizesText(doc.CutSizes, [.. sizes.Select(k => doc.CutSizes.Names[k])])}.");
                 continue;
             }
             try
@@ -253,7 +253,7 @@ public static class PiecePlotting
         // Los textos, una sola vez. Los de la pieza, en la talla más pequeña, para que no los cruce el borde de ninguna; los propios, en la base.
         IReadOnlyList<Vec2>? inner = null;
         (Vec2 From, Vec2 To) grain = default;
-        var main = sizes.Contains(doc.Sizes.BaseIndex) ? doc.Sizes.BaseIndex : sizes[0];
+        var main = sizes.Contains(doc.CutSizes.BaseIndex) ? doc.CutSizes.BaseIndex : sizes[0];
         foreach (var k in sizes)
         {
             var sized = doc.ForSize(k);
@@ -272,7 +272,7 @@ public static class PiecePlotting
             if (plot.Notes)
                 foreach (var a in graded.Annotations)
                 {
-                    var name = sizes.Count == 1 ? doc.Sizes.Names[k] : Names(doc, sizes);
+                    var name = sizes.Count == 1 ? doc.CutSizes.Names[k] : Names(doc, sizes);
                     var angle = a.AngleDeg + (turned ? 90 : 0);
                     texts.Add(new PlotText(place.Apply(a.Position), sized.AnnotationText(graded, a, name), a.HeightMm * Math.Min(plot.ScaleXPct, plot.ScaleYPct) / 100, PieceEntity.NormalizeAngle(angle)));
                 }
@@ -308,7 +308,7 @@ public static class PiecePlotting
 
     private static IEnumerable<int> PointsOf(PatternDocument doc, PieceEntity piece) => piece.Edges.SelectMany(e => doc.LineOf(e.LineId).PointIds).Distinct();
 
-    private static string Names(PatternDocument doc, IReadOnlyList<int> sizes) => Cutting.SizesText(doc.Sizes, [.. sizes.Select(k => doc.Sizes.Names[k])]);
+    private static string Names(PatternDocument doc, IReadOnlyList<int> sizes) => Cutting.SizesText(doc.CutSizes, [.. sizes.Select(k => doc.CutSizes.Names[k])]);
 
     /// <summary>Lo que se escribe en la pieza, de arriba abajo, con el alto de cada línea.</summary>
     private static IReadOnlyList<(string Text, double HeightMm)> Lines(PatternDocument doc, PieceEntity piece, IReadOnlyList<int> sizes, PiecePlot plot, DateTime when)
@@ -327,9 +327,9 @@ public static class PiecePlotting
         Add(PlotData.Category, 7, info.Category, info.Description);
         if (plot.Data.HasFlag(PlotData.Measures))
         {
-            var k = sizes.Contains(doc.Sizes.BaseIndex) ? doc.Sizes.BaseIndex : sizes[0];
+            var k = sizes.Contains(doc.CutSizes.BaseIndex) ? doc.CutSizes.BaseIndex : sizes[0];
             var cut = doc.ForSize(k).PieceCutLine(doc.ForSize(k).PieceOf(piece.Id));
-            Add(PlotData.Measures, 5, sizes.Count > 1 ? $"Talla {doc.Sizes.Names[k]}" : null, $"Área {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("#,0", Es)} cm²",
+            Add(PlotData.Measures, 5, sizes.Count > 1 ? $"Talla {doc.CutSizes.Names[k]}" : null, $"Área {(Math.Abs(Polygon.SignedArea(cut)) / 100).ToString("#,0", Es)} cm²",
                 $"Contorno {(Polygon.Perimeter(cut) / 10).ToString("0.#", Es)} cm");
         }
         Add(PlotData.Date, 5, when.ToString("dd/MM/yyyy", Es));

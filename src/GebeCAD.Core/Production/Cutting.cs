@@ -32,7 +32,7 @@ public static class Cutting
     public static ProductionOrder Pruned(PatternDocument doc, ProductionOrder o) => o with
     {
         MatchLines = o.MatchLines.Where(l => doc.FindPiece(l.PieceId) is { } p && (p.UsesLine(l.LineId) || p.UsesInternal(l.LineId))).Distinct().ToArray(),
-        Quantities = o.Quantities.Where(kv => GarmentModel.IndexOf(doc.Sizes, kv.Key) >= 0).ToDictionary(kv => kv.Key, kv => kv.Value),
+        Quantities = o.Quantities.Where(kv => GarmentModel.IndexOf(doc.CutSizes, kv.Key) >= 0).ToDictionary(kv => kv.Key, kv => kv.Value),
     };
 
     /// <summary>«Cortar 2 (par) · Principal», con las tallas si no son todas. Null si la pieza no tiene corte en el modelo.</summary>
@@ -52,7 +52,7 @@ public static class Cutting
         for (var i = 0; i < idx.Length;)
         {
             var j = i;
-            while (j + 1 < idx.Length && idx[j + 1] == idx[j] + 1) j++;
+            while (j + 1 < idx.Length && idx[j + 1] == idx[j] + 1 && idx[j + 1] < sizes.Regular) j++; // las especiales, una a una: no van seguidas
             parts.Add(j - i >= 2 ? $"{sizes.Names[idx[i]]}–{sizes.Names[idx[j]]}" : string.Join(", ", idx[i..(j + 1)].Select(k => sizes.Names[k])));
             i = j + 1;
         }
@@ -73,7 +73,7 @@ public static class Cutting
             var fabric = cut?.Fabric ?? defaultFabric ?? order.Fabric;
             if (fabric != order.Fabric) continue;
             var per = cut?.Quantity ?? 1;
-            var total = doc.Sizes.Names.Where(n => cut?.InSize(n) ?? true).Sum(n => order.QuantityOf(n) * per);
+            var total = Enumerable.Range(0, doc.CutSizes.Count).Where(k => CutsInSize(doc, piece.Id, k)).Sum(k => order.QuantityOf(doc.CutSizes.Names[k]) * per);
             rows.Add(new CutRow(piece, cut, per, total));
         }
         return rows;
@@ -87,9 +87,9 @@ public static class Cutting
     {
         var start = Marker.CreateDefault(doc.Sizes) with { Fabric = fabric };
         if (doc.Model.Fabrics.FirstOrDefault(f => f.Name == fabric) is { } own) start = start with { FabricWidthMm = own.WidthMm };
-        if (doc.Order is { } order && order.TotalGarments(doc.Sizes) > 0)
+        if (doc.Order is { } order && order.TotalGarments(doc.CutSizes) > 0)
         {
-            start = start with { SizeQuantities = [.. doc.Sizes.Names.Select(order.QuantityOf)] };
+            start = start with { SizeQuantities = [.. doc.CutSizes.Names.Select(order.QuantityOf)] };
             if (order.Fabric == fabric)
                 start = start with
                 {
@@ -110,7 +110,7 @@ public static class Cutting
         var current = doc.MarkerOf(order.Fabric);
         var rows = PiecesToCut(doc, order).ToDictionary(r => r.Piece.Id);
         var copies = doc.Pieces.ToDictionary(p => p.Id, p => rows.TryGetValue(p.Id, out var r) ? r.PerGarment : 0);
-        var quantities = doc.Sizes.Names.Select(order.QuantityOf).ToArray();
+        var quantities = doc.CutSizes.Names.Select(order.QuantityOf).ToArray();
         // La orden pone la separación, los límites del tendido y si se puede girar 180° (tela de dos sentidos).
         var settings = current.Options with
         {
@@ -124,9 +124,9 @@ public static class Cutting
         return draft with { Placements = current.Placements.Where(p => needed.Contains(p.Instance)).ToArray() };
     }
 
-    /// <summary>¿Se corta la pieza en esa talla según el modelo? (Sin corte en el modelo: en todas.)</summary>
+    /// <summary>¿Se corta la pieza en esa talla según el modelo? (Sin corte en el modelo: en todas.) Una talla especial se corta como la suya.</summary>
     public static bool CutsInSize(PatternDocument doc, int pieceId, int sizeIndex) =>
-        doc.Model.CutOf(pieceId) is not { } cut || cut.InSize(doc.Sizes.Names[sizeIndex]);
+        doc.Model.CutOf(pieceId) is not { } cut || cut.InSize(doc.Sizes.Names[doc.TableSizeOf(sizeIndex)]);
 
     /// <summary>
     /// Tallas escritas a mano: vacío o «todas» = todas (null); «38-42, 46» = esas. Devuelve el motivo si alguna no

@@ -171,6 +171,7 @@ public static partial class PieceEdits
             if (r.DistanceTo(p.Position) <= LineEdits.SameSpotMm) return points[id] = id;
             var newId = batch.NewId(doc);
             batch.AddedPoints.Add((newId, r, p.Grade?.Select(ReflectVector).ToArray()));
+            batch.Turned[newId] = (p.Id, ReflectVector);
             return points[id] = newId;
         }
 

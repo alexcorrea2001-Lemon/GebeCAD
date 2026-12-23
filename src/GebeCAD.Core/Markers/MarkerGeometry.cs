@@ -33,7 +33,7 @@ public static partial class MarkerGeometry
         foreach (var piece in doc.PiecesOnTable)
         {
             var copies = CopiesOf(doc, m, piece.Id);
-            for (var k = 0; k < doc.Sizes.Count; k++)
+            for (var k = 0; k < doc.CutSizes.Count; k++)
                 if (GebeCAD.Core.Production.Cutting.CutsInSize(doc, piece.Id, k))
                     foreach (var c in CopiesToPlace(doc, m, piece.Id, m.QuantityOf(k) * copies, placed is null ? [] : [.. placed[(piece.Id, k)]]))
                     {
@@ -58,7 +58,7 @@ public static partial class MarkerGeometry
 
     /// <summary>Colocaciones cuya pieza y talla siguen existiendo (las demás se ignoran).</summary>
     public static IReadOnlyList<Placement> ValidPlacements(PatternDocument doc, Marker m) =>
-        m.Placements.Where(p => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.Sizes.Count).ToArray();
+        m.Placements.Where(p => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.CutSizes.Count).ToArray();
 
     /// <summary>
     /// Línea de corte de la pieza en su talla, girada para que su hilo vaya a lo largo de la tela (hacia +X) y con la
@@ -126,7 +126,7 @@ public static partial class MarkerGeometry
         for (var i = 0; i < m.Placements.Count; i++)
         {
             var p = m.Placements[i];
-            if (i == index || doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.Sizes.Count) continue;
+            if (i == index || doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.CutSizes.Count) continue;
             var d = GebeCAD.Core.Construction.Measurements.Closest(shape, true, PlacedShape(doc, p), true).Distance;
             if (best is null || d < best.Value.Distance) best = (i, d);
         }
@@ -167,7 +167,7 @@ public static partial class MarkerGeometry
         for (var i = 0; i < m.Placements.Count; i++)
         {
             var p = m.Placements[i];
-            if (doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.Sizes.Count) continue;
+            if (doc.FindPiece(p.Instance.PieceId) is null || p.Instance.SizeIndex >= doc.CutSizes.Count) continue;
             shapes.Add((i, ShapeOf(doc, p)));
         }
         var issues = new Dictionary<int, string>();
@@ -252,16 +252,16 @@ public static partial class MarkerGeometry
         var warnings = new List<string>();
         int? plies = null;
         double? total = null;
-        if (doc.Order is { } order && order.TotalGarments(doc.Sizes) > 0)
+        if (doc.Order is { } order && order.TotalGarments(doc.CutSizes) > 0)
         {
             var need = 0;
-            for (var k = 0; k < doc.Sizes.Count; k++)
+            for (var k = 0; k < doc.CutSizes.Count; k++)
             {
-                var wanted = order.QuantityOf(doc.Sizes.Names[k]);
+                var wanted = order.QuantityOf(doc.CutSizes.Names[k]);
                 if (wanted == 0) continue;
                 if (m.QuantityOf(k) == 0)
                 {
-                    warnings.Add($"La orden pide la talla {doc.Sizes.Names[k]} y la marcada no la lleva.");
+                    warnings.Add($"La orden pide la talla {doc.CutSizes.Names[k]} y la marcada no la lleva.");
                     continue;
                 }
                 need = Math.Max(need, (wanted + m.QuantityOf(k) - 1) / m.QuantityOf(k));
@@ -297,8 +297,8 @@ public static partial class MarkerGeometry
         if (doc.Model.Fabrics.Count > 1 && m.Fabric.Length > 0) parts.Add(m.Fabric);
         else if (doc.Order is { } order && order.Fabric.Length > 0) parts.Add(order.Fabric);
         parts.Add((m.FabricWidthMm / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
-        for (var k = 0; k < doc.Sizes.Count; k++)
-            if (m.QuantityOf(k) > 0) parts.Add($"{doc.Sizes.Names[k]}x{m.QuantityOf(k)}");
+        for (var k = 0; k < doc.CutSizes.Count; k++)
+            if (m.QuantityOf(k) > 0) parts.Add($"{doc.CutSizes.Names[k]}x{m.QuantityOf(k)}");
         parts.Add(date.ToString("yyMMdd", System.Globalization.CultureInfo.InvariantCulture));
         return string.Join(" ", parts);
     }

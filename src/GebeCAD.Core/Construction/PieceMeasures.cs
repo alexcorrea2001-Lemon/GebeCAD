@@ -21,7 +21,7 @@ public static class PieceMeasures
     {
         if (first.Count == 0) throw new ArgumentException("Elige las líneas que quieres medir.");
         double[] Lengths(PatternDocument d, IReadOnlyList<int> ids) => [.. ids.Select(id => d.LineLength(d.LineOf(id)))];
-        return [.. Enumerable.Range(0, doc.Sizes.Count).Select(k => new LineRow(doc.Sizes.Names[k], Lengths(doc.ForSize(k), first), Lengths(doc.ForSize(k), second)))];
+        return [.. Enumerable.Range(0, doc.CutSizes.Count).Select(k => new LineRow(doc.CutSizes.Names[k], Lengths(doc.ForSize(k), first), Lengths(doc.ForSize(k), second)))];
     }
 
     /// <summary>La tabla en CSV (en cm, separada por «;»), para una hoja de cálculo.</summary>
@@ -41,13 +41,13 @@ public static class PieceMeasures
     {
         doc.PieceOf(pieceId);
         var rows = new List<Row>();
-        for (var k = 0; k < doc.Sizes.Count; k++)
+        for (var k = 0; k < doc.CutSizes.Count; k++)
         {
             var sized = doc.ForSize(k);
             var piece = sized.PieceOf(pieceId);
             var sew = sized.PieceSewLine(piece);
             var cut = sized.PieceCutLine(piece);
-            rows.Add(new Row(doc.Sizes.Names[k], Polygon.Perimeter(sew), Polygon.Perimeter(cut), Math.Abs(Polygon.SignedArea(cut))));
+            rows.Add(new Row(doc.CutSizes.Names[k], Polygon.Perimeter(sew), Polygon.Perimeter(cut), Math.Abs(Polygon.SignedArea(cut))));
         }
         return rows;
     }

@@ -11,7 +11,19 @@ public sealed class SizeTable : IEquatable<SizeTable>
         if (Validate(names, baseIndex) is { } error) throw new ArgumentException(error);
         Names = names.Select(n => n.Trim()).ToArray();
         BaseIndex = baseIndex;
+        Regular = Names.Count;
     }
+
+    /// <summary>La tabla con otras detrás (las tallas especiales, 0.45): no entran en el escalado.</summary>
+    private SizeTable(SizeTable table, IReadOnlyList<string> special)
+    {
+        (Names, BaseIndex, Regular) = ([.. table.Names, .. special], table.BaseIndex, table.Regular);
+    }
+
+    internal SizeTable With(IReadOnlyList<string> special) => new(this, special);
+
+    /// <summary>Cuántas son de la tabla; las que siguen son especiales.</summary>
+    public int Regular { get; }
 
     public static SizeTable Default { get; } = new(["36", "38", "40", "42", "44"], 2);
 
@@ -62,7 +74,7 @@ public sealed class SizeTable : IEquatable<SizeTable>
     public int Count => Names.Count;
 
     /// <summary>Número de saltos de talla (36→38, 38→40…): uno menos que tallas.</summary>
-    public int StepCount => Names.Count - 1;
+    public int StepCount => Regular - 1;
 
     public string BaseName => Names[BaseIndex];
 
@@ -77,7 +89,7 @@ public sealed class SizeTable : IEquatable<SizeTable>
         return null;
     }
 
-    public bool Equals(SizeTable? o) => o is not null && BaseIndex == o.BaseIndex && Names.SequenceEqual(o.Names);
+    public bool Equals(SizeTable? o) => o is not null && BaseIndex == o.BaseIndex && Regular == o.Regular && Names.SequenceEqual(o.Names);
     public override bool Equals(object? obj) => Equals(obj as SizeTable);
     public override int GetHashCode() => HashCode.Combine(BaseIndex, Names.Count);
 }

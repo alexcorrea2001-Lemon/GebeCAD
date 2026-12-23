@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 24;
+    public const int FormatVersion = 25;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -29,6 +29,49 @@ public static class GbcSerializer
             w.WriteEndArray();
             w.WriteNumber("base", doc.Sizes.BaseIndex);
             w.WriteEndObject();
+            // Desde v25: arreglos y tallas especiales.
+            w.WriteStartArray("alterations");
+            foreach (var a in doc.Alterations)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", a.Name);
+                w.WriteStartArray("points");
+                foreach (var (id, share) in a.Points.Where(p => doc.FindPoint(p.Key) is not null).OrderBy(p => p.Key))
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("point", id);
+                    w.WriteNumber("x", share.X);
+                    w.WriteNumber("y", share.Y);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                WriteBySize("measures", "size", a.Measures);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("specialSizes");
+            foreach (var s in doc.SpecialSizes)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", s.Name);
+                w.WriteString("size", s.Size);
+                if (s.Custom) w.WriteBoolean("custom", true);
+                WriteBySize("amounts", "alteration", s.Amounts);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            void WriteBySize(string list, string key, IReadOnlyDictionary<string, double> values)
+            {
+                w.WriteStartArray(list);
+                foreach (var (name, mm) in values.OrderBy(v => v.Key, StringComparer.Ordinal))
+                {
+                    w.WriteStartObject();
+                    w.WriteString(key, name);
+                    w.WriteNumber("mm", mm);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             w.WriteStartArray("notchTypes");
             foreach (var t in doc.NotchTypes)
             {
@@ -492,6 +535,26 @@ public static class GbcSerializer
             }
             doc.SetDimensions(Items(root, "dimensions").Select(d => new Dimension(End(Prop(d, "start")), End(Prop(d, "end")))).ToArray());
         }
+        if (version >= 25)
+        {
+            Dictionary<string, double> By(JsonElement e, string list, string key)
+            {
+                var values = new Dictionary<string, double>();
+                foreach (var v in Items(e, list))
+                    if (!values.TryAdd(Str(v, key), Num(v, "mm"))) throw Bad("medida repetida");
+                return values;
+            }
+            var alterations = Items(root, "alterations").Select(a =>
+            {
+                var points = new Dictionary<int, Vec2>();
+                foreach (var p in Items(a, "points"))
+                    if (doc.FindPoint(Int(p, "point")) is null || !points.TryAdd(Int(p, "point"), new Vec2(Num(p, "x"), Num(p, "y")))) throw Bad("punto de un arreglo no válido");
+                return new Alteration(Str(a, "name"), points) { Measures = By(a, "measures", "size") };
+            }).ToArray();
+            var special = Items(root, "specialSizes").Select(s => new SpecialSize(Str(s, "name"), Str(s, "size"), By(s, "amounts", "alteration")) { Custom = s.TryGetProperty("custom", out var c) && c.ValueKind == JsonValueKind.True }).ToArray();
+            if (GebeCAD.Core.Construction.SpecialSizes.Validate(doc, alterations, special) is { } wrong) throw Bad("tallas especiales no válidas (" + wrong.TrimEnd('.') + ")");
+            doc.SetSpecial(alterations, special);
+        }
         if (version >= 11) ReadProduction(doc, root);
         if (version >= 12)
         {
@@ -600,7 +663,7 @@ public static class GbcSerializer
         }
         w.WriteEndArray();
         w.WriteStartArray("quantities");
-        foreach (var n in doc.Sizes.Names.Where(n => o.Quantities.ContainsKey(n)))
+        foreach (var n in doc.CutSizes.Names.Where(n => o.Quantities.ContainsKey(n)))
         {
             w.WriteStartObject();
             w.WriteString("size", n);

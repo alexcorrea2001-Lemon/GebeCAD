@@ -82,7 +82,7 @@ public static class MarkerPlotting
                 if (Wanted(plot, d.Kind)) Add(d, scale);
             // En media pieza o en una parte, el hilo puede caer fuera: se escribe en el centro.
             (Vec2, Vec2)? grain = p.Folded || p.Instance.Part is not null ? null : (map.Apply(piece.GrainStart), map.Apply(piece.GrainEnd));
-            texts.AddRange(PlotDrawing.Label(cut.Select(scale.Apply).ToArray(), [(piece.Name + MarkerGeometry.PartName(p), 10), ($"Talla {doc.Sizes.Names[p.Instance.SizeIndex]}", 8)],
+            texts.AddRange(PlotDrawing.Label(cut.Select(scale.Apply).ToArray(), [(piece.Name + MarkerGeometry.PartName(p), 10), ($"Talla {doc.CutSizes.Names[p.Instance.SizeIndex]}", 8)],
                 plot.TextAt == PlotTextAt.Grain ? grain : null, plot.Grain ? grain : null));
         }
         if (plot.Info)
@@ -115,7 +115,7 @@ public static class MarkerPlotting
         var order = doc.Order is { Number.Length: > 0 } o ? "Orden " + o.Number : null;
         var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Model.Fabrics.Count > 0 ? m.Fabric : doc.Order?.Fabric);
         if (first.Length > 0) yield return first;
-        var sizes = Enumerable.Range(0, doc.Sizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.Sizes.Names[k]} × {m.QuantityOf(k)}");
+        var sizes = Enumerable.Range(0, doc.CutSizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.CutSizes.Names[k]} × {m.QuantityOf(k)}");
         yield return Join("Tallas " + string.Join(", ", sizes), pieces + (pieces == 1 ? " pieza" : " piezas"));
         yield return Join("Ancho " + Cm(m.FabricWidthMm), MarkerGeometry.SpreadName(m.Options.Spread) is { } spread ? "Tela " + spread : null, "Largo " + Cm(lengthMm), $"Aprovechamiento {MarkerGeometry.EfficiencyPercent(doc, m).ToString("0.#", Es)} %", when.ToString("dd/MM/yyyy", Es));
     }

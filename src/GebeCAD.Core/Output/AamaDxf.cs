@@ -60,7 +60,7 @@ public static class AamaDxf
         w.Pair(0, "ENDTAB");
         w.Pair(0, "ENDSEC");
 
-        var sizes = options.AllSizes ? Enumerable.Range(0, doc.Sizes.Count).ToArray() : [doc.Sizes.BaseIndex];
+        var sizes = options.AllSizes ? Enumerable.Range(0, doc.CutSizes.Count).ToArray() : [doc.Sizes.BaseIndex];
         var blocks = new List<string>();
         w.Pair(0, "SECTION");
         w.Pair(2, "BLOCKS");
@@ -68,7 +68,7 @@ public static class AamaDxf
         foreach (var piece in doc.PiecesOnTable)
             foreach (var k in sizes)
             {
-                var name = BlockName(piece.Name, doc.Sizes.Names[k], used);
+                var name = BlockName(piece.Name, doc.CutSizes.Names[k], used);
                 if (!WriteBlock(w, doc, piece, k, name, options)) continue;
                 blocks.Add(name);
             }
@@ -180,7 +180,7 @@ public static class AamaDxf
             ? (cutInfo?.Pairs == true ? $"{qty / 2},{qty / 2}" : $"{qty},0")
             : qty.ToString(Inv);
         var at = Polygon.Centroid(cut);
-        var texts = new List<string> { $"Piece Name: {Ascii(piece.Name)}", $"Size: {Ascii(doc.Sizes.Names[sizeIndex])}", $"Quantity: {quantity}" };
+        var texts = new List<string> { $"Piece Name: {Ascii(piece.Name)}", $"Size: {Ascii(doc.CutSizes.Names[sizeIndex])}", $"Quantity: {quantity}" };
         if (cutInfo is not null) texts.Add($"Category: {Ascii(cutInfo.Fabric)}");
         foreach (var t in texts)
         {

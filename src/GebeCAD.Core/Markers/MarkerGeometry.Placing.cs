@@ -12,7 +12,7 @@ public sealed record PendingGarment(int SizeIndex, int Number, IReadOnlyList<Mar
 /// </summary>
 public static partial class MarkerGeometry
 {
-    private static bool Exists(PatternDocument doc, Placement p) => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.Sizes.Count;
+    private static bool Exists(PatternDocument doc, Placement p) => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.CutSizes.Count;
 
     /// <summary>Las elegidas y las que van unidas a ellas.</summary>
     public static IReadOnlyList<int> WithGroups(Marker m, IEnumerable<int> chosen)

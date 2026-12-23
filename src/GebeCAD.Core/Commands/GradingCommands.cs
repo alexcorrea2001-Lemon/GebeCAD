@@ -92,6 +92,10 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
     private (int Id, Vec2 Position, IReadOnlyList<Vec2>? Grade)[] pointsBefore = [];
     private PieceEntity[] piecesBefore = [];
     private IReadOnlyList<GradeRule> rulesBefore = [];
+    private IReadOnlyList<Alteration> alterationsBefore = [];
+    private IReadOnlyList<SpecialSize> specialBefore = [];
+    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markersBefore;
+    private GebeCAD.Core.Production.ProductionOrder? orderBefore;
 
     public string Description => "Tabla de tallas";
 
@@ -120,13 +124,23 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
         // Las reglas de la biblioteca se ajustan igual que los puntos.
         rulesBefore = doc.GradeRules;
         doc.SetGradeRules(doc.GradeRules.Select(r => r with { Steps = Remap(r.Steps, old, table) }).ToArray());
+        (alterationsBefore, specialBefore, markersBefore, orderBefore) = (doc.Alterations, doc.SpecialSizes, doc.MarkerState, doc.Order);
+        var cut = doc.CutSizes.Names;
+        // Una talla que cambia de nombre sin moverse de su sitio sigue siendo la misma; las especiales de una que se quita se van con ella.
+        string Now(string name) => IndexOf(table, name) >= 0 || IndexOf(old, name) is not (>= 0 and var i) || i >= table.Count || IndexOf(old, table.Names[i]) >= 0 ? name : table.Names[i];
         doc.Sizes = table;
+        doc.SetSpecial([.. doc.Alterations.Select(a => a with { Measures = a.Measures.Where(m => IndexOf(table, Now(m.Key)) >= 0).ToDictionary(m => Now(m.Key), m => m.Value) })],
+            [.. doc.SpecialSizes.Select(s => s with { Size = Now(s.Size) }).Where(s => IndexOf(table, s.Size) >= 0 && IndexOf(table, s.Name) < 0)]);
+        SetSpecialSizesCommand.Follow(doc, cut, Now);
     }
 
     public void Undo(PatternDocument doc)
     {
         doc.SetGradeRules(rulesBefore);
         doc.Sizes = before!;
+        doc.SetSpecial(alterationsBefore, specialBefore);
+        doc.MarkerState = markersBefore;
+        doc.SetOrder(orderBefore);
         foreach (var piece in piecesBefore) if (doc.FindPiece(piece.Id) is { } now && !ReferenceEquals(now, piece)) doc.ReplacePiece(piece);
         foreach (var (id, position, grade) in pointsBefore)
             if (doc.FindPoint(id) is { } p) (p.Position, p.Grade) = (position, grade);

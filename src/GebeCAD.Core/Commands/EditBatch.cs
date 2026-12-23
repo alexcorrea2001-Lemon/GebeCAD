@@ -14,6 +14,11 @@ public sealed class EditBatch
 
     /// <summary>Puntos que cambian de regla de escalado (null = sin regla).</summary>
     public Dictionary<int, IReadOnlyList<Vec2>?> Regraded { get; } = [];
+
+    /// <summary>
+    /// Puntos que giran, se reflejan o son copia de otro (0.45): de cuál salen y cómo cambian las direcciones. Los arreglos que los mueven giran con ellos.
+    /// </summary>
+    public Dictionary<int, (int From, Func<Vec2, Vec2> Turn)> Turned { get; } = [];
     public HashSet<int> RemovedPoints { get; } = [];
     public List<LineEntity> AddedLines { get; } = [];
     public List<LineEntity> ReplacedLines { get; } = [];

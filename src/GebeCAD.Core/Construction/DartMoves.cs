@@ -108,6 +108,7 @@ public static partial class Darts
             var p = d.PointOf(id);
             batch.MovedPoints[id] = move.Apply(p.Position);
             if (p.Grade is not null || hinge is not null) batch.Regraded[id] = LineParts.TurnGrade(p.Grade, move, hinge);
+            batch.Turned[id] = (id, move.Linear);
         }
 
         /// <summary>Mueve esas líneas del contorno y, si se da su zona, lo que hay dentro (internas, taladros y textos; el hilo no).</summary>

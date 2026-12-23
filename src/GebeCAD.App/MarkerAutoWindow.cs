@@ -20,7 +20,7 @@ internal sealed class MarkerAutoWindow : Window
     private readonly PatternDocument doc;
     private readonly Marker marker;
     private readonly Func<Marker, string?> apply;
-    private readonly Border picture = new() { Height = 300 };
+    private readonly Border picture = new() { Height = 380 };
     private readonly TextBlock length = new() { FontSize = 26, FontWeight = FontWeights.SemiBold };
     private readonly TextBlock used = new() { FontSize = 13, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar bar = new() { Height = 6, Maximum = 1, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Hidden };
@@ -89,10 +89,10 @@ internal sealed class MarkerAutoWindow : Window
 
     private Border TimePart()
     {
-        var picks = new UniformGrid { Columns = 1 };
+        var picks = new UniformGrid { Columns = 2 };
         foreach (var (text, more, span) in new (string, string, TimeSpan?)[]
         {
-            ("Rápido", "10 segundos", TimeSpan.FromSeconds(10)), ("Normal", "1 minuto", TimeSpan.FromMinutes(1)), ("A fondo", "5 minutos", TimeSpan.FromMinutes(5)), ("Otro tiempo", "Los minutos que escribas", null),
+            ("Rápido", "10 segundos", TimeSpan.FromSeconds(10)), ("Normal", "1 minuto", TimeSpan.FromMinutes(1)), ("A fondo", "5 minutos", TimeSpan.FromMinutes(5)), ("Otro", "Los que escribas", null),
         })
         {
             var pick = PlotWindow.Picked(text, null, more);
@@ -168,6 +168,7 @@ internal sealed class MarkerAutoWindow : Window
         var mine = stop = new CancellationTokenSource();
         var how = new AutoPlacing(time, keep, onFold.IsChecked == true) { Seed = Environment.TickCount & 0xFFFF };
         best = null;
+        Main(start);
         (options.IsEnabled, accept.IsEnabled, start.Content, bar.Value, bar.Visibility) = (false, false, "Parar", 0, Visibility.Visible);
         Note(message, "");
         // Con una copia del patrón: mientras busca, esta ventana y la de detrás siguen usando el suyo.
@@ -187,6 +188,7 @@ internal sealed class MarkerAutoWindow : Window
             best = made.Marker;
             Show(best);
             accept.IsEnabled = best.Placements.Count > 0;
+            if (accept.IsEnabled) Main(accept); // ya hay algo que usar
             Finish(made);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
@@ -199,6 +201,17 @@ internal sealed class MarkerAutoWindow : Window
             stop = null;
             mine.Dispose();
             (options.IsEnabled, start.IsEnabled, start.Content, bar.Visibility) = (true, true, "Buscar otra vez", Visibility.Hidden);
+        }
+    }
+
+    /// <summary>Cuál es el botón principal ahora mismo: empezar o usar la que ha encontrado.</summary>
+    private void Main(Button which)
+    {
+        foreach (var b in new[] { start, accept })
+        {
+            if (b == which) b.SetResourceReference(StyleProperty, "AccentButtonStyle");
+            else b.ClearValue(StyleProperty);
+            (b.IsDefault, b.FontWeight) = (b == which, b == which ? FontWeights.SemiBold : FontWeights.Normal);
         }
     }
 

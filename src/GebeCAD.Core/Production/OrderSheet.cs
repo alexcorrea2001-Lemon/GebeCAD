@@ -18,7 +18,7 @@ public static class OrderSheet
         static string E(string s) => WebUtility.HtmlEncode(s);
         static string Cm(double mm) => Cutting.Cm(mm) + " cm";
         var model = doc.Model;
-        var sizes = doc.Sizes;
+        var sizes = doc.CutSizes;
         var sb = new StringBuilder();
         var title = order.Number.Length > 0 ? $"Orden {order.Number}" : "Orden de producción";
         sb.Append("<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>").Append(E(title)).Append("</title><style>")
@@ -53,6 +53,14 @@ public static class OrderSheet
         sb.Append("<th class=\"n\">Total</th></tr><tr>");
         foreach (var n in sizes.Names) sb.Append("<td class=\"n\">").Append(order.QuantityOf(n).ToString(Es)).Append("</td>");
         sb.Append("<td class=\"n\"><b>").Append(order.TotalGarments(sizes).ToString(Es)).Append("</b></td></tr></table>");
+        // Las tallas especiales que se piden, con lo que cambia cada una.
+        var special = doc.SpecialSizes.Where(x => order.QuantityOf(x.Name) > 0).ToArray();
+        if (special.Length > 0)
+        {
+            sb.Append("<table><tr><th>Talla especial</th><th>Sale de la talla</th><th>Arreglos</th></tr>");
+            foreach (var x in special) sb.Append("<tr><td>").Append(E(x.Name)).Append("</td><td>").Append(E(x.Size)).Append("</td><td>").Append(E(GebeCAD.Core.Construction.SpecialSizes.Describe(x))).Append("</td></tr>");
+            sb.Append("</table>");
+        }
 
         // Piezas a cortar del tejido de la orden.
         var rows = Cutting.PiecesToCut(doc, order);

@@ -267,6 +267,7 @@ public sealed partial class PatternDocument
     /// <summary>Posición de un punto en una talla: la base más los incrementos de su regla hasta esa talla.</summary>
     public Vec2 GradedPosition(PointEntity point, int sizeIndex)
     {
+        if (sizeIndex >= Sizes.Count && sizeIndex < CutSizes.Count) return ForSize(sizeIndex).FindPoint(point.Id)?.Position ?? point.Position;
         if (sizeIndex < 0 || sizeIndex >= Sizes.Count) throw new ArgumentOutOfRangeException(nameof(sizeIndex));
         if (point.Grade is not { } steps || steps.Count != Sizes.StepCount) return point.Position;
         var delta = Vec2.Zero;
@@ -302,18 +303,27 @@ public sealed partial class PatternDocument
     public PatternDocument ForSize(int sizeIndex)
     {
         if (sizeCopies.TryGetValue(sizeIndex, out var cached)) return cached;
-        var copy = CopyForSize(sizeIndex, sizeIndex == Sizes.BaseIndex ? new GeometryCache(geometry) : geometry.ForSize(sizeIndex));
+        var copy = sizeIndex >= Sizes.Count && sizeIndex < CutSizes.Count ? CopyForSpecial(sizeIndex)
+            : CopyForSize(sizeIndex, sizeIndex == Sizes.BaseIndex ? new GeometryCache(geometry) : geometry.ForSize(sizeIndex));
         sizeCopies[sizeIndex] = copy;
         return copy;
     }
 
     private PatternDocument CopyForSize(int sizeIndex, GeometryCache known)
     {
+        var copy = Copied(known, p => GradedPosition(p, sizeIndex), piece => WithSizeSeams(piece, sizeIndex));
+        if (sizeIndex != Sizes.BaseIndex) GradeNotches(copy, sizeIndex);
+        return copy;
+    }
+
+    private PatternDocument Copied(GeometryCache known, Func<PointEntity, Vec2> position, Func<PieceEntity, PieceEntity> sized)
+    {
         var copy = new PatternDocument { Sizes = Sizes, geometry = known };
         foreach (var p in points)
-            copy.AddPointDirect(new PointEntity(p.Id, p.Name, GradedPosition(p, sizeIndex)) { Grade = p.Grade });
+            copy.AddPointDirect(new PointEntity(p.Id, p.Name, position(p)) { Grade = p.Grade });
         foreach (var l in lines) copy.AddLineDirect(l);
-        foreach (var piece in pieces) copy.AddPieceDirect(WithSizeSeams(piece, sizeIndex));
+        foreach (var piece in pieces) copy.AddPieceDirect(sized(piece));
+        (copy.alterations, copy.specialSizes) = (alterations, specialSizes);
         copy.NextId = NextId;
         copy.model = model;
         copy.order = order;
@@ -333,7 +343,6 @@ public sealed partial class PatternDocument
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;
-        if (sizeIndex != Sizes.BaseIndex) GradeNotches(copy, sizeIndex);
         return copy;
     }
 
@@ -893,10 +902,10 @@ public sealed partial class PatternDocument
         (PointEntity Point, Vec2 Position, IReadOnlyList<Vec2>? Grade, string Name)[] Points,
         LineEntity[] Lines, PieceEntity[] Pieces, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Shrinks, System.Collections.Immutable.ImmutableDictionary<int, Affine2> Poses,
         System.Collections.Immutable.ImmutableDictionary<int, PointInfo> PointInfos, System.Collections.Immutable.ImmutableDictionary<int, PieceInfo> PieceInfos,
-        System.Collections.Immutable.ImmutableDictionary<int, PieceFold> Folds);
+        System.Collections.Immutable.ImmutableDictionary<int, PieceFold> Folds, IReadOnlyList<Alteration> Alterations);
 
     internal State CaptureState() =>
-        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses, pointInfos, pieceInfos, folds);
+        new(points.Select(p => (p, p.Position, p.Grade, p.Name)).ToArray(), lines.ToArray(), pieces.ToArray(), shrinks, poses, pointInfos, pieceInfos, folds, alterations);
 
     internal void RestoreState(State s)
     {
@@ -931,6 +940,7 @@ public sealed partial class PatternDocument
         pointInfos = s.PointInfos;
         pieceInfos = s.PieceInfos;
         folds = s.Folds;
+        alterations = s.Alterations;
         InvalidateGeometry();
     }
 

@@ -231,6 +231,7 @@ public static class PieceOpen
             var p = d.PointOf(id);
             batch.MovedPoints[id] = turn.Apply(p.Position);
             if (p.Grade is not null || hinge is not null) batch.Regraded[id] = Turn(p.Grade);
+            batch.Turned[id] = (id, turn.Linear);
         }
         foreach (var lineId in keptMovingLines)
             foreach (var id in d.LineOf(lineId).PointIds) Move(id);
@@ -420,6 +421,7 @@ public static class PieceOpen
             var p = d.PointOf(id);
             batch.MovedPoints[id] = move.Apply(p.Position);
             if (p.Grade is not null || hinge is not null) batch.Regraded[id] = Turn(p.Grade);
+            batch.Turned[id] = (id, move.Linear);
         }
         foreach (var lineId in movingLines)
             foreach (var id in d.LineOf(lineId).PointIds) Move(id);

@@ -82,8 +82,8 @@ public sealed record ProductionOrder(
         if (MinEfficiencyPct is { } e && (!double.IsFinite(e) || e <= 0 || e > 100)) return "El aprovechamiento mínimo debe estar entre 0 y 100 %.";
         if (!double.IsFinite(GapMm) || GapMm < 0 || GapMm > 500) return "La separación entre piezas debe estar entre 0 y 50 cm.";
         if (Quantities.Values.Any(q => q < 0 || q > MaxQuantity)) return $"Las cantidades por talla deben estar entre 0 y {MaxQuantity}.";
-        if (Quantities.Keys.Any(k => GarmentModel.IndexOf(doc.Sizes, k) < 0)) return "Hay una cantidad de una talla que no está en la tabla de tallas.";
-        if (TotalGarments(doc.Sizes) == 0) return "Pon la cantidad de al menos una talla.";
+        if (Quantities.Keys.Any(k => GarmentModel.IndexOf(doc.CutSizes, k) < 0)) return "Hay una cantidad de una talla que no está en la tabla de tallas.";
+        if (TotalGarments(doc.CutSizes) == 0) return "Pon la cantidad de al menos una talla.";
         foreach (var m in MatchLines)
         {
             if (m.Number is < 0 or > MatchLine.MaxNumber) return $"El número de una línea de casado va de 0 a {MatchLine.MaxNumber}.";

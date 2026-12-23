@@ -98,7 +98,7 @@ public static class Costing
         var problem = !Carries(doc, m, fabric, FabricsOf(doc)[0].Name) ? "las piezas por prenda no son las del modelo" : left == 1 ? "falta 1 pieza por colocar" : left > 1 ? $"faltan {left} piezas por colocar"
             : MarkerGeometry.Issues(doc, m).Count > 0 ? "hay piezas que se montan o se salen; corrígela" : null;
         return new MarkerMeasure(fabric, m.FabricWidthMm, MarkerGeometry.Length(doc, m), MarkerGeometry.EfficiencyPercent(doc, m),
-            [.. Enumerable.Range(0, doc.Sizes.Count).Select(m.QuantityOf)], problem)
+            [.. Enumerable.Range(0, doc.CutSizes.Count).Select(m.QuantityOf)], problem)
         {
             PliesPerLay = MarkerGeometry.PliesPerLay(m.Options),
             LayersPerWidth = m.Options is { Spread: FabricSpread.Tubular, PerPlacement: 2 } ? 2 : 1,
@@ -109,10 +109,10 @@ public static class Costing
     public static CostSheet Of(PatternDocument doc, IReadOnlyList<Fabric> fabrics, IReadOnlyList<MarkerMeasure>? markers, IReadOnlyList<Expense>? expenses = null)
     {
         if (fabrics.Count == 0) throw new ArgumentException("No hay ningún tejido.");
-        var order = doc.Order is { } o && o.TotalGarments(doc.Sizes) > 0 ? doc.Order : null;
+        var order = doc.Order is { } o && o.TotalGarments(doc.CutSizes) > 0 ? doc.Order : null;
         var first = doc.MarkerOf(fabrics[0].Name);
-        var quantities = Enumerable.Range(0, doc.Sizes.Count).Select(k => order?.QuantityOf(doc.Sizes.Names[k]) ?? first.QuantityOf(k)).ToArray();
-        if (quantities.Sum() == 0) quantities[doc.Sizes.BaseIndex] = 1;
+        var quantities = Enumerable.Range(0, doc.CutSizes.Count).Select(k => order?.QuantityOf(doc.CutSizes.Names[k]) ?? first.QuantityOf(k)).ToArray();
+        if (quantities.Sum() == 0) quantities[doc.CutSizes.BaseIndex] = 1;
         var garments = quantities.Sum();
         var rows = fabrics.Select(f => One(doc, fabrics[0].Name, f, order, quantities, garments, markers?.FirstOrDefault(m => m.Fabric == f.Name))).ToArray();
         var priced = rows.Where(r => r.Cost is not null).ToArray();
@@ -122,7 +122,7 @@ public static class Costing
 
     private static FabricCost One(PatternDocument doc, string first, Fabric f, ProductionOrder? order, int[] quantities, int garments, MarkerMeasure? marker)
     {
-        var sizes = Enumerable.Range(0, doc.Sizes.Count).ToArray();
+        var sizes = Enumerable.Range(0, doc.CutSizes.Count).ToArray();
         var pieces = doc.PiecesOnTable.Where(p => FabricOf(doc, p, first) == f.Name).ToArray();
         var count = pieces.Sum(p => PerGarment(doc, p) * sizes.Where(k => Cutting.CutsInSize(doc, p.Id, k)).Sum(k => quantities[k]));
         var width = order is not null && order.Fabric == f.Name ? order.WidthMm : f.WidthMm;
@@ -141,7 +141,7 @@ public static class Costing
         {
             (width, layers) = (marker.WidthMm, marker.LayersPerWidth);
             efficiency = marker.EfficiencyPct;
-            var without = sizes.Where(k => quantities[k] > 0 && marker.Garments[k] == 0).Select(k => doc.Sizes.Names[k]).ToArray();
+            var without = sizes.Where(k => quantities[k] > 0 && marker.Garments[k] == 0).Select(k => doc.CutSizes.Names[k]).ToArray();
             if (without.Length == 0)
             {
                 source = CostSource.Marker;

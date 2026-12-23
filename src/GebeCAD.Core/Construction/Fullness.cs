@@ -220,6 +220,7 @@ public static class Fullness
             if (u <= 0) return;
             batch.MovedPoints[id] = m.Apply(p.Position);
             if (p.Grade is not null) batch.Regraded[id] = p.Grade.Select(m.Linear).ToArray();
+            batch.Turned[id] = (id, m.Linear);
         }
         var all = bend.At(1);
         foreach (var i in moving)
