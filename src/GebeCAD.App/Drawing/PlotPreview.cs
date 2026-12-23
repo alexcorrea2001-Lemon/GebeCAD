@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using GebeCAD.App.Chrome;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Output;
 using GebeCAD.Core.View;
