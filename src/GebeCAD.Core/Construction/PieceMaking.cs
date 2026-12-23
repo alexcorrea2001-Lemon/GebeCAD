@@ -629,7 +629,7 @@ public static class PieceMaking
                 var mirrorer = new PieceEdits.Mirrorer(d, batch, axis[0], axis[1]);
                 var gone = d.PieceOf(other);
                 piece = piece.WithInternals([.. piece.Internals, .. gone.Internals.Select(i => i with { LineId = mirrorer.Line(i.LineId) }).Where(i => i.LineId != line)])
-                    .WithDrills([.. piece.Drills, .. gone.Drills.Select(x => x with { Position = mirrorer.Reflect(x.Position) })]);
+                    .WithDrills([.. piece.Drills, .. gone.Drills.Select(x => x.Moved(mirrorer.Reflect, v => mirrorer.Reflect(v) - mirrorer.Reflect(Vec2.Zero)))]);
             }
             // La pieza sigue siendo la misma: mismo número (y con él, lo que diga el modelo) y mismo nombre.
             batch.RemovedPieces.Add(kept);

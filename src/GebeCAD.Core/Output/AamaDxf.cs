@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
 
@@ -15,8 +15,11 @@ public enum DxfFlavor
 /// <summary>Cómo exportar: AAMA o ASTM, solo la talla base o todas (nido escalado), y el nombre del modelo.</summary>
 public sealed record DxfOptions(DxfFlavor Flavor, bool AllSizes, string StyleName);
 
-/// <summary>Resultado de importar: el documento y una nota de lo que se ha importado y lo que no.</summary>
-public sealed record DxfImport(PatternDocument Document, string Note);
+/// <summary>Resultado de importar: el documento, una nota de lo que se ha importado y, de cada pieza, sus tallas y lo que haya que mirar.</summary>
+public sealed record DxfImport(PatternDocument Document, string Note, IReadOnlyList<DxfPiece> Pieces);
+
+/// <summary>Pieza importada (0.46): cuántas tallas traía el archivo y los avisos (vacío si todo ha casado).</summary>
+public sealed record DxfPiece(int Id, string Name, int Sizes, IReadOnlyList<string> Warnings);
 
 /// <summary>
 /// DXF AAMA / ASTM (0.22), escrito a partir de las descripciones públicas del formato (no se ha probado contra
@@ -24,13 +27,27 @@ public sealed record DxfImport(PatternDocument Document, string Note);
 /// esquina, 3 puntos de curva, 4 piquetes, 6 lomo, 7 hilo, 8 líneas internas, 13 taladros, 14 costura, 15 anotaciones;
 /// en ASTM, además, 84/85/87 (copias de validación del contorno, internas y costura).
 /// </summary>
-public static class AamaDxf
+public static partial class AamaDxf
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     // ── Exportar ─────────────────────────────────────────────────────────
 
-    public static string Write(PatternDocument doc, DxfOptions options, DateTime when)
+    public static string Write(PatternDocument doc, DxfOptions options, DateTime when) => Write(doc, options, when, null);
+
+    /// <summary>
+    /// La talla base con un número de regla en cada punto, y su tabla de reglas aparte (0.46): la otra forma de llevar el escalado.
+    /// Los dos archivos van juntos, con el mismo nombre (.dxf y .rul).
+    /// </summary>
+    public static (string Dxf, string Rules) WriteWithRules(PatternDocument doc, DxfOptions options, DateTime when)
+    {
+        if (doc.Sizes.StepCount == 0) throw new ArgumentException("Solo hay una talla: no hay escalado que llevar en una tabla de reglas.");
+        var book = new RuleBook(doc);
+        var dxf = Write(doc, options with { AllSizes = false }, when, book);
+        return (dxf, new GradeRuleFile(Ascii(options.StyleName), [.. doc.Sizes.Names.Select(Ascii)], Ascii(doc.Sizes.BaseName), book.Totals).Write(when));
+    }
+
+    private static string Write(PatternDocument doc, DxfOptions options, DateTime when, RuleBook? book)
     {
         var w = new Writer();
         w.Pair(0, "SECTION");
@@ -69,7 +86,7 @@ public static class AamaDxf
             foreach (var k in sizes)
             {
                 var name = BlockName(piece.Name, doc.CutSizes.Names[k], used);
-                if (!WriteBlock(w, doc, piece, k, name, options)) continue;
+                if (!WriteBlock(w, doc, piece, k, name, options, book)) continue;
                 blocks.Add(name);
             }
         w.Pair(0, "ENDSEC");
@@ -84,7 +101,7 @@ public static class AamaDxf
             $"Creation Time: {when.ToString("HH:mm:ss", Inv)}",
             options.Flavor == DxfFlavor.Astm ? "Author: GEBECAD Professional;GEBECAD;" + Version : "Author: GEBECAD Professional",
             $"Sample Size: {Ascii(doc.Sizes.BaseName)}",
-            "Grade Rule Table: ",
+            $"Grade Rule Table: {(book is null ? "" : Ascii(options.StyleName))}",
             "Units: METRIC",
         };
         if (options.Flavor == DxfFlavor.Astm) style.Add("ASTM/D13 Proposal 1 Version: D6673-10");
@@ -108,10 +125,14 @@ public static class AamaDxf
 
     private static string Version => typeof(AamaDxf).Assembly.GetName().Version?.ToString(3) ?? "";
 
-    private static bool WriteBlock(Writer w, PatternDocument doc, PieceEntity basePiece, int sizeIndex, string blockName, DxfOptions options)
+    /// <summary>Lo que se dibuja de una pieza en una talla. Los piquetes son también puntos del contorno.</summary>
+    private sealed record Drawn(PatternDocument Doc, PieceEntity Piece, IReadOnlyList<Vec2> Cut, IReadOnlyList<Vec2> Notches, IReadOnlyList<Vec2>? Sew,
+        IReadOnlyList<(IReadOnlyList<Vec2> Points, bool Fold)> Internals);
+
+    private static Drawn? Draw(PatternDocument doc, int pieceId, int sizeIndex)
     {
         var sized = doc.ForSize(sizeIndex);
-        var piece = sized.FindPiece(basePiece.Id)!;
+        var piece = sized.FindPiece(pieceId)!;
         IReadOnlyList<Vec2> cut;
         try
         {
@@ -119,7 +140,7 @@ public static class AamaDxf
         }
         catch (ArgumentException)
         {
-            return false;
+            return null;
         }
         if (cut.Count > 1 && cut[0].NearlyEquals(cut[^1], 1e-9)) cut = cut.Take(cut.Count - 1).ToArray();
         // Los piquetes son puntos del contorno: se meten como vértices del corte.
@@ -136,6 +157,20 @@ public static class AamaDxf
         }
         notches.AddRange(sized.CornerNotches(piece).Select(n => n.Outer));
         cut = WithVertices(cut, notches);
+        Vec2[]? sew = null;
+        if (piece.SeamMm.Any(s => s > 0))
+        {
+            sew = Polyline.Dedupe(sized.PieceSewLine(piece)).ToArray();
+            if (sew.Length > 1 && sew[0].NearlyEquals(sew[^1], 1e-9)) sew = sew[..^1];
+        }
+        return new Drawn(sized, piece, cut, notches, sew,
+            [.. piece.Internals.Select(i => (Line: sized.FindLine(i.LineId), i.Fold)).Where(i => i.Line is not null).Select(i => (sized.LinePolyline(i.Line!), i.Fold))]);
+    }
+
+    private static bool WriteBlock(Writer w, PatternDocument doc, PieceEntity basePiece, int sizeIndex, string blockName, DxfOptions options, RuleBook? book = null)
+    {
+        if (Draw(doc, basePiece.Id, sizeIndex) is not { } drawn) return false;
+        var (sized, piece, cut, notches, _, _) = drawn;
 
         w.Pair(0, "BLOCK");
         w.Pair(8, "0");
@@ -150,18 +185,14 @@ public static class AamaDxf
             w.Dot(IsTurn(cut, i) || notches.Any(n => n.NearlyEquals(cut[i], 1e-6)) ? "2" : "3", cut[i]);
         foreach (var n in notches) w.Dot("4", n);
 
-        if (piece.SeamMm.Any(s => s > 0))
+        if (drawn.Sew is { } sew)
         {
-            var sew = Polyline.Dedupe(sized.PieceSewLine(piece)).ToArray();
-            if (sew.Length > 1 && sew[0].NearlyEquals(sew[^1], 1e-9)) sew = sew[..^1];
             w.Poly("14", sew, closed: true);
             if (options.Flavor == DxfFlavor.Astm) w.Poly("87", sew, closed: true);
         }
-        foreach (var i in piece.Internals)
+        foreach (var (poly, fold) in drawn.Internals)
         {
-            if (sized.FindLine(i.LineId) is not { } line) continue;
-            var poly = sized.LinePolyline(line);
-            if (i.Fold)
+            if (fold)
             {
                 w.Line("6", poly[0], poly[^1]);
                 continue;
@@ -172,6 +203,7 @@ public static class AamaDxf
         w.Line("7", piece.GrainStart, piece.GrainEnd);
         foreach (var d in piece.Drills) w.Dot("13", d.Position);
         foreach (var a in piece.Annotations) w.Text("15", a.Position, Math.Max(a.HeightMm, 3), Ascii(doc.AnnotationText(piece, a)));
+        book?.WriteNumbers(w, drawn);
 
         // Texto de la pieza.
         var cutInfo = doc.Model.CutOf(piece.Id);
@@ -230,6 +262,90 @@ public static class AamaDxf
 
     /// <summary>Texto que entiende un DXF R12 (página 1252): se quitan los saltos de línea y lo que no es latino.</summary>
     private static string Ascii(string s) => new(s.Select(c => c is '\r' or '\n' ? ' ' : c > 255 ? '?' : c).ToArray());
+
+    /// <summary>Reglas del modelo: mira cuánto se mueve cada punto en cada talla y da un número a cada movimiento distinto.</summary>
+    private sealed class RuleBook(PatternDocument doc)
+    {
+        /// <summary>Lo que puede separarse un punto sin regla del sitio que le toca al repartir entre los que la tienen (mm).</summary>
+        private const double ToleranceMm = 0.3;
+
+        private readonly Dictionary<string, int> numbers = [];
+
+        public Dictionary<int, Vec2[]> Totals { get; } = [];
+
+        private int NumberOf(IReadOnlyList<Vec2> totals)
+        {
+            Vec2[] rounded = [.. totals.Select(t => new Vec2(Math.Round(t.X, 3) + 0.0, Math.Round(t.Y, 3) + 0.0))];
+            var key = string.Join(";", rounded.Select(t => $"{t.X.ToString(Inv)},{t.Y.ToString(Inv)}"));
+            if (numbers.TryGetValue(key, out var number)) return number;
+            numbers[key] = number = numbers.Count + 1;
+            Totals[number] = rounded;
+            return number;
+        }
+
+        public void WriteNumbers(Writer w, Drawn main)
+        {
+            var sizes = Enumerable.Range(0, doc.Sizes.Count).Select(k => k == doc.Sizes.BaseIndex ? main : Draw(doc, main.Piece.Id, k)).ToArray();
+            void Text(string layer, Vec2 at, IReadOnlyList<Vec2> places) => w.Text(layer, at, 5, $"# {NumberOf([.. places.Select(p => p - at)]).ToString(Inv)}");
+            void Line(string layer, IReadOnlyList<Vec2> points, bool closed, Func<Drawn, IReadOnlyList<Vec2>?> of, IReadOnlyList<Vec2> also)
+            {
+                var places = sizes.Select(s => s is null || of(s) is not { Count: > 1 } other ? points
+                    : closed ? NestMatch.Closed(RingOf(points), RingOf(other)) : NestMatch.Open(points, other)).ToArray();
+                foreach (var i in Ruled(points, places, closed, also)) Text(layer, points[i], [.. places.Select(p => p[i])]);
+            }
+
+            Line("1", main.Cut, true, s => s.Cut, main.Notches);
+            if (main.Sew is { } sew) Line("14", sew, true, s => s.Sew, []);
+            var inner = -1;
+            for (var i = 0; i < main.Internals.Count; i++)
+            {
+                inner = i;
+                if (!main.Internals[i].Fold) Line("8", main.Internals[i].Points, false, s => s.Internals.Count == main.Internals.Count ? s.Internals[inner].Points : null, []);
+            }
+            for (var i = 0; i < main.Notches.Count; i++)
+                if (sizes.All(s => s is not null && s.Notches.Count == main.Notches.Count)) Text("4", main.Notches[i], [.. sizes.Select(s => s!.Notches[i])]);
+            for (var i = 0; i < main.Piece.Drills.Count; i++) Text("13", main.Piece.Drills[i].Position, [.. sizes.Select(s => (s ?? main).Piece.Drills[i].Position)]);
+        }
+
+        private static Ring RingOf(IReadOnlyList<Vec2> points) => new(points, NestMatch.CornersOf(points, 12));
+
+        /// <summary>Puntos que llevan número: las esquinas, los piquetes y los justos para que lo demás salga bien repartiendo entre ellos.</summary>
+        private static SortedSet<int> Ruled(IReadOnlyList<Vec2> points, IReadOnlyList<IReadOnlyList<Vec2>> places, bool closed, IReadOnlyList<Vec2> also)
+        {
+            var n = points.Count;
+            var chosen = new SortedSet<int>(Enumerable.Range(0, n).Where(i => closed ? IsTurn(points, i) : i == 0 || i == n - 1 || IsTurn(points, i)));
+            foreach (var p in also) chosen.Add(Enumerable.Range(0, n).MinBy(i => points[i].DistanceTo(p)));
+            if (chosen.Count == 0) chosen.Add(0);
+            if (closed && chosen.Count == 1) chosen.Add((chosen.Min + (n / 2)) % n);
+            var pending = new Queue<(int From, int To)>();
+            var first = chosen.ToArray();
+            for (var i = 0; i + 1 < first.Length; i++) pending.Enqueue((first[i], first[i + 1]));
+            if (closed) pending.Enqueue((first[^1], first[0] + n));
+            while (pending.Count > 0)
+            {
+                var (from, to) = pending.Dequeue();
+                if (to - from < 2) continue;
+                var walked = new double[to - from + 1];
+                for (var i = 1; i < walked.Length; i++) walked[i] = walked[i - 1] + points[(from + i - 1) % n].DistanceTo(points[(from + i) % n]);
+                var (worst, distance) = (-1, ToleranceMm);
+                foreach (var p in places)
+                {
+                    Vec2 Shift(int i) => p[i % n] - points[i % n];
+                    for (var i = 1; i < walked.Length - 1; i++)
+                    {
+                        var t = walked[^1] < 1e-9 ? 0 : walked[i] / walked[^1];
+                        var d = (Shift(from) * (1 - t) + Shift(to) * t).DistanceTo(Shift(from + i));
+                        if (d > distance) (worst, distance) = (from + i, d);
+                    }
+                }
+                if (worst < 0) continue;
+                chosen.Add(worst % n);
+                pending.Enqueue((from, worst));
+                pending.Enqueue((worst, to));
+            }
+            return chosen;
+        }
+    }
 
     private sealed class Writer
     {
@@ -290,306 +406,5 @@ public static class AamaDxf
         }
 
         public override string ToString() => sb.ToString();
-    }
-
-    // ── Importar ─────────────────────────────────────────────────────────
-
-    private sealed class Entity
-    {
-        public string Type = "";
-        public string Layer = "";
-        public List<Vec2> Points = [];
-        public bool Closed;
-        public string Text = "";
-        public string Name = "";
-        public Vec2 Scale = new(1, 1);
-        public double Rotation;
-    }
-
-    private sealed class Block
-    {
-        public string Name = "";
-        public List<Entity> Entities = [];
-
-        public string? Info(string key) => Entities.Where(e => e.Type is "TEXT" or "MTEXT")
-            .Select(e => e.Text.Trim()).FirstOrDefault(t => t.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase)) is { } t
-            ? t[(key.Length + 1)..].Trim() : null;
-    }
-
-    /// <summary>
-    /// Lee un DXF AAMA/ASTM. Importa la talla base de cada pieza (contorno, costura, piquetes, hilo, taladros, líneas
-    /// internas y nombre); las demás tallas del archivo no se convierten en escalado.
-    /// </summary>
-    public static DxfImport Read(string text)
-    {
-        var pairs = Pairs(text);
-        var blocks = new Dictionary<string, Block>(StringComparer.OrdinalIgnoreCase);
-        var entities = new List<Entity>();
-        for (var i = 0; i < pairs.Count; i++)
-        {
-            if (pairs[i] is not (0, "SECTION") || i + 1 >= pairs.Count) continue;
-            var section = pairs[i + 1].Value;
-            i += 2;
-            if (section == "BLOCKS")
-            {
-                Block? current = null;
-                while (i < pairs.Count && pairs[i] is not (0, "ENDSEC"))
-                {
-                    if (pairs[i] is (0, "BLOCK"))
-                    {
-                        current = new Block();
-                        i++;
-                        while (i < pairs.Count && pairs[i].Code != 0)
-                        {
-                            if (pairs[i].Code == 2) current.Name = pairs[i].Value;
-                            i++;
-                        }
-                        continue;
-                    }
-                    if (pairs[i] is (0, "ENDBLK"))
-                    {
-                        if (current is not null && current.Name.Length > 0) blocks[current.Name] = current;
-                        current = null;
-                        i++;
-                        while (i < pairs.Count && pairs[i].Code != 0) i++;
-                        continue;
-                    }
-                    var e = ReadEntity(pairs, ref i);
-                    if (e is not null) current?.Entities.Add(e);
-                }
-            }
-            else if (section == "ENTITIES")
-            {
-                while (i < pairs.Count && pairs[i] is not (0, "ENDSEC"))
-                {
-                    var e = ReadEntity(pairs, ref i);
-                    if (e is not null) entities.Add(e);
-                }
-            }
-        }
-
-        var style = new Block { Entities = entities };
-        var factor = (style.Info("Units") ?? "METRIC").StartsWith("ENGLISH", StringComparison.OrdinalIgnoreCase) ? 25.4 : 1;
-        var sample = style.Info("Sample Size");
-
-        // Piezas: bloques con un contorno cerrado en la capa 1, colocados con su INSERT (o en su sitio si no lo hay).
-        var inserts = entities.Where(e => e.Type == "INSERT").ToList();
-        var placed = new List<(Block Block, Func<Vec2, Vec2> Map)>();
-        foreach (var b in blocks.Values.Where(b => b.Entities.Any(e => e.Layer == "1" && e.Closed && e.Points.Count >= 3)))
-        {
-            var ins = inserts.FirstOrDefault(x => string.Equals(x.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-            Func<Vec2, Vec2> map = ins is null
-                ? p => p * factor
-                : p =>
-                {
-                    var s = new Vec2(p.X * ins.Scale.X, p.Y * ins.Scale.Y);
-                    var (c, sn) = (Math.Cos(ins.Rotation * Math.PI / 180), Math.Sin(ins.Rotation * Math.PI / 180));
-                    return (new Vec2(s.X * c - s.Y * sn, s.X * sn + s.Y * c) + ins.Points[0]) * factor;
-                };
-            placed.Add((b, map));
-        }
-        // Piezas sueltas en ENTITIES (sin bloques): cada polilínea cerrada de la capa 1 es una pieza.
-        if (placed.Count == 0)
-            foreach (var e in entities.Where(e => e.Layer == "1" && e.Closed && e.Points.Count >= 3))
-                placed.Add((new Block { Name = "Pieza", Entities = [e] }, p => p * factor));
-        if (placed.Count == 0) throw new ArgumentException("El archivo no tiene piezas: no hay ningún contorno cerrado en la capa 1.");
-
-        // De cada pieza, la talla base (o la primera que aparezca).
-        var groups = placed.GroupBy(p => p.Block.Info("Piece Name") ?? p.Block.Name).ToList();
-        var sizeNames = placed.Select(p => p.Block.Info("Size")).OfType<string>().Distinct().ToList();
-        var doc = new PatternDocument();
-        var stack = new UndoStack(doc);
-        var skipped = 0;
-        var imported = 0;
-        foreach (var g in groups)
-        {
-            var chosen = g.FirstOrDefault(p => sample is not null && p.Block.Info("Size") == sample);
-            if (chosen.Block is null) chosen = g.First();
-            skipped += g.Count() - 1;
-            if (ImportPiece(stack, chosen.Block, chosen.Map, g.Key)) imported++;
-        }
-        if (imported == 0) throw new ArgumentException("No se ha podido leer ninguna pieza del archivo.");
-
-        // Tabla de tallas del archivo, con la base en la talla de muestra (si cuadra).
-        if (sizeNames.Count > 0 && sizeNames.All(n => n.Length > 0))
-        {
-            var baseIndex = sample is null ? 0 : sizeNames.IndexOf(sample);
-            if (baseIndex >= 0 && SizeTable.Validate(sizeNames, baseIndex) is null)
-                stack.Execute(new SetSizeTableCommand(sizeNames, baseIndex));
-        }
-        var note = $"Importadas {imported} pieza{(imported == 1 ? "" : "s")}" + (doc.Sizes.Count > 0 ? $" en la talla base ({doc.Sizes.BaseName})" : "") + ".";
-        if (skipped > 0) note += $" Las otras tallas del archivo ({skipped} bloques) no se convierten en escalado: habrá que escalar aquí.";
-        return new DxfImport(doc, note);
-    }
-
-    private static bool ImportPiece(UndoStack stack, Block b, Func<Vec2, Vec2> map, string name)
-    {
-        var doc = stack.Document;
-        var cutE = b.Entities.Where(e => e.Layer == "1" && e.Closed && e.Points.Count >= 3).MaxBy(e => Math.Abs(Polygon.SignedArea(e.Points)))!;
-        var sewE = b.Entities.Where(e => e.Layer == "14" && e.Closed && e.Points.Count >= 3).MaxBy(e => Math.Abs(Polygon.SignedArea(e.Points)));
-        var cut = Clean(cutE.Points.Select(map));
-        var outline = sewE is null ? cut : Clean(sewE.Points.Select(map));
-        if (outline.Count < 3 || Math.Abs(Polygon.SignedArea(outline)) < 1) return false;
-        var turns = b.Entities.Where(e => e.Layer == "2" && e.Type == "POINT").Select(e => map(e.Points[0])).ToList();
-        var notches = b.Entities.Where(e => e.Layer == "4").Select(e => map(e.Points[0])).ToList();
-
-        // Esquinas: las de la capa 2 que están en el contorno; si no hay, donde gira más de 30°.
-        var corners = new List<int>();
-        for (var i = 0; i < outline.Count; i++)
-            if (turns.Any(t => t.DistanceTo(outline[i]) < 0.05)) corners.Add(i);
-        if (corners.Count < 2)
-        {
-            corners.Clear();
-            for (var i = 0; i < outline.Count; i++)
-            {
-                var n = outline.Count;
-                var a = (outline[i] - outline[(i - 1 + n) % n]).Normalized();
-                var c = (outline[(i + 1) % n] - outline[i]).Normalized();
-                if (Math.Acos(Math.Clamp(a.X * c.X + a.Y * c.Y, -1, 1)) > 30 * Math.PI / 180) corners.Add(i);
-            }
-        }
-        if (corners.Count < 2) corners = [0, outline.Count / 2];
-
-        // Un tramo por cada dos esquinas seguidas: recta si no hay puntos entre medias, curva si los hay.
-        var lines = new List<(LineKind, IReadOnlyList<VertexRef>)>();
-        for (var k = 0; k < corners.Count; k++)
-        {
-            var (from, to) = (corners[k], corners[(k + 1) % corners.Count]);
-            var idx = new List<int> { from };
-            for (var j = (from + 1) % outline.Count; j != to; j = (j + 1) % outline.Count) idx.Add(j);
-            idx.Add(to);
-            lines.Add((idx.Count == 2 ? LineKind.Straight : LineKind.Curve, idx.Select(VertexRef.New).ToArray()));
-        }
-        var geometry = new AddGeometryCommand(outline, lines, "Importar DXF");
-        stack.Execute(geometry);
-        var seam = 0.0;
-        if (sewE is not null)
-        {
-            var closedSew = outline.Append(outline[0]).ToArray();
-            var distances = cut.Select(p => Polyline.Closest(closedSew, p).Distance).OrderBy(d => d).ToArray();
-            seam = Math.Round(distances[distances.Length / 2] * 2, MidpointRounding.AwayFromZero) / 2;
-            if (PieceEntity.ValidateSeam(seam) is not null) seam = 0;
-        }
-
-        // Líneas internas (8) y lomo (6).
-        var internalIds = new List<(int Id, bool Fold)>();
-        foreach (var e in b.Entities.Where(e => (e.Layer == "8" || e.Layer == "6") && e.Points.Count >= 2 && e.Type != "POINT"))
-        {
-            var pts = Clean(e.Points.Select(map), closed: false);
-            if (pts.Count < 2) continue;
-            var cmd = new AddGeometryCommand(pts, [(pts.Count == 2 ? LineKind.Straight : LineKind.Curve, Enumerable.Range(0, pts.Count).Select(VertexRef.New).ToArray())], "Línea interna");
-            stack.Execute(cmd);
-            internalIds.Add((cmd.CreatedLineIds[0], e.Layer == "6"));
-        }
-        var create = new CreatePieceCommand(geometry.CreatedLineIds, name, seam);
-        stack.Execute(create);
-        var pieceId = create.CreatedId;
-
-        var grainE = b.Entities.FirstOrDefault(e => e.Layer == "7" && e.Points.Count >= 2);
-        var drills = b.Entities.Where(e => e.Layer == "13").Select(e => map(e.Points[0])).ToArray();
-        stack.Execute(new ApplyEditCommand("Importar DXF", d =>
-        {
-            var piece = d.PieceOf(pieceId);
-            var edges = piece.Edges.Select(e => (e.LineId, Poly: d.LinePolyline(d.LineOf(e.LineId)))).ToArray();
-            var notchList = new List<Notch>();
-            foreach (var n in notches)
-            {
-                var best = edges.Select(e => (e.LineId, Hit: Polyline.Closest(e.Poly, n))).MinBy(x => x.Hit.Distance);
-                if (best.Hit.Distance <= Math.Max(seam, 0) + 1) notchList.Add(new Notch(best.LineId, best.Hit.Along));
-            }
-            var updated = piece.WithNotches(notchList)
-                .WithDrills(drills.Select(p => new Drill(p, 3)).ToArray())
-                .WithInternals(internalIds.Select(i => new InternalLine(i.Id, i.Fold)).ToArray());
-            if (grainE is not null) updated = updated.WithGrain(map(grainE.Points[0]), map(grainE.Points[^1]));
-            var batch = new EditBatch();
-            batch.ReplacedPieces.Add(updated);
-            return batch;
-        }));
-        return true;
-    }
-
-    /// <summary>Sin puntos repetidos seguidos (ni el último igual al primero si es cerrado).</summary>
-    private static List<Vec2> Clean(IEnumerable<Vec2> pts, bool closed = true)
-    {
-        var list = new List<Vec2>();
-        foreach (var p in pts)
-            if (list.Count == 0 || !list[^1].NearlyEquals(p, 1e-6)) list.Add(p);
-        if (closed && list.Count > 1 && list[0].NearlyEquals(list[^1], 1e-6)) list.RemoveAt(list.Count - 1);
-        return list;
-    }
-
-    private static List<(int Code, string Value)> Pairs(string text)
-    {
-        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var list = new List<(int, string)>();
-        for (var i = 0; i + 1 < lines.Length; i += 2)
-        {
-            if (!int.TryParse(lines[i].Trim(), NumberStyles.Integer, Inv, out var code)) throw new ArgumentException("No es un archivo DXF de texto (los DXF binarios no se leen).");
-            list.Add((code, lines[i + 1].Trim()));
-        }
-        return list;
-    }
-
-    private static double D(string v) => double.TryParse(v, NumberStyles.Float, Inv, out var d) && double.IsFinite(d)
-        ? d : throw new ArgumentException($"Número no válido en el DXF: «{v}».");
-
-    /// <summary>Lee una entidad (desde su «0 TIPO») y deja <paramref name="i"/> en el siguiente «0».</summary>
-    private static Entity? ReadEntity(List<(int Code, string Value)> pairs, ref int i)
-    {
-        var type = pairs[i].Value;
-        i++;
-        var e = new Entity { Type = type };
-        double? x = null, x2 = null, y2 = null;
-        while (i < pairs.Count && pairs[i].Code != 0)
-        {
-            var (c, v) = pairs[i];
-            switch (c)
-            {
-                case 8: e.Layer = v; break;
-                case 1: e.Text = v; break;
-                case 2: e.Name = v; break;
-                case 70: e.Closed = (int.TryParse(v, out var f) ? f : 0) % 2 == 1; break;
-                case 41: e.Scale = e.Scale with { X = D(v) }; break;
-                case 42: e.Scale = e.Scale with { Y = D(v) }; break;
-                case 50: e.Rotation = D(v); break;
-                case 10: x = D(v); break;
-                case 20 when x is double px:
-                    e.Points.Add(new Vec2(px, D(v)));
-                    x = null;
-                    break;
-                case 11: x2 = D(v); break;
-                case 21: y2 = D(v); break;
-            }
-            i++;
-        }
-        switch (type)
-        {
-            case "LINE" when x2 is double ex && y2 is double ey:
-                e.Points.Add(new Vec2(ex, ey));
-                return e;
-            case "POLYLINE":
-                e.Points.Clear(); // el 10/20 de la cabecera no es un vértice
-                while (i < pairs.Count && pairs[i] is (0, "VERTEX"))
-                {
-                    i++;
-                    double? vx = null;
-                    while (i < pairs.Count && pairs[i].Code != 0)
-                    {
-                        if (pairs[i].Code == 10) vx = D(pairs[i].Value);
-                        else if (pairs[i].Code == 20 && vx is double v) e.Points.Add(new Vec2(v, D(pairs[i].Value)));
-                        i++;
-                    }
-                }
-                if (i < pairs.Count && pairs[i] is (0, "SEQEND"))
-                {
-                    i++;
-                    while (i < pairs.Count && pairs[i].Code != 0) i++;
-                }
-                return e;
-            case "LWPOLYLINE" or "POINT" or "TEXT" or "MTEXT" or "INSERT" or "LINE":
-                return e;
-            default:
-                return null;
-        }
     }
 }

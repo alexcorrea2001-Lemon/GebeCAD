@@ -29,6 +29,9 @@ public class SizeTableEditTests
     public void Tablas_para_empezar_validas()
     {
         Assert.NotEmpty(SizeTable.Presets);
+        // Las tres tablas del patronista (0.46).
+        foreach (var (first, last, count, start) in new[] { ("36", "46", 6, "40"), ("46", "58", 7, "50"), ("3", "12", 10, "8") })
+            Assert.Contains(SizeTable.Presets, p => p.Table.Names[0] == first && p.Table.Names[^1] == last && p.Table.Count == count && p.Table.BaseName == start);
         Assert.Equal(SizeTable.Default.Names, SizeTable.Presets[0].Table.Names);
         Assert.All(SizeTable.Presets, p =>
         {

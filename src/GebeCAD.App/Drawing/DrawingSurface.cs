@@ -174,6 +174,9 @@ internal sealed class DrawingSurface : FrameworkElement
     private static readonly Pen[] SizePens = SizeColors.Select(c => FrozenPen(c, 1.1)).ToArray();
     private static readonly Brush[] SizeBrushes = SizeColors.Select(c => Frozen(new SolidColorBrush(c))).ToArray();
 
+    /// <summary>El color con que se dibuja una talla (la base no tiene: va con el de las líneas).</summary>
+    internal static Brush SizeBrush(int size, int baseIndex) => SizeBrushes[(size < baseIndex ? size : size - 1) % SizeBrushes.Length];
+
     public event Action<Vec2>? CursorMoved;
     public event Action? ViewChanged;
     public event Action? ToolStateChanged;
@@ -552,6 +555,7 @@ internal sealed class DrawingSurface : FrameworkElement
                     {
                         var cut = sized.PieceCutLine(piece);
                         Preview.Polyline(dc, View, Moved([.. cut, cut[0]], by), pen);
+                        foreach (var drill in piece.Drills.Where(x => x.Grade is not null)) DrawDrill(dc, View, drill.Position + by, drill.DiameterMm, pen);
                     }
                     catch (ArgumentException)
                     {

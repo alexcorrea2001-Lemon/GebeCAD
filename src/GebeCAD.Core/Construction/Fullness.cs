@@ -263,7 +263,7 @@ public static class Fullness
         Reshape(lineId, bend.OnLine);
         Reshape(towardLineId, bend.OnToward);
 
-        var drills = piece.Drills.Select(x => x with { Position = bend.At(bend.Inside(x.Position)).Apply(x.Position) }).ToArray();
+        var drills = piece.Drills.Select(x => x.Moved(bend.At(bend.Inside(x.Position)).Apply, bend.At(bend.Inside(x.Position)).Linear)).ToArray();
         var notes = piece.Annotations.Select((x, i) =>
         {
             var m = bend.At(bend.Inside(x.Position));

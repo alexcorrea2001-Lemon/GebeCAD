@@ -33,6 +33,14 @@ internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, A
 
     protected abstract ICommand Remove(int pieceId, int index);
 
+    /// <summary>Dónde está ahora esa marca.</summary>
+    protected abstract Vec2? AtOf(int pieceId, int index);
+
+    /// <summary>Se acaba de coger una marca: la herramienta puede enseñar sus datos.</summary>
+    protected virtual void Taken(int pieceId, int index)
+    {
+    }
+
     protected abstract void DrawGhost(DrawingContext dc, ViewTransform v, PieceEntity piece, int index, Vec2 at);
 
     public virtual string Hint => picked is null
@@ -47,7 +55,9 @@ internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, A
         if (picked is { } p)
         {
             picked = null;
-            if (EditRun.Run(Editor, () => Move(p.PieceId, p.Index, worldMm), report, _ => { })) Editor.SelectPiece(p.PieceId);
+            // Un segundo clic en la misma marca no la mueve.
+            var to = HitMark(screenPx, worldMm, v) == p && AtOf(p.PieceId, p.Index) is { } own ? own : worldMm;
+            if (EditRun.Run(Editor, () => Move(p.PieceId, p.Index, to), report, _ => { })) Editor.SelectPiece(p.PieceId);
             return;
         }
         if (HitMark(screenPx, worldMm, v) is { } hit)
@@ -61,6 +71,7 @@ internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, A
                 picked = hit;
                 cursor = worldMm;
                 Editor.SelectPiece(hit.PieceId);
+                Taken(hit.PieceId, hit.Index);
             }
             return;
         }
@@ -86,9 +97,37 @@ internal abstract class PieceMarkTool(Editor editor, Func<ViewTransform> view, A
 /// <summary>Taladro: marca circular con cruz dentro de la pieza.</summary>
 internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<string> report) : PieceMarkTool(editor, view, report), ITool
 {
-    public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3")) { Map = [(DataField.Dist, "diámetro")] };
+    private const int GrowX = 1, GrowY = 2;
+
+    public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3"),
+        ("Crece por talla en horizontal (cm; vacío = nada)", ""), ("Crece por talla en vertical (cm; vacío = nada)", ""))
+    { Map = [(DataField.Dist, "diámetro"), null, null], TextFields = [GrowX, GrowY] };
 
     protected override string Noun => "Taladro";
+
+    public override string Hint => IsMoving
+        ? "Taladro: haz clic donde va · otro clic en él lo deja en su sitio y solo cambia lo que crece · Esc cancela"
+        : base.Hint;
+
+    protected override Vec2? AtOf(int pieceId, int index) => Editor.Document.FindPiece(pieceId) is { } p && index < p.Drills.Count ? p.Drills[index].Position : null;
+
+    /// <summary>Al coger uno, los campos enseñan lo que crece (0.46).</summary>
+    protected override void Taken(int pieceId, int index)
+    {
+        var steps = Editor.Document.FindPiece(pieceId)!.Drills[index].Grade;
+        string Text(Func<Vec2, double> way) => steps is null || steps.All(s => way(s) == 0) ? ""
+            : steps.All(s => way(s) == way(steps[0])) ? Units.Format(way(steps[0])) : string.Join("; ", steps.Select(s => Units.Format(way(s))));
+        (Inputs.Values[GrowX], Inputs.Values[GrowY]) = (Text(s => s.X), Text(s => s.Y));
+    }
+
+    /// <summary>Lo escrito: un crecimiento para todos los saltos o uno por salto separados con «;». Null si no crece.</summary>
+    private Vec2[]? Growth()
+    {
+        double[] Read(int field) => Inputs.IsEmpty(field) ? new double[Editor.Document.Sizes.StepCount] : AutoGrade.Growth([.. Inputs.Values[field].Split(';', StringSplitOptions.RemoveEmptyEntries).Select(text =>
+            Units.TryParse(text, out var mm) ? mm : throw new ArgumentException($"«{text.Trim()}» no es una medida. Escribe, por ejemplo, 0,5 o 0,5; 0,5; 1; 1."))], Editor.Document.Sizes.StepCount);
+        var steps = Read(GrowX).Zip(Read(GrowY), (x, y) => new Vec2(x, y)).ToArray();
+        return steps.All(s => s == Vec2.Zero) ? null : steps;
+    }
 
     protected override (int PieceId, int Index)? HitMark(Vec2 screenPx, Vec2 worldMm, ViewTransform v)
     {
@@ -104,9 +143,21 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
         return best is { } b ? (b.Item1, b.Item2) : null;
     }
 
-    protected override ICommand Add(PieceEntity piece, Vec2 at) => new AddDrillCommand(piece.Id, at, EditRun.Mm(Inputs, 0));
+    protected override ICommand Add(PieceEntity piece, Vec2 at)
+    {
+        var add = new AddDrillCommand(piece.Id, at, EditRun.Mm(Inputs, 0));
+        return Growth() is { } steps ? new SequenceCommand(add.Description, _ => add, d => new GradeDrillCommand(piece.Id, d.FindPiece(piece.Id)!.Drills.Count - 1, steps)) : add;
+    }
 
-    protected override ICommand Move(int pieceId, int index, Vec2 to) => new MoveDrillCommand(pieceId, index, to);
+    protected override ICommand Move(int pieceId, int index, Vec2 to)
+    {
+        var drill = Editor.Document.FindPiece(pieceId)!.Drills[index];
+        var steps = Growth();
+        var move = new MoveDrillCommand(pieceId, index, to);
+        if (steps is null ? drill.Grade is null : drill.Grade is not null && steps.SequenceEqual(drill.Grade)) return move;
+        var grade = new GradeDrillCommand(pieceId, index, steps);
+        return drill.Position == to ? grade : new SequenceCommand(move.Description, _ => move, _ => grade);
+    }
 
     protected override ICommand Remove(int pieceId, int index) => new RemoveDrillCommand(pieceId, index);
 
@@ -126,6 +177,8 @@ internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Ac
     { TextFields = [0], Map = [null, null, (DataField.Ang, "ángulo")] };
 
     protected override string Noun => "Anotación";
+
+    protected override Vec2? AtOf(int pieceId, int index) => Editor.Document.FindPiece(pieceId) is { } p && index < p.Annotations.Count ? p.Annotations[index].Position : null;
 
     /// <summary>Caja aproximada del texto (en mm) para saber si el clic cae encima.</summary>
     internal static bool Contains(Annotation a, string text, Vec2 world, double extraMm)

@@ -270,7 +270,7 @@ public static class PieceOpen
         }
 
         var notches = piece.Notches.Where(n => !removedLines.Contains(n.LineId)).ToArray();
-        var drills = piece.Drills.Select(x => Polygon.Contains(movingOutline, x.Position) ? x with { Position = turn.Apply(x.Position) } : x).ToArray();
+        var drills = piece.Drills.Select(x => Polygon.Contains(movingOutline, x.Position) ? x.Moved(turn.Apply, turn.Linear) : x).ToArray();
         var (_, movedNotes) = piece.MarksMoved(turn.Apply, turn.Linear);
         var notes = piece.Annotations.Select((x, i) => Polygon.Contains(movingOutline, x.Position) ? movedNotes[i] : x).ToArray();
         batch.ReplacedPieces.Add(new PieceEntity(piece.Id, piece.Name, edges.Select(x => x.Edge).ToArray(), edges.Select(x => x.Seam).ToArray(),
@@ -433,7 +433,7 @@ public static class PieceOpen
                 foreach (var id in l.PointIds) Move(id);
         }
         // El hilo se queda: se mueve siempre la parte que no lo lleva.
-        var drills = piece.Drills.Select(x => Polygon.Contains(movingOutline, x.Position) ? x with { Position = move.Apply(x.Position) } : x).ToArray();
+        var drills = piece.Drills.Select(x => Polygon.Contains(movingOutline, x.Position) ? x.Moved(move.Apply, move.Linear) : x).ToArray();
         var (_, movedNotes) = piece.MarksMoved(move.Apply, move.Linear);
         var notes = piece.Annotations.Select((x, i) => Polygon.Contains(movingOutline, x.Position) ? movedNotes[i] : x).ToArray();
 

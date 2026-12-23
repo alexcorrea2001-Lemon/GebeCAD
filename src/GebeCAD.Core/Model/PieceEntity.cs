@@ -22,8 +22,21 @@ public sealed record NotchGrade(bool FromEnd, IReadOnlyList<double> Steps)
     public override int GetHashCode() => HashCode.Combine(FromEnd, Steps.Count);
 }
 
-/// <summary>Taladro: marca dentro de la pieza (centro y diámetro en mm).</summary>
-public readonly record struct Drill(Vec2 Position, double DiameterMm);
+/// <summary>
+/// Taladro: marca dentro de la pieza (centro y diámetro en mm). <c>Grade</c> (0.46): cuánto se mueve en cada salto de talla, como
+/// un punto; null si se queda quieto.
+/// </summary>
+public readonly record struct Drill(Vec2 Position, double DiameterMm, IReadOnlyList<Vec2>? Grade = null)
+{
+    public bool Equals(Drill o) => Position == o.Position && DiameterMm == o.DiameterMm
+        && (Grade is null ? o.Grade is null : o.Grade is not null && Grade.SequenceEqual(o.Grade));
+
+    public override int GetHashCode() => HashCode.Combine(Position, DiameterMm, Grade?.Count ?? -1);
+
+    /// <summary>El taladro movido con su pieza: la regla gira o se refleja con ella.</summary>
+    public Drill Moved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
+        this with { Position = apply(Position), Grade = Grade?.Select(linear).ToArray() };
+}
 
 /// <summary>
 /// Texto dentro de la pieza. Admite los comodines «{pieza}» (nombre) y «{talla}» (talla base).
@@ -212,7 +225,7 @@ public sealed class PieceEntity : IEquatable<PieceEntity>
     public bool ShowsAutoName => Annotations.All(a => a.IsAutomatic);
 
     public (Drill[] Drills, Annotation[] Annotations) MarksMoved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>
-        (Drills.Select(d => d with { Position = apply(d.Position) }).ToArray(),
+        (Drills.Select(d => d.Moved(apply, linear)).ToArray(),
          Annotations.Select(a =>
          {
              var r = a.AngleDeg * Math.PI / 180;

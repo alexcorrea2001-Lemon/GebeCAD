@@ -258,6 +258,7 @@ public partial class MainWindow
         RunVerifySmokeTest(name => Shot(name));
         RunGradingSmokeTest(name => Shot(name));
         RunSpecialSizesSmokeTest(name => Shot(name));
+        RunNestSmokeTest(name => Shot(name));
         RunInfoSmokeTest(name => Shot(name));
         RunFoldSmokeTest(name => Shot(name));
         RunLibrarySmokeTest(name => Shot(name));

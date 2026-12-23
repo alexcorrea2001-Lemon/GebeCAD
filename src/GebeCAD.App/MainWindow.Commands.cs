@@ -59,6 +59,8 @@ public partial class MainWindow
                 new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
                 RefreshGradePanels(force: true);
                 break;
+            case "quickGrade": OpenQuickGrade(); break;
+            case "nestPieces": OpenNestPieces(); break;
             case "specialSizes": NewSpecialSizesWindow().ShowDialog(); break;
             case "storePiece": StoreSelectedPieces(); break;
             case "finished": ReviewPieces(); break;

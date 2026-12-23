@@ -311,7 +311,7 @@ public sealed partial class PatternDocument
 
     private PatternDocument CopyForSize(int sizeIndex, GeometryCache known)
     {
-        var copy = Copied(known, p => GradedPosition(p, sizeIndex), piece => WithSizeSeams(piece, sizeIndex));
+        var copy = Copied(known, p => GradedPosition(p, sizeIndex), piece => WithSizeSeams(WithSizeDrills(piece, sizeIndex), sizeIndex));
         if (sizeIndex != Sizes.BaseIndex) GradeNotches(copy, sizeIndex);
         return copy;
     }
@@ -381,6 +381,12 @@ public sealed partial class PatternDocument
         var span = from[i + 1] - from[i];
         return span < 1e-9 ? to[i] : to[i] + (to[i + 1] - to[i]) * Math.Clamp((along - from[i]) / span, 0, 1);
     }
+
+    /// <summary>Los taladros que tienen regla (0.46), en su sitio de esa talla.</summary>
+    private PieceEntity WithSizeDrills(PieceEntity piece, int sizeIndex) =>
+        sizeIndex == Sizes.BaseIndex || piece.Drills.All(d => d.Grade is null || d.Grade.Count != Sizes.StepCount) ? piece
+        : piece.WithDrills([.. piece.Drills.Select(d => d.Grade is { } g && g.Count == Sizes.StepCount
+            ? d with { Position = d.Position + Grading.ToTotals(g, Sizes)[sizeIndex] } : d)]);
 
     /// <summary>La pieza con los márgenes de esa talla (las excepciones de costura del modelo); la base, tal cual.</summary>
     private PieceEntity WithSizeSeams(PieceEntity piece, int sizeIndex)

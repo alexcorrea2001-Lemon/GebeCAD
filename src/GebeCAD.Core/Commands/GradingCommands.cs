@@ -110,7 +110,8 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
         if (newBase >= 0 && newBase != old.BaseIndex)
         {
             var sized = doc.ForSize(newBase);
-            var notches = piecesBefore.Where(p => p.Notches.Any(n => n.Grade is not null)).Select(p => p.WithNotches(sized.PieceOf(p.Id).Notches)).ToArray();
+            var notches = piecesBefore.Where(p => p.Notches.Any(n => n.Grade is not null) || p.Drills.Any(x => x.Grade is not null))
+                .Select(p => p.WithNotches(sized.PieceOf(p.Id).Notches).WithDrills(sized.PieceOf(p.Id).Drills)).ToArray();
             foreach (var (id, position) in doc.Points.Select(p => (p.Id, doc.GradedPosition(p, newBase))).ToArray()) doc.PointOf(id).Position = position;
             foreach (var p in notches) doc.ReplacePiece(p);
         }
@@ -121,6 +122,8 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
             {
                 Grade = table.StepCount == 0 ? null : g with { Steps = [.. Remap([.. g.Steps.Select(x => new Vec2(x, 0))], old, table).Select(v => v.X)] },
             })]));
+        foreach (var piece in doc.Pieces.Where(p => p.Drills.Any(x => x.Grade is not null)).ToArray())
+            doc.ReplacePiece(piece.WithDrills([.. piece.Drills.Select(x => x.Grade is not { } g ? x : x with { Grade = table.StepCount == 0 ? null : Remap(g, old, table) })]));
         // Las reglas de la biblioteca se ajustan igual que los puntos.
         rulesBefore = doc.GradeRules;
         doc.SetGradeRules(doc.GradeRules.Select(r => r with { Steps = Remap(r.Steps, old, table) }).ToArray());
@@ -175,6 +178,19 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
                 result[i] = total * (byNumber ? (numbers[i - a.New + 1] - numbers[i - a.New]) / (numbers[^1] - numbers[0]) : 1.0 / (b.New - a.New));
         }
         return result;
+    }
+}
+
+/// <summary>Cuánto se mueve un taladro en cada salto de talla (0.46); null, nada.</summary>
+public sealed class GradeDrillCommand(int pieceId, int index, IReadOnlyList<Vec2>? steps) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Escalar taladro";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        if (index < 0 || index >= piece.Drills.Count) throw new ArgumentException("Ese taladro ya no existe.");
+        if (PointEntity.ValidateGrade(steps, doc.Sizes) is { } error) throw new ArgumentException(error);
+        return piece.WithDrills([.. piece.Drills.Select((d, i) => i == index ? d with { Grade = steps?.ToArray() } : d)]);
     }
 }
 

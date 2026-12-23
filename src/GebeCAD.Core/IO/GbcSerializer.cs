@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 25;
+    public const int FormatVersion = 26;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -335,6 +335,19 @@ public static class GbcSerializer
                         w.WriteNumber("x", d.Position.X);
                         w.WriteNumber("y", d.Position.Y);
                         w.WriteNumber("diameter", d.DiameterMm);
+                        if (d.Grade is { } dg)
+                        {
+                            // Desde v26: cómo se mueve el taladro en las otras tallas.
+                            w.WriteStartArray("grade");
+                            foreach (var step in dg)
+                            {
+                                w.WriteStartArray();
+                                w.WriteNumberValue(step.X);
+                                w.WriteNumberValue(step.Y);
+                                w.WriteEndArray();
+                            }
+                            w.WriteEndArray();
+                        }
                         w.WriteEndObject();
                     }
                     w.WriteEndArray();
@@ -1017,9 +1030,11 @@ public static class GbcSerializer
             || internals.Select(i => i.LineId).Distinct().Count() != internals.Length)
             throw Bad("línea interna de pieza no válida");
         var drills = e.TryGetProperty("drills", out _)
-            ? Items(e, "drills").Select(x => new Drill(new Vec2(Num(x, "x"), Num(x, "y")), Num(x, "diameter"))).ToArray()
+            ? Items(e, "drills").Select(x => new Drill(new Vec2(Num(x, "x"), Num(x, "y")), Num(x, "diameter"),
+                x.TryGetProperty("grade", out var dg) ? ReadGrade(dg) : null)).ToArray()
             : [];
-        if (drills.Any(d => !d.Position.IsWithinLimits || PieceEntity.ValidateDrill(d.DiameterMm) is not null)) throw Bad("taladro no válido");
+        if (drills.Any(d => !d.Position.IsWithinLimits || PieceEntity.ValidateDrill(d.DiameterMm) is not null
+            || PointEntity.ValidateGrade(d.Grade, doc.Sizes) is not null)) throw Bad("taladro no válido");
         var annotations = e.TryGetProperty("annotations", out _)
             ? Items(e, "annotations").Select(x => new Annotation(new Vec2(Num(x, "x"), Num(x, "y")), Str(x, "text"), Num(x, "height"), Num(x, "angle"))).ToArray()
             : [];

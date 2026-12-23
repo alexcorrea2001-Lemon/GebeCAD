@@ -37,10 +37,22 @@ public sealed class SizeTable : IEquatable<SizeTable>
         new("34 a 48 (base 40)", new(["34", "36", "38", "40", "42", "44", "46", "48"], 3)),
         new("S a XL (base M)", new(["S", "M", "L", "XL"], 1)),
         new("XS a XXL (base M)", new(["XS", "S", "M", "L", "XL", "XXL"], 2)),
+        new("Caballero o señora 36 a 46 (base 40)", new(["36", "38", "40", "42", "44", "46"], 2)),
+        new("Caballero 46 a 58 (base 50)", new(["46", "48", "50", "52", "54", "56", "58"], 2)),
+        new("Niño 3 a 12 (base 8)", new(["3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], 5)),
         new("Infantil 2 a 16 (base 8)", new(["2", "4", "6", "8", "10", "12", "14", "16"], 3)),
     ];
 
     private static readonly string[] LetterSizes = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"];
+
+    /// <summary>De menor a mayor si son todas números o todas letras (S, M, L…); si no, como están.</summary>
+    public static IReadOnlyList<string> Sorted(IReadOnlyList<string> names)
+    {
+        var numbers = names.Select(n => double.TryParse(n.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : double.NaN).ToArray();
+        if (numbers.All(double.IsFinite)) return [.. names.Zip(numbers).OrderBy(p => p.Second).Select(p => p.First)];
+        static int Letter(string name) => name.Trim().ToUpperInvariant() switch { "2XS" => 0, "2XL" => 6, "XXXL" => 7, "XXXXL" => 8, var n => Array.IndexOf(LetterSizes, n) };
+        return names.All(n => Letter(n) >= 0) ? [.. names.OrderBy(Letter)] : names;
+    }
 
     /// <summary>
     /// Talla que sigue a las que hay (para «Añadir talla»): 36, 38, 40 → 42; S, M, L → XL. Vacío si no se adivina.

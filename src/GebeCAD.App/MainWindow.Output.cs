@@ -18,21 +18,63 @@ public partial class MainWindow
         if (!ConfirmDiscardChanges()) return;
         var dialog = new OpenFileDialog { Filter = "DXF AAMA / ASTM|*.dxf", CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
-        DxfImport result;
+        ImportDxfWindow window;
         try
         {
-            result = AamaDxf.Read(File.ReadAllText(dialog.FileName, Encoding.Latin1));
+            window = new ImportDxfWindow(dialog.FileName) { Owner = this };
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             ShowError($"No se puede importar «{Path.GetFileName(dialog.FileName)}».\n\n{ex.Message}");
             return;
         }
+        window.ShowDialog();
+        if (window.Result is not { } result) return;
         filePath = null;
         editor.Reset(result.Document);
         ClearRecovery();
+        if (result.Pieces.Any(p => p.Sizes > 1)) GradingToggle.IsChecked = true;
         Surface.FitToDocument();
         ShowResult(result.Note + " Guárdalo como .gbc para no perder nada.");
+    }
+
+    /// <summary>Piezas elegidas para una ventana de escalado, o un aviso si no se puede abrir.</summary>
+    private bool CanGradePieces(int least, string missing)
+    {
+        var doc = editor.Document;
+        if (doc.PiecesOnTable.Count() < least) ShowMessage(missing);
+        else if (doc.Sizes.StepCount == 0) ShowMessage("Solo hay una talla. Pon las tallas en «Tabla de tallas» y vuelve.");
+        else return true;
+        return false;
+    }
+
+    private QuickGradeWindow NewQuickGradeWindow() => new(editor.Document, editor.SelectedPiece is { } p ? [p.Id] : [], c => editor.TryExecute(c)) { Owner = this };
+
+    /// <summary>«Escalado rápido» (0.46): al terminar se ven todas las tallas.</summary>
+    private void OpenQuickGrade()
+    {
+        if (!CanGradePieces(1, "Primero hace falta una pieza.")) return;
+        var before = editor.Document.Version;
+        NewQuickGradeWindow().ShowDialog();
+        ShowSizesIfChanged(before);
+    }
+
+    private NestPiecesWindow NewNestPiecesWindow() => new(editor.Document, editor.SelectedPiece?.Id, c => editor.TryExecute(c)) { Owner = this };
+
+    /// <summary>«Juntar tallas» (0.46).</summary>
+    private void OpenNestPieces()
+    {
+        if (!CanGradePieces(2, "Hace falta la misma pieza dibujada al menos en dos tallas, cada una como una pieza.")) return;
+        var before = editor.Document.Version;
+        NewNestPiecesWindow().ShowDialog();
+        ShowSizesIfChanged(before);
+    }
+
+    private void ShowSizesIfChanged(int before)
+    {
+        if (editor.Document.Version == before) return;
+        GradingToggle.IsChecked = true;
+        Surface.InvalidateVisual();
     }
 
     private void ExportDxf()
@@ -48,7 +90,17 @@ public partial class MainWindow
         w.Owner = this;
         var aama = new RadioButton { Content = "AAMA (el más extendido)", IsChecked = true, Margin = new Thickness(0, 0, 0, 4) };
         var astm = new RadioButton { Content = "ASTM D6673" };
-        var all = new CheckBox { Content = new TextBlock { Text = "Todas las tallas (nido escalado: un bloque por talla)", TextWrapping = TextWrapping.Wrap }, IsChecked = true, Margin = new Thickness(0, 10, 0, 0) };
+        // Las tallas pueden ir de dos maneras: dibujadas una a una, o la base con su tabla de reglas aparte.
+        var several = editor.Document.Sizes.Count > 1;
+        RadioButton Sizes(string what, string more, bool on) => new()
+        {
+            GroupName = "tallas", IsChecked = on, Margin = new Thickness(0, 0, 0, 8), VerticalContentAlignment = VerticalAlignment.Top,
+            Content = new StackPanel { Children = { new TextBlock { Text = what, TextWrapping = TextWrapping.Wrap }, new TextBlock { Text = more, FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap } } },
+        };
+        var all = Sizes("Todas, dibujadas una a una", "Un dibujo por talla en el mismo archivo.", several);
+        var rules = Sizes("La base y su tabla de reglas", "Dos archivos con el mismo nombre, .dxf y .rul: envíalos juntos.", false);
+        var only = Sizes("Solo la talla base", "Sin escalado.", !several);
+        (all.IsEnabled, rules.IsEnabled) = (several, several);
         var name = Box(editor.Document.Model.Reference.Length > 0 ? editor.Document.Model.Reference : Path.GetFileNameWithoutExtension(filePath ?? "Modelo"));
         var ok = false;
         var panel = new StackPanel { Margin = new Thickness(18) };
@@ -56,7 +108,11 @@ public partial class MainWindow
         panel.Children.Add(Caption("Formato"));
         panel.Children.Add(aama);
         panel.Children.Add(astm);
+        panel.Children.Add(new Border { Height = 12 });
+        panel.Children.Add(Caption("Tallas"));
         panel.Children.Add(all);
+        panel.Children.Add(rules);
+        panel.Children.Add(only);
         panel.Children.Add(Hint("Sin comprobar todavía en AccuMark: si al abrirlo allí falta algo, avisa."));
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         bar.Children.Add(PrimaryBtn("Exportar…", () =>
@@ -74,10 +130,19 @@ public partial class MainWindow
         if (save.ShowDialog(this) != true) return;
         try
         {
+            if (rules.IsChecked == true)
+            {
+                var (dxf, table) = AamaDxf.WriteWithRules(editor.Document, options, DateTime.Now);
+                var beside = Path.ChangeExtension(save.FileName, ".rul");
+                File.WriteAllText(save.FileName, dxf, Encoding.Latin1);
+                File.WriteAllText(beside, table, Encoding.Latin1);
+                ShowResult($"Guardados {Path.GetFileName(save.FileName)} y su tabla de reglas {Path.GetFileName(beside)}. Envía los dos juntos.");
+                return;
+            }
             File.WriteAllText(save.FileName, AamaDxf.Write(editor.Document, options, DateTime.Now), Encoding.Latin1);
             ShowResult($"DXF {(options.Flavor == DxfFlavor.Astm ? "ASTM" : "AAMA")} guardado: {Path.GetFileName(save.FileName)}.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             ShowError($"No se pudo guardar el DXF.\n\n{ex.Message}");
         }

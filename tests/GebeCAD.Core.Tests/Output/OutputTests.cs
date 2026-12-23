@@ -95,7 +95,7 @@ public class OutputTests
         var g0 = doc.PieceOf(front).GrainEnd - doc.PieceOf(front).GrainStart;
         Assert.True(Math.Abs(Math.Atan2(g.Y, g.X) - Math.Atan2(g0.Y, g0.X)) < 1e-6);
         Assert.Equal("40", back.Sizes.BaseName);
-        Assert.Contains("talla base", result.Note);
+        Assert.Contains("5 tallas", result.Note);
     }
 
     [Fact]

@@ -15,6 +15,9 @@ public sealed class UndoStack(PatternDocument document)
     public bool CanRedo => undone.Count > 0;
     public bool IsDirty => savedAt != done.Count;
 
+    /// <summary>Cuántas operaciones hay hechas (para volver a este punto si algo sale mal a medias).</summary>
+    public int Depth => done.Count;
+
     public string? UndoDescription => CanUndo ? done[^1].Description : null;
     public string? RedoDescription => CanRedo ? undone.Peek().Description : null;
 
