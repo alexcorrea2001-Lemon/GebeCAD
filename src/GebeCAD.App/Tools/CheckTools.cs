@@ -238,7 +238,8 @@ internal sealed class WalkSeveralTool : StepTool, ITool
                 var poly = Doc.LinePolyline(Doc.FindLine(side[i].LineId)!);
                 Preview.Polyline(dc, v, poly, Preview.Highlight);
                 if (!picking) continue;
-                Preview.DirectionArrow(dc, v, poly, !side[i].Reversed, null);
+                // Del revés si hace falta, para que «Ini» salga siempre donde se empieza.
+                Preview.DirectionArrow(dc, v, side[i].Reversed ? [.. poly.Reverse()] : poly, true, null);
                 Preview.Pin(dc, v, side[i].Reversed ? poly[^1] : poly[0]);
                 if (side.Count > 1) Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) * 0.6).Point, $"{i + 1}");
             }
