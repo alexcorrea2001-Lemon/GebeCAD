@@ -33,7 +33,7 @@ internal sealed class MarkerPicture : FrameworkElement
     public MarkerPicture(PatternDocument doc, Marker m)
     {
         pieces = [.. MarkerGeometry.ValidPlacements(doc, m).Select(p => (MarkerGeometry.PlacedShape(doc, p), p.Instance.SizeIndex))];
-        cloth = new Vec2(Math.Max(MarkerGeometry.Length(doc, m), 1), m.FabricWidthMm);
+        cloth = new Vec2(Math.Max(MarkerGeometry.Length(doc, m), 1), m.LayWidthMm);
     }
 
     private static Pen Frozen(Pen pen)

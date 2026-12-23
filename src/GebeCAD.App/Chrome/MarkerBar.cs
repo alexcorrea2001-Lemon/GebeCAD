@@ -30,7 +30,7 @@ internal sealed class MarkerBar
     private readonly Grid frame = new() { ClipToBounds = true };
     private IReadOnlyList<MarkerTab> shown = [];
 
-    public MarkerBar(Func<string, bool> isChecked, Action<string> execute, Action<UIElement> openFile, Action<string> showFabric, UIElement step, UIElement tilt)
+    public MarkerBar(Func<string, bool> isChecked, Action<string> execute, Action<UIElement> openFile, Action<string> showFabric, UIElement step, UIElement leave, UIElement tilt)
     {
         (this.isChecked, this.execute, this.showFabric) = (isChecked, execute, showFabric);
         var file = new ToggleButton { Content = "Archivo", Style = Find("RibbonFileTab"), Focusable = false };
@@ -41,11 +41,12 @@ internal sealed class MarkerBar
         };
         TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file, fabricTabs } };
 
-        Group("Colocar", l => [Column(l, "mkGarment", "mkAllDown", "mkCopy"), Column(l, "mkTray", "mkClear", "mkAll")]);
-        Group("Arrimar", l => [Pad(), Rows(Tool("mkSlideOnDrop", l), Labelled("Flechas, de", step, Units.Symbol))]);
+        Group("Colocar", l => [Column(l, "mkGarment", "mkAllDown", "mkCopy"), Column(l, "mkTray", "mkClear", "mkRepeat"), Column(l, "mkAll", "mkRightOf")]);
+        Group("Arrimar", l => [Pad(), Rows(Tool("mkSlideOnDrop", l), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad()]);
         Group("Girar", l => [Column(l, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", l), Tool("mkRight90", l),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } })]);
-        Group("Piezas y tela", l => [Column(l, "mkGroup", "mkUngroup", "mkFlaw"), Column(l, "mkOverride")]);
+        Group("Piezas", l => [Column(l, "mkGroup", "mkUngroup", "mkFold"), Column(l, "mkSplit", "mkJoin")]);
+        Group("Tela", l => [Column(l, "mkFabric", "mkFlaw", "mkOverride")]);
         Group("Sacar y costo", l => [Column(l, "printScale", "exportPlt"), Column(l, "productionOrder", "costs")]);
 
         frame.Children.Add(strip);
@@ -172,6 +173,25 @@ internal sealed class MarkerBar
             keys.Children.Add(key);
         }
         return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(2, 0, 6, 0), Child = keys };
+    }
+
+    /// <summary>Alinear por cada lado: arriba, abajo, izquierda y derecha.</summary>
+    private Border AlignPad()
+    {
+        var keys = new UniformGrid { Rows = 2, Columns = 2, Width = 56 };
+        foreach (var (id, turn) in new[] { ("mkAlignTop", 90), ("mkAlignBottom", -90), ("mkAlignLeft", 0), ("mkAlignRight", 180) })
+        {
+            var command = MarkerCatalog.Find(id)!;
+            var icon = Ribbon.Icon(command, 14);
+            icon.RenderTransformOrigin = new Point(0.5, 0.5);
+            icon.RenderTransform = new RotateTransform(turn);
+            var key = new Button { Style = Find("RibbonSmallButton"), Height = double.NaN, Content = icon, ToolTip = Ribbon.CommandTip(command) };
+            System.Windows.Automation.AutomationProperties.SetName(key, command.Name);
+            key.Click += (_, _) => execute(id);
+            buttons.Add((id, key));
+            keys.Children.Add(key);
+        }
+        return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(4, 6, 2, 6), Child = keys };
     }
 
     /// <summary>Con la ventana estrecha, los grupos de la derecha se quedan solo con los dibujos, para que todo quepa.</summary>

@@ -474,7 +474,15 @@ internal sealed class DrawingSurface : FrameworkElement
         // Líneas de casado de la orden (0.19): violeta, gruesas, para que corte las vea.
         if (doc.Order is { } order)
             foreach (var m in order.MatchLines.Where(m => m.PieceId == piece.Id))
-                if (doc.FindLine(m.LineId) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), MatchPen);
+                if (doc.FindLine(m.LineId) is { } line)
+                {
+                    var points = doc.LinePolyline(line);
+                    Preview.Polyline(dc, View, points, MatchPen);
+                    if (m.Number == 0) continue;
+                    var middle = View.WorldToScreen(points.Count == 2 ? (points[0] + points[1]) * 0.5 : points[points.Count / 2]);
+                    var number = texts.Get(m.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), 12, MatchPen.Brush, dpi);
+                    TextShapes.Draw(dc, number, new Point(middle.X + 6, middle.Y - number.Height - 2));
+                }
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
 
         // Con textos propios, el nombre automático sobra (y se montaría encima). La nota de un fruncido no cuenta.

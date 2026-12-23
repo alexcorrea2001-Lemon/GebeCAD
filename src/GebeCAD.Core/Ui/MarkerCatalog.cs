@@ -26,6 +26,8 @@ public static class MarkerCatalog
         new("mkCopy", "Copiar otra marcada…", Tab, "Colocar", null, "IconCopyLayout", "copiar colocacion repetir otra talla patron", "Coloca las piezas como en otra marcada, de este patrón o de otro", A),
         new("mkTray", "A la bandeja", Tab, "Colocar", "Supr", "IconTray", "quitar devolver borrar", "Devuelve a la bandeja las piezas elegidas", A),
         new("mkClear", "Vaciar la tela", Tab, "Colocar", null, "IconClearMarker", "quitar todo empezar borrar devolver", "Devuelve todas las piezas a la bandeja", A),
+        new("mkRepeat", "Repetir la marcada", Tab, "Colocar", null, "IconRepeatMarker", "duplicar doble otra vez detras prendas", "Pone la misma marcada otra vez detrás, con el doble de prendas", A),
+        new("mkRightOf", "Las de la derecha", Tab, "Colocar", null, "IconRightOf", "abrir hueco mover seleccionar resto", "Elige todas las que quedan a la derecha de la pieza elegida, para moverlas juntas y abrir un hueco", A),
         new("mkAll", "Elegir todas", Tab, "Colocar", "Ctrl+A", "IconMarkAll", "seleccionar todo", "Elige todas las piezas de la tela", A),
 
         new("mkSlide7", "Arrimar arriba a la izquierda", Tab, "Arrimar", "Núm 7", "IconSlide", "deslizar empujar juntar", "Arrima lo elegido en diagonal: al tocar otra pieza, resbala mientras puede", A),
@@ -38,6 +40,11 @@ public static class MarkerCatalog
         new("mkSlide2", "Arrimar hacia abajo", Tab, "Arrimar", "Núm 2", "IconSlide", "deslizar empujar juntar orillo", "Arrima lo elegido hacia abajo hasta tocar otra pieza o el orillo", A),
         new("mkSlide3", "Arrimar abajo a la derecha", Tab, "Arrimar", "Núm 3", "IconSlide", "deslizar empujar juntar", "Arrima lo elegido en diagonal: al tocar otra pieza, resbala mientras puede", A),
 
+        new("mkAlignTop", "Alinear por arriba", Tab, "Arrimar", null, "IconAlignEdge", "enrasar igualar borde", "Alinea lo elegido con el borde de arriba de la primera pieza que elegiste", A),
+        new("mkAlignBottom", "Alinear por abajo", Tab, "Arrimar", null, "IconAlignEdge", "enrasar igualar borde", "Alinea lo elegido con el borde de abajo de la primera pieza que elegiste", A),
+        new("mkAlignLeft", "Alinear por la izquierda", Tab, "Arrimar", null, "IconAlignEdge", "enrasar igualar borde", "Alinea lo elegido con el borde izquierdo de la primera pieza que elegiste", A),
+        new("mkAlignRight", "Alinear por la derecha", Tab, "Arrimar", null, "IconAlignEdge", "enrasar igualar borde", "Alinea lo elegido con el borde derecho de la primera pieza que elegiste", A),
+
         new("mkHalf", "Media vuelta", Tab, "Girar", "R", "IconHalfTurn", "girar 180 rotar", "Gira 180° lo elegido. Si la tela va en un sentido, no se puede", A),
         new("mkFlip", "Voltear", Tab, "Girar", "F", "IconFlipPiece", "reflejar espejo par izquierda derecha", "Da la vuelta a lo elegido, como la otra pieza de un par", A),
         new("mkStraight", "Enderezar", Tab, "Girar", null, "IconStraighten", "quitar inclinacion hilo recto", "El hilo vuelve a ir a lo largo de la tela", A),
@@ -46,11 +53,16 @@ public static class MarkerCatalog
         new("mkTiltLeft", "Inclinar a la izquierda", Tab, "Girar", "Núm menos", "IconTiltLeft", "girar grados poco angulo", "Inclina lo elegido los grados que pone al lado", A),
         new("mkTiltRight", "Inclinar a la derecha", Tab, "Girar", "Núm más", "IconTiltRight", "girar grados poco angulo", "Inclina lo elegido los grados que pone al lado", A),
 
-        new("mkGroup", "Unir piezas", Tab, "Piezas y tela", "U", "IconGroup", "juntar grupo casar pegar", "Une las piezas elegidas: desde entonces se mueven y giran como una sola", A),
-        new("mkUngroup", "Separar", Tab, "Piezas y tela", "Mayús+U", "IconUngroup", "soltar desunir grupo", "Suelta las piezas que estaban unidas", A),
-        new("mkFlaw", "Zona mala", Tab, "Piezas y tela", "Z", "IconFlaw", "tara mancha defecto tela roto", "Marca un trozo de tela con una tara: al arrimar, las piezas lo respetan", S),
-        new("mkSlideOnDrop", "Arrimar al soltar", Tab, "Piezas y tela", null, "IconSlideOnDrop", "automatico izquierda dejar", "Al soltar una pieza, se arrima sola hacia la izquierda", S),
-        new("mkOverride", "Saltar los límites", Tab, "Piezas y tela", null, "IconUnlock", "permitir girar voltear inclinar aunque", "Deja girar, voltear o inclinar aunque los ajustes de la marcada digan que no. La pieza sale en rojo, para que se vea", S),
+        new("mkGroup", "Unir piezas", Tab, "Piezas", "U", "IconGroup", "juntar grupo casar pegar", "Une las piezas elegidas: desde entonces se mueven y giran como una sola", A),
+        new("mkUngroup", "Separar", Tab, "Piezas", "Mayús+U", "IconUngroup", "soltar desunir grupo", "Suelta las piezas que estaban unidas", A),
+        new("mkFold", "Al doblez", Tab, "Piezas", "D", "IconOnFold", "doblar media lomo tubular poner", "Pone media pieza en el doblez de la tela, y otra vez la abre. Hace falta que tenga línea de lomo", A),
+        new("mkSplit", "Partir…", Tab, "Piezas", null, "IconSplitPiece", "cortar dividir costura aprovechar", "Parte la pieza en dos, con su costura, para aprovechar un hueco", A),
+        new("mkJoin", "Juntar partes", Tab, "Piezas", null, "IconJoinPieces", "unir deshacer partir entera", "Vuelve a dejar entera una pieza partida", A),
+
+        new("mkFabric", "Tela y permisos…", Tab, "Tela", null, "IconFabric", "tendido enfrentada doblada tubular abierta sentido rayas cuadros casar separacion orillo ajustes limites", "Cómo se tiende la tela, hacia dónde van las prendas, rayas y cuadros, y qué se le permite a cada pieza", A),
+        new("mkFlaw", "Zona mala", Tab, "Tela", "Z", "IconFlaw", "tara mancha defecto tela roto", "Marca un trozo de tela con una tara: al arrimar, las piezas lo respetan", S),
+        new("mkSlideOnDrop", "Arrimar al soltar", Tab, "Arrimar", null, "IconSlideOnDrop", "automatico izquierda dejar", "Al soltar una pieza, se arrima sola hacia la izquierda", S),
+        new("mkOverride", "Saltar los límites", Tab, "Tela", null, "IconUnlock", "permitir girar voltear inclinar aunque", "Deja girar, voltear o inclinar aunque los ajustes de la marcada digan que no. La pieza sale en rojo, para que se vea", S),
     ];
 
     private static readonly Dictionary<string, UiCommand> byId = All.ToDictionary(c => c.Id);

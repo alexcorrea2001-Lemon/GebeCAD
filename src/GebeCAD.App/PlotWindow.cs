@@ -182,7 +182,7 @@ internal sealed class PlotWindow : Window
 
     private static Style ChipStyle => (Style)Application.Current.FindResource("PlotChip");
 
-    private static System.Windows.Shapes.Path Glyph(string key, double size, double thickness = 1.4) => new()
+    internal static System.Windows.Shapes.Path Glyph(string key, double size, double thickness = 1.4) => new()
     {
         Data = (Geometry)Application.Current.FindResource(key), Width = size, Height = size, Stretch = Stretch.Uniform, Stroke = Res("IconBrush"), StrokeThickness = thickness,
         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
@@ -215,7 +215,7 @@ internal sealed class PlotWindow : Window
     }
 
     /// <summary>Una de las opciones de un grupo (las de su mismo panel): dibujo a la izquierda, qué es y para qué.</summary>
-    private static RadioButton Picked(string text, string? icon, string? more)
+    internal static RadioButton Picked(string text, string? icon, string? more)
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = text, FontWeight = more is null ? FontWeights.Normal : FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap } } };
         if (more is not null) words.Children.Add(new TextBlock { Text = more, FontSize = 11, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap });
@@ -456,7 +456,8 @@ internal sealed class PlotWindow : Window
                 Section("Qué se dibuja", Chips(
                     Chip("Piquetes", markerPlot.Notches, v => markerPlot = markerPlot with { Notches = v }, "IconNotch"), Chip("Taladros", markerPlot.Drills, v => markerPlot = markerPlot with { Drills = v }, "IconDrill"),
                     Chip("Hilo", markerPlot.Grain, v => markerPlot = markerPlot with { Grain = v }, "IconGrain"), Chip("Costura", markerPlot.Sew, v => markerPlot = markerPlot with { Sew = v }, "IconSeam"),
-                    Chip("Líneas de dentro", markerPlot.Internals, v => markerPlot = markerPlot with { Internals = v }, "IconLine"))),
+                    Chip("Líneas de dentro", markerPlot.Internals, v => markerPlot = markerPlot with { Internals = v }, "IconLine"),
+                    Chip("Rayas de la tela", markerPlot.Pattern, v => markerPlot = markerPlot with { Pattern = v }, "IconStripes", "Si la marcada las lleva"))),
                 Section("Borde de la tela", Choose([("Todo alrededor", null, PlotFrame.All), ("Solo abajo", null, PlotFrame.Bottom), ("Sin borde", null, PlotFrame.None)], markerPlot.Frame, v => markerPlot = markerPlot with { Frame = v })),
                 Section("Nombre y talla de cada pieza", Choose([("En el centro", null, PlotTextAt.Center), ("Junto al hilo", null, PlotTextAt.Grain)], markerPlot.TextAt, v => markerPlot = markerPlot with { TextAt = v })),
                 Section("Para el cortador", Chips(Chip("Datos al pie", markerPlot.Info, v => markerPlot = markerPlot with { Info = v }, "IconOrder", "Código, orden, modelo, tallas y cantidades, ancho, largo, aprovechamiento y fecha"))),

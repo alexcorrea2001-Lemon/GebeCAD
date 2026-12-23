@@ -92,7 +92,7 @@ internal sealed class OrderWindow : Window
         oneWay.IsChecked = order.Direction == FabricDirection.OneWay;
         bothWays.IsChecked = order.Direction == FabricDirection.BothWays;
         panel.Children.Add(Card(Stack(Heading("Tendido"), limits, Caption("Dirección del tejido"), oneWay, bothWays,
-            Hint("Los límites vacíos no se aplican. La marcada los usará en la 0.21."))));
+            Hint("Los límites vacíos no se aplican."))));
 
         // Casado.
         matchNone.IsChecked = order.Match == MatchKind.None;
@@ -105,7 +105,7 @@ internal sealed class OrderWindow : Window
         matchLines = [.. order.MatchLines];
         RefreshMatch();
         panel.Children.Add(Card(Stack(Heading("Casado de cuadro o raya"), kinds, matchRows,
-            Hint("Para marcar en qué línea casa cada pieza: Producción › Línea de casado y clic en la línea."))));
+            Hint("Para marcar en qué línea casa cada pieza: Línea de casado y clic en la línea. Cada cuánto se repite la raya se pone en la marcada, en «Tela y permisos»."))));
 
         // Cantidades por talla.
         var grid = new WrapPanel();
@@ -180,7 +180,7 @@ internal sealed class OrderWindow : Window
             });
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
-            row.Children.Add(new TextBlock { Text = $"{piece} · línea {ends}", VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = $"{piece} · línea {ends}" + (m.Number > 0 ? $" · con las de número {m.Number}" : " · con la raya de la tela"), VerticalAlignment = VerticalAlignment.Center });
             matchRows.Children.Add(row);
         }
     }

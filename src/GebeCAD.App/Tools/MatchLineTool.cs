@@ -14,7 +14,15 @@ internal sealed class MatchLineTool(Editor editor, Func<ViewTransform> view, Act
 {
     private int? hoverLine;
 
-    public string Hint => "Línea de casado: haz clic en una línea de una pieza para marcarla (otro clic la quita)";
+    /// <summary>Con qué casa (0.43): la raya de la tela, o las líneas del mismo número de las demás piezas de la prenda.</summary>
+    public ToolInputs Inputs { get; } = new("Línea de casado", ("Casa con", "0"))
+    {
+        Choices = [(0, () => ["La raya de la tela", .. Enumerable.Range(1, MatchLine.MaxNumber).Select(n => $"Otras piezas, número {n}")])],
+    };
+
+    public bool HasPopup => false;
+
+    public string Hint => "Línea de casado: haz clic en una línea de una pieza para marcarla (otro clic la quita). A la derecha eliges con qué casa";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
@@ -26,9 +34,11 @@ internal sealed class MatchLineTool(Editor editor, Func<ViewTransform> view, Act
             return;
         }
         var order = doc.Order ?? ProductionOrder.CreateDefault(doc);
-        var mark = new MatchLine(piece.Id, line.Id);
+        var mark = new MatchLine(piece.Id, line.Id, Inputs.Choice(0));
+        // Otro clic la quita; con otro número elegido, lo cambia.
         var removing = order.MatchLines.Contains(mark);
-        var lines = removing ? order.MatchLines.Where(m => m != mark).ToArray() : [.. order.MatchLines, mark];
+        MatchLine[] others = [.. order.MatchLines.Where(m => (m.PieceId, m.LineId) != (mark.PieceId, mark.LineId))];
+        var lines = removing ? others : [.. others, mark];
         var match = order.Match == MatchKind.None && !removing ? MatchKind.Stripes : order.Match;
         if (editor.TryExecute(new SetOrderCommand(order with { MatchLines = lines, Match = match })) is { } error)
         {
@@ -37,7 +47,7 @@ internal sealed class MatchLineTool(Editor editor, Func<ViewTransform> view, Act
         }
         note(removing
             ? $"Línea de casado quitada de {piece.Name}."
-            : $"Línea de casado en {piece.Name}." + (order.Match == MatchKind.None ? " La orden pide casar raya: cámbialo a cuadro en la orden si hace falta." : ""));
+            : $"Línea de casado en {piece.Name}{(mark.Number > 0 ? $", con las de número {mark.Number}" : "")}." + (order.Match == MatchKind.None ? " La orden pide casar raya: cámbialo a cuadro en la orden si hace falta." : ""));
     }
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => hoverLine = editor.HitLine(screenPx, view())?.Id;

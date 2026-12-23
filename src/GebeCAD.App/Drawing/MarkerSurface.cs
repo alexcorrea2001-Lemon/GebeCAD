@@ -38,6 +38,8 @@ internal sealed class MarkerSurface : FrameworkElement
     private static readonly Pen LengthPen = DashedPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.5);
     private static readonly Pen PiecePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.2);
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
+    private static readonly Pen PatternPen = FrozenPen(Color.FromArgb(0xA0, 0xC4, 0x7F, 0xA8), 1);
+    private static readonly Pen MatchPen = FrozenPen(Color.FromRgb(0x7A, 0x3F, 0xB5), 2.4);
     private static readonly Pen BandPen = DashedPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.2);
     private static readonly Pen GroupPen = DashedPen(Color.FromRgb(0x7A, 0x86, 0x94), 1);
     private static readonly Pen FlawPen = FrozenPen(Color.FromRgb(0xC2, 0x7C, 0x0E), 1);
@@ -71,6 +73,9 @@ internal sealed class MarkerSurface : FrameworkElement
     /// <summary>Piezas elegidas. Se guardan por pieza y no por su número, que cambia al deshacer.</summary>
     private readonly HashSet<MarkerInstance> chosen = [];
 
+    /// <summary>La primera que se eligió: con ella se alinean las demás.</summary>
+    private MarkerInstance? leader;
+
     /// <summary>Pulsado y sin soltar: dónde, para saber si es un clic o se arrastra, y si se está marcando un rectángulo.</summary>
     private (Point At, bool Band)? pressed;
 
@@ -98,6 +103,9 @@ internal sealed class MarkerSurface : FrameworkElement
 
     /// <summary>Lo que mueve cada flecha del teclado (mm).</summary>
     public double StepMm { get; set; } = 5;
+
+    /// <summary>Lo que se deja al arrimar con las flechas de la barra o del teclado numérico (mm); negativo, lo que se montan.</summary>
+    public double LeaveMm { get; set; }
 
     /// <summary>Lo que gira «Inclinar» (grados).</summary>
     public double TiltDeg { get; set; } = 5;
@@ -169,6 +177,7 @@ internal sealed class MarkerSurface : FrameworkElement
     public void Choose(IEnumerable<MarkerInstance> pieces, bool add)
     {
         if (!add) chosen.Clear();
+        if (chosen.Count == 0 || leader is not { } first || !chosen.Contains(first)) leader = pieces.Select(p => (MarkerInstance?)p).FirstOrDefault();
         chosen.UnionWith(pieces);
         // Las unidas van siempre juntas.
         chosen.UnionWith(Selected.Select(i => Marker.Placements[i].Instance).ToArray());
@@ -192,7 +201,7 @@ internal sealed class MarkerSurface : FrameworkElement
     {
         if (!AnyChosen()) return;
         var before = Marker;
-        var after = dx == 0 && dy == 0 ? MarkerGeometry.Centered(Editor!.Document, before, Selected) : MarkerGeometry.Slide(Editor!.Document, before, Selected, dx, dy);
+        var after = dx == 0 && dy == 0 ? MarkerGeometry.Centered(Editor!.Document, before, Selected) : MarkerGeometry.Slide(Editor!.Document, before, Selected, dx, dy, LeaveMm);
         if (Same(before, after)) Report?.Invoke(dx == 0 && dy == 0 ? "Ya está en el centro de su hueco, o está encima de otra pieza." : "Hacia ese lado ya no se puede arrimar más.");
         else Commit(after, dx == 0 && dy == 0 ? "Centrar en el hueco" : "Arrimar pieza");
     }
@@ -217,6 +226,65 @@ internal sealed class MarkerSurface : FrameworkElement
         if (!AnyChosen()) return;
         if (Selected.Count < 2) Report?.Invoke("Elige dos piezas o más para unirlas: con un rectángulo, o con Mayús y clic.");
         else Commit(MarkerGeometry.Grouped(Marker, Selected), "Unir piezas");
+    }
+
+    /// <summary>Alinea lo elegido con la primera pieza que se eligió.</summary>
+    public void Align(int dx, int dy)
+    {
+        if (!AnyChosen()) return;
+        var all = Selected;
+        Do("Alinear piezas", m => MarkerGeometry.Aligned(Editor!.Document, m, [.. all.OrderBy(i => m.Placements[i].Instance == leader ? 0 : 1)], dx, dy));
+    }
+
+    /// <summary>Elige las que quedan a la derecha de la pieza elegida.</summary>
+    public void ChooseRightOf()
+    {
+        if (!AnyChosen()) return;
+        var right = MarkerGeometry.RightOf(Editor!.Document, Marker, Selected[^1]);
+        if (right.Count == 0) Report?.Invoke("A la derecha de esa pieza no hay ninguna.");
+        else Choose(right.Select(i => Marker.Placements[i].Instance).ToArray(), add: false);
+    }
+
+    public void Repeat()
+    {
+        if (Do("Repetir la marcada", m => MarkerGeometry.Repeated(Editor!.Document, m))) FitToFabric();
+    }
+
+    /// <summary>Pone lo elegido en el doblez de la tela, o lo abre si ya lo estaba.</summary>
+    public void FoldSelected()
+    {
+        if (AnyChosen()) Do("Poner en el doblez", m => MarkerGeometry.Folded(Editor!.Document, m, Selected));
+    }
+
+    public bool SplitSelected(bool across, double atMm, double seamMm)
+    {
+        if (SelectedIndex is not int i) return false;
+        var whole = Marker.Placements[i].Instance;
+        if (!Do("Partir pieza", m => MarkerGeometry.SplitPiece(Editor!.Document, m, i, across, atMm, seamMm))) return false;
+        Choose(Marker.Placements.Select(p => p.Instance).Where(x => x.Part is not null && x.Whole == whole).ToArray(), add: false);
+        return true;
+    }
+
+    public void JoinSelected()
+    {
+        if (!AnyChosen()) return;
+        var whole = Marker.Placements[Selected[0]].Instance.Whole;
+        if (Do("Juntar partes", m => MarkerGeometry.JoinPiece(Editor!.Document, m, Selected[0]))) Choose([whole], add: false);
+    }
+
+    /// <summary>Cambia la marcada; si no se puede, dice por qué.</summary>
+    private bool Do(string what, Func<Marker, Marker> change)
+    {
+        held = null;
+        try
+        {
+            return Commit(change(Marker), what);
+        }
+        catch (ArgumentException e)
+        {
+            Report?.Invoke(e.Message);
+            return false;
+        }
     }
 
     public void UngroupSelected()
@@ -268,7 +336,7 @@ internal sealed class MarkerSurface : FrameworkElement
     /// <summary>Añade una zona mala entre dos esquinas (mm), recortada a la tela. La usan el ratón y la prueba de humo.</summary>
     public bool AddFlaw(Vec2 a, Vec2 b)
     {
-        var flaw = new FabricFlaw(new Vec2(Math.Max(0, Math.Min(a.X, b.X)), Math.Max(0, Math.Min(a.Y, b.Y))), new Vec2(Math.Max(a.X, b.X), Math.Min(Marker.FabricWidthMm, Math.Max(a.Y, b.Y))));
+        var flaw = new FabricFlaw(new Vec2(Math.Max(0, Math.Min(a.X, b.X)), Math.Max(0, Math.Min(a.Y, b.Y))), new Vec2(Math.Max(a.X, b.X), Math.Min(Marker.LayWidthMm, Math.Max(a.Y, b.Y))));
         DrawingFlaw = false;
         if (flaw.Max.X - flaw.Min.X < 1 || flaw.Max.Y - flaw.Min.Y < 1)
         {
@@ -288,7 +356,7 @@ internal sealed class MarkerSurface : FrameworkElement
         if (held is not { } h || Editor is null) return false;
         var block = Candidate(h, world);
         var others = Others(h);
-        if (AutoBump) block = MarkerGeometry.SlideBlock(Editor.Document, Marker, block, others, -1, 0);
+        block = AutoBump ? MarkerGeometry.SlideBlock(Editor.Document, Marker, block, others, -1, 0) : MarkerGeometry.Snapped(Editor.Document, Marker, block, others);
         var now = block.ToDictionary(p => p.Instance);
         Placement[] all = [.. Marker.Placements.Select(p => now.Remove(p.Instance, out var moved) ? moved : p), .. now.Values];
         held = null;
@@ -300,10 +368,10 @@ internal sealed class MarkerSurface : FrameworkElement
     public void FitToFabric()
     {
         if (Editor is null || ActualWidth <= 0) return;
-        var length = Math.Max(MarkerGeometry.Length(Editor.Document, Marker), Marker.FabricWidthMm * 0.8);
+        var length = Math.Max(MarkerGeometry.Length(Editor.Document, Marker), Marker.LayWidthMm * 0.8);
         // Por arriba, sitio para la tarjeta de ayuda.
         const double help = 62;
-        View.FitTo(new Vec2(0, 0), new Vec2(length + 100, Marker.FabricWidthMm), ActualWidth, Math.Max(ActualHeight - help, 60), 48);
+        View.FitTo(new Vec2(0, 0), new Vec2(length + 100, Marker.LayWidthMm), ActualWidth, Math.Max(ActualHeight - help, 60), 48);
         View.OffsetPx += new Vec2(0, help);
         InvalidateVisual();
     }
@@ -337,18 +405,21 @@ internal sealed class MarkerSurface : FrameworkElement
     private bool Refused(IReadOnlyList<Placement> before, IReadOnlyList<Placement> after)
     {
         if (Override) return false;
-        var o = Marker.Options;
         var why = "";
         for (var i = 0; i < after.Count && why.Length == 0; i++)
         {
             var (a, b) = (before[i], after[i]);
-            if (Math.Abs(b.TiltDeg) > o.MaxTiltDeg + 1e-6 && Math.Abs(b.TiltDeg) > Math.Abs(a.TiltDeg) + 1e-6)
-                why = o.MaxTiltDeg == 0 ? "En esta tela las piezas no se inclinan, para que el hilo vaya a lo largo." : $"En esta tela las piezas se inclinan {MarkerGeometry.Degrees(o.MaxTiltDeg)} como mucho.";
-            else if (b.Rotated180 && !a.Rotated180 && !o.Rotate180Allowed) why = "Esta tela va en un sentido: con media vuelta el hilo queda al revés.";
-            else if (b.Flipped && !a.Flipped && !o.FlipAllowed) why = "Esta tela no se puede voltear.";
+            var permits = MarkerGeometry.PermitsOf(Marker, b.Instance.PieceId);
+            var own = Marker.Limits.ContainsKey(b.Instance.PieceId) ? "Esta pieza" : "En esta tela la pieza";
+            var way = MarkerGeometry.StartsRotated(Editor!.Document, Marker, b.Instance);
+            if (b.Folded && b.TiltDeg != 0) why = "Una pieza puesta en el doblez no se puede inclinar.";
+            else if (Math.Abs(b.TiltDeg) > permits.MaxTiltDeg + 1e-6 && Math.Abs(b.TiltDeg) > Math.Abs(a.TiltDeg) + 1e-6)
+                why = permits.MaxTiltDeg == 0 ? $"{own} no se inclina, para que el hilo vaya a lo largo." : $"{own} se inclina {MarkerGeometry.Degrees(permits.MaxTiltDeg)} como mucho.";
+            else if (b.Rotated180 != way && a.Rotated180 == way && !permits.HalfTurn) why = Marker.Limits.ContainsKey(b.Instance.PieceId) ? "Esta pieza no puede dar media vuelta." : "Esta tela va en un sentido: con media vuelta el hilo queda al revés.";
+            else if (b.Flipped && !a.Flipped && !permits.Flip) why = $"{own} no se puede voltear.";
         }
         if (why.Length == 0) return false;
-        Report?.Invoke(why + " Se cambia en «Ajustes de la marcada», o enciende «Saltar los límites».");
+        Report?.Invoke(why + " Se cambia en «Tela y permisos», o enciende «Saltar los límites».");
         return true;
     }
 
@@ -401,25 +472,26 @@ internal sealed class MarkerSurface : FrameworkElement
         var length = MarkerGeometry.Length(doc, marker);
         var fabricEnd = Math.Max(length + 200, Math.Max(View.ScreenToWorld(new Vec2(ActualWidth, 0)).X, 1000));
 
-        var a = View.WorldToScreen(new Vec2(0, marker.FabricWidthMm));
+        var a = View.WorldToScreen(new Vec2(0, marker.LayWidthMm));
         var b = View.WorldToScreen(new Vec2(fabricEnd, 0));
         dc.DrawRectangle(FabricBrush, null, new Rect(P(a), P(b)));
         dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, 0))), P(View.WorldToScreen(new Vec2(fabricEnd, 0))));
-        dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, marker.FabricWidthMm))), P(View.WorldToScreen(new Vec2(fabricEnd, marker.FabricWidthMm))));
-        dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, 0))), P(View.WorldToScreen(new Vec2(0, marker.FabricWidthMm))));
+        dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, marker.LayWidthMm))), P(View.WorldToScreen(new Vec2(fabricEnd, marker.LayWidthMm))));
+        dc.DrawLine(SelvedgePen, P(View.WorldToScreen(new Vec2(0, 0))), P(View.WorldToScreen(new Vec2(0, marker.LayWidthMm))));
         // Resguardo del orillo (discontinuo) o, en tubular, los dobleces.
-        var guard = marker.Options.EffectiveSelvedgeMm;
-        if (guard > 0)
-            foreach (var y in new[] { guard, marker.FabricWidthMm - guard })
+        foreach (var (y, guard) in new[] { (marker.Options.LowSelvedgeMm, marker.Options.LowSelvedgeMm), (marker.LayWidthMm - marker.Options.HighSelvedgeMm, marker.Options.HighSelvedgeMm) })
+            if (guard > 0)
                 dc.DrawLine(GuardPen, P(View.WorldToScreen(new Vec2(0, y))), P(View.WorldToScreen(new Vec2(fabricEnd, y))));
-        var edgeName = marker.Options.Tubular ? "Doblez" : "Orillo";
-        foreach (var y in new[] { 0.0, marker.FabricWidthMm })
+        foreach (var y in new[] { 0.0, marker.LayWidthMm })
         {
+            var edgeName = marker.Options.Spread == FabricSpread.Tubular || (y == 0 && marker.Options.Spread == FabricSpread.Folded) ? "Doblez"
+                : marker.Options.Spread == FabricSpread.Folded ? "Orillos" : "Orillo";
             var t = new FormattedText(edgeName, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, SelvedgePen.Brush, dpi);
             var at0 = View.WorldToScreen(new Vec2(0, y));
             dc.DrawText(t, new Point(at0.X - t.Width - 6, at0.Y - t.Height / 2));
         }
 
+        DrawPattern(dc, marker, fabricEnd);
         for (var i = 0; i < marker.Flaws.Count; i++) DrawFlaw(dc, marker.Flaws[i], i == SelectedFlaw);
 
         var (shapes, issues) = Shapes(doc);
@@ -432,15 +504,16 @@ internal sealed class MarkerSurface : FrameworkElement
         }
 
         DrawInside(dc, Inside(doc));
+        foreach (var mark in known!.Value.Marks.Where(x => !InHand(marker.Placements[x.Index])).Select(x => x.Mark)) DrawMark(dc, mark);
         for (var i = 0; i < marker.Placements.Count; i++)
-            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name, doc.Sizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
+            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name + MarkerGeometry.PartName(marker.Placements[i]), doc.Sizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
         DrawGroups(dc, shapes, selected);
 
         if (length > 0)
         {
-            dc.DrawLine(LengthPen, P(View.WorldToScreen(new Vec2(length, -40))), P(View.WorldToScreen(new Vec2(length, marker.FabricWidthMm + 40))));
+            dc.DrawLine(LengthPen, P(View.WorldToScreen(new Vec2(length, -40))), P(View.WorldToScreen(new Vec2(length, marker.LayWidthMm + 40))));
             var label = new FormattedText($"Largo {Units.Format(length)} {Units.Symbol}", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 12, SelvedgePen.Brush, dpi);
-            var at = View.WorldToScreen(new Vec2(length, marker.FabricWidthMm + 40));
+            var at = View.WorldToScreen(new Vec2(length, marker.LayWidthMm + 40));
             dc.DrawText(label, new Point(at.X + 6, at.Y - label.Height));
         }
 
@@ -454,6 +527,7 @@ internal sealed class MarkerSurface : FrameworkElement
                 DrawShape(dc, shape, others.Any(o => MarkerGeometry.Overlaps(shape, o)) ? ProblemFill : HeldFill, SelectedPen);
             }
             DrawInside(dc, Split([.. block.SelectMany(p => InsideOf(doc, p))]));
+            foreach (var mark in block.SelectMany(p => MarkerGeometry.MarksOf(doc, marker, p))) DrawMark(dc, mark);
         }
         if (pressed is { Band: true } from)
         {
@@ -470,7 +544,7 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private bool InHand(Placement p) => held is { FromTray: false } h && h.Block.Any(b => b.Instance == p.Instance);
 
-    private (PatternDocument Doc, int Version, Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues)? known;
+    private (PatternDocument Doc, int Version, Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues, (int Index, MarkerGeometry.MatchMark Mark)[] Marks)? known;
 
     /// <summary>Contorno de cada pieza colocada (null si ya no existe) y lo que le pasa. Se guarda hasta que cambia algo: mover la vista no lo rehace.</summary>
     internal (Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues) Shapes(PatternDocument doc)
@@ -478,9 +552,23 @@ internal sealed class MarkerSurface : FrameworkElement
         if (known is { } k && k.Doc == doc && k.Version == doc.Version) return (k.Shapes, k.Issues);
         Vec2[]?[] shapes = [.. Marker.Placements.Select(p => IsValid(p) ? MarkerGeometry.PlacedShape(doc, p).ToArray() : null)];
         var issues = MarkerGeometry.Issues(doc, Marker);
-        known = (doc, doc.Version, shapes, issues);
+        var marks = Marker.Placements.SelectMany((p, i) => IsValid(p) ? MarkerGeometry.MarksOf(doc, Marker, p).Select(x => (i, x)) : []).ToArray();
+        known = (doc, doc.Version, shapes, issues, marks);
         return (shapes, issues);
     }
+
+    /// <summary>Las rayas de la tela, para ver dónde cae cada pieza. Si de lejos se juntan demasiado, no se dibujan.</summary>
+    private void DrawPattern(DrawingContext dc, Marker marker, double end)
+    {
+        var p = marker.Options.Pattern;
+        var top = marker.LayWidthMm;
+        if (p.PlaidMm * View.PixelsPerMm > 4)
+            foreach (var x in MarkerGeometry.Lines(p.PlaidMm, p.PlaidOffsetMm, end)) dc.DrawLine(PatternPen, P(View.WorldToScreen(new Vec2(x, 0))), P(View.WorldToScreen(new Vec2(x, top))));
+        if (p.StripeMm * View.PixelsPerMm > 4)
+            foreach (var y in MarkerGeometry.Lines(p.StripeMm, p.StripeOffsetMm, top)) dc.DrawLine(PatternPen, P(View.WorldToScreen(new Vec2(0, y))), P(View.WorldToScreen(new Vec2(end, y))));
+    }
+
+    private void DrawMark(DrawingContext dc, MarkerGeometry.MatchMark mark) => dc.DrawLine(MatchPen, P(View.WorldToScreen(mark.From)), P(View.WorldToScreen(mark.To)));
 
     /// <summary>Zona mala: rayada, para que se vea que ahí no va nada.</summary>
     private void DrawFlaw(DrawingContext dc, FabricFlaw flaw, bool on)
@@ -517,12 +605,7 @@ internal sealed class MarkerSurface : FrameworkElement
         return made;
     }
 
-    private static IEnumerable<PlotPath> InsideOf(PatternDocument doc, Placement p)
-    {
-        var map = MarkerGeometry.PlacedMap(doc, p);
-        var sized = doc.ForSize(p.Instance.SizeIndex);
-        return PlotDrawing.Details(sized, sized.FindPiece(p.Instance.PieceId)!).Where(d => d.Kind != PlotKind.Sew).Select(d => d with { Points = d.Points.Select(map.Apply).ToArray() });
-    }
+    private static IEnumerable<PlotPath> InsideOf(PatternDocument doc, Placement p) => MarkerGeometry.PlacedPaths(doc, p).Where(d => d.Kind != PlotKind.Sew);
 
     private static (Geometry Thin, Geometry Ink) Split(IReadOnlyList<PlotPath> paths) =>
         (PlotInk.Lines(paths.Where(d => d.Kind is PlotKind.Grain or PlotKind.Internal)), PlotInk.Lines(paths.Where(d => d.Kind is not (PlotKind.Grain or PlotKind.Internal))));
@@ -739,6 +822,7 @@ internal sealed class MarkerSurface : FrameworkElement
             case Key.B: BumpSelected(); break;
             case Key.U when shift: UngroupSelected(); break;
             case Key.U: GroupSelected(); break;
+            case Key.D: FoldSelected(); break;
             case Key.Z: ToggleFlaw(); break;
             case Key.Left: Nudge(-1, 0, shift); break;
             case Key.Right: Nudge(1, 0, shift); break;

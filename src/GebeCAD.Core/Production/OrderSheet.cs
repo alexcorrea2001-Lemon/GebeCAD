@@ -86,13 +86,13 @@ public static class OrderSheet
             if (order.MatchLines.Count == 0) sb.Append("<p>Sin líneas de casado marcadas.</p>");
             else
             {
-                sb.Append("<table><tr><th>Pieza</th><th>Línea de casado</th></tr>");
+                sb.Append("<table><tr><th>Pieza</th><th>Línea de casado</th><th>Casa con</th></tr>");
                 foreach (var m in order.MatchLines)
                 {
                     var piece = doc.FindPiece(m.PieceId);
                     var line = doc.FindLine(m.LineId);
                     var ends = line is null ? "?" : string.Join(" → ", new[] { line.StartPointId, line.EndPointId }.Select(id => doc.FindPoint(id)?.Name ?? "?"));
-                    sb.Append("<tr><td>").Append(E(piece?.Name ?? "?")).Append("</td><td>").Append(E(ends)).Append("</td></tr>");
+                    sb.Append("<tr><td>").Append(E(piece?.Name ?? "?")).Append("</td><td>").Append(E(ends)).Append("</td><td>").Append(m.Number == 0 ? "La raya de la tela" : $"Las líneas de número {m.Number}").Append("</td></tr>");
                 }
                 sb.Append("</table>");
             }

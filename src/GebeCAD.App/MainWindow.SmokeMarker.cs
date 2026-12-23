@@ -166,6 +166,76 @@ public partial class MainWindow
         CopyFrom(copy.Result!);
         Expect(Pending() == 0 && Wrong() == 0, "la copia no quedó igual.");
 
+        // 0.43: alinear, las de la derecha y partir.
+        MarkerArea.Choose([Now().Placements[0].Instance], add: false);
+        MarkerArea.Choose([Now().Placements[1].Instance], add: true);
+        Execute("mkAlignTop");
+        var tops = Now().Placements.Take(2).Select(p => MarkerGeometry.BoxOf(editor.Document, [p]).Max.Y).ToArray();
+        Expect(Math.Abs(tops[0] - tops[1]) < 0.01, "no alinea por arriba.");
+        editor.Undo.Undo();
+        MarkerArea.Choose([Now().Placements[0].Instance], add: false);
+        Execute("mkRightOf");
+        Expect(MarkerArea.Selected.Count > 0 && !MarkerArea.Selected.Contains(0), "no elige las de la derecha.");
+        MarkerArea.Choose([Now().Placements[0].Instance], add: false);
+        var splitter = NewSplitWindow()!;
+        splitter.ShowActivated = false;
+        splitter.Show();
+        splitter.Type("nada", "1");
+        Expect(splitter.Says.Length > 0 && !splitter.Apply(), "deja partir sin decir por dónde.");
+        splitter.Type("40 %", "1");
+        splitter.UpdateLayout();
+        if (shot("marcada-partir.png") is { } sp) SaveWindowImage(splitter, sp);
+        Expect(splitter.Apply(), "no partió la pieza. " + splitter.Says);
+        splitter.Close();
+        Expect(Now().Placements.Count == 7 && Now().Splits.Count == 1 && Pending() == 0, "al partir no salen dos partes.");
+        MarkerArea.FitToFabric();
+        Picture("marcada-partida.png");
+        Execute("mkJoin");
+        Expect(Now().Placements.Count == 6 && Now().Splits.Count == 0 && Pending() == 0, "al juntar no vuelve a estar entera.");
+        Execute("mkRepeat");
+        Expect(Now().Placements.Count == 12 && Pending() == 0, "no repitió la marcada.");
+        editor.Undo.Undo();
+
+        // Tela y permisos: enfrentada, con rayas que casan y permisos por pieza.
+        ShowMarkerOf("Principal");
+        var level = Construct.Rectangle(new Vec2(-400, 0), 10, 10);
+        Must(level);
+        var frontPiece = editor.Document.FindPiece(ids["Delantero"])!;
+        var inner = frontPiece.Internals[0].LineId;
+        Must(new SetOrderCommand(ProductionOrder.CreateDefault(editor.Document) with { Match = MatchKind.Stripes, MatchLines = [new MatchLine(ids["Delantero"], frontPiece.Edges[^1].LineId)] }));
+        Expect(inner > 0, "el delantero no tiene línea de dentro.");
+        var cloth = NewFabricWindow();
+        cloth.ShowActivated = false;
+        cloth.Show();
+        cloth.Use(FabricSpread.FaceToFace, Bundling.AlternateGarments, "cuatro", "8");
+        Expect(cloth.Says.Contains("número") && !cloth.Apply(), "deja guardar una raya que no es un número.");
+        cloth.Use(FabricSpread.FaceToFace, Bundling.AlternateGarments, "6", "8");
+        cloth.Pieces[0].Gap.Text = "0,5";
+        cloth.Pieces[0].Flip.SelectedIndex = 2;
+        cloth.UpdateLayout();
+        if (shot("marcada-tela.png") is { } fb) SaveWindowImage(cloth, fb);
+        Expect(cloth.Count.Contains("salen dos"), "no cuenta las dos hojas: " + cloth.Count);
+        Expect(cloth.Apply(), "no guardó la tela. " + cloth.Says);
+        cloth.Close();
+        Expect(Now().Options is { Spread: FabricSpread.FaceToFace, Pattern.PlaidMm: 80 } && Now().Limits.Count == 1 && Now().Placements.Count < 15 && Pending() == 0, "la tela no quedó como se eligió.");
+        Execute("mkClear");
+        Execute("mkAllDown");
+        MarkerArea.SelectAll();
+        MarkerArea.PressKey(Key.NumPad1, ModifierKeys.None);
+        MarkerArea.PressKey(Key.NumPad4, ModifierKeys.None);
+        Expect(Wrong() == 0, "arrimadas, no casan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
+        MarkerArea.FitToFabric();
+        Picture("marcada-rayas.png");
+        cloth = NewFabricWindow();
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+        cloth.ShowActivated = false;
+        cloth.Show();
+        cloth.Use(FabricSpread.Folded, Bundling.SameWay, "", "");
+        cloth.UpdateLayout();
+        if (shot("marcada-tela-oscuro.png") is { } fd) SaveWindowImage(cloth, fd);
+        cloth.Close();
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
+
         // En oscuro y con la ventana estrecha.
         ShowMarkerOf("Principal");
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);

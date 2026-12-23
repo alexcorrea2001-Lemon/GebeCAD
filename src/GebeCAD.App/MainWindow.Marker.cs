@@ -20,7 +20,7 @@ public partial class MainWindow
     private bool markerMode;
     private MarkerBar markerBar = null!;
     private PatternDocument? markerDoc;
-    private bool panelQueued, settingsOpen;
+    private bool panelQueued;
 
     private void Mode_Checked(object? sender, RoutedEventArgs e)
     {
@@ -62,7 +62,7 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetName(box, name);
         void Take()
         {
-            if (!read(box.Text)) ShowMessage($"{name}: escribe un número mayor que cero.");
+            if (!read(box.Text)) ShowMessage($"{name}: ese número no vale.");
             box.Text = show();
         }
         box.LostKeyboardFocus += (_, _) => Take();
@@ -83,13 +83,20 @@ public partial class MainWindow
             MarkerArea.StepMm = mm;
             return true;
         });
+        var leave = BarBox("Lo que se deja al arrimar", () => Units.Format(MarkerArea.LeaveMm), text =>
+        {
+            if (!Units.TryParse(text, out var mm) || Math.Abs(mm) > 500) return false;
+            MarkerArea.LeaveMm = mm;
+            return true;
+        });
+        leave.ToolTip = "Lo que se deja entre las piezas al arrimarlas, además de la separación de siempre. Con un número negativo se montan esa medida, y salen en rojo";
         var tilt = BarBox("Grados que se inclina", () => MarkerArea.TiltDeg.ToString("0.##", Spanish), text =>
         {
             if (!double.TryParse(text.Trim().Replace('.', ','), NumberStyles.Float, Spanish, out var degrees) || !double.IsFinite(degrees) || degrees <= 0 || degrees > 180) return false;
             MarkerArea.TiltDeg = degrees;
             return true;
         });
-        markerBar = new MarkerBar(IsChecked, Execute, target => filePanel.Show(target), ShowMarkerOf, step, tilt);
+        markerBar = new MarkerBar(IsChecked, Execute, target => filePanel.Show(target), ShowMarkerOf, step, leave, tilt);
         CommandStateChanged += () => markerBar.Refresh();
     }
 
@@ -157,6 +164,16 @@ public partial class MainWindow
                 case "mkTiltRight": MarkerArea.Turn(-MarkerArea.TiltDeg); break;
                 case "mkGroup": MarkerArea.GroupSelected(); break;
                 case "mkUngroup": MarkerArea.UngroupSelected(); break;
+                case "mkAlignTop": MarkerArea.Align(0, 1); break;
+                case "mkAlignBottom": MarkerArea.Align(0, -1); break;
+                case "mkAlignLeft": MarkerArea.Align(-1, 0); break;
+                case "mkAlignRight": MarkerArea.Align(1, 0); break;
+                case "mkRepeat": MarkerArea.Repeat(); break;
+                case "mkRightOf": MarkerArea.ChooseRightOf(); break;
+                case "mkFold": MarkerArea.FoldSelected(); break;
+                case "mkSplit": SplitPiece(); break;
+                case "mkJoin": MarkerArea.JoinSelected(); break;
+                case "mkFabric": NewFabricWindow().ShowDialog(); break;
                 case "mkFlaw": MarkerArea.ToggleFlaw(); break;
                 case "mkSlideOnDrop": MarkerArea.AutoBump = !MarkerArea.AutoBump; break;
                 case "mkOverride": MarkerArea.Override = !MarkerArea.Override; break;
@@ -276,10 +293,7 @@ public partial class MainWindow
         if (MarkerArea.Selected is { Count: > 0 } chosen) MarkerPanel.Children.Add(Card(ChosenCard(doc, marker, chosen, issues)));
         MarkerPanel.Children.Add(Card(TrayCard(doc, marker)));
         MarkerPanel.Children.Add(Card(OrderCard(doc, marker)));
-        var more = new Expander { Header = CardHeading("Ajustes de la marcada"), IsExpanded = settingsOpen, Content = BuildMarkerSettings(marker), HorizontalAlignment = HorizontalAlignment.Stretch };
-        more.Expanded += (_, _) => settingsOpen = true;
-        more.Collapsed += (_, _) => settingsOpen = false;
-        MarkerPanel.Children.Add(Card(more));
+        MarkerPanel.Children.Add(Card(FabricCard(doc, marker)));
     }
 
     private static string CmText(double mm) => $"{Units.Format(mm)} {Units.Symbol}";
@@ -344,11 +358,11 @@ public partial class MainWindow
         }
         // Una casilla por pieza y talla, con cuántas faltan (se coge la siguiente).
         var tiles = new WrapPanel { Margin = new Thickness(0, 2, -6, 0) };
-        var groups = pending.GroupBy(i => (i.PieceId, i.SizeIndex)).ToArray();
+        var groups = pending.GroupBy(i => (i.PieceId, i.SizeIndex, i.Part)).ToArray();
         foreach (var g in groups.Take(60))
         {
             var first = g.First();
-            var name = doc.FindPiece(g.Key.PieceId)!.Name;
+            var name = doc.FindPiece(g.Key.PieceId)!.Name + (g.Key.Part is { } part ? part.Second ? " (parte 2)" : " (parte 1)" : "");
             var tile = new Button
             {
                 Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.Sizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
@@ -386,13 +400,13 @@ public partial class MainWindow
         var index = chosen[0];
         var p = marker.Placements[index];
         card.Children.Add(CardHeading($"{doc.FindPiece(p.Instance.PieceId)!.Name}, talla {doc.Sizes.Names[p.Instance.SizeIndex]}"));
-        string[] how = [.. new[] { p.Rotated180 ? "media vuelta" : "", p.Flipped ? "volteada" : "", p.TiltDeg != 0 ? $"inclinada {MarkerGeometry.Degrees(Math.Abs(p.TiltDeg))} a la {(p.TiltDeg > 0 ? "izquierda" : "derecha")}" : "" }.Where(x => x.Length > 0)];
+        string[] how = [.. new[] { p.Folded ? "media, en el doblez" : p.Instance.Part is { } part ? $"parte {(part.Second ? 2 : 1)} de 2" : "", p.Rotated180 ? "media vuelta" : "", p.Flipped ? "volteada" : "", p.TiltDeg != 0 ? $"inclinada {MarkerGeometry.Degrees(Math.Abs(p.TiltDeg))} a la {(p.TiltDeg > 0 ? "izquierda" : "derecha")}" : "" }.Where(x => x.Length > 0)];
         if (how.Length > 0) card.Children.Add(Strong(char.ToUpper(how[0][0], Spanish) + string.Join(", ", how)[1..], "TealBrush", 0));
         var (bottom, top, start, end) = MarkerGeometry.EdgeDistances(doc, marker, index);
         var near = MarkerGeometry.NearestPiece(doc, marker, index);
         var distances = TwoColumnGrid();
         distances.Margin = new Thickness(0, 6, 0, 0);
-        foreach (var (what, mm) in new[] { ("Al orillo de arriba", top), ("Al orillo de abajo", bottom), ("Al principio de la tela", start), ("Al final de la marcada", end) }) AddRow(distances, what, new TextBlock { Text = CmText(mm), Margin = new Thickness(8, 2, 0, 2) });
+        foreach (var (what, mm) in new[] { ("Al borde de arriba", top), ("Al borde de abajo", bottom), ("Al principio de la tela", start), ("Al final de la marcada", end) }) AddRow(distances, what, new TextBlock { Text = CmText(mm), Margin = new Thickness(8, 2, 0, 2) });
         if (near is { } n) AddRow(distances, $"A {doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} {doc.Sizes.Names[marker.Placements[n.Index].Instance.SizeIndex]}", new TextBlock { Text = CmText(n.Distance), Margin = new Thickness(8, 2, 0, 2) });
         card.Children.Add(distances);
         if (issues.TryGetValue(index, out var why)) card.Children.Add(Strong("Ojo: " + why + ".", "ErrorBrush"));
@@ -474,117 +488,62 @@ public partial class MainWindow
         return order;
     }
 
-    /// <summary>Ajustes de la marcada (0.21): código, separaciones, tubular, giros y límites del tendido.</summary>
-    private StackPanel BuildMarkerSettings(Marker marker)
+    /// <summary>Cómo es la tela y qué se permite, en pocas palabras; se cambia en su ventana (0.43).</summary>
+    private StackPanel FabricCard(PatternDocument doc, Marker marker)
     {
         var o = marker.Options;
-        var panel = new StackPanel { Tag = "ajustes" };
-        TextBox Box(string text) => new() { Text = text, Margin = new Thickness(8, 0, 0, 4), Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
-        panel.Children.Add(Field("Código"));
-        var codeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var code = new TextBox { Text = o.Code };
-        var suggest = ActionButton("Sugerir", () => code.Text = MarkerGeometry.SuggestCode(editor.Document, editor.Document.Marker, DateTime.Now));
-        suggest.Margin = new Thickness(6, 0, 0, 0);
-        suggest.ToolTip = "Referencia, tejido, ancho, tallas y fecha";
-        DockPanel.SetDock(suggest, Dock.Right);
-        codeRow.Children.Add(suggest);
-        codeRow.Children.Add(code);
-        panel.Children.Add(codeRow);
+        var card = new StackPanel();
+        card.Children.Add(CardHeading("Tela y permisos"));
+        var lines = new List<string> { o.Spread == FabricSpread.Open ? "Tela abierta, todas las hojas igual" : "Tela " + MarkerGeometry.SpreadName(o.Spread) + (o.PerPlacement == 2 ? ": de cada pieza colocada salen dos" : "") };
+        if (o.Bundling != Bundling.SameWay) lines.Add(o.Bundling == Bundling.AlternateGarments ? "Una prenda en un sentido y la siguiente en el otro" : "Cada talla en un sentido");
+        lines.Add($"Media vuelta: {(o.Rotate180Allowed ? "sí" : "no")}. Voltear: {(o.FlipAllowed ? "sí" : "no")}. Inclinar: {(o.MaxTiltDeg > 0 ? "hasta " + MarkerGeometry.Degrees(o.MaxTiltDeg) : "no")}");
+        if (o.GapMm > 0) lines.Add($"Separación entre piezas: {CmText(o.GapMm)}");
+        if (o.SelvedgeMm > 0 && o.Spread != FabricSpread.Tubular) lines.Add($"Sin usar junto al orillo: {CmText(o.SelvedgeMm)}");
+        if (o.Pattern.StripeMm > 0) lines.Add($"Rayas a lo largo cada {CmText(o.Pattern.StripeMm)}");
+        if (o.Pattern.PlaidMm > 0) lines.Add($"Rayas a través cada {CmText(o.Pattern.PlaidMm)}");
+        if (marker.Limits.Values.Count(l => !l.IsDefault) is > 0 and var own) lines.Add(own == 1 ? "1 pieza con permisos propios" : $"{own} piezas con permisos propios");
+        foreach (var line in lines) card.Children.Add(Muted(line, 3));
+        var change = ActionButton("Cambiar…", () => Execute("mkFabric"));
+        change.HorizontalAlignment = HorizontalAlignment.Right;
+        change.Margin = new Thickness(0, 8, 0, 0);
+        card.Children.Add(change);
+        return card;
+    }
 
-        var grid = TwoColumnGrid();
-        var gap = Box(Units.Format(o.GapMm));
-        gap.ToolTip = "Separación mínima entre piezas";
-        var selvedge = Box(Units.Format(o.SelvedgeMm));
-        selvedge.ToolTip = "Tela que se deja sin usar junto a cada orillo";
-        AddRow(grid, $"Separación ({Units.Symbol})", gap);
-        AddRow(grid, $"Resguardo orillo ({Units.Symbol})", selvedge);
-        var maxTilt = Box(o.MaxTiltDeg.ToString("0.##", Spanish));
-        maxTilt.ToolTip = "Cuánto se puede inclinar una pieza para encajarla mejor. Con 0, el hilo va siempre a lo largo de la tela";
-        AddRow(grid, "Inclinar como mucho (°)", maxTilt);
-        panel.Children.Add(grid);
-        CheckBox Check(string text, bool value, string tip) => new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = value, Margin = new Thickness(0, 4, 0, 0), ToolTip = tip };
-        var tubular = Check("Tejido tubular (bloque sin fin: los bordes son dobleces)", o.Tubular, "El ancho es el del tubo plano; no hay orillos, así que no se deja resguardo");
-        var rotate = Check("Se puede girar 180° (tela de dos sentidos)", o.Rotate180Allowed, "Sin dibujo, pelo ni brillo con dirección");
-        var flip = Check("Se puede voltear (igual por las dos caras)", o.FlipAllowed, "Para cortar el par (izquierda y derecha) volteando la pieza");
-        panel.Children.Add(tubular);
-        panel.Children.Add(rotate);
-        panel.Children.Add(flip);
+    private MarkerFabricWindow NewFabricWindow() => new(editor.Document, settings.MarkerCategories, category =>
+    {
+        settings.MarkerCategories = [.. settings.MarkerCategories.Where(c => c.Name != category.Name), category];
+        if (!smokeTest) settings.Save();
+    }, marker =>
+    {
+        if (editor.TryExecute(new SetMarkerCommand(marker, "Tela y permisos")) is { } error) return error;
+        MarkerArea.ResetSelection();
+        MarkerArea.FitToFabric();
+        return null;
+    }) { Owner = this };
 
-        panel.Children.Add(Field("Categoría de tendido", top: 10));
-        var category = new ComboBox { IsEditable = true, Text = o.Category, Margin = new Thickness(0, 0, 0, 6) };
-        foreach (var c in settings.MarkerCategories) category.Items.Add(c.Name);
-        category.Text = o.Category;
-        var limits = TwoColumnGrid();
-        var plies = Box(o.MaxPlies?.ToString(Spanish) ?? "");
-        var spread = Box(o.MaxSpreadMm is { } ms ? Units.Format(ms) : "");
-        spread.ToolTip = "Largo máximo de tendido (lo que cabe en la mesa de corte)";
-        AddRow(limits, "Capas máximas", plies);
-        AddRow(limits, $"Largo máx. ({Units.Symbol})", spread);
-        category.SelectionChanged += (_, _) =>
+    /// <summary>Partir la pieza elegida: por dónde y con cuánta costura.</summary>
+    private void SplitPiece()
+    {
+        if (NewSplitWindow() is not { } window) return;
+        window.ShowDialog();
+    }
+
+    private MarkerSplitWindow? NewSplitWindow()
+    {
+        var doc = editor.Document;
+        if (MarkerArea.Selected.Count != 1)
         {
-            if (category.SelectedItem is string n && settings.MarkerCategories.FirstOrDefault(c => c.Name == n) is { } cat)
-            {
-                plies.Text = cat.MaxPlies?.ToString(Spanish) ?? "";
-                spread.Text = cat.MaxSpreadMm is { } l ? Units.Format(l) : "";
-            }
-        };
-        panel.Children.Add(category);
-        panel.Children.Add(limits);
-
-        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        bool Read(out MarkerSettings result)
-        {
-            result = o;
-            if (!TryRead(gap, out var g) || !TryRead(selvedge, out var sv)) return false;
-            if (!double.TryParse(maxTilt.Text.Trim().TrimEnd('°').Replace('.', ','), NumberStyles.Float, Spanish, out var tilt))
-            {
-                ShowMessage("Los grados que se puede inclinar tienen que ser un número, por ejemplo 3.");
-                return false;
-            }
-            int? p = null;
-            if (plies.Text.Trim().Length > 0)
-            {
-                if (!int.TryParse(plies.Text.Trim(), NumberStyles.Integer, Spanish, out var pv))
-                {
-                    ShowMessage("Las capas máximas tienen que ser un número entero.");
-                    return false;
-                }
-                p = pv;
-            }
-            double? l = null;
-            if (spread.Text.Trim().Length > 0)
-            {
-                if (!TryRead(spread, out var lv)) return false;
-                l = lv;
-            }
-            result = new MarkerSettings(code.Text.Trim(), g, sv, tubular.IsChecked == true, rotate.IsChecked == true, flip.IsChecked == true, category.Text.Trim(), p, l) { MaxTiltDeg = tilt };
-            return true;
+            ShowMessage("Elige la pieza que quieres partir, una sola.");
+            return null;
         }
-        var saveCategory = ActionButton("Guardar categoría", () =>
+        var p = doc.Marker.Placements[MarkerArea.Selected[0]];
+        if (p.Instance.Part is not null || p.Folded)
         {
-            if (!Read(out var r)) return;
-            if (r.Category.Length == 0)
-            {
-                ShowMessage("Escribe el nombre de la categoría (p. ej. «Punto fino» o «Vaquero»).");
-                return;
-            }
-            settings.MarkerCategories = [.. settings.MarkerCategories.Where(c => c.Name != r.Category), new MarkerCategory { Name = r.Category, MaxPlies = r.MaxPlies, MaxSpreadMm = r.MaxSpreadMm }];
-            settings.Save();
-            ShowResult($"Categoría «{r.Category}» guardada en este equipo.");
-            BuildMarkerPanel();
-        });
-        saveCategory.ToolTip = "Recordar estas capas y este largo para la categoría (en este ordenador)";
-        var apply = ActionButton("Aplicar ajustes", () =>
-        {
-            if (!Read(out var r)) return;
-            MarkerArea.Focus();
-            Run(new SetMarkerCommand(editor.Document.Marker with { Settings = r }, "Ajustes de la marcada"));
-            BuildMarkerPanel();
-        });
-        buttons.Children.Add(saveCategory);
-        buttons.Children.Add(apply);
-        panel.Children.Add(buttons);
-        return panel;
+            ShowMessage(p.Folded ? "Una pieza puesta en el doblez no se puede partir. Ábrela antes." : "Esta pieza ya está partida. Júntala antes para partirla por otro sitio.");
+            return null;
+        }
+        return new MarkerSplitWindow(doc, p, doc.FindPiece(p.Instance.PieceId)!.SeamMm.DefaultIfEmpty(10).Max(), MarkerArea.SplitSelected) { Owner = this };
     }
 
     private void ApplyMarkerOrder(TextBox widthBox, List<TextBox> sizeBoxes, List<(int PieceId, TextBox Box)> copyBoxes)
