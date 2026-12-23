@@ -8,6 +8,9 @@ using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
 
+/// <summary>Nombre de un dibujo, dónde va su centro y su ancho (mm).</summary>
+internal readonly record struct PlotName(string Text, Vec2 At, double WidthMm);
+
 /// <summary>El papel tal como va a salir (0.41): el rollo del plotter o las hojas que se pegan. Rueda para acercar y arrastrar para mover.</summary>
 internal sealed class PlotPreview : FrameworkElement
 {
@@ -16,6 +19,7 @@ internal sealed class PlotPreview : FrameworkElement
     private PlotInk? ink;
     private Rect? roll;
     private IReadOnlyList<PrintTile> tiles = [];
+    private IReadOnlyList<PlotName> names = [];
     private (Vec2 Min, Vec2 Max) box;
     private bool fitted;
     private Point? grabbed;
@@ -27,11 +31,11 @@ internal sealed class PlotPreview : FrameworkElement
     }
 
     /// <summary>Enseña un rollo (de <paramref name="paperMm"/> de ancho, o el justo) o unas hojas.</summary>
-    public void Show(PlotSheet sheet, double? paperMm, IReadOnlyList<PrintTile> sheets)
+    public void Show(PlotSheet sheet, double? paperMm, IReadOnlyList<PrintTile> sheets, IReadOnlyList<PlotName> labels)
     {
         var before = box;
         ink = new PlotInk(sheet);
-        tiles = sheets;
+        (tiles, names) = (sheets, labels);
         var (min, max) = sheet.Bounds;
         roll = null;
         if (sheets.Count > 0) box = (new Vec2(sheets.Min(t => t.Origin.X), sheets.Min(t => t.Origin.Y)), new Vec2(sheets.Max(t => t.Origin.X + t.WidthMm), sheets.Max(t => t.Origin.Y + t.HeightMm)));
@@ -73,7 +77,19 @@ internal sealed class PlotPreview : FrameworkElement
         var edge = new Pen(Brushes.Silver, 1);
         if (roll is Rect r) dc.DrawRectangle(Brushes.White, edge, new Rect(P(new Vec2(r.Left, r.Top)), P(new Vec2(r.Right, r.Bottom))));
         foreach (var t in tiles) dc.DrawRectangle(Brushes.White, null, TileRect(t));
-        ink.Draw(dc, P(Vec2.Zero), view.PixelsPerMm, 1.2, smallest: 4);
+        // De lejos lo escrito no se lee: en su lugar, el nombre y la talla de cada dibujo en letra de pantalla.
+        var far = 7 * view.PixelsPerMm < 6;
+        ink.Draw(dc, P(Vec2.Zero), view.PixelsPerMm, 1.2, smallest: far ? double.MaxValue : 4);
+        if (far)
+            foreach (var name in names)
+            {
+                var text = new FormattedText(name.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, Brushes.Black, 1);
+                if (text.Width > name.WidthMm * view.PixelsPerMm) continue;
+                var at = P(name.At);
+                var where = new Rect(at.X - text.Width / 2 - 2, at.Y - text.Height / 2, text.Width + 4, text.Height);
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)), null, where);
+                dc.DrawText(text, new Point(where.X + 2, where.Y));
+            }
         // Dónde corta cada hoja, con su número, por encima del dibujo.
         var cut = new Pen(new SolidColorBrush(Color.FromRgb(0x5B, 0x8D, 0xEF)), 1) { DashStyle = new DashStyle([4, 3], 0) };
         for (var i = 0; i < tiles.Count; i++)
@@ -82,7 +98,8 @@ internal sealed class PlotPreview : FrameworkElement
             dc.DrawRectangle(null, cut, rect);
             if (rect.Width < 26) continue;
             var number = new FormattedText((i + 1).ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, cut.Brush, 1);
-            dc.DrawText(number, new Point(rect.Left + 5, rect.Top + 3));
+            var skip = PaperPage.OverlapMm * view.PixelsPerMm;
+            dc.DrawText(number, new Point(rect.Left + skip + 4, rect.Top + skip + 2));
         }
 
         Rect TileRect(PrintTile t) => new(P(t.Origin), P(t.Origin + new Vec2(t.WidthMm, t.HeightMm)));

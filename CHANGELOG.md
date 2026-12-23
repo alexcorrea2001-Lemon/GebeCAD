@@ -1,5 +1,34 @@
 # Historial de versiones
 
+## [0.41.0]
+
+Imprimir y plotter, en una ventana nueva que enseña el papel antes de gastarlo. Está en Archivo › Imprimir (Ctrl+P) y Archivo › Plotter.
+
+**Nuevo**
+
+- **Las tallas que quieras.** Antes el patrón solo salía en la talla base. Ahora: la base, todas, la más pequeña, la más grande, donde cambia el escalado, o las que escribas («38-42, 46»).
+- **Una encima de otra**: un dibujo por pieza con todas sus tallas, y si quieres, con cada punto unido al mismo de las demás. Si has apilado las tallas en un punto, salen así.
+- **Las piezas que quieras**, no siempre todas.
+- **Se colocan solas en el papel** para gastar menos: pones el ancho del rollo y la separación, y te dice cuánto papel es. También pueden ir como están en la mesa. Si una pieza no cabe de ancho, lo avisa.
+- **Hojas para pegar**: A4, A3, A2, A1, A0 o Carta, en vertical u horizontal. Busca la colocación que gasta menos hojas y no saca las que irían en blanco.
+- **Elegir qué se dibuja**: costura, líneas de dentro, hilo, piquetes, taladros, tus textos, nombres de los puntos y reglas de escalado.
+- **Elegir qué se escribe**: nombre, talla, cuántas se cortan, modelo, categoría, área y contorno, y fecha. En el centro o junto al hilo.
+- **Agrandar o reducir**, de 1 a 500 %, igual o distinto a lo largo y a lo alto.
+- **Marcada con piquetes, taladros, hilo y líneas de dentro**, en la pantalla y en el papel. Antes solo salía el borde de cada pieza.
+- **Datos al pie de la marcada**: código, orden, modelo, tallas y cantidades, piezas, ancho, largo, aprovechamiento y fecha.
+
+La ventana recuerda lo último que elegiste.
+
+**Cambia**
+
+- Al imprimir en hojas, los 10 cm para comprobar el tamaño van marcados al pie de cada hoja. El cuadro de antes caía encima del dibujo.
+- En el archivo del plotter la costura va a trazos, para no confundirla con el corte.
+
+**Arreglado**
+
+- El texto «{talla}» de una pieza escribía siempre la talla base.
+- En el archivo del plotter los nombres salían corridos hacia la derecha, y el rótulo de la marcada quedaba fuera del papel.
+
 ## [0.40.0]
 
 Cuánta tela gasta el modelo y cuánto cuesta cada prenda. Está en Tallas › Modelo y orden › Costo.

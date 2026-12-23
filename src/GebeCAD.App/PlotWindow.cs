@@ -8,6 +8,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GebeCAD.App.Drawing;
+using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Output;
@@ -56,6 +57,7 @@ internal sealed class PlotWindow : Window
     private readonly List<(CheckBox Box, int PieceId)> pieces = [];
     private readonly TextBlock piecesCount = Caption("");
     private StackPanel rollPart = null!, sheetPart = null!;
+    private readonly ScrollViewer scroller;
     private UIElement? chosenPart;
     private TextBox? chosen;
     private PiecePlot piecePlot;
@@ -82,10 +84,11 @@ internal sealed class PlotWindow : Window
         plt = PrimaryBtn("Guardar para el plotter…", SavePlt, "Guarda un archivo .plt (HP-GL) a su tamaño, que es el que entienden los plotters");
         (sheets ? toSheets : toRoll).IsChecked = true;
 
+        scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 14, 18, 14), Child = marker ? MarkerOptions() : PieceOptions() } };
         var options = new Border
         {
             Width = 336, Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0),
-            Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 14, 18, 14), Child = marker ? MarkerOptions() : PieceOptions() } },
+            Child = scroller,
         };
         DockPanel.SetDock(options, Dock.Left);
         var foot = Foot();
@@ -108,6 +111,7 @@ internal sealed class PlotWindow : Window
     internal string Headline => headline.Text;
     internal string Says => message.Visibility == Visibility.Visible ? message.Text : warning.Text;
     internal PiecePlot Pieces => piecePlot;
+    internal void ScrollDown() => scroller.ScrollToEnd();
 
     /// <summary>Cambia los ajustes desde fuera de la ventana (prueba de humo). El ancho y la separación siguen siendo los escritos.</summary>
     internal void Use(PiecePlot next)
@@ -245,7 +249,8 @@ internal sealed class PlotWindow : Window
 
         var turn = Pick([("Como gasten menos papel", PlotTurn.LessPaper), ("Como están en la mesa", PlotTurn.None), ("Todas giradas 90°", PlotTurn.Quarter)], piecePlot.Turn, v => piecePlot = piecePlot with { Turn = v });
         var gap = Typed(Units.Format(piecePlot.GapMm), t => ReadLength(t, "Separación", v => piecePlot = piecePlot with { GapMm = v }));
-        var place = Section("Colocación", Pair("Giro de las piezas", turn, $"Separación ({Units.Symbol})", gap),
+        turn.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var place = Section("Colocación", DialogParts.Field("Giro de las piezas", turn), DialogParts.Field($"Separación entre piezas ({Units.Symbol})", gap),
             Check("Dejarlas donde están en la mesa", piecePlot.Layout == PlotLayout.OnTable, v => piecePlot = piecePlot with { Layout = v ? PlotLayout.OnTable : PlotLayout.Arranged },
                 "Sin colocarlas para ahorrar papel. Con varias tallas aparte no se puede: se montarían."),
             Scale(piecePlot.ScaleXPct, piecePlot.ScaleYPct, v => piecePlot = piecePlot with { ScaleXPct = v }, v => piecePlot = piecePlot with { ScaleYPct = v }));
@@ -359,7 +364,9 @@ internal sealed class PlotWindow : Window
         if (chosenPart is not null) chosenPart.Visibility = piecePlot.Sizes == PlotSizes.Chosen ? Visibility.Visible : Visibility.Collapsed;
         plt.Visibility = Sheets ? Visibility.Collapsed : Visibility.Visible;
         (print.IsDefault, plt.IsDefault) = (Sheets, !Sheets);
-        if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) print.Style = Sheets ? accent : null;
+        if (Sheets && Application.Current.TryFindResource("AccentButtonStyle") is Style accent) print.Style = accent;
+        else print.ClearValue(StyleProperty);
+        print.FontWeight = Sheets ? FontWeights.SemiBold : FontWeights.Normal;
         print.Content = Sheets ? "Imprimir…" : "Imprimir en Windows…";
         print.ToolTip = Sheets ? null : "Para un plotter instalado como impresora, o para guardar en PDF";
         var on = pieces.Count(p => p.Box.IsChecked == true);
@@ -372,14 +379,14 @@ internal sealed class PlotWindow : Window
             }
         try
         {
-            var (made, items, width, warnings) = Make(paper.Page);
+            var (made, names, width, warnings) = Make(paper.Page);
             sheet = made;
             tiles = Sheets ? PrintTiles.For(sheet, paper.Page) : [];
             Note(message, "");
-            Describe(items);
+            Describe(names.Count);
             warning.Text = string.Join(" ", warnings);
             warning.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            preview.Show(sheet, width, tiles);
+            preview.Show(sheet, width, tiles, names);
             print.IsEnabled = plt.IsEnabled = sheet.Paths.Count > 0;
         }
         catch (ArgumentException ex)
@@ -394,7 +401,8 @@ internal sealed class PlotWindow : Window
         print.IsEnabled = plt.IsEnabled = false;
     }
 
-    private (PlotSheet Sheet, int Items, double? PaperMm, IReadOnlyList<string> Warnings) Make(PaperPage page)
+    /// <summary>Lo que sale con los ajustes de ahora, con el nombre de cada dibujo y su sitio para señalarlo de lejos en la vista previa.</summary>
+    private (PlotSheet Sheet, IReadOnlyList<PlotName> Names, double? PaperMm, IReadOnlyList<string> Warnings) Make(PaperPage page)
     {
         if (marker)
         {
@@ -404,11 +412,19 @@ internal sealed class PlotWindow : Window
             var warnings = new List<string>();
             if (left > 0) warnings.Add(left == 1 ? "Falta 1 pieza por colocar." : $"Faltan {left} piezas por colocar.");
             if (problems > 0) warnings.Add(problems == 1 ? "Hay 1 pieza en rojo: mírala antes de cortar." : $"Hay {problems} piezas en rojo: míralas antes de cortar.");
-            return (made, MarkerGeometry.ValidPlacements(doc, doc.Marker).Count, null, warnings);
+            var (sx, sy) = (markerPlot.ScaleXPct / 100, markerPlot.ScaleYPct / 100);
+            var placed = MarkerGeometry.ValidPlacements(doc, doc.Marker).Select(p =>
+            {
+                var shape = MarkerGeometry.PlacedShape(doc, p);
+                var center = Polygon.Centroid(shape);
+                return new PlotName($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.Sizes.Names[p.Instance.SizeIndex]}", new Vec2(center.X * sx, center.Y * sy), (shape.Max(v => v.X) - shape.Min(v => v.X)) * sx);
+            }).ToArray();
+            return (made, placed, null, warnings);
         }
         var only = pieces.Where(p => p.Box.IsChecked == true).Select(p => p.PieceId).ToHashSet();
         var r = Sheets ? PiecePlotting.BuildForSheets(doc, piecePlot, DateTime.Now, page, only, stacks) : PiecePlotting.Build(doc, piecePlot, DateTime.Now, only, stacks);
-        return (r.Sheet, r.Items.Count, r.PaperMm, r.Warnings);
+        var names = r.Items.Select(i => new PlotName($"{i.Name} {string.Join(", ", new[] { i.Sizes[0], i.Sizes[^1] }.Distinct().Select(k => doc.Sizes.Names[k])).Replace(", ", "–")}", (i.Min + i.Max) * 0.5, i.Max.X - i.Min.X)).ToArray();
+        return (r.Sheet, names, r.PaperMm, r.Warnings);
     }
 
     private bool RealSize => marker ? markerPlot.IsRealSize : piecePlot.IsRealSize;
@@ -491,7 +507,7 @@ internal sealed class PlotWindow : Window
                 job.Pages.Add(content);
             }
             dialog.PrintDocument(job.DocumentPaginator, "GEBECAD " + fileName);
-            Note(message, $"{(pages.Count == 1 ? "Enviada 1 hoja" : $"Enviadas {pages.Count} hojas")} a la impresora." + (RealSize ? " Mide con una regla el cuadro de 10 cm de la primera." : ""));
+            Note(message, $"{(pages.Count == 1 ? "Enviada 1 hoja" : $"Enviadas {pages.Count} hojas")} a la impresora." + (RealSize ? " Comprueba con una regla los 10 cm marcados al pie." : ""));
         }
         catch (Exception ex) when (ex is ArgumentException or PrintSystemException or InvalidOperationException)
         {
@@ -500,8 +516,8 @@ internal sealed class PlotWindow : Window
     }
 
     /// <summary>
-    /// Las hojas, sin las que quedarían en blanco. Cada una lleva su fila y su columna y las marcas de pegado; la primera, además, un cuadro de 10 × 10 cm
-    /// para comprobar con una regla que la impresora no ha cambiado el tamaño.
+    /// Las hojas, sin las que quedarían en blanco. Cada una lleva su fila y su columna, las marcas de pegado y, al pie, 10 cm marcados para comprobar con una
+    /// regla que la impresora no ha cambiado el tamaño.
     /// </summary>
     internal static IReadOnlyList<DrawingVisual> PrintPages(PlotSheet sheet, PaperPage page, bool realSize)
     {
@@ -526,18 +542,27 @@ internal sealed class PlotWindow : Window
                 if (used.Contains((t.Row, t.Col + 1))) dc.DrawLine(guide, new Point(width - overlap, 0), new Point(width - overlap, height));
                 if (used.Contains((t.Row + 1, t.Col))) dc.DrawLine(guide, new Point(0, overlap), new Point(width, overlap));
                 dc.Pop();
-                if (pages.Count == 0 && realSize && t.WidthMm > 110 && t.HeightMm > 110)
-                {
-                    var side = 100 * DipPerMm;
-                    dc.DrawRectangle(null, new Pen(Brushes.Black, 0.6), new Rect(5 * DipPerMm, height - side - 5 * DipPerMm, side, side));
-                    dc.DrawText(Small("Este cuadro mide 10 × 10 cm"), new Point(7 * DipPerMm, height - side - 3 * DipPerMm));
-                }
+                if (realSize && t.WidthMm >= 200) Ruler(dc, new Point(width - 107 * DipPerMm, height + 4 * DipPerMm), Small("10 cm"));
                 var place = tiles.Count == 1 ? "" : $" · fila {t.Row + 1} de {rows}, columna {t.Col + 1} de {cols}";
                 dc.DrawText(Small($"GEBECAD · hoja {pages.Count + 1} de {tiles.Count}{place} · {(realSize ? "tamaño real" : "no es el tamaño real")}"), new Point(5 * DipPerMm, height + 2 * DipPerMm));
             }
             pages.Add(visual);
         }
         return pages;
+    }
+
+    /// <summary>Regla de 10 cm al pie, fuera del dibujo para que no se confunda con él.</summary>
+    private static void Ruler(DrawingContext dc, Point from, FormattedText label)
+    {
+        var pen = new Pen(Brushes.Black, 0.8);
+        var tick = 1.5 * DipPerMm;
+        dc.DrawLine(pen, from, new Point(from.X + 100 * DipPerMm, from.Y));
+        for (var cm = 0; cm <= 10; cm++)
+        {
+            var x = from.X + cm * 10 * DipPerMm;
+            dc.DrawLine(pen, new Point(x, from.Y - (cm % 5 == 0 ? tick : tick / 2)), new Point(x, from.Y + (cm % 5 == 0 ? tick : 0)));
+        }
+        dc.DrawText(label, new Point(from.X + 25 * DipPerMm - label.Width / 2, from.Y + 0.2 * DipPerMm));
     }
 
     /// <summary>Pone un dibujo dentro de una página para imprimir.</summary>

@@ -80,6 +80,8 @@ public partial class MainWindow
         window = NewPlotWindow(sheets: true);
         window.Show();
         Picture(window, "imprimir-hojas.png");
+        window.ScrollDown();
+        Picture(window, "imprimir-opciones.png");
         var page = PlotPaper.Default.Page;
         var pages = PlotWindow.PrintPages(window.Sheet, page, realSize: true);
         Expect(pages.Count == window.SheetCount && pages.Count > 1, $"se ven {window.SheetCount} hojas y se imprimen {pages.Count}.");
