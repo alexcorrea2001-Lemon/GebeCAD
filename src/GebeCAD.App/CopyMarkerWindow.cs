@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using GebeCAD.App.Drawing;
 using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 using static GebeCAD.App.DialogParts;
