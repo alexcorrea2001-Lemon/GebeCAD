@@ -136,7 +136,7 @@ internal sealed class MarkerBar
             content.Children.Add(name);
             labels.Add(name);
         }
-        var button = new Button { Style = Find("RibbonSmallButton"), Content = content, ToolTip = Ribbon.CommandTip(command) };
+        var button = new Button { Style = Find("RibbonSmallButton"), Content = content, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Ribbon.CommandTip(command) };
         System.Windows.Automation.AutomationProperties.SetName(button, command.Name);
         button.Click += (_, _) => execute(id);
         buttons.Add((id, button));
@@ -180,6 +180,9 @@ internal sealed class MarkerBar
         if (frame.ActualWidth <= 0) return;
         double Width()
         {
+            // Dentro del mismo cálculo de la ventana, ocultar un nombre no avisa a lo que lo contiene: hay que decirlo.
+            foreach (var label in groups.SelectMany(g => g.Labels))
+                for (DependencyObject? up = label; up is not null && up != frame; up = VisualTreeHelper.GetParent(up) ?? LogicalTreeHelper.GetParent(up)) (up as UIElement)?.InvalidateMeasure();
             strip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return strip.DesiredSize.Width;
         }
@@ -189,5 +192,8 @@ internal sealed class MarkerBar
     }
 
     /// <summary>¿Cabe todo? (para la prueba de humo).</summary>
-    public bool Fits => strip.DesiredSize.Width <= frame.ActualWidth + 1;
+    public bool Fits => strip.ActualWidth <= frame.ActualWidth + 1;
+
+    /// <summary>Grupos con sus nombres a la vista (para la prueba de humo).</summary>
+    public int Named => groups.Count(g => g.Labels.All(l => l.Visibility == Visibility.Visible));
 }

@@ -62,7 +62,7 @@ public partial class MainWindow
         Settle();
         Expect(ReferenceEquals(RibbonBodyHost.Content, markerBar.Body), "arriba sigue el menú de dibujar.");
         Expect(markerBar.Fabrics.SequenceEqual(["Principal", "Forro"]), "no hay una pestaña por tejido.");
-        Expect(markerBar.Fits, "la barra no cabe.");
+        Expect(markerBar.Fits && markerBar.Named >= 3, $"la barra no cabe, o solo se leen los nombres de {markerBar.Named} grupos.");
         Must(new SetMarkerCommand(Now() with { SizeQuantities = [0, 1, 1, 1, 0] }, "Prendas"));
         Expect(Pending() == 15, $"se piden {Pending()} piezas y son 15.");
         Picture("marcada-bandeja.png");
@@ -100,6 +100,36 @@ public partial class MainWindow
         var at = Now().Placements[^2].Offset;
         MarkerArea.PressKey(Key.Right, ModifierKeys.Shift);
         Expect(Math.Abs(Now().Placements[^2].Offset.X - at.X - 10 * MarkerArea.StepMm) < 0.01, "la flecha no mueve a las dos.");
+
+        // Con el ratón: arrastrar una pieza suelta, y elegir varias con un rectángulo.
+        Point Screen(double x, double y)
+        {
+            var p = MarkerArea.View.WorldToScreen(new Vec2(x, y));
+            return new Point(p.X, p.Y);
+        }
+        MarkerArea.AutoBump = false;
+        var loose = Now().Placements[0];
+        var middle = Middle(loose);
+        MarkerArea.Press(Screen(middle.X, middle.Y), add: false);
+        MarkerArea.Release();
+        Expect(MarkerArea.Selected.SequenceEqual([0]) && Now().Placements[0] == loose, "un clic no elige la pieza, o la mueve.");
+        MarkerArea.Press(Screen(middle.X, middle.Y), add: false);
+        MarkerArea.Drag(Screen(middle.X + 1000, middle.Y));
+        MarkerArea.Drag(Screen(middle.X + 3000, middle.Y + 100));
+        Expect(MarkerArea.IsHolding, "al arrastrar no se lleva la pieza.");
+        MarkerArea.Release();
+        Expect(!MarkerArea.IsHolding && Now().Placements[0].Offset.DistanceTo(loose.Offset + new Vec2(3000, 100)) < 0.5, "la pieza no quedó donde se soltó.");
+        editor.Undo.Undo();
+        MarkerArea.Press(Screen(-60, -60), add: false);
+        MarkerArea.Drag(Screen(5000, Now().FabricWidthMm + 60));
+        MarkerArea.Release();
+        Expect(MarkerArea.Selected.Count == 15, $"con el rectángulo se eligen {MarkerArea.Selected.Count} y son 15.");
+        MarkerArea.AutoBump = true;
+        Vec2 Middle(Placement p)
+        {
+            var (min, max) = MarkerGeometry.BoxOf(editor.Document, [p]);
+            return (min + max) * 0.5;
+        }
 
         // Zona mala: se ve, se escribe y las piezas la respetan.
         Execute("mkFlaw");

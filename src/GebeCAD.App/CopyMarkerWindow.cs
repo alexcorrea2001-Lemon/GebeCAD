@@ -36,7 +36,7 @@ internal sealed class CopyMarkerWindow : Window
         ((Button)buttons.Children[1]).HorizontalAlignment = HorizontalAlignment.Left;
         var intro = Hint($"Las piezas de la marcada de {doc.Marker.Fabric} se colocan como en la que elijas: cada una donde estaba la que se llama igual o es de la misma categoría. Vale aunque sean otras tallas; si alguna queda encima de otra sale en rojo, y se arrima.");
         intro.Margin = new Thickness(0, 0, 0, 12);
-        Content = new StackPanel { Margin = new Thickness(20, 16, 20, 16), Children = { intro, new ScrollViewer { MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list }, message, buttons } };
+        Content = new Border { Padding = new Thickness(20, 16, 20, 16), Child = new StackPanel { Children = { intro, new ScrollViewer { MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list }, message, buttons } } };
         if (list.Children.Count == 0) Note(message, "En este patrón no hay otra marcada hecha. Abre otro patrón que la tenga.");
     }
 

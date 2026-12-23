@@ -46,6 +46,7 @@ internal sealed class MarkerSurface : FrameworkElement
     private static readonly Brush HeldFill = Frozen(new SolidColorBrush(Color.FromArgb(0x90, 0x1F, 0xA3, 0x9A)));
     private static readonly Brush ProblemFill = Frozen(new SolidColorBrush(Color.FromArgb(0xB0, 0xE5, 0x48, 0x4D)));
     private static readonly Brush LabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x17, 0x2C, 0x45)));
+    private static readonly Brush LabelBack = Frozen(new SolidColorBrush(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF)));
     private static readonly Typeface Font = new("Segoe UI");
     private static readonly Color[] SizeColors =
     [
@@ -300,7 +301,10 @@ internal sealed class MarkerSurface : FrameworkElement
     {
         if (Editor is null || ActualWidth <= 0) return;
         var length = Math.Max(MarkerGeometry.Length(Editor.Document, Marker), Marker.FabricWidthMm * 0.8);
-        View.FitTo(new Vec2(0, 0), new Vec2(length + 100, Marker.FabricWidthMm), ActualWidth, ActualHeight, 48);
+        // Por arriba, sitio para la tarjeta de ayuda.
+        const double help = 62;
+        View.FitTo(new Vec2(0, 0), new Vec2(length + 100, Marker.FabricWidthMm), ActualWidth, Math.Max(ActualHeight - help, 60), 48);
+        View.OffsetPx += new Vec2(0, help);
         InvalidateVisual();
     }
 
@@ -425,10 +429,11 @@ internal sealed class MarkerSurface : FrameworkElement
             if (shapes[i] is not { } shape || InHand(marker.Placements[i])) continue;
             var p = marker.Placements[i];
             DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(p.Instance.SizeIndex), selected.Contains(i) ? SelectedPen : PiecePen);
-            DrawLabel(dc, shape, $"{doc.FindPiece(p.Instance.PieceId)!.Name} · {doc.Sizes.Names[p.Instance.SizeIndex]}", dpi);
         }
 
         DrawInside(dc, Inside(doc));
+        for (var i = 0; i < marker.Placements.Count; i++)
+            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name, doc.Sizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
         DrawGroups(dc, shapes, selected);
 
         if (length > 0)
@@ -543,13 +548,19 @@ internal sealed class MarkerSurface : FrameworkElement
         dc.DrawGeometry(fill, pen, g);
     }
 
-    private void DrawLabel(DrawingContext dc, IReadOnlyList<Vec2> shape, string text, double dpi)
+    /// <summary>Nombre y talla sobre la pieza: en una línea, en dos si no cabe o, si es muy pequeña, solo la talla.</summary>
+    private void DrawLabel(DrawingContext dc, IReadOnlyList<Vec2> shape, string name, string size, double dpi)
     {
-        var c = View.WorldToScreen(Polygon.Centroid(shape));
-        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, LabelBrush, dpi);
-        var w = (shape.Max(v => v.X) - shape.Min(v => v.X)) * View.PixelsPerMm;
-        if (ft.Width > w - 4) return;
-        dc.DrawText(ft, new Point(c.X - ft.Width / 2, c.Y - ft.Height / 2));
+        var (w, h) = ((shape.Max(v => v.X) - shape.Min(v => v.X)) * View.PixelsPerMm - 8, (shape.Max(v => v.Y) - shape.Min(v => v.Y)) * View.PixelsPerMm - 4);
+        foreach (var text in new[] { $"{name} {size}", $"{name}\n{size}", size })
+        {
+            var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, LabelBrush, dpi) { TextAlignment = TextAlignment.Center };
+            if (ft.Width > w || ft.Height > h) continue;
+            var c = View.WorldToScreen(Polygon.Centroid(shape));
+            dc.DrawRoundedRectangle(LabelBack, null, new Rect(c.X - ft.Width / 2 - 4, c.Y - ft.Height / 2 - 1, ft.Width + 8, ft.Height + 2), 4, 4);
+            dc.DrawText(ft, new Point(c.X, c.Y - ft.Height / 2));
+            return;
+        }
     }
 
     /// <summary>Color de cada talla: el mismo en la marcada y en «Imprimir y plotter».</summary>
@@ -584,20 +595,24 @@ internal sealed class MarkerSurface : FrameworkElement
         }
         if (e.ChangedButton != MouseButton.Left || Editor is null) return;
         e.Handled = true;
+        if (Press(pos, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))) CaptureMouse();
+    }
+
+    /// <summary>Botón izquierdo pulsado ahí. Devuelve si hay que seguir al ratón hasta que se suelte. (Aparte del ratón, para probarlo.)</summary>
+    internal bool Press(Point pos, bool add)
+    {
         var world = View.ScreenToWorld(new Vec2(pos.X, pos.Y));
         (mouse, cursorWorld) = (pos, world);
         if (held is not null)
         {
             DropAt(world);
-            return;
+            return false;
         }
-        CaptureMouse();
         if (DrawingFlaw)
         {
             pressed = (pos, true);
-            return;
+            return true;
         }
-        var add = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) || Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         var hit = HitPlacement(world);
         SelectedFlaw = hit is null ? Hit(Marker.Flaws, world) : null;
         pressed = (pos, hit is null && SelectedFlaw is null);
@@ -616,10 +631,11 @@ internal sealed class MarkerSurface : FrameworkElement
                 only = instance;
                 Changed();
             }
-            return;
+            return true;
         }
         if (!add) chosen.Clear();
         Changed();
+        return true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -633,8 +649,14 @@ internal sealed class MarkerSurface : FrameworkElement
             InvalidateVisual();
             return;
         }
-        (mouse, cursorWorld) = (pos, View.ScreenToWorld(new Vec2(pos.X, pos.Y)));
+        Drag(pos);
         CursorMoved?.Invoke(cursorWorld);
+    }
+
+    /// <summary>El ratón pasa por ahí.</summary>
+    internal void Drag(Point pos)
+    {
+        (mouse, cursorWorld) = (pos, View.ScreenToWorld(new Vec2(pos.X, pos.Y)));
         // Arrastrar una pieza elegida: se lleva con todo lo elegido.
         if (pressed is { Band: false } p && held is null && (pos - p.At).Length > 4 && Selected is { Count: > 0 } moving)
         {
@@ -656,6 +678,12 @@ internal sealed class MarkerSurface : FrameworkElement
         }
         if (e.ChangedButton != MouseButton.Left) return;
         if (IsMouseCaptured) ReleaseMouseCapture();
+        Release();
+    }
+
+    /// <summary>Botón izquierdo suelto: se deja lo que se arrastraba, o se cierra el rectángulo.</summary>
+    internal void Release()
+    {
         var alone = only;
         only = null;
         if (pressed is not { } p) return;

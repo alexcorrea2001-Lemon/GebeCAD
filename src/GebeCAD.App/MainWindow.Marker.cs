@@ -342,7 +342,7 @@ public partial class MainWindow
             var name = doc.FindPiece(g.Key.PieceId)!.Name;
             var tile = new Button
             {
-                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 80, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.Sizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
+                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.Sizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
                 Content = new StackPanel
                 {
                     Children =
