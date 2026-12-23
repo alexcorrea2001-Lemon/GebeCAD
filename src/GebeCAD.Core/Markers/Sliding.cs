@@ -11,6 +11,9 @@ internal static class Sliding
 {
     private const double Tiny = 1e-6;
 
+    /// <summary>Trozo mínimo que se mira (mm). Un roce más corto que esto no se tiene en cuenta por el camino, pero donde se acaba nunca se monta.</summary>
+    private const double Chunk = 0.2;
+
     /// <summary>
     /// Lo que se puede avanzar en esa dirección hasta tocar algo, o null si en <paramref name="max"/> no hay nada en el camino. Se supone que al
     /// empezar no se monta en nada.
@@ -61,21 +64,61 @@ internal static class Sliding
         Touches(a, b, gap, d, side, last, times);
         Touches(b, a, gap, d * -1, side, last, times);
         times.Sort();
-        var from = times[0];
+
+        bool Hits(double t)
+        {
+            var by = d * t;
+            var moved = new Vec2[a.Count];
+            for (var i = 0; i < moved.Length; i++) moved[i] = a[i] + by;
+            return Clash(moved, b, gap);
+        }
+        // Entre dos toques seguidos no cambia nada: basta con mirar un sitio. Con curvas los toques van muy juntos, así que se miran por trozos y,
+        // donde cambia, se afina.
+        var (before, was) = (0.0, Hits(0));
+        if (was) found.Add((0, last));
+        var from = 0.0;
         for (var i = 1; i < times.Count; i++)
         {
             var to = times[i];
-            if (to - from < Tiny) continue;
-            var by = d * ((from + to) / 2);
-            if (Clash(a.Select(v => v + by).ToArray(), b, gap))
+            if (to - from < Chunk && i < times.Count - 1) continue;
+            var middle = (from + to) / 2;
+            from = to;
+            if (middle - before < Tiny) continue;
+            var now = Hits(middle);
+            if (now && !was)
             {
-                if (found.Count > 0 && from - found[^1].To < Tiny) found[^1] = (found[^1].From, to);
-                else found.Add((from, to));
+                found.Add((Change(before, middle, free: before), last));
                 if (firstOnly) return found;
             }
-            from = to;
+            else if (!now && was) found[^1] = (found[^1].From, Change(before, middle, free: middle));
+            (before, was) = (middle, now);
         }
         return found;
+
+        // El último sitio libre entre uno libre y otro que no: el toque exacto, si es uno de los calculados.
+        double Change(double low, double high, double free)
+        {
+            var stuck = free == low ? high : low;
+            while (Math.Abs(stuck - free) > 0.002)
+            {
+                var half = (stuck + free) / 2;
+                if (Hits(half)) stuck = half;
+                else free = half;
+            }
+            // La tolerancia deja entrar un pelo: se vuelve al toque exacto más cercano, por el lado libre.
+            var under = free < stuck;
+            double? exact = null;
+            foreach (var t in times)
+            {
+                if (under ? t > free + 0.002 : t >= free - 0.002)
+                {
+                    if (!under) exact = t;
+                    break;
+                }
+                if (under) exact = t;
+            }
+            return exact is double touch && Math.Abs(touch - free) < 0.15 && !Hits(touch) ? touch : free;
+        }
     }
 
     private static (double Low, double High) Range(IReadOnlyList<Vec2> shape, Vec2 axis)

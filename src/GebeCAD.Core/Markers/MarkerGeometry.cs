@@ -313,32 +313,35 @@ public static partial class MarkerGeometry
         if (a.Any(v => Shared(v) && DeepInside(b, v)) || b.Any(v => Shared(v) && DeepInside(a, v))) return true;
         (Vec2 P, Vec2 Q)[] SidesOf(IReadOnlyList<Vec2> s) => [.. Enumerable.Range(0, s.Count).Select(i => (P: s[i], Q: s[(i + 1) % s.Count]))
             .Where(e => Math.Max(e.P.X, e.Q.X) >= min.X && Math.Min(e.P.X, e.Q.X) <= max.X && Math.Max(e.P.Y, e.Q.Y) >= min.Y && Math.Min(e.P.Y, e.Q.Y) <= max.Y)];
-        var others = SidesOf(b);
-        foreach (var (p1, p2) in SidesOf(a))
+        var (mine, others) = (SidesOf(a), SidesOf(b));
+        foreach (var (p1, p2) in mine)
             foreach (var (q1, q2) in others)
                 if (ProperCross(p1, p2, q1, q2)) return true;
         // Piezas alineadas (dos rectángulos iguales, uno corrido): sus lados van por encima de los de la otra y no hay esquinas dentro ni cruces limpios.
-        return GoesInside(a, b) || GoesInside(b, a) || DeepInside(b, InnerPoint(a)) || DeepInside(a, InnerPoint(b));
+        return GoesInside(mine, b, others) || GoesInside(others, a, mine) || DeepInside(b, InnerPoint(a)) || DeepInside(a, InnerPoint(b));
     }
 
-    /// <summary>¿Algún trozo del contorno de <paramref name="a"/>, entre los sitios donde toca a <paramref name="b"/>, va por dentro de ella?</summary>
-    private static bool GoesInside(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
+    /// <summary>
+    /// ¿Algún trozo de los lados de una pieza, entre los sitios donde toca a <paramref name="b"/>, va por dentro de ella? De las dos, solo los lados que
+    /// están donde coinciden sus recuadros.
+    /// </summary>
+    private static bool GoesInside((Vec2 P, Vec2 Q)[] sides, IReadOnlyList<Vec2> b, (Vec2 P, Vec2 Q)[] near)
     {
-        var (minX, maxX, minY, maxY) = (b.Min(v => v.X), b.Max(v => v.X), b.Min(v => v.Y), b.Max(v => v.Y));
         var cuts = new List<double>();
-        for (var i = 0; i < a.Count; i++)
+        foreach (var (p, end) in sides)
         {
-            var (p, d) = (a[i], a[(i + 1) % a.Count] - a[i]);
+            var d = end - p;
             var length = d.Length;
-            if (length < Tol || Math.Max(p.X, p.X + d.X) <= minX || Math.Min(p.X, p.X + d.X) >= maxX || Math.Max(p.Y, p.Y + d.Y) <= minY || Math.Min(p.Y, p.Y + d.Y) >= maxY) continue;
+            if (length < Tol) continue;
             cuts.Clear();
             cuts.Add(0);
             cuts.Add(1);
-            foreach (var v in b)
-                if ((v - p).Dot(d) / (length * length) is > 0 and < 1 and var t && (p + d * t).DistanceTo(v) < Tol) cuts.Add(t);
-            for (var j = 0; j < b.Count; j++)
+            var (lowX, highX, lowY, highY) = (Math.Min(p.X, end.X) - Tol, Math.Max(p.X, end.X) + Tol, Math.Min(p.Y, end.Y) - Tol, Math.Max(p.Y, end.Y) + Tol);
+            foreach (var (q, next) in near)
             {
-                var (q, s) = (b[j], b[(j + 1) % b.Count] - b[j]);
+                if (Math.Max(q.X, next.X) < lowX || Math.Min(q.X, next.X) > highX || Math.Max(q.Y, next.Y) < lowY || Math.Min(q.Y, next.Y) > highY) continue;
+                if ((q - p).Dot(d) / (length * length) is > 0 and < 1 and var at && (p + d * at).DistanceTo(q) < Tol) cuts.Add(at);
+                var s = next - q;
                 var den = d.Cross(s);
                 if (Math.Abs(den) < 1e-12 * Math.Max(1, length * s.Length)) continue;
                 var (t, u) = ((q - p).Cross(s) / den, (q - p).Cross(d) / den);
