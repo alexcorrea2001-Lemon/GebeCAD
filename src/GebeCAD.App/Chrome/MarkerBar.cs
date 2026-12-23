@@ -44,12 +44,12 @@ internal sealed class MarkerBar
         TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file, fabricTabs } };
 
         // Los números dicen qué nombres se quedan más tiempo al estrechar la ventana: los que peor se adivinan por el dibujo.
-        Group("Colocar", Column(9, "mkGarment", "mkAllDown", "mkCopy"), Column(6, "mkTray", "mkClear", "mkRepeat"), Column(5, "mkAll", "mkRightOf"));
+        Group("Colocar", Column(9, "mkAuto", "mkGarment", "mkAllDown"), Column(6, "mkCompact", "mkCopy", "mkRepeat"), Column(5, "mkTray", "mkClear", "mkAll"));
         Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad());
         var turns = Names(2);
         Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
-        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin"));
+        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin", "mkRightOf"));
         Group("Tela", Column(8, "mkFabric", "mkFlaw", "mkOverride"));
         Group("Sacar y costo", Column(1, "printScale", "exportPlt"), Column(1, "productionOrder", "costs"));
 

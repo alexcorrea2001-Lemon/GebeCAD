@@ -145,10 +145,14 @@ public static partial class MarkerGeometry
         return m;
     }
 
-    /// <summary>Altura a la que tiene que estar una pieza doblada: contra el doblez de abajo o, girada o volteada en tubular, contra el de arriba.</summary>
+    /// <summary>
+    /// Dónde tiene que estar una pieza doblada: contra el doblez de abajo o, girada o volteada en tubular, contra el de arriba. Doblada a lo largo, la
+    /// tela solo tiene doblez abajo: con media vuelta se pone la otra mitad, que es igual, para que siga en él.
+    /// </summary>
     private static Placement OnFold(PatternDocument doc, Marker m, Placement p)
     {
         if (!p.Folded) return p;
+        if (m.Options.Spread == FabricSpread.Folded) p = p with { Flipped = p.Rotated180 };
         var (min, max) = BoxOf(doc, [p]);
         return p with { Offset = p.Offset + new Vec2(0, p.Flipped != p.Rotated180 ? m.LayWidthMm - max.Y : -min.Y) };
     }

@@ -8,6 +8,9 @@ public readonly record struct MarkerInstance(int PieceId, int SizeIndex, int Cop
 {
     /// <summary>La pieza entera de la que sale.</summary>
     public MarkerInstance Whole => this with { Part = null };
+
+    /// <summary>A mano: el de los registros escribe todas sus propiedades, y <see cref="Whole"/> es otra igual que esta, sin fin.</summary>
+    public override string ToString() => $"pieza {PieceId}, talla {SizeIndex}, copia {Copy}" + (Part is { } part ? part.Second ? ", parte 2" : ", parte 1" : "");
 }
 
 /// <summary>

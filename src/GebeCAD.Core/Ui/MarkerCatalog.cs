@@ -21,13 +21,15 @@ public static class MarkerCatalog
 
     public static IReadOnlyList<UiCommand> All { get; } =
     [
+        new("mkAuto", "Colocar sola…", Tab, "Colocar", "A", "IconAutoPlace", "automatica automatico optimizar aprovechar encajar nesting sola", "Busca la mejor manera de colocar las piezas durante el tiempo que le digas, sin saltarse ningún permiso", A),
+        new("mkCompact", "Compactar", Tab, "Colocar", null, "IconCompact", "apretar juntar acortar automatica", "Arrima hacia el principio todas las piezas, o las elegidas, mientras la marcada se acorte. No las gira ni las cambia de orden", A),
         new("mkGarment", "Bajar una prenda", Tab, "Colocar", "G", "IconGarmentDown", "prenda paquete talla bandeja tela sacar", "Baja a la tela todas las piezas de la siguiente prenda, detrás de lo que ya hay, para irlas arrimando", A),
         new("mkAllDown", "Bajar todas", Tab, "Colocar", null, "IconAllDown", "bandeja tela sacar piezas", "Baja a la tela todas las piezas que quedan en la bandeja", A),
         new("mkCopy", "Copiar otra marcada…", Tab, "Colocar", null, "IconCopyLayout", "copiar colocacion repetir otra talla patron", "Coloca las piezas como en otra marcada, de este patrón o de otro", A),
         new("mkTray", "A la bandeja", Tab, "Colocar", "Supr", "IconTray", "quitar devolver borrar", "Devuelve a la bandeja las piezas elegidas", A),
         new("mkClear", "Vaciar la tela", Tab, "Colocar", null, "IconClearMarker", "quitar todo empezar borrar devolver", "Devuelve todas las piezas a la bandeja", A),
         new("mkRepeat", "Repetir la marcada", Tab, "Colocar", null, "IconRepeatMarker", "duplicar doble otra vez detras prendas", "Pone la misma marcada otra vez detrás, con el doble de prendas", A),
-        new("mkRightOf", "Las de la derecha", Tab, "Colocar", null, "IconRightOf", "abrir hueco mover seleccionar resto", "Elige todas las que quedan a la derecha de la pieza elegida, para moverlas juntas y abrir un hueco", A),
+        new("mkRightOf", "Las de la derecha", Tab, "Piezas", null, "IconRightOf", "abrir hueco mover seleccionar resto", "Elige todas las que quedan a la derecha de la pieza elegida, para moverlas juntas y abrir un hueco", A),
         new("mkAll", "Elegir todas", Tab, "Colocar", "Ctrl+A", "IconMarkAll", "seleccionar todo", "Elige todas las piezas de la tela", A),
 
         new("mkSlide7", "Arrimar arriba a la izquierda", Tab, "Arrimar", "Núm 7", "IconSlide", "deslizar empujar juntar", "Arrima lo elegido en diagonal: al tocar otra pieza, resbala mientras puede", A),

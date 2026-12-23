@@ -143,6 +143,8 @@ public partial class MainWindow
         else
             switch (id)
             {
+                case "mkAuto": PlaceAlone(); break;
+                case "mkCompact": MarkerArea.Compact(); break;
                 case "mkGarment": MarkerArea.LayDown(MarkerGeometry.PendingGarments(doc, doc.Marker).FirstOrDefault()?.Pieces ?? []); break;
                 case "mkAllDown": MarkerArea.LayDown(MarkerGeometry.Unplaced(doc, doc.Marker)); break;
                 case "mkCopy": CopyMarker(); break;
@@ -205,6 +207,7 @@ public partial class MainWindow
             case Key.OemPlus: ZoomActive(1.25); return true;
             case Key.OemMinus: ZoomActive(0.8); return true;
             case Key.G when Keyboard.Modifiers == ModifierKeys.None: RunMarker("mkGarment"); return true;
+            case Key.A when Keyboard.Modifiers == ModifierKeys.None: RunMarker("mkAuto"); return true;
         }
         ClearNotice();
         // Con el foco en un botón, las flechas y demás siguen siendo de la marcada.
@@ -232,6 +235,25 @@ public partial class MainWindow
                 return null;
             }
         }) { Owner = this };
+
+    /// <summary>Colocación automática (0.44): su ventana busca y, si se acepta, la marcada queda como la que se ve en ella.</summary>
+    private void PlaceAlone()
+    {
+        if (MarkerGeometry.RequiredInstances(editor.Document, editor.Document.Marker).Count == 0)
+        {
+            ShowMessage("Esta marcada no pide ninguna pieza. Pon antes cuántas prendas lleva de cada talla.");
+            return;
+        }
+        NewAutoWindow().ShowDialog();
+    }
+
+    private MarkerAutoWindow NewAutoWindow() => new(editor.Document, marker =>
+    {
+        if (editor.TryExecute(new SetMarkerCommand(marker, "Colocar sola")) is { } error) return error;
+        MarkerArea.ResetSelection();
+        MarkerArea.FitToFabric();
+        return null;
+    }) { Owner = this };
 
     private void CopyMarker()
     {

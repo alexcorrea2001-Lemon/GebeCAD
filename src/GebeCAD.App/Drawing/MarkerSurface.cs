@@ -245,6 +245,34 @@ internal sealed class MarkerSurface : FrameworkElement
         else Choose(right.Select(i => Marker.Placements[i].Instance).ToArray(), add: false);
     }
 
+    /// <summary>Arrima hacia el principio lo elegido o, sin nada elegido, todo, mientras la marcada se acorte.</summary>
+    public void Compact()
+    {
+        if (Marker.Placements.Count == 0)
+        {
+            Report?.Invoke("No hay ninguna pieza en la tela.");
+            return;
+        }
+        var (doc, before) = (Editor!.Document, MarkerGeometry.Length(Editor!.Document, Marker));
+        var kept = chosen.ToArray();
+        var which = Selected.Count > 0 ? Selected : [.. Enumerable.Range(0, Marker.Placements.Count)];
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            var tight = MarkerGeometry.Compacted(doc, Marker, which);
+            if (tight == Marker || !Do("Compactar", _ => tight)) Report?.Invoke("Ya no se puede apretar más sin cambiar las piezas de sitio.");
+            else
+            {
+                Choose(kept, add: false);
+                Report?.Invoke($"La marcada mide {Units.Format(MarkerGeometry.Length(doc, Marker))} {Units.Symbol}, {Units.Format(before - MarkerGeometry.Length(doc, Marker))} menos.");
+            }
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+    }
+
     public void Repeat()
     {
         if (Do("Repetir la marcada", m => MarkerGeometry.Repeated(Editor!.Document, m))) FitToFabric();
@@ -417,7 +445,7 @@ internal sealed class MarkerSurface : FrameworkElement
             else if (Math.Abs(b.TiltDeg) > permits.MaxTiltDeg + 1e-6 && Math.Abs(b.TiltDeg) > Math.Abs(a.TiltDeg) + 1e-6)
                 why = permits.MaxTiltDeg == 0 ? $"{own} no se inclina, para que el hilo vaya a lo largo." : $"{own} se inclina {MarkerGeometry.Degrees(permits.MaxTiltDeg)} como mucho.";
             else if (b.Rotated180 != way && a.Rotated180 == way && !permits.HalfTurn) why = Marker.Limits.ContainsKey(b.Instance.PieceId) ? "Esta pieza no puede dar media vuelta." : "Esta tela va en un sentido: con media vuelta el hilo queda al revés.";
-            else if (b.Flipped && !a.Flipped && !permits.Flip) why = $"{own} no se puede voltear.";
+            else if (b.Flipped && !a.Flipped && !b.Folded && !permits.Flip) why = $"{own} no se puede voltear.";
         }
         if (why.Length == 0) return false;
         Report?.Invoke(why + " Se cambia en «Tela y permisos», o enciende «Saltar los límites».");

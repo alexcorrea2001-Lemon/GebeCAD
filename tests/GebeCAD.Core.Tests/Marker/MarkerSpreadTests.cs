@@ -145,6 +145,17 @@ public class MarkerSpreadTests
 
     // ---------- En el doblez ----------
 
+    /// <summary>La tela doblada a lo largo solo tiene doblez abajo: con media vuelta, la pieza sigue en él, aunque la tela no se pueda voltear.</summary>
+    [Fact]
+    public void Media_pieza_con_media_vuelta_sigue_en_el_doblez()
+    {
+        var m = MarkerGeometry.Folded(doc, M(On(FabricSpread.Folded) with { FlipAllowed = false }, P(I(back), 40, 200)), [0]);
+        var turned = MarkerGeometry.Turned(doc, m, [0], 180);
+        Assert.True(turned.Placements[0].Rotated180);
+        Assert.Equal(0, MarkerGeometry.PlacedShape(doc, turned.Placements[0]).Min(v => v.Y), 6);
+        Assert.Empty(MarkerGeometry.Issues(doc, turned));
+    }
+
     [Fact]
     public void Varias_a_la_vez_en_el_doblez_no_se_montan()
     {

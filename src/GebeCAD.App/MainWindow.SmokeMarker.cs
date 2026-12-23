@@ -226,6 +226,35 @@ public partial class MainWindow
         Expect(Wrong() == 0, "arrimadas, no casan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
         MarkerArea.FitToFabric();
         Picture("marcada-rayas.png");
+
+        // 0.44: se coloca sola, con las rayas y los permisos puestos, y se compacta.
+        var alone = NewAutoWindow();
+        alone.ShowActivated = false;
+        alone.Show();
+        void Search(double seconds)
+        {
+            alone.Use(TimeSpan.FromSeconds(seconds), keepPlaced: false);
+            _ = alone.Run();
+            var limit = DateTime.UtcNow.AddSeconds(90);
+            while (alone.Working && DateTime.UtcNow < limit)
+            {
+                System.Threading.Thread.Sleep(15);
+                Settle();
+            }
+            Expect(!alone.Working && alone.Best is not null, "la colocación automática no acaba. " + alone.Says);
+            alone.UpdateLayout();
+        }
+        Search(4);
+        Expect(MarkerGeometry.Issues(editor.Document, alone.Best!).Count == 0 && MarkerGeometry.Unplaced(editor.Document, alone.Best!).Count == 0, "sola deja piezas en rojo o sin colocar.");
+        if (shot("marcada-sola-ventana.png") is { } al) SaveWindowImage(alone, al);
+        alone.Accept();
+        Expect(Now() == alone.Best && Wrong() == 0, "la marcada no quedó como la que se veía. " + alone.Says);
+        Picture("marcada-sola.png");
+        Execute("mkRepeat");
+        var longBefore = MarkerGeometry.Length(editor.Document, Now());
+        Execute("mkCompact");
+        Expect(MarkerGeometry.Length(editor.Document, Now()) <= longBefore + 0.01 && Wrong() == 0, "al compactar se alarga o se estropea.");
+        editor.Undo.Undo();
         // Tela doblada, con un canesú dibujado por la mitad y puesto en el doblez.
         var half = Construct.Rectangle(new Vec2(1800, 0), 260, 90);
         Must(half);
@@ -243,6 +272,15 @@ public partial class MainWindow
         Expect(Wrong() == 0, "en el doblez se montan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
         MarkerArea.FitToFabric();
         Picture("marcada-doblez.png");
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+        alone = NewAutoWindow();
+        alone.ShowActivated = false;
+        alone.Show();
+        Search(3);
+        Expect(alone.Best!.Placements.Count(p => p.Folded) == 3 && MarkerGeometry.Issues(editor.Document, alone.Best).Count == 0, "las del doblez no siguen en él.");
+        if (shot("marcada-sola-oscuro.png") is { } ad) SaveWindowImage(alone, ad);
+        alone.Close();
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
         cloth = NewFabricWindow();
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
         cloth.ShowActivated = false;

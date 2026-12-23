@@ -179,12 +179,12 @@ public static partial class MarkerGeometry
             if (!InsideFabric(sh, m.LayWidthMm, 0, 0)) Add(i, "se sale de la tela");
             else if (!InsideFabric(sh, m.LayWidthMm, o.LowSelvedgeMm, o.HighSelvedgeMm)) Add(i, $"entra en el resguardo del orillo ({Cm(o.SelvedgeMm)})");
             if (m.Flaws.Any(f => Overlaps(sh, f.Outline))) Add(i, "pisa una zona mala de la tela");
-            if (p.Folded && (!CanFold(doc, m, p.Instance) || Math.Abs(OnFold(doc, m, p).Offset.Y - p.Offset.Y) > Tol)) Add(i, "es media pieza y no está en el doblez de la tela");
+            if (p.Folded && (!CanFold(doc, m, p.Instance) || OnFold(doc, m, p) is var right && (right.Flipped != p.Flipped || Math.Abs(right.Offset.Y - p.Offset.Y) > Tol))) Add(i, "es media pieza y no está en el doblez de la tela");
             if (Math.Abs(p.TiltDeg) > permits.MaxTiltDeg + 1e-6)
                 Add(i, $"inclinada {Degrees(Math.Abs(p.TiltDeg))}: el hilo no va a lo largo de la tela" + (permits.MaxTiltDeg > 0 ? $" (como mucho, {Degrees(permits.MaxTiltDeg)})" : ""));
             if (!permits.HalfTurn && p.Rotated180 != StartsRotated(doc, m, p.Instance))
                 Add(i, o.Bundling == Bundling.SameWay ? "girada 180°: la tela va en un sentido y el hilo queda al revés" : "no va en el sentido de su prenda");
-            if (p.Flipped && !permits.Flip) Add(i, "volteada: no se puede voltear");
+            if (p.Flipped && !permits.Flip && !p.Folded) Add(i, "volteada: no se puede voltear");
             foreach (var mark in MarksOf(doc, m, p))
                 if (OffBy(doc, m, p, mark, m.Placements.Take(i).Where(x => Exists(doc, x))) is double off && Math.Abs(off) > MatchTolerance)
                     Add(i, $"no casa la raya {(mark.Along ? "a lo largo" : "a través")}: se va {Cm(Math.Abs(off))}");
