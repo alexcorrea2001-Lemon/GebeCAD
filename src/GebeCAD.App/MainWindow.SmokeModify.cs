@@ -217,7 +217,7 @@ public partial class MainWindow
         tools["trace"].Inputs!.Options[0] = false;
         if (editor.Document.Pieces.Count != pieces + 1) Fail($"Crear trazo en lomo no creó la pieza: {MessageText.Text}");
         var skirt = editor.Document.Pieces[^1];
-        if (skirt.Edges.Count != 6 || !skirt.Internals.Any(i => i.Fold)) Fail($"La pieza en lomo tiene {skirt.Edges.Count} tramos y {skirt.Internals.Count} internas.");
+        if (!editor.Document.IsMirrored(skirt) || editor.Document.Whole.FindPiece(skirt.Id)!.Edges.Count != 6) Fail($"La pieza en lomo tiene {skirt.Edges.Count} tramos y {skirt.Internals.Count} internas.");
         Surface.FitToDocument();
         Render();
         if (Shot("pieza-lomo.png") is { } foldShot) SaveScreenshot(foldShot);
