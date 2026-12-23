@@ -254,7 +254,8 @@ public partial class MainWindow
         var longBefore = MarkerGeometry.Length(editor.Document, Now());
         Execute("mkCompact");
         Expect(MarkerGeometry.Length(editor.Document, Now()) <= longBefore + 0.01 && Wrong() == 0, "al compactar se alarga o se estropea.");
-        editor.Undo.Undo();
+        // Compactar es otro paso solo si ha apretado algo: se deshace hasta antes de repetir.
+        while (Now().Placements.Count > alone.Best!.Placements.Count) editor.Undo.Undo();
         // Tela doblada, con un canesú dibujado por la mitad y puesto en el doblez.
         var half = Construct.Rectangle(new Vec2(1800, 0), 260, 90);
         Must(half);
