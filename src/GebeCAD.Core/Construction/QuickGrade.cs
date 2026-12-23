@@ -63,9 +63,10 @@ public static class QuickGrade
         return Grading.ToTotals(steps, doc.Sizes);
     }
 
+    /// <summary>Lo que ocupa la pieza; una simétrica (0.49), entera: lo que crece es de la pieza, no de cada mitad.</summary>
     private static (Vec2 Min, Vec2 Max) Box(PatternDocument doc, PieceEntity piece)
     {
-        var sew = doc.PieceSewLine(piece);
+        var sew = doc.Whole.PieceSewLine(doc.Whole.PieceOf(piece.Id));
         return (new(sew.Min(p => p.X), sew.Min(p => p.Y)), new(sew.Max(p => p.X), sew.Max(p => p.Y)));
     }
 }

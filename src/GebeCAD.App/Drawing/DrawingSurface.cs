@@ -353,9 +353,11 @@ internal sealed class DrawingSurface : FrameworkElement
             var y = Math.Round(RulerPx + t.Px) + 0.5;
             dc.DrawLine(RulerPen, new Point(RulerPx - TickLength(t.Level), y), new Point(RulerPx, y));
             if (t.Label is not { } text) continue;
-            // De abajo arriba, como en un plano.
+            // De abajo arriba, como en un plano. El que no cabe entero por arriba no se escribe.
+            var label = texts.Get(text, 9.5, RulerText, dpi);
+            if (y - label.Width - 5 < RulerPx) continue;
             dc.PushTransform(new RotateTransform(-90, 0, y));
-            TextShapes.Draw(dc, texts.Get(text, 9.5, RulerText, dpi), new Point(3, y));
+            TextShapes.Draw(dc, label, new Point(3, y));
             dc.Pop();
         }
         dc.DrawRectangle(RulerBack, null, new Rect(0, 0, RulerPx, RulerPx));
@@ -584,13 +586,15 @@ internal sealed class DrawingSurface : FrameworkElement
 
         var (a, b) = (View.WorldToScreen(axis.A), View.WorldToScreen(axis.B));
         var length = a.DistanceTo(b);
-        if (length < 60) return;
+        if (length < 110) return;
         var u = (b - a) * (1 / length);
         var n = new Vec2(-u.Y, u.X);
         // La marca va hacia dentro de la mitad dibujada.
         if ((View.WorldToScreen(Polygon.Centroid(doc.PieceSewLine(piece))) - a).Dot(n) < 0) n *= -1;
-        var arm = Math.Min(length * 0.3, 90);
-        var mid = (a + b) * 0.5;
+        // Donde no se monte en la línea de hilo.
+        var arm = Math.Min(length * 0.14, 60);
+        var (g0, g1) = (View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd));
+        var mid = new[] { 0.5, 0.82, 0.18 }.Select(t => a + (b - a) * t).MaxBy(m => Math.Min(24, Enumerable.Range(0, 9).Min(i => Polyline.Closest([g0, g1], m + n * 12 + u * (arm * (i - 4) / 4)).Distance)));
         var (from, to) = (mid - u * arm, mid + u * arm);
         dc.DrawLine(GrainPen, P(from + n * 16), P(to + n * 16));
         foreach (var end in new[] { from, to })
@@ -759,9 +763,10 @@ internal sealed class DrawingSurface : FrameworkElement
                 }
             }
 
-            dc.DrawRoundedRectangle(swatch, null, new Rect(12, legendY + 3, 12, 12), 3, 3);
+            var left = ShowRulers ? RulerPx + 10 : 12;
+            dc.DrawRoundedRectangle(swatch, null, new Rect(left, legendY + 3, 12, 12), 3, 3);
             var text = texts.Get(isBase ? $"{sizes.Names[k]} (base)" : sizes.Names[k], 12, swatch, dpi);
-            TextShapes.Draw(dc, text, new Point(30, legendY));
+            TextShapes.Draw(dc, text, new Point(left + 18, legendY));
             legendY += 20;
         }
     }

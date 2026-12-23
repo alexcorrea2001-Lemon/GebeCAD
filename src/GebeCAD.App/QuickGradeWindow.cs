@@ -253,7 +253,7 @@ internal sealed class QuickGradeWindow : Window
 
     private Vec2 Still()
     {
-        var sew = doc.PieceSewLine(doc.FindPiece(current)!);
+        var sew = doc.Whole.PieceSewLine(doc.Whole.FindPiece(current)!);
         var (min, max) = (new Vec2(sew.Min(p => p.X), sew.Min(p => p.Y)), new Vec2(sew.Max(p => p.X), sew.Max(p => p.Y)));
         return new Vec2(min.X + (max.X - min.X) * anchor.Value.X, min.Y + (max.Y - min.Y) * anchor.Value.Y);
     }

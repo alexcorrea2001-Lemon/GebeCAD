@@ -1,5 +1,29 @@
 # Historial de versiones
 
+## [0.49.0]
+
+Piezas simétricas: dibujas media espalda o medio delantero y la otra mitad se hace sola. Y varios detalles que ahorran clics al dibujar.
+
+**Nuevo**
+
+- **Pieza simétrica** (Pieza › Pieza simétrica, antes «Desdoblar»): haz clic en la recta del borde que va al lomo y la otra mitad aparece en claro. Trabajas en la tuya y la otra cambia con ella, también en las demás tallas. En el lomo no hay costura, y puede llevar piquetes en las puntas.
+- **Sale entera sin tener que acordarte**: al imprimir, en la marcada, en el costo, en la entretela y en el DXF. Antes, si no la desdoblabas a mano, salía media pieza sin avisar.
+- Se puede **sacar entera** para cambiar solo un lado, o quedarse con la mitad. Una línea de dentro puede ir en un solo lado, como un bolsillo (Datos de la línea).
+- Si un cambio torciera el lomo o pasara el borde al otro lado, no se hace y te dice por qué.
+- Al abrir un DXF que trae media pieza con su línea de espejo, entra ya como simétrica.
+- **Copiar pinza** (Confección › Cambiar pinzas): pone una igual en otro borde o en otra pieza, con su inclinación o al revés.
+- **Taladros metidos hacia dentro de la pinza**, para que no se vean al coserla, y también en las patas.
+- **Cambiar largo** puede alargar una línea hasta la que tiene delante, o hasta la que señales.
+- **Recortar línea** puede recortar de una vez todo lo de dentro que se sale de la pieza.
+- **Regla en los bordes** del dibujo, en centímetros, con el sitio del ratón marcado. Se quita en Ver.
+- **Pegar a la rejilla** (Ver › Mostrar): los puntos caen en sus cruces. Cada cuánto va la rejilla se elige en Ajustes.
+
+**Cambia**
+
+- «Crear trazo» en lomo y «Doblar pieza» dejan la pieza simétrica en lugar de sacarla entera con los dos lados sueltos.
+- La ficha de una pieza simétrica, su perímetro y sus medidas por talla son los de la pieza entera.
+- Los archivos guardados con esta versión no se abren con las anteriores. Los de antes se abren igual que siempre.
+
 ## [0.48.0]
 
 La manga base trazada sola a partir de la sisa, y mejores formas de ver, ordenar y comprobar las piezas.

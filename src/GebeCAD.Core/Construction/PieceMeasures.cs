@@ -37,13 +37,14 @@ public static class PieceMeasures
             new[] { r.Size }.Concat(r.First.Append(r.FirstTotal).Select(Cm)).Concat(two ? r.Second.Append(r.SecondTotal).Append(r.Difference).Select(Cm) : [])) + "\n"));
     }
 
+    /// <summary>Lo que mide la pieza en cada talla; una simétrica (0.49), entera.</summary>
     public static IReadOnlyList<Row> BySize(PatternDocument doc, int pieceId)
     {
         doc.PieceOf(pieceId);
         var rows = new List<Row>();
         for (var k = 0; k < doc.CutSizes.Count; k++)
         {
-            var sized = doc.ForSize(k);
+            var sized = doc.ForSize(k).Whole;
             var piece = sized.PieceOf(pieceId);
             var sew = sized.PieceSewLine(piece);
             var cut = sized.PieceCutLine(piece);

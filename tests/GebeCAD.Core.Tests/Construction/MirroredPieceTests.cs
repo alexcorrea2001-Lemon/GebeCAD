@@ -367,4 +367,26 @@ public class MirroredPieceTests : LinesFixture
         var marker = new GebeCAD.Core.Markers.Marker(1500, quantities, new Dictionary<int, int>(), [], MarkerSettings.Default with { Spread = FabricSpread.FaceToFace });
         Assert.Single(MarkerGeometry.RequiredInstances(Doc, marker));
     }
+
+    [Fact]
+    public void Sus_medidas_por_talla_son_de_la_pieza_entera()
+    {
+        var (piece, _) = Half();
+        Assert.All(PieceMeasures.BySize(Doc, piece), r => Assert.Equal(340 * 120 / 100.0, r.AreaMm2 / 100, 3));
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.5)]
+    [InlineData(1.0)]
+    public void El_escalado_rapido_cuenta_la_pieza_entera(double still)
+    {
+        var (piece, _) = Half(0);
+        var steps = Doc.Sizes.StepCount;
+        Stack.Execute(QuickGrade.Make(Doc, [piece], [.. Enumerable.Repeat(40.0, steps)], new double[steps], false, new Vec2(still, 0)));
+        var k = Doc.Sizes.BaseIndex + 1;
+        Assert.Equal(360, WholeWidth(piece, k), 4);
+        var sized = Doc.ForSize(k).Whole;
+        Assert.Equal(-160 - 40 * still, sized.PieceSewLine(sized.PieceOf(piece)).Min(v => v.X), 4);
+    }
 }

@@ -141,7 +141,7 @@ internal sealed class MirroredPieceTool(Editor editor, Func<ViewTransform> view,
     {
         Choices =
         [
-            (What, () => ["Simétrica: la otra mitad se hace sola", "Entera: cada lado por su cuenta", "Quitar la simetría: queda la mitad"]),
+            (What, () => ["La otra mitad se hace sola", "Entera, cada lado aparte", "Quedarse solo con la mitad"]),
             (Notches, () => ["Ninguno", "En las dos puntas", "En la punta más cerca del clic"]),
         ],
     };
