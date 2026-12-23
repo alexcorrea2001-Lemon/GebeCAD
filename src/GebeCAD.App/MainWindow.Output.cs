@@ -143,7 +143,7 @@ public partial class MainWindow
         (all.IsEnabled, rules.IsEnabled) = (several, several);
         var name = Box(editor.Document.Model.Reference.Length > 0 ? editor.Document.Model.Reference : Path.GetFileNameWithoutExtension(filePath ?? "Modelo"));
         var ok = false;
-        var panel = new StackPanel { Margin = new Thickness(18) };
+        var panel = new StackPanel();
         panel.Children.Add(DialogParts.Field("Nombre del modelo (Style Name)", name));
         panel.Children.Add(Caption("Formato"));
         panel.Children.Add(aama);
@@ -163,7 +163,7 @@ public partial class MainWindow
         }));
         bar.Children.Add(new Button { Content = "Cancelar", IsCancel = true, Padding = new Thickness(14, 5, 14, 5) });
         panel.Children.Add(bar);
-        w.Content = panel;
+        w.Content = new Border { Padding = new Thickness(18), Child = panel };
         return (w, () => ok ? (new DxfOptions(astm.IsChecked == true ? DxfFlavor.Astm : DxfFlavor.Aama, all.IsChecked == true, name.Text.Trim().Length > 0 ? name.Text.Trim() : "Modelo"), rules.IsChecked == true) : (null, false));
     }
 

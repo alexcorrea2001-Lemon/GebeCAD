@@ -268,7 +268,12 @@ public static class CurveFit
             {
                 double Place(int i) => (1 - bend) * length[i] / Math.Max(length[^1], 1e-9) + bend * turning[i] / Math.Max(turning[^1], 1e-9);
                 var even = new SortedSet<int>(keep);
-                for (var k = 1; k < spans; k++) even.Add(Enumerable.Range(0, n).MinBy(i => Math.Abs(Place(i) - (double)k / spans)));
+                for (var k = 1; k < spans; k++)
+                {
+                    // Donde ya hay uno de los que se quedan, no se pone otro al lado.
+                    var at = (double)k / spans;
+                    if (keep.All(i => Math.Abs(Place(i) - at) > 0.5 / spans)) even.Add(Enumerable.Range(0, n).MinBy(i => Math.Abs(Place(i) - at)));
+                }
                 if (Worst(even).Index < 0) return [.. even];
             }
 

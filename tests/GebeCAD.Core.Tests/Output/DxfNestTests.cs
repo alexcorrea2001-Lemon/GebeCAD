@@ -386,6 +386,8 @@ public class DxfNestTests
         Assert.Contains("Grade Rule Table: M", dxf);
         Assert.Contains("\n# 1\n", dxf);
         Assert.Contains("SIZE LIST: 36 38 40 42 44", rul);
-        AssertSame(doc, AamaDxf.Read(dxf, rul).Document, 0.8);
+        var back = AamaDxf.Read(dxf, rul).Document;
+        AssertSame(doc, back, 0.8);
+        Assert.InRange(back.Pieces[0].Edges.Sum(e => back.LineOf(e.LineId).PointIds.Count - 1), 6, 12);
     }
 }
