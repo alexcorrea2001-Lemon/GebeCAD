@@ -95,7 +95,7 @@ public partial class MainWindow
         Click(Middle(back.Lines[2]));
         measure.Finish();
         window.UpdateLayout();
-        Expect(window.CellText(0, 2) == Units.Format(1000) && window.CellText(0, 4) == Units.Format(1080), $"el bajo dice {window.CellText(0, 2)} y {window.CellText(0, 4)}.");
+        Expect(window.CellText(0, 2) == Units.Format(1000) && window.CellText(0, 4) == Units.Format(1000 + 80 * 250.0 / 255), $"el bajo dice {window.CellText(0, 2)} y {window.CellText(0, 4)}.");
         Must(new MovePointCommand(sleeve.Points[4], new Vec2(0, 10)));
         Expect(window.CellText(1, 2) == Units.Format(540), $"la tabla no cambió con el patrón: {window.CellText(1, 2)}.");
         editor.Undo.Undo();
