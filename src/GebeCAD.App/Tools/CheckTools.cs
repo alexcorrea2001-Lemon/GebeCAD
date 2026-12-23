@@ -240,7 +240,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
                 if (!picking) continue;
                 Preview.DirectionArrow(dc, v, poly, !side[i].Reversed, null);
                 Preview.Pin(dc, v, side[i].Reversed ? poly[^1] : poly[0]);
-                if (side.Count > 1) Preview.LabelAt(dc, v, side[i].Reversed ? poly[^1] : poly[0], $"{i + 1}");
+                if (side.Count > 1) Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) * 0.6).Point, $"{i + 1}");
             }
         }
         if (!Follow(Mouse) || Walk is not { } w)
