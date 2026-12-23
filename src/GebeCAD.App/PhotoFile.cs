@@ -18,6 +18,32 @@ internal sealed record PhotoFile(string Name, int Width, int Height, byte[] Bgr,
     /// <summary>La misma foto en gris, para buscar el papel.</summary>
     public PhotoImage Image => image ??= PhotoImage.FromBgr(Width, Height, Bgr);
 
+    private BitmapSource? thumb;
+
+    /// <summary>En pequeño, para reconocerla.</summary>
+    public BitmapSource Thumb
+    {
+        get
+        {
+            if (thumb is not null) return thumb;
+            var step = Math.Max(1, Math.Max(Width, Height) / 240);
+            var (w, h) = (Width / step, Height / step);
+            var small = new byte[w * h * 3];
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    for (var c = 0; c < 3; c++)
+                    {
+                        // Cuatro muestras de cada cuadrito: basta para que no salga a puntos.
+                        int At(int dx, int dy) => Bgr[((((y * step) + dy) * Width) + (x * step) + dx) * 3 + c];
+                        var half = step / 2;
+                        small[(((y * w) + x) * 3) + c] = (byte)((At(0, 0) + At(half, 0) + At(0, half) + At(half, half)) / 4);
+                    }
+            thumb = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr24, null, small, w * 3);
+            thumb.Freeze();
+            return thumb;
+        }
+    }
+
     /// <exception cref="ArgumentException">No se puede abrir; el mensaje dice por qué.</exception>
     public static PhotoFile Open(string path)
     {
@@ -81,10 +107,10 @@ internal sealed record PhotoFile(string Name, int Width, int Height, byte[] Bgr,
         return null;
     }
 
-    /// <summary>Un trozo de la foto, derecho y a escala.</summary>
-    public PhotoBackdrop Straight(PhotoPlane plane, Core.Geometry.Vec2 min, Core.Geometry.Vec2 max, double pixelsPerMm)
+    /// <summary>Un trozo de la foto, derecho y a escala; con dos fotos, corregido con la otra.</summary>
+    public PhotoBackdrop Straight(PhotoSession session, Core.Geometry.Vec2 min, Core.Geometry.Vec2 max, double pixelsPerMm)
     {
-        var photo = PhotoWarp.Straight(Bgr, Width, Height, plane, min, max, pixelsPerMm);
+        var photo = PhotoWarp.Straight(Bgr, Width, Height, session.Plane, min, max, pixelsPerMm, session.Drift);
         var bitmap = BitmapSource.Create(photo.Width, photo.Height, 96, 96, PixelFormats.Bgra32, null, photo.Bgra, photo.Width * 4);
         bitmap.Freeze();
         return new PhotoBackdrop(bitmap, photo.Min, photo.Max, Core.Geometry.Affine2.Identity);

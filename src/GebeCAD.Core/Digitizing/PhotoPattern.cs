@@ -74,7 +74,7 @@ public static class PhotoPattern
     /// La pieza con las curvas tan pegadas al papel como se pueda: si al meter el margen la costura se cruzara (ondas del borde más cerradas que el
     /// margen), se siguen un poco menos. Se prueba en un patrón aparte.
     /// </summary>
-    private static SequenceCommand One(PhotoPieceRequest request, Affine2 move)
+    internal static SequenceCommand One(PhotoPieceRequest request, Affine2 move)
     {
         foreach (var loose in new[] { 1.0, 1.7, 3, 5 })
         {

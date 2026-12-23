@@ -96,6 +96,7 @@ public partial class MainWindow
         window.BoxOf("name0")!.Text = "Vista delantero";
         Picture(window, "digitalizar-lado.png");
         window.ScrollDown();
+        window.ShowPhoto(false);
         Picture(window, "digitalizar-lado-abajo.png");
         window.Accept();
         AfterDigitizing(window);
@@ -112,6 +113,9 @@ public partial class MainWindow
         window.Use(PhotoFile.Open(Save("Delantero 1.jpg", Scene(PhotoSample.Front(), new Vec2(-110, -230), 0, new Vec2(-275, 0), 4, 0))),
             PhotoFile.Open(Save("Delantero 2.jpg", Scene(PhotoSample.Front(), new Vec2(-60, 230), -90, new Vec2(-240, -20), -4, 3))));
         Expect(window.Session is { UsesBoth: true, Pieces.Count: 1 } && window.Session.Pieces[0].Sides.Count(s => !s.IsStraight) == 2, "no casa las dos fotos: " + window.Session!.Problem);
+        var made2 = window.Session!.Pieces[0].Preview;
+        Expect(window.Session!.Drift is not null && made2 is not null && made2.Sides.All(s => s.Points.Count <= 4) && made2.PointCount <= 10, $"salen demasiados puntos: {made2?.PointCount}.");
+        window.ChooseSide(0, Enumerable.Range(0, 6).First(i => !window.Session!.Pieces[0].Sides[i].IsStraight));
         window.Session!.Pieces[0].FoldSide = Enumerable.Range(0, 6).MaxBy(i => window.Session.Pieces[0].Sides[i].LengthMm);
         Picture(window, "digitalizar-dos-oscuro.png");
         window.Accept();

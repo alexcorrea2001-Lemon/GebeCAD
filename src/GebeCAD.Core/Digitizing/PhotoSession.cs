@@ -7,6 +7,10 @@ namespace GebeCAD.Core.Digitizing;
 public sealed class DigitizedPiece
 {
     private List<double> margins;
+    private IReadOnlyList<TracedSide> sides = [];
+    private int? foldSide;
+    private PhotoPreview? preview;
+    private bool previewed;
 
     internal DigitizedPiece(string name, IReadOnlyList<TracedSide> sides, IReadOnlyList<double>? margins, PhotoPiece found)
     {
@@ -21,7 +25,15 @@ public sealed class DigitizedPiece
     public bool Included { get; set; } = true;
 
     /// <summary>Los lados del papel, en mm.</summary>
-    public IReadOnlyList<TracedSide> Sides { get; private set; }
+    public IReadOnlyList<TracedSide> Sides
+    {
+        get => sides;
+        private set
+        {
+            sides = value;
+            previewed = false;
+        }
+    }
 
     /// <summary>El margen que ya lleva cada lado (mm).</summary>
     public IReadOnlyList<double> Margins => margins;
@@ -38,7 +50,33 @@ public sealed class DigitizedPiece
     public bool CutOff { get; }
 
     /// <summary>Lado del doblez, si es media pieza.</summary>
-    public int? FoldSide { get; set; }
+    public int? FoldSide
+    {
+        get => foldSide;
+        set
+        {
+            foldSide = value;
+            previewed = false;
+        }
+    }
+
+    /// <summary>Cómo quedará al crearla; null si así no se puede (el margen no cabe).</summary>
+    public PhotoPreview? Preview
+    {
+        get
+        {
+            if (previewed) return preview;
+            previewed = true;
+            try
+            {
+                return preview = PhotoPreview.Of(this);
+            }
+            catch (ArgumentException)
+            {
+                return preview = null;
+            }
+        }
+    }
 
     public (Vec2 Start, Vec2 End)? Grain { get; set; }
 
@@ -50,6 +88,7 @@ public sealed class DigitizedPiece
         {
             if ((!all && i != side) || Math.Abs(margins[i] - mm) < 1e-9) continue;
             margins[i] = mm;
+            previewed = false;
             // Con otro margen, la costura ya no es la raya: va a esa distancia del borde.
             Sides = [.. Sides.Select((s, k) => k == i ? s with { Seam = null } : s)];
         }
@@ -75,6 +114,7 @@ public sealed class DigitizedPiece
         }
         margins[side] = margin;
         margins.RemoveAt(next);
+        previewed = false;
         return side;
     }
 
@@ -83,6 +123,7 @@ public sealed class DigitizedPiece
     {
         Sides = OutlineSides.Split(Sides, side, near);
         margins.Insert(side, margins[side]);
+        previewed = false;
         if (FoldSide is { } fold && fold > side) FoldSide = fold + 1;
         else if (FoldSide == side) FoldSide = null;
     }
@@ -174,6 +215,8 @@ public sealed class PhotoSession
             return new DigitizedPiece($"Pieza {i + 1}", sides, MarginFinder.Proposed(margins), p);
         })];
         Drift = PhotoDrift.From(pins);
+        // Se deja hecho aquí, que esto no corre en la ventana.
+        foreach (var piece in Pieces) _ = piece.Preview;
 
         // Bastan unos cuantos: uno cada pocos milímetros.
         static IEnumerable<(Vec2 At, Vec2 Shift)> Every(IReadOnlyList<(Vec2 At, Vec2 Shift)> all, double mm)
@@ -186,6 +229,15 @@ public sealed class PhotoSession
                 yield return pin;
             }
         }
+    }
+
+    /// <summary>De la foto tal como se enseña (enderezada y corregida) a los píxeles de la original, y al revés.</summary>
+    public Vec2 ToPixel(Vec2 mm) => Plane.ToPixel(Drift is { } d ? mm + d.At(mm) : mm);
+
+    public Vec2 ToMm(Vec2 pixel)
+    {
+        var mm = Plane.ToMm(pixel);
+        return Drift is { } d ? mm - d.At(mm) : mm;
     }
 
     /// <summary>Se sabe lo que mide de verdad un lado: todo lo de la foto se ajusta a él.</summary>
