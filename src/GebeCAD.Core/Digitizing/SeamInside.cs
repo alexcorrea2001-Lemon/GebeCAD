@@ -20,6 +20,12 @@ internal static class SeamInside
         var inner = new List<Vec2>[n];
         for (var i = 0; i < n; i++)
         {
+            // Con la raya de lápiz a la vista no hay nada que meter: la costura es ella.
+            if (sides[i].Seam is { } seam)
+            {
+                inner[i] = [.. seam];
+                continue;
+            }
             var (before, after) = ((i + n - 1) % n, (i + 1) % n);
             var points = PaperEven(sides[i].Points);
             inner[i] = [];
@@ -37,7 +43,7 @@ internal static class SeamInside
         for (var i = 0; i < n; i++)
         {
             var before = (i + n - 1) % n;
-            var ((a, ta), (b, tb)) = (End(inner[before], true), End(inner[i], false));
+            var ((a, ta), (b, tb)) = (End(inner[before], sides[before], true), End(inner[i], sides[i], false));
             var cross = ta.Cross(tb);
             corners[i] = Math.Abs(cross) < 0.05 ? (a + b) * 0.5 : a + (ta * ((b - a).Cross(tb) / cross));
         }
@@ -48,7 +54,7 @@ internal static class SeamInside
             var (from, to) = (corners[i], corners[(i + 1) % n]);
             var points = sides[i].Points;
             if ((to - from).Dot(points[^1] - points[0]) <= 0) return null;
-            paths.Add([from, .. inner[i].Where(p => p.DistanceTo(from) > 1.5 && p.DistanceTo(to) > 1.5), to]);
+            paths.Add([from, .. Between(inner[i], from, to), to]);
         }
         return paths;
     }
@@ -63,10 +69,26 @@ internal static class SeamInside
         return [.. Enumerable.Range(0, count + 1).Select(k => Polyline.AtDistance(points, length * k / count).Point)];
     }
 
-    /// <summary>Dónde acaba (o empieza) ese camino y hacia dónde va ahí.</summary>
-    private static (Vec2 At, Vec2 Way) End(IReadOnlyList<Vec2> path, bool last)
+    /// <summary>Lo que hay de una esquina a la otra: la raya suele pasarse un poco.</summary>
+    private static IEnumerable<Vec2> Between(IReadOnlyList<Vec2> path, Vec2 from, Vec2 to)
     {
-        var tail = last ? path.TakeLast(5).ToArray() : [.. path.Take(5)];
-        return (last ? tail[^1] : tail[0], SheetView.FitLine(tail).Way);
+        var (start, end) = (Polyline.Closest(path, from).Along, Polyline.Closest(path, to).Along);
+        var along = 0.0;
+        for (var i = 0; i < path.Count; i++)
+        {
+            if (i > 0) along += path[i].DistanceTo(path[i - 1]);
+            if (along > start + 1 && along < end - 1 && path[i].DistanceTo(from) > 1.5 && path[i].DistanceTo(to) > 1.5) yield return path[i];
+        }
+    }
+
+    /// <summary>Dónde acaba (o empieza) ese camino y hacia dónde va ahí. En una recta, con la recta entera.</summary>
+    private static (Vec2 At, Vec2 Way) End(IReadOnlyList<Vec2> path, TracedSide side, bool last)
+    {
+        var tip = last ? path[^1] : path[0];
+        Vec2[] near = side.IsStraight ? [.. path.Where(p => p.DistanceTo(path[0]) > 3 && p.DistanceTo(path[^1]) > 3)]
+            : side.Seam is null ? [] : [.. path.Where(p => p.DistanceTo(tip) is > 1.5 and < 9)];
+        if (near.Length < 4) near = last ? [.. path.TakeLast(5)] : [.. path.Take(5)];
+        var (at, way) = SheetView.FitLine(near);
+        return side.IsStraight || side.Seam is not null ? (at, way) : (tip, way);
     }
 }

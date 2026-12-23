@@ -169,6 +169,46 @@ public sealed class PhotoSample
         return [.. Enumerable.Range(0, n).Select(i => (points[i], points[(i + 1) % n]))];
     }
 
+    /// <summary>
+    /// Cortado a tijera: el borde tiembla hasta <paramref name="mm"/> a cada lado de donde debía ir. Las rayas de lápiz, trazadas con regla, no
+    /// cambian: son las que mandan.
+    /// </summary>
+    public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) CutByHand((Vec2[] Outline, (Vec2, Vec2)[] Pencil) piece, double mm)
+    {
+        var ring = piece.Outline;
+        var result = new List<Vec2>();
+        var way = Polygon.SignedArea(ring) > 0 ? -1.0 : 1.0;
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var (a, b) = (ring[i], ring[(i + 1) % ring.Length]);
+            var steps = Math.Max(1, (int)(a.DistanceTo(b) / 9));
+            var d = (b - a).Normalized();
+            for (var k = 0; k < steps; k++)
+            {
+                var shake = (Smooth(new Vec2((k * 0.37) + (i * 11.3), 3.7 + i)) - 0.5) * 2 * mm;
+                result.Add(a + ((b - a) * ((double)k / steps)) + (new Vec2(-d.Y, d.X) * (way * shake)));
+            }
+        }
+        return ([.. result], piece.Pencil);
+    }
+
+    /// <summary>Lo que encierran las rayas de la costura (las primeras, una por lado).</summary>
+    public static Vec2[] Seam((Vec2[] Outline, (Vec2 A, Vec2 B)[] Pencil) piece) => [.. piece.Pencil.Take(piece.Outline.Length).Select(l => l.A)];
+
+    /// <summary>
+    /// Centro de delantero con su quiebro de casi 3° en la cintura, bajo recto y una sisa que en la raya es redonda, pero que al cortar se quedó
+    /// en esquina (como en un patrón de verdad).
+    /// </summary>
+    public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) Waisted()
+    {
+        Vec2[] bend = [new(300, 0), new(289, 130), new(286, 420)];
+        Vec2[] round = CatmullRom.Sample([new(0, 250), new(60, 262), new(98, 292), new(112, 330), new(116, 420)], 10).ToArray();
+        Vec2[] sew = [new(0, 0), .. bend, .. round.Reverse()];
+        // El corte: 10 mm por fuera, pero la sisa con dos rectas.
+        Vec2[] cut = [new(-10, -10), new(310.9, -10), new(299, 130.4), new(295.9, 430), new(106, 430), new(102, 332), new(88, 300), new(56, 272), new(-10, 259)];
+        return (cut, [.. sew.Select((p, i) => (p, sew[(i + 1) % sew.Length]))]);
+    }
+
     /// <summary>Los mismos puntos movidos y girados: así se puede poner la pieza en cualquier sitio de la foto.</summary>
     public static (Vec2[] Outline, (Vec2, Vec2)[] Pencil) Placed((Vec2[] Outline, (Vec2 A, Vec2 B)[] Pencil) piece, Vec2 at, double degrees = 0)
     {

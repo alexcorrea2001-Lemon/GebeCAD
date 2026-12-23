@@ -46,7 +46,13 @@ public sealed class DigitizedPiece
     public void SetMargin(int side, double mm, bool all)
     {
         if (PieceEntity.ValidateSeam(mm) is { } error) throw new ArgumentException(error);
-        for (var i = 0; i < margins.Count; i++) if (all || i == side) margins[i] = mm;
+        for (var i = 0; i < margins.Count; i++)
+        {
+            if ((!all && i != side) || Math.Abs(margins[i] - mm) < 1e-9) continue;
+            margins[i] = mm;
+            // Con otro margen, la costura ya no es la raya: va a esa distancia del borde.
+            Sides = [.. Sides.Select((s, k) => k == i ? s with { Seam = null } : s)];
+        }
     }
 
     public void SetStraight(int side, bool straight)
@@ -114,6 +120,9 @@ public sealed class PhotoSession
 
     public PhotoPlane Plane { get; private set; }
 
+    /// <summary>Con dos fotos, lo que hay que corregir la primera al enseñarla; null si no hace falta.</summary>
+    public PhotoDrift? Drift { get; private set; }
+
     /// <summary>Las esquinas del folio (píxeles de la foto), si se ha encontrado o se han puesto.</summary>
     public IReadOnlyList<Vec2>? SheetCorners { get; private set; }
 
@@ -130,7 +139,7 @@ public sealed class PhotoSession
     /// <summary>Lee la foto con lo que se ha dicho. Tarda unos segundos: no hay que llamarlo desde la ventana directamente.</summary>
     public void Read()
     {
-        (Problem, UsesBoth) = (null, false);
+        (Problem, UsesBoth, Drift) = (null, false, null);
         PhotoReading? read = null;
         if (Scale is PhotoScale.Sheet sheet && Second is { } second)
             try
@@ -157,11 +166,26 @@ public sealed class PhotoSession
             return;
         }
         (Plane, SheetCorners) = (read.Plane, read.SheetCorners);
+        var pins = new List<(Vec2 At, Vec2 Shift)>();
         Pieces = [.. read.Pieces.Select((p, i) =>
         {
-            var sides = OutlineSides.Of(p.Outline);
-            return new DigitizedPiece($"Pieza {i + 1}", sides, MarginFinder.Proposed(MarginFinder.Of(Photo, read.Plane, sides)), p);
+            var (sides, margins) = SeamReader.Read(p.InSecond is { } other && Second is { } photo ? [(Photo, read.Plane), (photo, other)] : [(Photo, read.Plane)], OutlineSides.Of(p.Outline));
+            if (p.InSecond is not null) pins.AddRange([.. Every(p.Drift, 8), .. SeamReader.Drift(Photo, read.Plane, sides)]);
+            return new DigitizedPiece($"Pieza {i + 1}", sides, MarginFinder.Proposed(margins), p);
         })];
+        Drift = PhotoDrift.From(pins);
+
+        // Bastan unos cuantos: uno cada pocos milímetros.
+        static IEnumerable<(Vec2 At, Vec2 Shift)> Every(IReadOnlyList<(Vec2 At, Vec2 Shift)> all, double mm)
+        {
+            Vec2? last = null;
+            foreach (var pin in all)
+            {
+                if (last is { } l && l.DistanceTo(pin.At) < mm) continue;
+                last = pin.At;
+                yield return pin;
+            }
+        }
     }
 
     /// <summary>Se sabe lo que mide de verdad un lado: todo lo de la foto se ajusta a él.</summary>
@@ -170,6 +194,7 @@ public sealed class PhotoSession
         var factor = PhotoPattern.Correction(piece.Sides[side].LengthMm, realMm);
         foreach (var p in Pieces) p.Scale(factor);
         Plane = Plane.Then(new Affine2(factor, 0, 0, factor, Vec2.Zero));
+        Drift = Drift?.Scaled(factor);
     }
 
     public IReadOnlyList<PhotoPieceRequest> Requests() =>

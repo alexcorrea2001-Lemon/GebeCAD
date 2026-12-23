@@ -37,10 +37,6 @@ public static class PhotoPattern
         return factor;
     }
 
-    /// <summary>Los puntos con los que basta para ese lado. Cuanto más largo, menos se siguen las ondas del papel.</summary>
-    public static IReadOnlyList<int> Vertices(TracedSide side, double loose = 1) =>
-        CurveFit.Vertices([side.Points], [0, side.Points.Count - 1], Math.Clamp(side.LengthMm * 0.002, 0.4, 1) * loose);
-
     /// <summary>A dónde va cada pieza: girada según su hilo y a la derecha de lo que ya hay.</summary>
     public static IReadOnlyList<Affine2> Moves(PatternDocument doc, IReadOnlyList<PhotoPieceRequest> requests)
     {
@@ -101,6 +97,8 @@ public static class PhotoPattern
 
         var paths = SeamInside.Paths(request.Sides, seams) ?? throw new ArgumentException($"«{name}»: ese margen no cabe por dentro de la pieza.");
 
+        var outward = Polygon.SignedArea([.. request.Sides.SelectMany(s => s.Points.Skip(1))]) > 0 ? -1 : 1;
+
         // Las esquinas las comparten dos lados; las curvas, con los puntos justos.
         var points = new List<Vec2>();
         var lines = new List<(LineKind, IReadOnlyList<VertexRef>, IReadOnlyCollection<int>)>();
@@ -110,12 +108,12 @@ public static class PhotoPattern
             var path = paths[i];
             var middle = new List<int>();
             if (!request.Sides[i].IsStraight && path.Count > 2)
-                foreach (var k in Vertices(new TracedSide(paths[i], request.Sides[i].IsStraight), loose))
-                    if (k > 0 && k < path.Count - 1)
-                    {
-                        middle.Add(points.Count);
-                        points.Add(move.Apply(path[k]));
-                    }
+                // El borde cortado a mano tiembla más que una raya: se sigue un poco menos, pero es él lo que se ha medido, no la costura.
+                foreach (var p in (request.Sides[i].Seam is null ? CurvePoints.Fit(path, 1.5 * loose, true, request.Sides[i].Points, outward * seams[i]) : CurvePoints.Fit(path, loose, true)).Skip(1).SkipLast(1))
+                {
+                    middle.Add(points.Count);
+                    points.Add(move.Apply(p));
+                }
             lines.Add((middle.Count == 0 ? LineKind.Straight : LineKind.Curve, [VertexRef.New(i), .. middle.Select(VertexRef.New), VertexRef.New((i + 1) % n)], []));
         }
         var draw = AddGeometryCommand.WithCorners(points, lines, "Contorno");

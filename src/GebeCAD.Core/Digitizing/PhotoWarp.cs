@@ -10,8 +10,8 @@ public static class PhotoWarp
 {
     private const int LargestSide = 3000;
 
-    /// <summary>El trozo de <paramref name="min"/> a <paramref name="max"/> (mm) con esos píxeles por mm, o menos si saldría enorme.</summary>
-    public static StraightPhoto Straight(byte[] bgr, int width, int height, PhotoPlane plane, Vec2 min, Vec2 max, double pixelsPerMm)
+    /// <summary>El trozo de <paramref name="min"/> a <paramref name="max"/> (mm) con esos píxeles por mm, o menos si saldría enorme. <paramref name="drift"/>: lo que la tuerce el papel.</summary>
+    public static StraightPhoto Straight(byte[] bgr, int width, int height, PhotoPlane plane, Vec2 min, Vec2 max, double pixelsPerMm, PhotoDrift? drift = null)
     {
         var size = max - min;
         if (!(size.X > 0 && size.Y > 0)) throw new ArgumentException("No hay nada que enseñar de la foto.");
@@ -28,6 +28,7 @@ public static class PhotoWarp
                 for (var s = 0; s < 4; s++)
                 {
                     var mm = new Vec2(min.X + ((x + 0.25 + (s % 2 * 0.5)) * size.X / w), max.Y - ((y + 0.25 + (s / 2 * 0.5)) * size.Y / h));
+                    if (drift is not null) mm += drift.At(mm);
                     if (!plane.Sees(mm)) continue;
                     var p = plane.ToPixel(mm);
                     if (!(p.X >= 0 && p.Y >= 0 && p.X < width - 1 && p.Y < height - 1)) continue;

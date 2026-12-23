@@ -9,9 +9,12 @@ public sealed record TracedSide(IReadOnlyList<Vec2> Path, bool IsStraight)
 
     public double LengthMm => Polyline.Length(Points);
 
+    /// <summary>Por dónde va la raya de lápiz de la costura en ese lado, si se ve en la foto.</summary>
+    public IReadOnlyList<Vec2>? Seam { get; init; }
+
     public TracedSide AsStraight(bool straight) => this with { IsStraight = straight };
 
-    public TracedSide Scaled(double factor) => this with { Path = [.. Path.Select(p => p * factor)] };
+    public TracedSide Scaled(double factor) => this with { Path = [.. Path.Select(p => p * factor)], Seam = Seam?.Select(p => p * factor).ToArray() };
 }
 
 /// <summary>Parte el borde de una pieza por sus esquinas y dice qué lados son rectos (0.50).</summary>
@@ -41,15 +44,30 @@ public static class OutlineSides
         corners = [.. corners.Select(c => c % n).Distinct().Order()];
 
         var tips = corners.Select((c, i) => Tip(ring, c, corners[(i + corners.Count - 1) % corners.Count], corners[(i + 1) % corners.Count])).ToArray();
-        var sides = new List<TracedSide>();
+        List<TracedSide> Sides() =>
+        [
+            .. corners.Select((from, i) =>
+            {
+                var to = corners[(i + 1) % corners.Count];
+                var path = Smooth(Run(ring, from, to <= from ? to + n : to), tips[i], tips[(i + 1) % tips.Length]);
+                return new TracedSide(path, IsStraight(path));
+            }),
+        ];
+        // Entre dos lados rectos, la esquina es donde se cruzan sus dos rectas enteras: el temblor del corte junto a la punta no cuenta.
+        var sides = Sides();
         for (var i = 0; i < corners.Count; i++)
         {
-            var (from, to) = (corners[i], corners[(i + 1) % corners.Count]);
-            if (to <= from) to += n;
-            var path = Smooth(Run(ring, from, to), tips[i], tips[(i + 1) % tips.Length]);
-            sides.Add(new TracedSide(path, IsStraight(path)));
+            var (before, after) = (sides[(i + corners.Count - 1) % corners.Count], sides[i]);
+            if (!before.IsStraight || !after.IsStraight || before.LengthMm < 20 || after.LengthMm < 20) continue;
+            var ((p, u), (q, v)) = (SheetView.FitLine(Middle(before.Path)), SheetView.FitLine(Middle(after.Path)));
+            var cross = u.Cross(v);
+            if (Math.Abs(cross) < 0.05) continue;
+            var tip = p + (u * ((q - p).Cross(v) / cross));
+            if (tip.DistanceTo(tips[i]) < 4) tips[i] = tip;
         }
-        return sides;
+        return Sides();
+
+        static IReadOnlyList<Vec2> Middle(IReadOnlyList<Vec2> path) => [.. path.Skip(3).Take(Math.Max(3, path.Count - 6))];
     }
 
     /// <summary>Quita la esquina entre ese lado y el siguiente: quedan en uno.</summary>
@@ -58,7 +76,8 @@ public static class OutlineSides
         if (sides.Count <= 2) throw new ArgumentException("La pieza necesita al menos dos esquinas.");
         var next = (index + 1) % sides.Count;
         Vec2[] path = [.. sides[index].Path, .. sides[next].Path.Skip(1)];
-        var joined = new TracedSide(path, IsStraight(path));
+        var seam = sides[index].Seam is { } a && sides[next].Seam is { } b ? a.Concat(b).ToArray() : null;
+        var joined = new TracedSide(path, seam is null ? IsStraight(path) : CurvePoints.IsStraight(seam)) { Seam = seam };
         return next == 0 ? [.. sides.Skip(1).Take(sides.Count - 2), joined] : [.. sides.Take(index), joined, .. sides.Skip(next + 1)];
     }
 
@@ -69,7 +88,13 @@ public static class OutlineSides
         var at = Polyline.Closest(side.Points, near).Along;
         if (at < 8 || side.LengthMm - at < 8) throw new ArgumentException("Ahí ya hay una esquina: pulsa más lejos de la punta.");
         var (a, b) = Polyline.Split(side.Points, at);
-        return [.. sides.Take(index), new TracedSide(a, side.IsStraight || IsStraight(a)), new TracedSide(b, side.IsStraight || IsStraight(b)), .. sides.Skip(index + 1)];
+        var (first, second) = (new TracedSide(a, side.IsStraight || IsStraight(a)), new TracedSide(b, side.IsStraight || IsStraight(b)));
+        if (side.Seam is { } seam)
+        {
+            var (one, other) = Polyline.Split(seam, Polyline.Closest(seam, Polyline.AtDistance(side.Points, at).Point).Along);
+            if (one.Count > 1 && other.Count > 1) (first, second) = (first with { Seam = one }, second with { Seam = other });
+        }
+        return [.. sides.Take(index), first, second, .. sides.Skip(index + 1)];
     }
 
     private static Vec2[] Run(Vec2[] ring, int from, int to) => [.. Enumerable.Range(from, to - from + 1).Select(i => ring[i % ring.Length])];

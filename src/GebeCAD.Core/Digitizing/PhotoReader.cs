@@ -21,7 +21,14 @@ public abstract record PhotoScale
 /// Pieza de papel encontrada: su borde en mm (Y hacia arriba, tal como se ve en la foto), los piquetes cortados en él y los sitios donde se
 /// ha quitado un bulto (conviene mirarlos). <c>CutOff</c>: se sale de la foto.
 /// </summary>
-public sealed record PhotoPiece(IReadOnlyList<Vec2> Outline, bool CutOff, IReadOnlyList<Vec2> Notches, IReadOnlyList<Vec2> Smoothed);
+public sealed record PhotoPiece(IReadOnlyList<Vec2> Outline, bool CutOff, IReadOnlyList<Vec2> Notches, IReadOnlyList<Vec2> Smoothed)
+{
+    /// <summary>Con dos fotos: de los píxeles de la segunda a los mm de esta pieza.</summary>
+    public PhotoPlane? InSecond { get; init; }
+
+    /// <summary>Con dos fotos: cada sitio del borde y lo que se separa de él el de la primera foto.</summary>
+    public IReadOnlyList<(Vec2 At, Vec2 Shift)> Drift { get; init; } = [];
+}
 
 /// <summary>Lo leído de una foto: las piezas, cómo pasar de la foto a mm y las esquinas del folio (píxeles).</summary>
 public sealed record PhotoReading(IReadOnlyList<PhotoPiece> Pieces, PhotoPlane Plane, IReadOnlyList<Vec2>? SheetCorners);
@@ -92,7 +99,8 @@ public static class PhotoReader
             {
                 var theirs = Cleaned(pairs[k].B, planeB).Outline;
                 var move = RigidFit.Onto(theirs, piece.Outline);
-                piece = piece with { Outline = Middle(piece.Outline, [.. theirs.Select(move.Apply)]) };
+                var middle = Middle(piece.Outline, [.. theirs.Select(move.Apply)]);
+                piece = piece with { Outline = middle, InSecond = planeB.Then(move), Drift = [.. middle.Zip(piece.Outline, (m, own) => (m, own - m))] };
             }
             pieces.Add(piece);
         }
