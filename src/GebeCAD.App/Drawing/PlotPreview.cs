@@ -215,7 +215,9 @@ internal sealed class PlotPreview : FrameworkElement
         if (across > room)
         {
             // No cabe en una línea: la talla, debajo del nombre.
-            if (room < text.MinWidth || 3 * text.Height > (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) return;
+            var cut = piece.Text.LastIndexOf(' ');
+            if (cut > 0) text = Text(piece.Text[..cut] + "\n" + piece.Text[(cut + 1)..], 11.5, LabelInk, Strong);
+            if (room < text.Width || 1.5 * text.Height > (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) return;
             (text.MaxTextWidth, text.TextAlignment, across) = (room, TextAlignment.Center, room);
         }
         var at = P(piece.Cuts.Count > 0 ? Polygon.Centroid(piece.Cuts[0].Outline) : (piece.Min + piece.Max) * 0.5);
