@@ -20,7 +20,7 @@ internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Ac
     private (PatternDocument Doc, int Version, string Key)? tried;
     private IReadOnlyList<Vec2[]> lines = [];
 
-    public override ToolInputs Inputs => inputs ??= new("Puntos del arreglo", ("Arreglo", "0"), ("Nombre (si es nuevo)", ""), ("A la derecha (%)", "0"), ("Hacia arriba (%)", "-100"), ("Probar con (cm)", "5"))
+    public override ToolInputs Inputs => inputs ??= new("Puntos del arreglo", ("Arreglo", "0"), ("Nombre (si es nuevo)", ""), ("A la derecha, % de lo que se pida (con menos, a la izquierda)", "0"), ("Hacia arriba, % (con menos, hacia abajo)", "-100"), ("Probar con (cm)", "5"))
     {
         TextFields = [NewName],
         Choices = [(Which, () => [.. Doc.Alterations.Select(a => a.Name), "Uno nuevo"])],
@@ -32,8 +32,8 @@ internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Ac
     private Alteration? Chosen => Inputs.Choice(Which) < Doc.Alterations.Count ? Doc.Alterations[Inputs.Choice(Which)] : null;
 
     public override string Hint => Chosen is { } a
-        ? $"{a.Name}: haz clic en cada punto que se mueve, o en una línea entera · por cada cm que se pida, el punto se mueve el tanto por ciento que pongas (izquierda y abajo, con menos) · con 0 y 0 se queda quieto"
-        : "Puntos del arreglo: escribe a la derecha cómo se llama (por ejemplo, Largo de pierna) y haz clic en los puntos que se mueven, o en una línea entera";
+        ? $"{a.Name}: haz clic en cada punto que se mueve, o en una línea entera (otra vez, para quitarlo) · con 0 y 0 se queda quieto"
+        : "Puntos del arreglo: escribe cómo se llama y haz clic en los puntos que se mueven, o en una línea entera";
 
     /// <summary>Elige el arreglo con el que se trabaja (desde la ventana de largos).</summary>
     public void Choose(string? name)

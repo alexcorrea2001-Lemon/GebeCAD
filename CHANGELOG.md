@@ -1,5 +1,21 @@
 # Historial de versiones
 
+## [0.45.0]
+
+Largos dentro de una talla (corto, normal, largo) y tallas a medida para un cliente. Está en Tallas › Largos y a medida.
+
+**Nuevo**
+
+- **Arreglos**: dices una vez qué puntos se mueven al cambiar una medida, y cuánto cada uno. Por ejemplo, en «Largo de pierna» el bajo se mueve entero y la rodilla, la mitad. Se hace con un clic en cada punto o en una línea entera, y ves al momento cómo queda la pieza. Los puntos de en medio de una curva van detrás solos, y los piquetes también.
+- **Un largo para todas las tallas**: escribe «L» y 5 cm, y salen 36 L, 38 L, 40 L… Para el corto, «C» y -5.
+- **Tallas a medida**: pon el nombre del cliente, de qué talla sale y cuánto cambia cada medida. También puedes escribir lo que mide él, con un igual delante (=76), si antes has puesto lo que mide cada talla.
+- **Valen como las demás tallas**: en la orden, la marcada, el plotter, el DXF, el costo y «Medir por tallas». La hoja de la orden dice qué arreglos lleva cada una.
+- Si giras o copias una pieza, sus arreglos giran con ella.
+
+**Cambia**
+
+- Al añadir, quitar o renombrar tallas, la marcada y la orden van detrás: cada pieza colocada sigue siendo de su talla. Antes, al quitar una talla de en medio, las piezas ya colocadas pasaban a ser de la siguiente.
+
 ## [0.44.0]
 
 La marcada se coloca sola. Está en Marcada › Colocar sola (tecla A).

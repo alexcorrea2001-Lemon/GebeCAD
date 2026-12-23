@@ -13,7 +13,7 @@ namespace GebeCAD.App;
 
 /// <summary>
 /// «Largos y a medida» (0.45): los arreglos del patrón, un largo para todas las tallas de una vez, y las tallas especiales con lo que cambia cada una.
-/// Abajo se ve cómo queda la talla en la que se está escribiendo.
+/// Al lado se ve cómo queda la talla en la que se está escribiendo.
 /// </summary>
 internal sealed class SpecialSizesWindow : Window
 {
@@ -54,6 +54,7 @@ internal sealed class SpecialSizesWindow : Window
         {
             Children =
             {
+                Card(new StackPanel { Children = { Heading("Cómo queda"), picture, shown } }),
                 Card(new StackPanel
                 {
                     Children =
@@ -77,11 +78,10 @@ internal sealed class SpecialSizesWindow : Window
                 {
                     Children =
                     {
-                        Heading("Tallas especiales"), new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 270, Content = sizeTable }, add,
+                        Heading("Tallas especiales"), new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 300, Content = sizeTable }, add,
                         Hint("Escribe lo que cambia: 2 son dos centímetros más; -1,5, uno y medio menos. O lo que mide el cliente, con un igual delante: =76. Después salen en la orden, la marcada, el plotter y el costo como las demás."),
                     },
                 }),
-                Card(new StackPanel { Children = { Heading("Cómo queda"), picture, shown } }),
             },
         };
         var columns = new Grid { Margin = new Thickness(20, 16, 14, 0), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(320) }, new ColumnDefinition { Width = new GridLength(16) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
@@ -190,7 +190,7 @@ internal sealed class SpecialSizesWindow : Window
         return row;
     }
 
-    private static TextBox AmountBox(double mm) => Box(mm == 0 ? "" : Units.Format(mm), 78);
+    private static TextBox AmountBox(double mm) => Box(mm == 0 ? "" : Units.Format(mm), 100);
 
     private void Watch(Control box, SizeRow row)
     {
@@ -270,8 +270,8 @@ internal sealed class SpecialSizesWindow : Window
         else
         {
             var head = Line();
-            foreach (var (text, width) in new[] { ("Nombre", 154.0), ("Sale de la", 82.0) }.Concat(alterations.Select(a => (a.Name.Text, 82.0))))
-                head.Children.Add(new TextBlock { Text = text, ToolTip = text, Width = width, FontSize = 12, Foreground = Res("MutedTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom });
+            foreach (var (text, width) in new[] { ("Nombre", 154.0), ("De la talla", 82.0) }.Concat(alterations.Select(a => (a.Name.Text, 104.0))))
+                head.Children.Add(new TextBlock { Text = text, ToolTip = text, Width = width, FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Padding = new Thickness(0, 0, 6, 3), VerticalAlignment = VerticalAlignment.Bottom });
             sizeTable.Children.Add(head);
         }
         foreach (var row in sizes)
