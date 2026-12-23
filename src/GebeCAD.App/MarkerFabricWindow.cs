@@ -42,7 +42,7 @@ internal sealed class MarkerFabricWindow : Window
         (this.doc, marker, this.apply) = (doc, doc.Marker, apply);
         var o = marker.Options;
         (spread, bundling) = (o.Spread, o.Bundling);
-        Setup(this, $"Tela y permisos: marcada de {marker.Fabric}", 980);
+        Setup(this, $"Tela y permisos: marcada de {marker.Fabric}", Math.Min(1060, SystemParameters.WorkArea.Width - 30));
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
         (MinWidth, MinHeight) = (860, 480);
@@ -69,7 +69,7 @@ internal sealed class MarkerFabricWindow : Window
 
         var left = new StackPanel { Children = { SpreadPart(), BundlingPart(), AllowPart(), LimitsPart(categories, saveCategory) } };
         var right = new StackPanel { Children = { Card(new StackPanel { Children = { picture, count } }), PatternPart(), PiecesPart() } };
-        var columns = new Grid { Margin = new Thickness(20, 16, 14, 0), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(16) }, new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) } } };
+        var columns = new Grid { Margin = new Thickness(20, 16, 14, 0), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(16) }, new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) } } };
         Grid.SetColumn(right, 2);
         columns.Children.Add(left);
         columns.Children.Add(right);
@@ -143,7 +143,7 @@ internal sealed class MarkerFabricWindow : Window
         foreach (var (text, icon, tip, value) in new[]
         {
             ("Todas igual", "IconSameWay", "Todas las prendas en el mismo sentido: telas con pelo o con dibujo", Bundling.SameWay),
-            ("Una sí, otra no", "IconAlternateWay", "Cada prenda, al revés que la anterior", Bundling.AlternateGarments),
+            ("Alternas", "IconAlternateWay", "Cada prenda, al revés que la anterior", Bundling.AlternateGarments),
             ("Por tallas", "IconAlternateSizes", "Todas las de una talla en un sentido, y la talla siguiente en el otro", Bundling.AlternateSizes),
         })
         {
@@ -244,7 +244,7 @@ internal sealed class MarkerFabricWindow : Window
     private Border PiecesPart()
     {
         var table = new Grid();
-        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(112), new GridLength(112), new GridLength(66), new GridLength(66) }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(126), new GridLength(126), new GridLength(64), new GridLength(64) }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         void Put(UIElement item, int row, int column)
         {
             Grid.SetRow(item, row);
@@ -278,7 +278,7 @@ internal sealed class MarkerFabricWindow : Window
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var instance = new MarkerInstance(piece.Id, doc.Sizes.BaseIndex, 0);
             var name = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            name.Children.Add(new TrayPicture(MarkerGeometry.InstanceShape(doc, instance), doc.Sizes.BaseIndex, 1) { Width = 44, Height = 30, Margin = new Thickness(0, 0, 8, 0) });
+            name.Children.Add(new TrayPicture(MarkerGeometry.InstanceShape(doc, instance), doc.Sizes.BaseIndex, 1) { Width = 36, Height = 26, Margin = new Thickness(0, 0, 8, 0) });
             name.Children.Add(new TextBlock { Text = piece.Name, ToolTip = piece.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             Put(name, k, 0);
             Put(row.HalfTurn, k, 1);

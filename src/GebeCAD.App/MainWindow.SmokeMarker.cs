@@ -226,6 +226,22 @@ public partial class MainWindow
         Expect(Wrong() == 0, "arrimadas, no casan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
         MarkerArea.FitToFabric();
         Picture("marcada-rayas.png");
+        // Tela doblada, con un canesú dibujado por la mitad y puesto en el doblez.
+        var half = Construct.Rectangle(new Vec2(1800, 0), 260, 90);
+        Must(half);
+        Must(PieceEdits.CreateTrace(editor.Document, half.CreatedLineIds, [], half.CreatedLineIds[0], 10, "Canesú"));
+        var yoke = editor.Document.Pieces[^1].Id;
+        Must(new SetModelCommand(editor.Document.Model with { Cuts = new Dictionary<int, PieceCut>(editor.Document.Model.Cuts) { [yoke] = new("Principal", 1, false, null) } }));
+        cloth = NewFabricWindow();
+        cloth.Use(FabricSpread.Folded, Bundling.SameWay, "", "");
+        Expect(cloth.Apply(), "no guardó la tela doblada. " + cloth.Says);
+        Execute("mkClear");
+        Execute("mkAllDown");
+        MarkerArea.Choose([.. Now().Placements.Select(p => p.Instance).Where(i => i.PieceId == yoke)], add: false);
+        MarkerArea.PressKey(Key.D, ModifierKeys.None);
+        Expect(Now().Placements.Count(p => p.Folded) == Now().Placements.Count(p => p.Instance.PieceId == yoke) && Now().Placements.Any(p => p.Folded), "el canesú no se puso en el doblez. " + MessageText.Text);
+        MarkerArea.FitToFabric();
+        Picture("marcada-doblez.png");
         cloth = NewFabricWindow();
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
         cloth.ShowActivated = false;

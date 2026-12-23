@@ -262,6 +262,7 @@ internal sealed class MarkerSurface : FrameworkElement
         var whole = Marker.Placements[i].Instance;
         if (!Do("Partir pieza", m => MarkerGeometry.SplitPiece(Editor!.Document, m, i, across, atMm, seamMm))) return false;
         Choose(Marker.Placements.Select(p => p.Instance).Where(x => x.Part is not null && x.Whole == whole).ToArray(), add: false);
+        Report?.Invoke(seamMm > 0 ? "Pieza partida. Con su costura, las dos partes ocupan más que antes: mueve la que haga falta." : "Pieza partida en dos.");
         return true;
     }
 

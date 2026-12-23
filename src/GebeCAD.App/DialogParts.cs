@@ -50,7 +50,7 @@ internal static class DialogParts
     };
 
     public static TextBox Box(string text = "", double? width = null) =>
-        new() { Text = text, Padding = new Thickness(4, 3, 4, 3), Width = width ?? double.NaN };
+        new() { Text = text, Padding = new Thickness(4, 3, 4, 3), Width = width ?? double.NaN, HorizontalAlignment = width is null ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
 
     public static Button Btn(string text, Action action, string? tip = null)
     {

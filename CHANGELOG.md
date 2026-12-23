@@ -1,5 +1,31 @@
 # Historial de versiones
 
+## [0.43.0]
+
+La marcada: cómo se tiende la tela, qué se le permite a cada pieza, y rayas y cuadros que casan. Está en Marcada › Tela y permisos.
+
+**Nuevo**
+
+- **Cómo se tiende la tela**: abierta, enfrentada (una hoja del derecho y otra del revés), doblada a lo largo o tubular. Con la tela en dos hojas, de cada pieza colocada salen dos, y la bandeja pide solo las que hacen falta. Si una pieza no es igual por los dos lados y no lleva pareja, te avisa de que así se tira una.
+- **Media pieza en el doblez** (tecla D). La pieza tiene que tener su línea de lomo. Al arrimarla, no se separa del doblez.
+- **Hacia dónde van las prendas**: todas igual, una sí y otra no, o cada talla en un sentido.
+- **Permisos de cada pieza**: si puede dar media vuelta, voltearse, cuánto se inclina y el hueco que necesita alrededor. Lo que no pongas va como la tela.
+- **Rayas y cuadros**: escribe cada cuánto se repiten y se ven dibujados en la tela. Las piezas con línea de casado caen en su raya al arrimarlas, y si alguna no casa sale en rojo.
+- **Casar unas piezas con otras**: en Línea de casado eliges si casa con la raya de la tela o con las líneas del mismo número de otras piezas de la prenda.
+- **Partir una pieza** en dos para aprovechar un hueco, con su costura. Puedes hacer clic en el dibujo, o escribir la medida o el tanto por ciento. «Juntar partes» la deja como estaba.
+- **Alinear** varias piezas por arriba, abajo, izquierda o derecha, con la primera que elegiste.
+- **Dejar una medida exacta al arrimar**. Con un número negativo, las piezas se montan esa medida.
+- **Elegir las de la derecha** de una pieza, para moverlas juntas y abrir un hueco.
+- **Repetir la marcada** detrás de la que ya hay, con el doble de prendas.
+- En Plotter, **las rayas de la tela** se pueden dibujar o no.
+
+**Cambia**
+
+- Los ajustes de la marcada estaban en el panel de la derecha. Ahora tienen su ventana, con un dibujo de cómo queda la tela, y en el panel queda un resumen.
+- Si la ventana es estrecha, los nombres de los botones se quitan poco a poco, y no por grupos enteros.
+
+Los proyectos de antes se abren igual. Las marcadas en tubular siguen pidiendo las mismas piezas que pedían.
+
 ## [0.42.0]
 
 La marcada, con su propia barra y las formas de colocar de AccuMark.
