@@ -61,7 +61,7 @@ internal sealed class CopyMarkerWindow : Window
     private void Add(Source source)
     {
         var (doc, m) = (source.Doc, source.Marker);
-        var sizes = string.Join(", ", Enumerable.Range(0, doc.Sizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.Sizes.Names[k]} × {m.QuantityOf(k)}"));
+        var sizes = string.Join(", ", Enumerable.Range(0, doc.CutSizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.CutSizes.Names[k]} × {m.QuantityOf(k)}"));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
         words.Children.Add(new TextBlock { Text = m.Options.Code.Length > 0 ? $"{m.Fabric} · {m.Options.Code}" : m.Fabric, FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
         foreach (var line in new[] { source.From, $"Tallas {sizes}", $"{Units.Format(MarkerGeometry.Length(doc, m))} {Units.Symbol} de largo, {m.Placements.Count} piezas" })

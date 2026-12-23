@@ -109,13 +109,13 @@ internal sealed class OrderWindow : Window
 
         // Cantidades por talla.
         var grid = new WrapPanel();
-        foreach (var n in doc.Sizes.Names)
+        foreach (var n in doc.CutSizes.Names)
         {
             var box = Box(order.QuantityOf(n) == 0 ? "" : order.QuantityOf(n).ToString(Es), 64);
             box.TextAlignment = TextAlignment.Right;
             box.TextChanged += (_, _) => RefreshTotal();
             Quantities[n] = box;
-            grid.Children.Add(Field(n == doc.Sizes.BaseName ? $"{n} (base)" : n, box, 74));
+            grid.Children.Add(Field(n == doc.CutSizes.BaseName ? $"{n} (base)" : n, box, 74));
         }
         RefreshTotal();
         panel.Children.Add(Card(Stack(Heading("Cantidad por talla"), grid, total)));

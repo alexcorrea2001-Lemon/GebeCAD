@@ -106,6 +106,7 @@ public partial class MainWindow : Window
             ["showInfo"] = new ShowInfoTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureAngle"] = new MeasureAngleTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["measureSizes"] = new MeasureSizesTool(editor, () => Surface.View, ShowMessage, ShowResult, ShowLineSizes),
+            ["alterPoints"] = new AlterationTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["turnGrade"] = new TurnGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -1035,6 +1036,14 @@ public partial class MainWindow : Window
         Surface.InvalidateVisual();
         CommandStateChanged?.Invoke();
     }
+
+    /// <summary>Largos y tallas a medida (0.45). Desde ella se pasa a elegir en el patrón los puntos de un arreglo.</summary>
+    private SpecialSizesWindow NewSpecialSizesWindow() => new(editor.Document, c => editor.TryExecute(c), alteration =>
+    {
+        PatternModeButton.IsChecked = true;
+        ((AlterationTool)tools["alterPoints"]).Choose(alteration);
+        Execute("alterPoints");
+    }) { Owner = this };
 
     /// <summary>Tabla de «Medir por tallas»: queda abierta mientras se sigue trabajando.</summary>
     private void ShowLineSizes(IReadOnlyList<GebeCAD.Core.Construction.PieceMeasures.LineRow> rows) =>

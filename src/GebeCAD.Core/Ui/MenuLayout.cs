@@ -35,6 +35,7 @@ public static class MenuLayout
     private static readonly MenuGroup Show = G("Mostrar", "showGrid", "showPointNames");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "showGrading", "sizesView", "measureSizes");
+    private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
     private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
     private static readonly MenuGroup AutoRules = G("Reglas automáticas", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade");
     private static readonly MenuGroup Order = G("Modelo y orden", "model", "productionOrder", "costs", "matchLine");
@@ -58,7 +59,7 @@ public static class MenuLayout
         new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView"), Folds]),
         new("Confección", [NewDarts, ChangeDarts, Pleats]),
         new("Medir", [Measure, Contour, Info, Check]),
-        new("Tallas", [Sizes, Rules, AutoRules, Order]),
+        new("Tallas", [Sizes, Special, Rules, AutoRules, Order]),
         new("Ver", [Zoom, Show, Help]),
     ];
 
@@ -83,7 +84,7 @@ public static class MenuLayout
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),
         new("Medir", [Measure, Contour, Check]),
-        new("Tallas", [Sizes, Rules, AutoRules]),
+        new("Tallas", [Sizes, Special, Rules, AutoRules]),
         new("Orden", [Order]),
         new("Ver", [Zoom, Show, Help]),
     ];

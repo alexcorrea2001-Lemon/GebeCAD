@@ -358,7 +358,7 @@ public partial class MainWindow
             var list = string.Join("\n", issues.OrderBy(kv => kv.Key).Take(6).Select(kv =>
             {
                 var p = marker.Placements[kv.Key].Instance;
-                return $"• {doc.FindPiece(p.PieceId)?.Name} {doc.Sizes.Names[p.SizeIndex]}: {kv.Value}";
+                return $"• {doc.FindPiece(p.PieceId)?.Name} {doc.CutSizes.Names[p.SizeIndex]}: {kv.Value}";
             }));
             if (issues.Count > 6) list += $"\n… y {issues.Count - 6} más.";
             card.Children.Add(Strong($"{issues.Count} {(issues.Count == 1 ? "pieza" : "piezas")} en rojo:\n{list}", "ErrorBrush"));
@@ -387,14 +387,14 @@ public partial class MainWindow
             var name = doc.FindPiece(g.Key.PieceId)!.Name + (g.Key.Part is { } part ? part.Second ? " (parte 2)" : " (parte 1)" : "");
             var tile = new Button
             {
-                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.Sizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
+                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.CutSizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
                 Content = new StackPanel
                 {
                     Children =
                     {
                         new TrayPicture(MarkerGeometry.InstanceShape(doc, first), g.Key.SizeIndex, g.Count()) { Height = 44 },
                         new TextBlock { Text = name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) },
-                        new TextBlock { Text = doc.Sizes.Names[g.Key.SizeIndex], FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center },
+                        new TextBlock { Text = doc.CutSizes.Names[g.Key.SizeIndex], FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center },
                     },
                 },
             };
@@ -421,7 +421,7 @@ public partial class MainWindow
         }
         var index = chosen[0];
         var p = marker.Placements[index];
-        card.Children.Add(CardHeading($"{doc.FindPiece(p.Instance.PieceId)!.Name}, talla {doc.Sizes.Names[p.Instance.SizeIndex]}"));
+        card.Children.Add(CardHeading($"{doc.FindPiece(p.Instance.PieceId)!.Name}, talla {doc.CutSizes.Names[p.Instance.SizeIndex]}"));
         string[] how = [.. new[] { p.Folded ? "media, en el doblez" : p.Instance.Part is { } part ? $"parte {(part.Second ? 2 : 1)} de 2" : "", p.Rotated180 ? "media vuelta" : "", p.Flipped ? "volteada" : "", p.TiltDeg != 0 ? $"inclinada {MarkerGeometry.Degrees(Math.Abs(p.TiltDeg))} a la {(p.TiltDeg > 0 ? "izquierda" : "derecha")}" : "" }.Where(x => x.Length > 0)];
         if (how.Length > 0) card.Children.Add(Strong(char.ToUpper(how[0][0], Spanish) + string.Join(", ", how)[1..], "TealBrush", 0));
         var (bottom, top, start, end) = MarkerGeometry.EdgeDistances(doc, marker, index);
@@ -429,7 +429,7 @@ public partial class MainWindow
         var distances = TwoColumnGrid();
         distances.Margin = new Thickness(0, 6, 0, 0);
         foreach (var (what, mm) in new[] { ("Al borde de arriba", top), ("Al borde de abajo", bottom), ("Al principio de la tela", start), ("Al final de la marcada", end) }) AddRow(distances, what, new TextBlock { Text = CmText(mm), Margin = new Thickness(8, 2, 0, 2) });
-        if (near is { } n) AddRow(distances, $"A {doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} {doc.Sizes.Names[marker.Placements[n.Index].Instance.SizeIndex]}", new TextBlock { Text = CmText(n.Distance), Margin = new Thickness(8, 2, 0, 2) });
+        if (near is { } n) AddRow(distances, $"A {doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} {doc.CutSizes.Names[marker.Placements[n.Index].Instance.SizeIndex]}", new TextBlock { Text = CmText(n.Distance), Margin = new Thickness(8, 2, 0, 2) });
         card.Children.Add(distances);
         if (issues.TryGetValue(index, out var why)) card.Children.Add(Strong("Ojo: " + why + ".", "ErrorBrush"));
         return card;
@@ -477,14 +477,14 @@ public partial class MainWindow
         order.Children.Add(Field("Prendas de cada talla"));
         var sizeBoxes = new List<TextBox>();
         var sizes = new WrapPanel { Margin = new Thickness(0, 0, -6, 0) };
-        for (var k = 0; k < doc.Sizes.Count; k++)
+        for (var k = 0; k < doc.CutSizes.Count; k++)
         {
             var box = new TextBox { Text = marker.QuantityOf(k).ToString(Spanish), Width = 44, TextAlignment = TextAlignment.Center };
-            System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {doc.Sizes.Names[k]}");
+            System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {doc.CutSizes.Names[k]}");
             sizes.Children.Add(new StackPanel
             {
                 Margin = new Thickness(0, 0, 6, 6),
-                Children = { new TextBlock { Text = doc.Sizes.Names[k], FontSize = 12, FontWeight = k == doc.Sizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }, box },
+                Children = { new TextBlock { Text = doc.CutSizes.Names[k], FontSize = 12, FontWeight = k == doc.CutSizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }, box },
             });
             sizeBoxes.Add(box);
         }
@@ -642,7 +642,7 @@ public partial class MainWindow
     {
         MarkerModeButton.IsChecked = true;
         var doc = editor.Document;
-        var draft = doc.Marker with { FabricWidthMm = 1500, SizeQuantities = Enumerable.Range(0, doc.Sizes.Count).Select(k => k == doc.Sizes.BaseIndex ? 2 : k == doc.Sizes.BaseIndex + 1 ? 1 : 0).ToArray() };
+        var draft = doc.Marker with { FabricWidthMm = 1500, SizeQuantities = Enumerable.Range(0, doc.CutSizes.Count).Select(k => k == doc.CutSizes.BaseIndex ? 2 : k == doc.CutSizes.BaseIndex + 1 ? 1 : 0).ToArray() };
         if (editor.TryExecute(new SetMarkerCommand(draft, "Orden")) is { } error) throw new InvalidOperationException(error);
         var y = 50.0;
         foreach (var inst in MarkerGeometry.Unplaced(doc, doc.Marker))

@@ -404,7 +404,7 @@ internal sealed class CostWindow : Window
         }
         var grid = new StackPanel();
         void Add(StackPanel line) => grid.Children.Add(new Border { BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, grid.Children.Count == 0 ? 0 : 1, 0, 0), Padding = new Thickness(0, 6, 0, 6), Child = line });
-        Add(Line("Talla", Doc.Sizes.Names, head: true));
+        Add(Line("Talla", Doc.CutSizes.Names, head: true));
         foreach (var f in sheet.Fabrics.Where(f => f.Pieces > 0)) Add(Line(f.Fabric, [.. f.PerSizeMm.Select(Costing.Metres)]));
         Add(Line("Prendas", [.. sheet.Quantities.Select(q => q == 0 ? "—" : q.ToString("#,0", Es))]));
         perSize.Children.Add(new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });

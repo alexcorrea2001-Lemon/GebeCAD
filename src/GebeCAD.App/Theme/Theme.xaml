@@ -152,6 +152,8 @@
     <Geometry x:Key="IconStripes">M4,4 L20,4 L20,20 L4,20 Z M8,4 L8,20 M12,4 L12,20 M16,4 L16,20 M4,12 L20,12</Geometry>
     <Geometry x:Key="IconAutoPlace">M3,21 L3,11 L9,11 L9,21 Z M12,21 L12,15 L21,15 L21,21 Z M15.5,2 Q16,6 19.5,6.5 Q16,7 15.5,11 Q15,7 11.5,6.5 Q15,6 15.5,2 Z M6,3 L6,7 M4,5 L8,5</Geometry>
     <Geometry x:Key="IconCompact">M3,3 L3,21 M6,5 L11,5 L11,10 L6,10 Z M6,13 L14,13 L14,19 L6,19 Z M21.5,7.5 L14.5,7.5 M17,5 L14.5,7.5 L17,10</Geometry>
+    <Geometry x:Key="IconSpecialSizes">M5,3 L11,3 L11,13 L5,13 Z M5,16 L5,21 L11,21 L11,16 M16,4 L16,20 M13.5,6.5 L16,4 L18.5,6.5 M13.5,17.5 L16,20 L18.5,17.5</Geometry>
+    <Geometry x:Key="IconAlterPoints">M4,4 L15,4 L15,12 M4,4 L4,15 L12,15 M15,14 L15,21 M12.5,18.5 L15,21 L17.5,18.5 M13.5,12 A1.5,1.5 0 1 1 16.5,12 A1.5,1.5 0 1 1 13.5,12 Z</Geometry>
     <Geometry x:Key="IconGrain">M12,3 L12,21 M12,3 L9,6.5 M12,3 L15,6.5 M12,21 L9,17.5 M12,21 L15,17.5</Geometry>
     <Geometry x:Key="IconCopyGrade">M4,20 L4,9 M4,20 L15,20 M4,20 L13,11 M13,11 L13,15 M13,11 L9,11 M15,4 L21,4 L21,10 M21,4 L17,8</Geometry>
     <Geometry x:Key="IconMoveParallel">M3,8 L21,8 M3,18 L21,18 M12,9.5 L12,16.5 M12,16.5 L9.5,14 M12,16.5 L14.5,14</Geometry>

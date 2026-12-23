@@ -465,7 +465,7 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private Placement[] Others(Held h) => [.. Marker.Placements.Where(p => IsValid(p) && h.Block.All(b => b.Instance != p.Instance))];
 
-    private bool IsValid(Placement p) => Editor!.Document.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < Editor.Document.Sizes.Count;
+    private bool IsValid(Placement p) => Editor!.Document.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < Editor.Document.CutSizes.Count;
 
     /// <summary>Lo que se lleva en la mano, donde caería ahora: sin salirse de la tela.</summary>
     private IReadOnlyList<Placement> Candidate(Held h, Vec2 at) => h.FromTray
@@ -535,7 +535,7 @@ internal sealed class MarkerSurface : FrameworkElement
         DrawInside(dc, Inside(doc));
         foreach (var mark in known!.Value.Marks.Where(x => !InHand(marker.Placements[x.Index])).Select(x => x.Mark)) DrawMark(dc, mark);
         for (var i = 0; i < marker.Placements.Count; i++)
-            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name + MarkerGeometry.PartName(marker.Placements[i]), doc.Sizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
+            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name + MarkerGeometry.PartName(marker.Placements[i]), doc.CutSizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
         DrawGroups(dc, shapes, selected);
 
         if (length > 0)

@@ -96,7 +96,7 @@ internal sealed class PlotWindow : Window
         }
         catch (ArgumentException)
         {
-            this.piecePlot = this.piecePlot.Choosing(doc.Sizes, []);
+            this.piecePlot = this.piecePlot.Choosing(doc.CutSizes, []);
         }
 
         scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 16, 12, 8), Child = marker ? MarkerOptions() : PieceOptions() } };
@@ -332,7 +332,7 @@ internal sealed class PlotWindow : Window
         var join = Chip("Unir los puntos que escalan", piecePlot.JoinGrades, v => piecePlot = piecePlot with { JoinGrades = v }, null, "Una línea une cada punto con el mismo de las demás tallas");
         join.HorizontalAlignment = HorizontalAlignment.Left;
         (severalPart, joinPart) = (how, join);
-        for (var k = 0; k < doc.Sizes.Count; k++) sizeChips.Add(SizeChip(k));
+        for (var k = 0; k < doc.CutSizes.Count; k++) sizeChips.Add(SizeChip(k));
         ShowSizes();
         void Use(PlotSizes which)
         {
@@ -371,17 +371,17 @@ internal sealed class PlotWindow : Window
     /// <summary>Botón de una talla, con el color que lleva en el papel.</summary>
     private ToggleButton SizeChip(int size)
     {
-        var isBase = size == doc.Sizes.BaseIndex;
+        var isBase = size == doc.CutSizes.BaseIndex;
         var swatch = new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(3), Background = MarkerSurface.SizeBrush(size), BorderBrush = Res("IconBrush"), BorderThickness = new Thickness(0.8), VerticalAlignment = VerticalAlignment.Center };
         var chip = new ToggleButton
         {
             Style = ChipStyle, ToolTip = isBase ? "Talla base" : null, MinWidth = 52,
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { swatch, new TextBlock { Text = doc.Sizes.Names[size], Margin = new Thickness(6, 0, 0, 0), FontWeight = isBase ? FontWeights.Bold : FontWeights.Normal } } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { swatch, new TextBlock { Text = doc.CutSizes.Names[size], Margin = new Thickness(6, 0, 0, 0), FontWeight = isBase ? FontWeights.Bold : FontWeights.Normal } } },
         };
         void Changed(object s, RoutedEventArgs e)
         {
             if (showingSizes) return;
-            piecePlot = piecePlot.Choosing(doc.Sizes, Enumerable.Range(0, sizeChips.Count).Where(k => sizeChips[k].IsChecked == true));
+            piecePlot = piecePlot.Choosing(doc.CutSizes, Enumerable.Range(0, sizeChips.Count).Where(k => sizeChips[k].IsChecked == true));
             ShowSizes(); // al apagar la última vuelve la base: sin tallas no hay nada que sacar
             Later();
         }
@@ -577,14 +577,14 @@ internal sealed class PlotWindow : Window
             var placed = MarkerGeometry.ValidPlacements(doc, doc.Marker).Select(p =>
             {
                 Vec2[] shape = [.. MarkerGeometry.PlacedShape(doc, p).Select(v => new Vec2(v.X * sx, v.Y * sy))];
-                return new PlotPiece($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.Sizes.Names[p.Instance.SizeIndex]}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
+                return new PlotPiece($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.CutSizes.Names[p.Instance.SizeIndex]}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
                     [(p.Instance.SizeIndex, shape)]);
             }).ToArray();
             return (made, placed, null, warnings);
         }
         var only = pieces.Where(p => p.Tile.IsChecked == true).Select(p => p.PieceId).ToHashSet();
         var r = Sheets ? PiecePlotting.BuildForSheets(doc, piecePlot, DateTime.Now, page, only, stacks) : PiecePlotting.Build(doc, piecePlot, DateTime.Now, only, stacks);
-        string Sizes(PlotItem i) => i.Sizes.Count == 1 ? doc.Sizes.Names[i.Sizes[0]] : $"{doc.Sizes.Names[i.Sizes[0]]}–{doc.Sizes.Names[i.Sizes[^1]]}";
+        string Sizes(PlotItem i) => i.Sizes.Count == 1 ? doc.CutSizes.Names[i.Sizes[0]] : $"{doc.CutSizes.Names[i.Sizes[0]]}–{doc.CutSizes.Names[i.Sizes[^1]]}";
         var drawings = r.Items.Select(i => new PlotPiece($"{i.Name} {Sizes(i)}", i.Min, i.Max, [.. i.Sizes.Zip(i.Cuts)])).ToArray();
         return (r.Sheet, drawings, r.PaperMm, r.Warnings);
     }
