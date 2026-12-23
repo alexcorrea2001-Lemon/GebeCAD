@@ -78,7 +78,7 @@ internal sealed class PlotWindow : Window
         Action<PiecePlot, MarkerPlot, PlotPaper> remember)
     {
         (this.doc, this.marker, this.piecePlot, this.markerPlot, this.paper, this.stacks, this.fileName, this.remember) = (doc, marker, piecePlot, markerPlot, paper, stacks, fileName, remember);
-        Setup(this, marker ? "Imprimir y plotter: marcada" : "Imprimir y plotter", 1220);
+        Setup(this, marker ? $"Imprimir y plotter: marcada de {doc.Marker.Fabric}" : "Imprimir y plotter", 1220);
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
         Height = Math.Min(820, SystemParameters.WorkArea.Height - 40);

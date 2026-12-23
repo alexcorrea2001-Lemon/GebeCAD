@@ -59,6 +59,9 @@ internal sealed class CommandPalette
         });
     }
 
+    /// <summary>Entre qué órdenes se busca: con la marcada a la vista, las suyas van delante.</summary>
+    public Func<IReadOnlyList<UiCommand>> Among { get; set; } = () => CommandCatalog.All;
+
     public FrameworkElement Content { get; }
     public bool IsOpen => popup.IsOpen;
     public IReadOnlyList<UiCommand> Results => results;
@@ -114,7 +117,7 @@ internal sealed class CommandPalette
 
     private void Filter()
     {
-        results = CommandSearch.Find(box.Text);
+        results = CommandSearch.Find(box.Text, Among());
         list.Children.Clear();
         if (results.Count == 0) list.Children.Add(empty);
         foreach (var command in results)

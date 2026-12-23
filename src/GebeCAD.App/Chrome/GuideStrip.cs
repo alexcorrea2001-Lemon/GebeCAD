@@ -91,6 +91,6 @@ internal sealed class GuideStrip : Border
         shownTool = "Marcada";
         tool.Text = "Marcada";
         step.Text = hint;
-        legend.Text = "Esc: cancelar";
+        legend.Text = "Rueda: acercar · Espacio y arrastrar: mover la vista";
     }
 }

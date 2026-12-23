@@ -6,11 +6,13 @@ namespace GebeCAD.Core.Ui;
 /// <summary>Buscador de comandos (Ctrl+K): sin distinguir mayúsculas ni tildes.</summary>
 public static class CommandSearch
 {
-    public static IReadOnlyList<UiCommand> Find(string? query, int max = 10)
+    public static IReadOnlyList<UiCommand> Find(string? query, int max = 10) => Find(query, CommandCatalog.All, max);
+
+    public static IReadOnlyList<UiCommand> Find(string? query, IReadOnlyList<UiCommand> among, int max = 10)
     {
         var q = Normalize(query ?? "").Trim();
-        if (q.Length == 0) return CommandCatalog.All.Take(max).ToArray();
-        var scored = CommandCatalog.All
+        if (q.Length == 0) return among.Take(max).ToArray();
+        var scored = among
             .Select((c, i) => (c, i, score: Score(c, q)))
             .Where(x => x.score >= 0)
             .ToList();

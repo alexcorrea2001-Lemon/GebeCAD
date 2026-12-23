@@ -182,9 +182,10 @@ public partial class MainWindow : Window
         Surface.Editor = editor;
         MarkerArea.Editor = editor;
         MarkerArea.Report += ShowMessage;
+        BuildMarkerBar();
         MarkerArea.StateChanged += () =>
         {
-            BuildMarkerPanel();
+            QueueMarkerPanel();
             UpdateHint();
         };
         MarkerArea.CursorMoved += w => CursorText.Text = $"X: {Units.Format(w.X)}  Y: {Units.Format(w.Y)} {Units.Symbol}";
@@ -341,9 +342,15 @@ public partial class MainWindow : Window
         var doc = editor.Document;
         EmptyCanvasHint.Visibility = !markerMode && doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
+        if (markerDoc != doc)
+        {
+            markerDoc = doc;
+            MarkerArea.ResetSelection();
+        }
         if (markerMode)
         {
-            BuildMarkerPanel();
+            RefreshMarkerTabs();
+            QueueMarkerPanel();
             MarkerArea.InvalidateVisual();
         }
         UpdatePanels();
@@ -622,26 +629,13 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || Keyboard.FocusedElement is TextBox) return;
         if (markerMode)
         {
-            // En la marcada, las letras son de la marcada (R girar, F voltear, B arrimar) y las gestiona su área.
-            if (e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or Key.D0 or Key.NumPad0)
-            {
-                if (e.Key is Key.D0 or Key.NumPad0) MarkerArea.FitToFabric();
-                else
-                {
-                    MarkerArea.View.ZoomAt(new Vec2(MarkerArea.ActualWidth / 2, MarkerArea.ActualHeight / 2), e.Key is Key.Add or Key.OemPlus ? 1.25 : 0.8);
-                    MarkerArea.InvalidateVisual();
-                }
-                e.Handled = true;
-            }
-            else if (!MarkerArea.IsKeyboardFocused && e.Key is Key.R or Key.F or Key.B or Key.Escape)
-            {
-                MarkerArea.Focus();
-            }
+            // En la marcada, las teclas son de la marcada.
+            e.Handled = MarkerKey(e);
             return;
         }
+        if (Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || Keyboard.FocusedElement is TextBox) return;
         switch (e.Key)
         {
             case Key.Add or Key.OemPlus:
@@ -1174,7 +1168,7 @@ public partial class MainWindow : Window
 
     /// <summary>¿Hay algo elegido que se pueda borrar?</summary>
     internal bool CanDelete => markerMode
-        ? MarkerArea.SelectedIndex is not null
+        ? MarkerArea.SelectedIndex is not null || MarkerArea.SelectedFlaw is not null
         : editor.HasMultiSelection || editor.SelectedDimensions.Count > 0 || editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)

@@ -64,12 +64,21 @@ public static class ShortcutList
         ("Mayús al dibujar o arrastrar", "Ángulos de 45° o solo horizontal y vertical"),
     ];
 
+    private static readonly (string Keys, string What)[] MarkerMouse =
+    [
+        ("Flechas", "Mover poco a poco lo elegido (con Mayús, diez veces más)"),
+        ("Mayús", "Con clic: añadir o quitar una pieza de lo elegido"),
+    ];
+
     public static IReadOnlyList<Row> Rows(string? query)
     {
         var rows = new List<Row>();
         foreach (var tab in MenuLayout.Names)
             foreach (var c in CommandCatalog.All.Where(c => MenuLayout.TabOf(c.Id) == tab))
                 if (Shortcut.Of(c) is { } keys) rows.Add(new Row(tab, c.Name, keys));
+        foreach (var c in MarkerCatalog.All)
+            if (Shortcut.Of(c) is { } keys) rows.Add(new Row(MarkerCatalog.Tab, c.Name, keys));
+        rows.AddRange(MarkerMouse.Select(m => new Row(MarkerCatalog.Tab, m.What, m.Keys)));
         rows.AddRange(Mouse.Select(m => new Row("Ratón", m.What, m.Keys)));
         var words = CommandSearch.Normalize(query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return rows;

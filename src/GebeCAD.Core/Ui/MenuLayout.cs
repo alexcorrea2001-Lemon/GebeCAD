@@ -104,6 +104,7 @@ public static class MenuLayout
     /// <summary>Dónde está un comando: «Dibujar › Línea».</summary>
     public static string PlaceOf(MenuStyle style, string id)
     {
+        if (MarkerCatalog.Find(id) is { } own) return $"{MarkerCatalog.Tab} › {own.Group}";
         foreach (var tab in Of(style))
             foreach (var group in tab.Groups)
                 if (group.Ids.Contains(id)) return tab.Name == group.Name ? tab.Name : $"{tab.Name} › {group.Name}";

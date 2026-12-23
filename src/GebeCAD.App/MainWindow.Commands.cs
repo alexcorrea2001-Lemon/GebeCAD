@@ -23,6 +23,11 @@ public partial class MainWindow
 
     internal void Execute(string id)
     {
+        if (MarkerCatalog.Find(id) is not null)
+        {
+            RunMarker(id);
+            return;
+        }
         if (CommandCatalog.Find(id) is not { } command) return;
         if (command.Kind == UiCommandKind.Tool)
         {
@@ -145,6 +150,9 @@ public partial class MainWindow
         "showGrading" => GradingToggle.IsChecked == true,
         "showGrid" => settings.ShowGrid,
         "showPointNames" => settings.ShowPointNames,
+        "mkFlaw" => MarkerArea.DrawingFlaw,
+        "mkSlideOnDrop" => MarkerArea.AutoBump,
+        "mkOverride" => MarkerArea.Override,
         _ => !markerMode && id == currentTool,
     };
 

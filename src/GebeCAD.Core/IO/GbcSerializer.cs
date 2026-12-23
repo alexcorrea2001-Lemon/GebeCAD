@@ -505,7 +505,7 @@ public static class GbcSerializer
             if (all.Any(m => m.Fabric.Length == 0) || all.Select(m => m.Fabric).Distinct().Count() != all.Length) throw Bad("marcadas sin tejido o con el mismo");
             doc.MarkerState = (all, Str(root, "markerShown"));
         }
-        else if (version >= 5) ReadOldMarker(doc, ReadMarker(doc, Prop(root, "marker")));
+        else if (version >= 5 && root.TryGetProperty("marker", out var old)) ReadOldMarker(doc, ReadMarker(doc, old));
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");

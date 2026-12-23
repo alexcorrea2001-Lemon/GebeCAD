@@ -18,7 +18,7 @@ public class IconTests
     public void Cada_icono_existe_en_el_tema()
     {
         var keys = Regex.Matches(ThemeXaml(), "<Geometry x:Key=\"(Icon\\w+)\"").Select(m => m.Groups[1].Value).ToHashSet();
-        foreach (var c in CommandCatalog.All.Where(c => c.Icon.StartsWith("Icon", StringComparison.Ordinal)))
+        foreach (var c in CommandCatalog.All.Concat(MarkerCatalog.All).Where(c => c.Icon.StartsWith("Icon", StringComparison.Ordinal)))
             Assert.True(keys.Contains(c.Icon), $"{c.Id}: falta {c.Icon} en Theme.xaml");
     }
 

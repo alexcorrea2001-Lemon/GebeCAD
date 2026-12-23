@@ -30,8 +30,11 @@ public partial class MainWindow
             settings.RibbonTab = t;
             if (!smokeTest) settings.Save();
         };
-        RibbonTabsHost.Content = ribbon.TabsBar;
-        RibbonBodyHost.Content = ribbon.Body;
+        if (!markerMode)
+        {
+            RibbonTabsHost.Content = ribbon.TabsBar;
+            RibbonBodyHost.Content = ribbon.Body;
+        }
         ribbon.Refresh();
         FitTabs();
     }
@@ -59,10 +62,11 @@ public partial class MainWindow
         foreach (var tab in ribbon.TabsBar.Children.OfType<System.Windows.Controls.Control>().Skip(1)) tab.Padding = new Thickness(side, 4, side, 5);
         QuickIcons.Visibility = Visibility.Visible;
         var right = (FrameworkElement)QuickIcons.Parent;
-        ribbon.TabsBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var tabs = markerMode && markerBar is not null ? markerBar.TabsBar : ribbon.TabsBar;
+        tabs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         right.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var available = RibbonBorder.ActualWidth - RibbonBorder.Padding.Left - RibbonBorder.Padding.Right;
-        if (ribbon.TabsBar.DesiredSize.Width + right.DesiredSize.Width + 8 > available)
+        if (tabs.DesiredSize.Width + right.DesiredSize.Width + 8 > available)
             QuickIcons.Visibility = Visibility.Collapsed;
     }
 
