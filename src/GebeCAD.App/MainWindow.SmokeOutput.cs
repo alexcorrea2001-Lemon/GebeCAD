@@ -68,7 +68,13 @@ public partial class MainWindow
         var pltPath = Path.Combine(folder, "prueba.plt");
         File.WriteAllText(pltPath, Hpgl.Write(window.Sheet), Encoding.Latin1);
         Expect(new FileInfo(pltPath).Length > 1000, "el archivo del plotter salió vacío.");
-        window.Use(window.Pieces with { Nested = true, JoinGrades = true });
+        window.PointFirst();
+        Picture(window, "imprimir-senalada.png");
+        window.ToggleSize(0);
+        Expect(window.Pieces.Sizes == PlotSizes.Chosen && window.Sheet.Paths.Count(p => p.Kind == PlotKind.Cut) == 2 * (sizes - 1), "al apagar una talla no se quita del papel.");
+        for (var k = 1; k < sizes; k++) window.ToggleSize(k);
+        Expect(window.Pieces.Sizes == PlotSizes.Base && window.SizeOn(editor.Document.Sizes.BaseIndex), "al apagar todas las tallas no vuelve la base.");
+        window.Use(window.Pieces with { Sizes = PlotSizes.All, Chosen = "", Nested = true, JoinGrades = true });
         Expect(window.Sheet.Paths.Any(p => p.Kind == PlotKind.Guide), "no une los puntos de las tallas.");
         Picture(window, "imprimir-apiladas.png");
         window.Use(window.Pieces with { Sizes = PlotSizes.Chosen, Chosen = "99" });

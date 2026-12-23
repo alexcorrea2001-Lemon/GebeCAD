@@ -4,6 +4,7 @@ using System.Printing;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -34,7 +35,7 @@ internal sealed record PlotPaper(string Sheet, bool Landscape)
 
 /// <summary>
 /// «Imprimir y plotter» (0.41): a la izquierda lo que se elige (papel, tallas, piezas, qué se dibuja y qué se escribe) y al lado el papel tal como va a
-/// salir. En «Marcada» saca la marcada.
+/// salir. Cada talla tiene su color, el mismo en su botón y en el papel. En «Marcada» saca la marcada.
 /// </summary>
 internal sealed class PlotWindow : Window
 {
@@ -47,19 +48,22 @@ internal sealed class PlotWindow : Window
     private readonly Action<PiecePlot, MarkerPlot, PlotPaper> remember;
     private readonly string fileName;
     private readonly PlotPreview preview = new();
-    private readonly TextBlock headline = new() { FontSize = 16, FontWeight = FontWeights.SemiBold }, detail = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock headline = new() { FontSize = 20, FontWeight = FontWeights.SemiBold }, detail = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock warning = new() { FontSize = 12, Foreground = Res("WarnBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MaxHeight = 52, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock message = Message();
     private readonly DispatcherTimer wait = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly Button print, plt;
-    private readonly RadioButton toRoll = new() { Content = "Rollo de plotter", GroupName = "destino" }, toSheets = new() { Content = "Hojas para pegar", GroupName = "destino" };
+    private readonly RadioButton toRoll, toSheets;
     private readonly ComboBox sheetSize = new(), sheetTurn = new();
-    private readonly List<(CheckBox Box, int PieceId)> pieces = [];
-    private readonly TextBlock piecesCount = Caption("");
+    private readonly List<(ToggleButton Tile, PiecesPicture Picture, int PieceId)> pieces = [];
+    private readonly List<ToggleButton> sizeChips = [];
+    private readonly TextBlock piecesCount = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock usedText = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Border usedBar = new() { Height = 6, CornerRadius = new CornerRadius(3), Background = Res("TealBrush"), HorizontalAlignment = HorizontalAlignment.Left };
+    private StackPanel usedPart = null!;
     private StackPanel rollPart = null!, sheetPart = null!;
     private readonly ScrollViewer scroller;
-    private UIElement? chosenPart;
-    private TextBox? chosen;
+    private UIElement? severalPart, joinPart;
     private PiecePlot piecePlot;
     private MarkerPlot markerPlot;
     private PlotPaper paper;
@@ -73,29 +77,39 @@ internal sealed class PlotWindow : Window
         Action<PiecePlot, MarkerPlot, PlotPaper> remember)
     {
         (this.doc, this.marker, this.piecePlot, this.markerPlot, this.paper, this.stacks, this.fileName, this.remember) = (doc, marker, piecePlot, markerPlot, paper, stacks, fileName, remember);
-        Setup(this, marker ? "Imprimir y plotter: marcada" : "Imprimir y plotter", 1140);
+        Setup(this, marker ? "Imprimir y plotter: marcada" : "Imprimir y plotter", 1220);
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
-        Height = Math.Min(780, SystemParameters.WorkArea.Height - 40);
-        (MinWidth, MinHeight) = (860, 520);
+        Height = Math.Min(820, SystemParameters.WorkArea.Height - 40);
+        (MinWidth, MinHeight) = (900, 540);
         Foreground = Res("TextBrush");
         FontSize = 13;
         print = PrimaryBtn("Imprimir…", Print);
         plt = PrimaryBtn("Guardar para el plotter…", SavePlt, "Guarda un archivo .plt (HP-GL) a su tamaño, que es el que entienden los plotters");
+        (toRoll, toSheets) = (Picked("Rollo", "IconPaperRoll", "Para un plotter"), Picked("Hojas", "IconPaperSheets", "Se pegan unas con otras"));
         (sheets ? toSheets : toRoll).IsChecked = true;
+        // Tallas escritas para otro patrón que en este no están: se empieza por la base.
+        try
+        {
+            PiecePlotting.SizesOf(doc, this.piecePlot);
+        }
+        catch (ArgumentException)
+        {
+            this.piecePlot = this.piecePlot.Choosing(doc.Sizes, []);
+        }
 
-        scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 14, 18, 14), Child = marker ? MarkerOptions() : PieceOptions() } };
+        scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(18, 16, 12, 8), Child = marker ? MarkerOptions() : PieceOptions() } };
         var options = new Border
         {
-            Width = 336, Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0),
+            Width = 356, Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0),
             Child = scroller,
         };
         DockPanel.SetDock(options, Dock.Left);
         var foot = Foot();
         DockPanel.SetDock(foot, Dock.Bottom);
-        var head = new Border { Padding = new Thickness(18, 12, 18, 12), Child = new StackPanel { Children = { headline, detail, warning } } };
+        var head = Head();
         DockPanel.SetDock(head, Dock.Top);
-        Content = new DockPanel { Children = { foot, options, head, preview } };
+        Content = new DockPanel { Children = { foot, options, head, new Grid { Children = { preview, ZoomPill() } } } };
         wait.Tick += (_, _) => Recalculate();
         filling = false;
         Recalculate();
@@ -113,11 +127,23 @@ internal sealed class PlotWindow : Window
     internal PiecePlot Pieces => piecePlot;
     internal void ScrollDown() => scroller.ScrollToEnd();
 
+    /// <summary>Pulsa el botón de una talla (prueba de humo).</summary>
+    internal void ToggleSize(int size)
+    {
+        sizeChips[size].IsChecked = sizeChips[size].IsChecked != true;
+        Recalculate();
+    }
+
+    internal bool SizeOn(int size) => sizeChips[size].IsChecked == true;
+
+    /// <summary>Marca el primer dibujo, como al poner el ratón encima (prueba de humo).</summary>
+    internal void PointFirst() => preview.PointAt(new Point(preview.ActualWidth * 0.2, preview.ActualHeight * 0.7));
+
     /// <summary>Cambia los ajustes desde fuera de la ventana (prueba de humo). El ancho y la separación siguen siendo los escritos.</summary>
     internal void Use(PiecePlot next)
     {
         piecePlot = next;
-        if (chosen is not null) chosen.Text = next.Chosen;
+        ShowSizes();
         Recalculate();
     }
 
@@ -125,53 +151,112 @@ internal sealed class PlotWindow : Window
 
     private bool Sheets => toSheets.IsChecked == true;
 
-    private static StackPanel Section(string title, params UIElement[] items)
+    private static StackPanel Section(string title, params UIElement[] items) => Section(title, null, items);
+
+    /// <summary>Un apartado, con algo a la derecha de su título si hace falta.</summary>
+    private static StackPanel Section(string title, UIElement? side, UIElement[] items)
     {
-        var part = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
-        part.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        var head = new DockPanel { Margin = new Thickness(0, 0, 6, 8) };
+        if (side is not null)
+        {
+            DockPanel.SetDock(side, Dock.Right);
+            head.Children.Add(side);
+        }
+        head.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+        var part = new StackPanel { Margin = new Thickness(0, 0, 0, 16), Children = { head } };
         foreach (var i in items) part.Children.Add(i);
         return part;
     }
 
-    /// <summary>Casillas en dos columnas.</summary>
-    private static Grid Two(params UIElement[] items)
+    private static Grid Two(UIElement left, UIElement right)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < items.Length; i++)
-        {
-            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(items[i], i / 2);
-            Grid.SetColumn(items[i], i % 2);
-            grid.Children.Add(items[i]);
-        }
+        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
         return grid;
     }
 
-    private CheckBox Check(string text, bool on, Action<bool> set, string? tip = null)
+    private static Style ChipStyle => (Style)Application.Current.FindResource("PlotChip");
+
+    private static System.Windows.Shapes.Path Glyph(string key, double size, double thickness = 1.4) => new()
     {
-        var box = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, ToolTip = tip, Margin = new Thickness(0, 0, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
+        Data = (Geometry)Application.Current.FindResource(key), Width = size, Height = size, Stretch = Stretch.Uniform, Stroke = Res("IconBrush"), StrokeThickness = thickness,
+        StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>Botón que se queda encendido o apagado, con el dibujo de lo que hace.</summary>
+    private ToggleButton Chip(string text, bool on, Action<bool> set, string? icon = null, string? tip = null)
+    {
+        var words = new TextBlock { Text = text };
+        var chip = new ToggleButton
+        {
+            Style = ChipStyle, IsChecked = on, ToolTip = tip,
+            Content = icon is null ? words : new StackPanel { Orientation = Orientation.Horizontal, Children = { Glyph(icon, 15), new Border { Width = 7 }, words } },
+        };
         void Changed(object s, RoutedEventArgs e)
         {
-            set(box.IsChecked == true);
+            set(chip.IsChecked == true);
             Later();
         }
-        box.Checked += Changed;
-        box.Unchecked += Changed;
-        return box;
+        chip.Checked += Changed;
+        chip.Unchecked += Changed;
+        return chip;
     }
 
-    private ComboBox Pick<T>(IReadOnlyList<(string Text, T Value)> options, T now, Action<T> set)
+    private static WrapPanel Chips(params ToggleButton[] chips)
     {
-        var combo = new ComboBox { ItemsSource = options.Select(o => o.Text).ToArray(), SelectedIndex = Math.Max(0, options.ToList().FindIndex(o => Equals(o.Value, now))), HorizontalAlignment = HorizontalAlignment.Stretch };
-        combo.SelectionChanged += (_, _) =>
+        var row = new WrapPanel();
+        foreach (var c in chips) row.Children.Add(c);
+        return row;
+    }
+
+    /// <summary>Una de las opciones de un grupo (las de su mismo panel): dibujo a la izquierda, qué es y para qué.</summary>
+    private static RadioButton Picked(string text, string? icon, string? more)
+    {
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = text, FontWeight = more is null ? FontWeights.Normal : FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap } } };
+        if (more is not null) words.Children.Add(new TextBlock { Text = more, FontSize = 11, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap });
+        var row = new DockPanel();
+        if (icon is not null)
         {
-            if (combo.SelectedIndex < 0) return;
-            set(options[combo.SelectedIndex].Value);
-            Later();
-        };
-        return combo;
+            var picture = Glyph(icon, 26, 1.3);
+            picture.Margin = new Thickness(0, 0, 10, 0);
+            row.Children.Add(picture);
+        }
+        row.Children.Add(words);
+        return new RadioButton { Style = ChipStyle, Content = row, HorizontalContentAlignment = icon is null ? HorizontalAlignment.Center : HorizontalAlignment.Left, Padding = icon is null ? new Thickness(6, 5, 6, 5) : new Thickness(10, 8, 6, 8) };
+    }
+
+    /// <summary>Varias opciones en una fila, de las que se elige una.</summary>
+    private UniformGrid Choose<T>(IReadOnlyList<(string Text, string? Icon, T Value)> options, T now, Action<T> set)
+    {
+        var row = new UniformGrid { Rows = 1 };
+        foreach (var o in options)
+        {
+            var option = Picked(o.Text, o.Icon, null);
+            option.IsChecked = Equals(o.Value, now);
+            option.Checked += (_, _) =>
+            {
+                set(o.Value);
+                Later();
+            };
+            row.Children.Add(option);
+        }
+        return row;
+    }
+
+    private static Button Link(string text, Action action, string? tip = null)
+    {
+        var b = new Button { Content = new TextBlock { Text = text, FontSize = 12, Foreground = Res("AccentTextBrush") }, Style = (Style)Application.Current.FindResource("PanelRowButton"), Focusable = true, ToolTip = tip };
+        b.Click += (_, _) => action();
+        return b;
+    }
+
+    private static StackPanel Links(params Button[] links)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, -4, 0, -4) };
+        foreach (var l in links) row.Children.Add(l);
+        return row;
     }
 
     private readonly List<Func<string?>> readers = [];
@@ -225,50 +310,95 @@ internal sealed class PlotWindow : Window
         rollPart = new StackPanel();
         if (width)
             rollPart.Children.Add(DialogParts.Field($"Ancho del papel ({Units.Symbol})", Typed(Units.Format(piecePlot.PaperWidthMm), t => Sheets ? null : ReadLength(t, "Ancho del papel", v => piecePlot = piecePlot with { PaperWidthMm = v }))));
-        toRoll.Margin = new Thickness(0, 0, 0, 2);
-        toSheets.Margin = new Thickness(0, 0, 0, 8);
         foreach (var r in new[] { toRoll, toSheets }) r.Checked += (_, _) => Later();
-        return Section("Papel", toRoll, toSheets, rollPart, sheetPart);
+        rollPart.Margin = sheetPart.Margin = new Thickness(0, 4, 0, 0);
+        return Section("Papel", new UniformGrid { Rows = 1, Children = { toRoll, toSheets } }, rollPart, sheetPart);
     }
 
     private StackPanel PieceOptions()
     {
-        chosen = Typed(piecePlot.Chosen, t =>
+        var how = Choose([("Cada una aparte", "IconSizesApart", false), ("Una encima de otra", "IconSizesNested", true)], piecePlot.Nested, v => piecePlot = piecePlot with { Nested = v });
+        var join = Chip("Unir los puntos que escalan", piecePlot.JoinGrades, v => piecePlot = piecePlot with { JoinGrades = v }, null, "Una línea une cada punto con el mismo de las demás tallas");
+        join.HorizontalAlignment = HorizontalAlignment.Left;
+        (severalPart, joinPart) = (how, join);
+        for (var k = 0; k < doc.Sizes.Count; k++) sizeChips.Add(SizeChip(k));
+        ShowSizes();
+        void Use(PlotSizes which)
         {
-            piecePlot = piecePlot with { Chosen = t };
-            return null;
-        });
-        var chosenField = DialogParts.Field("Cuáles, por ejemplo: 38-42, 46", chosen);
-        chosenPart = chosenField;
-        var sizes = Pick([("Solo la base", PlotSizes.Base), ("Todas", PlotSizes.All), ("Las que yo escriba", PlotSizes.Chosen), ("La más pequeña", PlotSizes.Smallest), ("La más grande", PlotSizes.Largest),
-            ("Donde cambia el escalado", PlotSizes.Breaks)], piecePlot.Sizes, v => piecePlot = piecePlot with { Sizes = v });
-        sizes.Margin = new Thickness(0, 0, 10, 8);
-        var sizesPart = Section("Tallas", sizes, chosenField,
-            Check("Una encima de otra", piecePlot.Nested, v => piecePlot = piecePlot with { Nested = v }, "Un dibujo por pieza con todas sus tallas. Si no, cada talla sale aparte."),
-            Check("Unir los puntos que escalan", piecePlot.JoinGrades, v => piecePlot = piecePlot with { JoinGrades = v }, "Con las tallas una encima de otra, una línea une cada punto con el mismo de las demás tallas"));
+            piecePlot = piecePlot with { Sizes = which, Chosen = "" };
+            ShowSizes();
+            Later();
+        }
+        var sizesPart = Section("Tallas", Links(Link("Todas", () => Use(PlotSizes.All)), Link("Solo la base", () => Use(PlotSizes.Base)), Link("Donde cambia", () => Use(PlotSizes.Breaks), "La primera, la última, la base y aquellas en las que cambia lo que crece")),
+            [Chips([.. sizeChips]), how, join]);
 
-        var turn = Pick([("Como gasten menos papel", PlotTurn.LessPaper), ("Como están en la mesa", PlotTurn.None), ("Todas giradas 90°", PlotTurn.Quarter)], piecePlot.Turn, v => piecePlot = piecePlot with { Turn = v });
-        var gap = Typed(Units.Format(piecePlot.GapMm), t => ReadLength(t, "Separación", v => piecePlot = piecePlot with { GapMm = v }));
-        turn.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var place = Section("Colocación", DialogParts.Field("Giro de las piezas", turn), DialogParts.Field($"Separación entre piezas ({Units.Symbol})", gap),
-            Check("Dejarlas donde están en la mesa", piecePlot.Layout == PlotLayout.OnTable, v => piecePlot = piecePlot with { Layout = v ? PlotLayout.OnTable : PlotLayout.Arranged },
-                "Sin colocarlas para ahorrar papel. Con varias tallas aparte no se puede: se montarían."),
-            Scale(piecePlot.ScaleXPct, piecePlot.ScaleYPct, v => piecePlot = piecePlot with { ScaleXPct = v }, v => piecePlot = piecePlot with { ScaleYPct = v }));
+        var draw = Section("Qué se dibuja", Chips(
+            Chip("Costura", piecePlot.Sew, v => piecePlot = piecePlot with { Sew = v }, "IconSeam"), Chip("Hilo", piecePlot.Grain, v => piecePlot = piecePlot with { Grain = v }, "IconGrain"),
+            Chip("Piquetes", piecePlot.Notches, v => piecePlot = piecePlot with { Notches = v }, "IconNotch"), Chip("Taladros", piecePlot.Drills, v => piecePlot = piecePlot with { Drills = v }, "IconDrill"),
+            Chip("Líneas de dentro", piecePlot.Internals, v => piecePlot = piecePlot with { Internals = v }, "IconLine"),
+            Chip("Mis textos", piecePlot.Notes, v => piecePlot = piecePlot with { Notes = v }, "IconAnnotation", "Los textos que has puesto tú en las piezas"),
+            Chip("Nombres de los puntos", piecePlot.PointNames, v => piecePlot = piecePlot with { PointNames = v }, "IconLineName"),
+            Chip("Reglas", piecePlot.RuleNumbers, v => piecePlot = piecePlot with { RuleNumbers = v }, "IconGradeRules", "El número de la regla de escalado de cada punto: R1, R2…")));
 
-        var draw = Section("Qué se dibuja", Two(
-            Check("Costura", piecePlot.Sew, v => piecePlot = piecePlot with { Sew = v }), Check("Líneas de dentro", piecePlot.Internals, v => piecePlot = piecePlot with { Internals = v }),
-            Check("Hilo", piecePlot.Grain, v => piecePlot = piecePlot with { Grain = v }), Check("Piquetes", piecePlot.Notches, v => piecePlot = piecePlot with { Notches = v }),
-            Check("Taladros", piecePlot.Drills, v => piecePlot = piecePlot with { Drills = v }), Check("Mis textos", piecePlot.Notes, v => piecePlot = piecePlot with { Notes = v }, "Los textos que has puesto tú en las piezas"),
-            Check("Nombres de los puntos", piecePlot.PointNames, v => piecePlot = piecePlot with { PointNames = v }), Check("Reglas de escalado", piecePlot.RuleNumbers, v => piecePlot = piecePlot with { RuleNumbers = v }, "El número de la regla de cada punto: R1, R2…")));
-
-        CheckBox Data(string text, PlotData what, string? tip = null) =>
-            Check(text, piecePlot.Data.HasFlag(what), v => piecePlot = piecePlot with { Data = v ? piecePlot.Data | what : piecePlot.Data & ~what }, tip);
-        var at = Pick([("En el centro", PlotTextAt.Center), ("Junto al hilo", PlotTextAt.Grain)], piecePlot.TextAt, v => piecePlot = piecePlot with { TextAt = v });
-        var write = Section("Qué se escribe en cada pieza", Two(
+        ToggleButton Data(string text, PlotData what, string? tip = null) =>
+            Chip(text, piecePlot.Data.HasFlag(what), v => piecePlot = piecePlot with { Data = v ? piecePlot.Data | what : piecePlot.Data & ~what }, null, tip);
+        var write = Section("Qué se escribe en cada pieza", Chips(
             Data("Nombre", PlotData.Name), Data("Talla", PlotData.Size), Data("Cuántas y tejido", PlotData.Cut), Data("Modelo", PlotData.Reference, "Referencia y descripción del modelo"),
-            Data("Categoría", PlotData.Category, "Categoría y descripción de la pieza"), Data("Área y contorno", PlotData.Measures), Data("Fecha", PlotData.Date)), DialogParts.Field("Dónde", at));
-        ((FrameworkElement)write.Children[^1]).Margin = new Thickness(0, 6, 0, 0);
-        return new StackPanel { Children = { PaperSection(width: true), sizesPart, PiecesSection(), place, draw, write } };
+            Data("Categoría", PlotData.Category, "Categoría y descripción de la pieza"), Data("Área y contorno", PlotData.Measures), Data("Fecha", PlotData.Date)),
+            Choose([("En el centro", null, PlotTextAt.Center), ("Junto al hilo", null, PlotTextAt.Grain)], piecePlot.TextAt, v => piecePlot = piecePlot with { TextAt = v }));
+
+        var gap = Typed(Units.Format(piecePlot.GapMm), t => ReadLength(t, "Separación", v => piecePlot = piecePlot with { GapMm = v }));
+        var place = Section("Colocación y tamaño",
+            Choose([("Gastar menos", null, PlotTurn.LessPaper), ("Sin girar", null, PlotTurn.None), ("Giradas 90°", null, PlotTurn.Quarter)], piecePlot.Turn, v => piecePlot = piecePlot with { Turn = v }),
+            Chips(Chip("Dejarlas donde están en la mesa", piecePlot.Layout == PlotLayout.OnTable, v => piecePlot = piecePlot with { Layout = v ? PlotLayout.OnTable : PlotLayout.Arranged }, null,
+                "Sin colocarlas para ahorrar papel. Con varias tallas aparte no se puede: se montarían.")),
+            DialogParts.Field($"Separación entre piezas ({Units.Symbol})", gap),
+            Scale(piecePlot.ScaleXPct, piecePlot.ScaleYPct, v => piecePlot = piecePlot with { ScaleXPct = v }, v => piecePlot = piecePlot with { ScaleYPct = v }));
+        return new StackPanel { Children = { PaperSection(width: true), sizesPart, PiecesSection(), draw, write, place } };
+    }
+
+    /// <summary>Botón de una talla, con el color que lleva en el papel.</summary>
+    private ToggleButton SizeChip(int size)
+    {
+        var isBase = size == doc.Sizes.BaseIndex;
+        var swatch = new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(3), Background = MarkerSurface.SizeBrush(size), BorderBrush = Res("IconBrush"), BorderThickness = new Thickness(0.8), VerticalAlignment = VerticalAlignment.Center };
+        var chip = new ToggleButton
+        {
+            Style = ChipStyle, ToolTip = isBase ? "Talla base" : null, MinWidth = 52,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { swatch, new TextBlock { Text = doc.Sizes.Names[size], Margin = new Thickness(6, 0, 0, 0), FontWeight = isBase ? FontWeights.Bold : FontWeights.Normal } } },
+        };
+        void Changed(object s, RoutedEventArgs e)
+        {
+            if (showingSizes) return;
+            piecePlot = piecePlot.Choosing(doc.Sizes, Enumerable.Range(0, sizeChips.Count).Where(k => sizeChips[k].IsChecked == true));
+            ShowSizes(); // al apagar la última vuelve la base: sin tallas no hay nada que sacar
+            Later();
+        }
+        chip.Checked += Changed;
+        chip.Unchecked += Changed;
+        return chip;
+    }
+
+    private bool showingSizes;
+
+    private void ShowSizes()
+    {
+        if (sizeChips.Count == 0) return;
+        IReadOnlyList<int> on;
+        try
+        {
+            on = PiecePlotting.SizesOf(doc, piecePlot);
+        }
+        catch (ArgumentException)
+        {
+            on = []; // una talla que no está: lo dice el cálculo
+        }
+        showingSizes = true;
+        for (var k = 0; k < sizeChips.Count; k++) sizeChips[k].IsChecked = on.Contains(k);
+        showingSizes = false;
+        // Lo de «aparte o encima» solo cuenta con varias tallas; lo de unir puntos, con ellas encima.
+        severalPart!.Visibility = on.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        joinPart!.Visibility = on.Count > 1 && piecePlot.Nested ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private StackPanel Scale(double x, double y, Action<double> setX, Action<double> setY)
@@ -280,56 +410,76 @@ internal sealed class PlotWindow : Window
 
     private StackPanel PiecesSection()
     {
-        var list = new StackPanel();
+        var list = new WrapPanel();
+        var shapes = PiecesPicture.Shapes(doc).ToDictionary(s => s.Id);
         foreach (var piece in doc.PiecesOnTable)
         {
-            var box = Check(piece.Name, true, _ => { });
-            pieces.Add((box, piece.Id));
-            list.Children.Add(box);
+            var picture = new PiecesPicture { Width = 84, Height = 58, Pad = 5 };
+            picture.Show(shapes.TryGetValue(piece.Id, out var shape) ? [shape] : [], [piece.Id]);
+            var tile = Chip("", true, _ => { }, null, piece.Name);
+            tile.Content = new StackPanel { Width = 84, Children = { picture, new TextBlock { Text = piece.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center } } };
+            tile.Padding = new Thickness(5, 4, 5, 5);
+            System.Windows.Automation.AutomationProperties.SetName(tile, piece.Name);
+            void Mark(object s, RoutedEventArgs e) => picture.Mark(tile.IsChecked == true ? [piece.Id] : []);
+            tile.Checked += Mark;
+            tile.Unchecked += Mark;
+            pieces.Add((tile, picture, piece.Id));
+            list.Children.Add(tile);
         }
         void All(bool on)
         {
-            foreach (var (box, _) in pieces) box.IsChecked = on;
+            foreach (var (tile, _, _) in pieces) tile.IsChecked = on;
         }
-        Button Link(string text, bool on)
-        {
-            var b = new Button { Content = new TextBlock { Text = text, FontSize = 12, Foreground = Res("AccentTextBrush") }, Style = (Style)Application.Current.FindResource("PanelRowButton"), Focusable = true };
-            b.Click += (_, _) => All(on);
-            return b;
-        }
-        var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
-        foreach (var link in new[] { Link("Ninguna", false), Link("Todas", true) })
-        {
-            DockPanel.SetDock(link, Dock.Right);
-            row.Children.Add(link);
-        }
-        piecesCount.VerticalAlignment = VerticalAlignment.Center;
-        piecesCount.Margin = new Thickness(0);
-        row.Children.Add(piecesCount);
-        return Section("Piezas", row, new Border
-        {
-            BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
-            Child = new ScrollViewer { MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(10, 6, 6, 4), Child = list } },
-        });
+        var side = Links(Link("Todas", () => All(true)), Link("Ninguna", () => All(false)));
+        side.Children.Insert(0, piecesCount);
+        return Section("Piezas", side, [new ScrollViewer { MaxHeight = 196, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list }]);
     }
 
     private StackPanel MarkerOptions()
     {
-        var frame = Pick([("Todo alrededor", PlotFrame.All), ("Solo el de abajo", PlotFrame.Bottom), ("Ninguno", PlotFrame.None)], markerPlot.Frame, v => markerPlot = markerPlot with { Frame = v });
-        var at = Pick([("En el centro", PlotTextAt.Center), ("Junto al hilo", PlotTextAt.Grain)], markerPlot.TextAt, v => markerPlot = markerPlot with { TextAt = v });
         return new StackPanel
         {
             Children =
             {
                 PaperSection(width: false),
-                Section("Qué se dibuja", Two(
-                    Check("Piquetes", markerPlot.Notches, v => markerPlot = markerPlot with { Notches = v }), Check("Taladros", markerPlot.Drills, v => markerPlot = markerPlot with { Drills = v }),
-                    Check("Hilo", markerPlot.Grain, v => markerPlot = markerPlot with { Grain = v }), Check("Líneas de dentro", markerPlot.Internals, v => markerPlot = markerPlot with { Internals = v }),
-                    Check("Costura", markerPlot.Sew, v => markerPlot = markerPlot with { Sew = v })), DialogParts.Field("Borde de la tela", frame)),
-                Section("Qué se escribe", DialogParts.Field("Nombre y talla de cada pieza", at),
-                    Check("Datos al pie", markerPlot.Info, v => markerPlot = markerPlot with { Info = v }, "Código, orden, modelo, tallas y cantidades, ancho, largo, aprovechamiento y fecha")),
+                Section("Qué se dibuja", Chips(
+                    Chip("Piquetes", markerPlot.Notches, v => markerPlot = markerPlot with { Notches = v }, "IconNotch"), Chip("Taladros", markerPlot.Drills, v => markerPlot = markerPlot with { Drills = v }, "IconDrill"),
+                    Chip("Hilo", markerPlot.Grain, v => markerPlot = markerPlot with { Grain = v }, "IconGrain"), Chip("Costura", markerPlot.Sew, v => markerPlot = markerPlot with { Sew = v }, "IconSeam"),
+                    Chip("Líneas de dentro", markerPlot.Internals, v => markerPlot = markerPlot with { Internals = v }, "IconLine"))),
+                Section("Borde de la tela", Choose([("Todo alrededor", null, PlotFrame.All), ("Solo abajo", null, PlotFrame.Bottom), ("Sin borde", null, PlotFrame.None)], markerPlot.Frame, v => markerPlot = markerPlot with { Frame = v })),
+                Section("Nombre y talla de cada pieza", Choose([("En el centro", null, PlotTextAt.Center), ("Junto al hilo", null, PlotTextAt.Grain)], markerPlot.TextAt, v => markerPlot = markerPlot with { TextAt = v })),
+                Section("Para el cortador", Chips(Chip("Datos al pie", markerPlot.Info, v => markerPlot = markerPlot with { Info = v }, "IconOrder", "Código, orden, modelo, tallas y cantidades, ancho, largo, aprovechamiento y fecha"))),
                 Section("Tamaño", Scale(markerPlot.ScaleXPct, markerPlot.ScaleYPct, v => markerPlot = markerPlot with { ScaleXPct = v }, v => markerPlot = markerPlot with { ScaleYPct = v })),
             },
+        };
+    }
+
+    /// <summary>Encima del papel: cuánto se gasta y cuánto de eso acaba en piezas.</summary>
+    private Border Head()
+    {
+        usedPart = new StackPanel { Width = 190, Margin = new Thickness(24, 6, 0, 0), Children = { usedText, new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Res("SegmentBackBrush"), Margin = new Thickness(0, 6, 0, 0), Child = usedBar } } };
+        var row = new DockPanel();
+        DockPanel.SetDock(usedPart, Dock.Right);
+        row.Children.Add(usedPart);
+        row.Children.Add(new StackPanel { Children = { headline, detail, warning } });
+        return new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(18, 11, 18, 12), Child = row };
+    }
+
+    /// <summary>Acercar, alejar y verlo entero, sobre el papel.</summary>
+    private Border ZoomPill()
+    {
+        Button Small(string text, Action action, string tip)
+        {
+            var b = new Button { Content = new TextBlock { Text = text, FontSize = 13, TextAlignment = TextAlignment.Center, MinWidth = 12 }, Style = (Style)Application.Current.FindResource("PanelRowButton"), Focusable = true, ToolTip = tip };
+            System.Windows.Automation.AutomationProperties.SetName(b, tip);
+            b.Click += (_, _) => action();
+            return b;
+        }
+        return new Border
+        {
+            Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(2), Margin = new Thickness(0, 0, 14, 10),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { Small("−", () => preview.Zoom(1 / 1.3), "Alejar"), Small("+", () => preview.Zoom(1.3), "Acercar"), Small("Verlo entero", preview.Fit, "También con doble clic en el papel") } },
         };
     }
 
@@ -342,7 +492,7 @@ internal sealed class PlotWindow : Window
             DockPanel.SetDock(b, Dock.Right);
             row.Children.Add(b);
         }
-        row.Children.Add(new TextBlock { Text = "Rueda: acercar. Arrastrar: mover. Doble clic: verlo entero.", FontSize = 12, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = "Rueda del ratón para acercar, arrastrar para mover.", FontSize = 12, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center });
         return new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(18, 10, 18, 12), Child = new StackPanel { Children = { message, row } } };
     }
 
@@ -361,7 +511,7 @@ internal sealed class PlotWindow : Window
         wait.Stop();
         rollPart.Visibility = Sheets ? Visibility.Collapsed : Visibility.Visible;
         sheetPart.Visibility = Sheets ? Visibility.Visible : Visibility.Collapsed;
-        if (chosenPart is not null) chosenPart.Visibility = piecePlot.Sizes == PlotSizes.Chosen ? Visibility.Visible : Visibility.Collapsed;
+        ShowSizes();
         plt.Visibility = Sheets ? Visibility.Collapsed : Visibility.Visible;
         (print.IsDefault, plt.IsDefault) = (Sheets, !Sheets);
         if (Sheets && Application.Current.TryFindResource("AccentButtonStyle") is Style accent) print.Style = accent;
@@ -369,8 +519,7 @@ internal sealed class PlotWindow : Window
         print.FontWeight = Sheets ? FontWeights.SemiBold : FontWeights.Normal;
         print.Content = Sheets ? "Imprimir…" : "Imprimir en Windows…";
         print.ToolTip = Sheets ? null : "Para un plotter instalado como impresora, o para guardar en PDF";
-        var on = pieces.Count(p => p.Box.IsChecked == true);
-        piecesCount.Text = on == pieces.Count ? $"Las {on}" : $"{on} de {pieces.Count}";
+        piecesCount.Text = $"{pieces.Count(p => p.Tile.IsChecked == true)} de {pieces.Count}";
         foreach (var read in readers)
             if (read() is { } wrong)
             {
@@ -379,14 +528,14 @@ internal sealed class PlotWindow : Window
             }
         try
         {
-            var (made, names, width, warnings) = Make(paper.Page);
+            var (made, drawings, width, warnings) = Make(paper.Page);
             sheet = made;
             tiles = Sheets ? PrintTiles.For(sheet, paper.Page) : [];
             Note(message, "");
-            Describe(names.Count);
+            Describe(drawings, width);
             warning.Text = string.Join(" ", warnings);
             warning.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            preview.Show(sheet, width, tiles, names);
+            preview.Show(sheet, width, tiles, drawings);
             print.IsEnabled = plt.IsEnabled = sheet.Paths.Count > 0;
         }
         catch (ArgumentException ex)
@@ -401,8 +550,8 @@ internal sealed class PlotWindow : Window
         print.IsEnabled = plt.IsEnabled = false;
     }
 
-    /// <summary>Lo que sale con los ajustes de ahora, con el nombre de cada dibujo y su sitio para señalarlo de lejos en la vista previa.</summary>
-    private (PlotSheet Sheet, IReadOnlyList<PlotName> Names, double? PaperMm, IReadOnlyList<string> Warnings) Make(PaperPage page)
+    /// <summary>Lo que sale con los ajustes de ahora, con cada dibujo para pintarlo en la vista previa.</summary>
+    private (PlotSheet Sheet, IReadOnlyList<PlotPiece> Drawings, double? PaperMm, IReadOnlyList<string> Warnings) Make(PaperPage page)
     {
         if (marker)
         {
@@ -415,23 +564,26 @@ internal sealed class PlotWindow : Window
             var (sx, sy) = (markerPlot.ScaleXPct / 100, markerPlot.ScaleYPct / 100);
             var placed = MarkerGeometry.ValidPlacements(doc, doc.Marker).Select(p =>
             {
-                var shape = MarkerGeometry.PlacedShape(doc, p);
-                var center = Polygon.Centroid(shape);
-                return new PlotName($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.Sizes.Names[p.Instance.SizeIndex]}", new Vec2(center.X * sx, center.Y * sy), (shape.Max(v => v.X) - shape.Min(v => v.X)) * sx);
+                Vec2[] shape = [.. MarkerGeometry.PlacedShape(doc, p).Select(v => new Vec2(v.X * sx, v.Y * sy))];
+                return new PlotPiece($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.Sizes.Names[p.Instance.SizeIndex]}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
+                    [(p.Instance.SizeIndex, shape)]);
             }).ToArray();
             return (made, placed, null, warnings);
         }
-        var only = pieces.Where(p => p.Box.IsChecked == true).Select(p => p.PieceId).ToHashSet();
+        var only = pieces.Where(p => p.Tile.IsChecked == true).Select(p => p.PieceId).ToHashSet();
         var r = Sheets ? PiecePlotting.BuildForSheets(doc, piecePlot, DateTime.Now, page, only, stacks) : PiecePlotting.Build(doc, piecePlot, DateTime.Now, only, stacks);
-        var names = r.Items.Select(i => new PlotName($"{i.Name} {string.Join(", ", new[] { i.Sizes[0], i.Sizes[^1] }.Distinct().Select(k => doc.Sizes.Names[k])).Replace(", ", "–")}", (i.Min + i.Max) * 0.5, i.Max.X - i.Min.X)).ToArray();
-        return (r.Sheet, names, r.PaperMm, r.Warnings);
+        string Sizes(PlotItem i) => i.Sizes.Count == 1 ? doc.Sizes.Names[i.Sizes[0]] : $"{doc.Sizes.Names[i.Sizes[0]]}–{doc.Sizes.Names[i.Sizes[^1]]}";
+        var drawings = r.Items.Select(i => new PlotPiece($"{i.Name} {Sizes(i)}", i.Min, i.Max, [.. i.Sizes.Zip(i.Cuts)])).ToArray();
+        return (r.Sheet, drawings, r.PaperMm, r.Warnings);
     }
 
     private bool RealSize => marker ? markerPlot.IsRealSize : piecePlot.IsRealSize;
 
-    private void Describe(int items)
+    private void Describe(IReadOnlyList<PlotPiece> drawings, double? paperMm)
     {
+        var items = drawings.Count;
         var (min, max) = sheet.Bounds;
+        ShowUsed(drawings, paperMm);
         if (sheet.Paths.Count == 0)
         {
             headline.Text = marker ? "La marcada está vacía" : "No hay nada que sacar";
@@ -445,6 +597,28 @@ internal sealed class PlotWindow : Window
         var join = Sheets && tiles.Count > 1 ? $" Se pegan con {Units.Format(PaperPage.OverlapMm)} {Units.Symbol} de solape; cada una lleva su fila y su columna." : "";
         var tall = marker && !Sheets ? $" Papel de {Units.Format(max.Y - min.Y)} {Units.Symbol} de ancho, por lo menos." : "";
         detail.Text = $"{what}, {size}.{join}{tall}";
+    }
+
+    /// <summary>Qué parte del papel (o de la tela, en la marcada) acaba en piezas.</summary>
+    private void ShowUsed(IReadOnlyList<PlotPiece> drawings, double? paperMm)
+    {
+        var (min, max) = sheet.Bounds;
+        double? share = null;
+        if (drawings.Count > 0)
+        {
+            if (marker) share = MarkerGeometry.EfficiencyPercent(doc, doc.Marker) / 100;
+            else
+            {
+                var used = drawings.Sum(d => d.Cuts.Max(c => Math.Abs(Polygon.SignedArea(c.Outline))));
+                var total = Sheets ? tiles.Sum(t => t.WidthMm * t.HeightMm) : (max.X - min.X) * (paperMm ?? max.Y - min.Y);
+                share = total > 0 ? used / total : null;
+            }
+        }
+        usedPart.Visibility = share is null ? Visibility.Collapsed : Visibility.Visible;
+        if (share is not double s) return;
+        s = Math.Clamp(s, 0, 1);
+        usedText.Text = $"{(s * 100).ToString("0", Es)} % {(marker ? "de la tela, aprovechada" : "del papel, aprovechado")}";
+        usedBar.Width = usedPart.Width * s;
     }
 
     // ---------- Salida ----------

@@ -131,6 +131,30 @@ public class PiecePlottingTests
         Assert.Contains("50", Assert.Throws<ArgumentException>(() => Build(Plot with { Sizes = PlotSizes.Chosen, Chosen = "50" })).Message);
 
     [Fact]
+    public void Las_tallas_marcadas_una_a_una_se_recuerdan_por_su_nombre()
+    {
+        var table = new SizeTable(["XS", "S-M", "T 38", "40"], 3);
+        var d = new PatternDocument(table);
+        PiecePlot With(params int[] sizes) => Plot.Choosing(table, sizes);
+        Assert.Equal(PlotSizes.All, With(0, 1, 2, 3).Sizes);
+        Assert.Equal(PlotSizes.Base, With(3).Sizes);
+        Assert.Equal(PlotSizes.Base, With().Sizes); // sin ninguna no hay nada que sacar: la base
+        // Nombres con guion o con espacio: no se parten.
+        Assert.Equal([1, 2], PiecePlotting.SizesOf(d, With(2, 1)));
+        Assert.Equal([0, 2], PiecePlotting.SizesOf(d, With(0, 2)));
+    }
+
+    [Fact]
+    public void Cada_dibujo_lleva_el_borde_de_sus_tallas_para_pintarlo()
+    {
+        var item = Build(Plot with { Sizes = PlotSizes.All, Nested = true }, [front]).Items.Single();
+        Assert.Equal(item.Sizes.Count, item.Cuts.Count);
+        var boxes = item.Cuts.Select(Box).ToArray();
+        for (var i = 1; i < 5; i++) Assert.True(boxes[i].Max.X - boxes[i].Min.X + boxes[i].Max.Y - boxes[i].Min.Y > boxes[i - 1].Max.X - boxes[i - 1].Min.X + boxes[i - 1].Max.Y - boxes[i - 1].Min.Y);
+        Assert.True(boxes[4].Min.X >= item.Min.X - 0.01 && boxes[4].Max.X <= item.Max.X + 0.01);
+    }
+
+    [Fact]
     public void Una_pieza_que_no_se_corta_en_una_talla_no_sale_en_esa_talla()
     {
         stack.Execute(new SetModelCommand(GarmentModel.Empty with { Fabrics = [new Fabric("Principal", 1500)], Cuts = new Dictionary<int, PieceCut> { [back] = new("Principal", 1, false, ["36", "38"]) } }));

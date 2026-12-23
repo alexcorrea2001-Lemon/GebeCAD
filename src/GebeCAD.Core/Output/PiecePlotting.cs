@@ -93,6 +93,17 @@ public sealed record PiecePlot
     [JsonIgnore]
     public bool IsRealSize => ScaleXPct == 100 && ScaleYPct == 100;
 
+    /// <summary>Con esas tallas de la tabla. Todas y la base se guardan como tales, para que valgan también en otro patrón con otras tallas.</summary>
+    public PiecePlot Choosing(SizeTable table, IEnumerable<int> sizes)
+    {
+        var chosen = sizes.Where(k => k >= 0 && k < table.Count).Distinct().Order().ToArray();
+        if (chosen.Length == 0 || (chosen.Length == 1 && chosen[0] == table.BaseIndex)) return this with { Sizes = PlotSizes.Base, Chosen = "" };
+        if (chosen.Length == table.Count) return this with { Sizes = PlotSizes.All, Chosen = "" };
+        return this with { Sizes = PlotSizes.Chosen, Chosen = string.Join(Between, chosen.Select(k => table.Names[k])) };
+    }
+
+    internal const string Between = ", ";
+
     /// <summary>El motivo si algo no vale, o null.</summary>
     public string? Validate()
     {
@@ -122,8 +133,8 @@ public sealed record PiecePlot
     }
 }
 
-/// <summary>Un dibujo colocado en el papel: qué pieza, qué tallas lleva y qué sitio ocupa (mm).</summary>
-public sealed record PlotItem(int PieceId, string Name, IReadOnlyList<int> Sizes, Vec2 Min, Vec2 Max);
+/// <summary>Un dibujo colocado en el papel: qué pieza, qué tallas lleva, qué sitio ocupa (mm) y el borde de corte de cada talla, en el mismo orden.</summary>
+public sealed record PlotItem(int PieceId, string Name, IReadOnlyList<int> Sizes, Vec2 Min, Vec2 Max, IReadOnlyList<IReadOnlyList<Vec2>> Cuts);
 
 /// <summary>Lo que sale, con el ancho del papel en que se ha colocado (null: están como en la mesa) y los avisos.</summary>
 public sealed record PlotResult(PlotSheet Sheet, IReadOnlyList<PlotItem> Items, double? PaperMm, IReadOnlyList<string> Warnings);
@@ -188,6 +199,9 @@ public static class PiecePlotting
             case PlotSizes.Largest: return [doc.Sizes.Count - 1];
             case PlotSizes.Breaks: return SizeView.Breaks.Visible(doc);
             case PlotSizes.Chosen:
+                // Primero, nombres tal cual (los hay con guion o con espacio); si no, lo escrito a mano: «38-42, 46».
+                var exact = plot.Chosen.Split(PiecePlot.Between).Select(n => GarmentModel.IndexOf(doc.Sizes, n)).ToArray();
+                if (exact.All(k => k >= 0)) return [.. exact.Distinct().Order()];
                 var (sizes, error) = Cutting.ParseSizes(doc.Sizes, plot.Chosen);
                 if (error is not null) throw new ArgumentException(error);
                 return sizes is null ? all : [.. sizes.Select(n => GarmentModel.IndexOf(doc.Sizes, n))];
@@ -332,9 +346,10 @@ public static class PiecePlotting
         var items = new List<PlotItem>();
         void Put(Drawing d, Shape shape, Vec2 by)
         {
-            paths.AddRange(shape.Sheet.Paths.Select(p => p with { Points = p.Points.Select(v => v + by).ToArray() }));
+            var moved = shape.Sheet.Paths.Select(p => p with { Points = p.Points.Select(v => v + by).ToArray() }).ToArray();
+            paths.AddRange(moved);
             texts.AddRange(shape.Sheet.Texts.Select(t => t with { At = t.At + by }));
-            items.Add(new PlotItem(d.Piece.Id, d.Piece.Name, d.Sizes, shape.Min + by, shape.Min + shape.Size + by));
+            items.Add(new PlotItem(d.Piece.Id, d.Piece.Name, d.Sizes, shape.Min + by, shape.Min + shape.Size + by, [.. moved.Where(p => p.Kind == PlotKind.Cut).Select(p => p.Points)]));
         }
         if (OnTable(plot, drawings))
         {

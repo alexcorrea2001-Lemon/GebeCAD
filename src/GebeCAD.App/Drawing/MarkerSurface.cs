@@ -349,7 +349,8 @@ internal sealed class MarkerSurface : FrameworkElement
         dc.DrawText(ft, new Point(c.X - ft.Width / 2, c.Y - ft.Height / 2));
     }
 
-    private static Brush SizeBrush(int sizeIndex)
+    /// <summary>Color de cada talla: el mismo en la marcada y en «Imprimir y plotter».</summary>
+    internal static Brush SizeBrush(int sizeIndex)
     {
         var b = new SolidColorBrush(SizeColors[sizeIndex % SizeColors.Length]);
         b.Freeze();
