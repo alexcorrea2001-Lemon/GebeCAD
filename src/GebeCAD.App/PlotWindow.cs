@@ -57,6 +57,7 @@ internal sealed class PlotWindow : Window
     private readonly TextBlock piecesCount = Caption("");
     private StackPanel rollPart = null!, sheetPart = null!;
     private UIElement? chosenPart;
+    private TextBox? chosen;
     private PiecePlot piecePlot;
     private MarkerPlot markerPlot;
     private PlotPaper paper;
@@ -108,10 +109,11 @@ internal sealed class PlotWindow : Window
     internal string Says => message.Visibility == Visibility.Visible ? message.Text : warning.Text;
     internal PiecePlot Pieces => piecePlot;
 
-    /// <summary>Cambia los ajustes desde fuera de la ventana (prueba de humo) sin tocar las casillas.</summary>
+    /// <summary>Cambia los ajustes desde fuera de la ventana (prueba de humo). El ancho y la separación siguen siendo los escritos.</summary>
     internal void Use(PiecePlot next)
     {
         piecePlot = next;
+        if (chosen is not null) chosen.Text = next.Chosen;
         Recalculate();
     }
 
@@ -227,7 +229,7 @@ internal sealed class PlotWindow : Window
 
     private StackPanel PieceOptions()
     {
-        var chosen = Typed(piecePlot.Chosen, t =>
+        chosen = Typed(piecePlot.Chosen, t =>
         {
             piecePlot = piecePlot with { Chosen = t };
             return null;
