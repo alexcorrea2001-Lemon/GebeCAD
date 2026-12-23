@@ -219,44 +219,46 @@ internal sealed class ReshapeCurveTool(Editor editor, Func<ViewTransform> view, 
 }
 
 /// <summary>
-/// Sisa y manga (0.47: «Armhole/Sleevecap»): se elige la sisa (de una o varias piezas) y su punto, la copa de la manga y el suyo, y las dos se mueven a la
-/// vez. Sin escribir cuánto, la copa crece lo mismo que la sisa.
+/// Sisa y manga (0.47: «Armhole/Sleevecap»): se eligen la sisa (de una o varias piezas) y la copa de la manga, y en cada una los puntos que se mueven, los que
+/// haga falta y cada uno a su manera. Todos van a la vez, y si no se escribe cuánto, la copa crece lo mismo que la sisa.
 /// </summary>
 internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
 {
-    public ArmholeSleeveTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : base(editor, view, report, note) => Inputs.Options[0] = true;
-
-    private const int CapWay = 3, Percent = 4;
+    private const int How = 3, Percent = 4;
+    private const int Stay = 4;
 
     private readonly LinePicks armhole = new(), cap = new();
+    private readonly List<CurveMove> armPoints = [], capPoints = [];
     private int step;
-    private int armPoint, capPoint;
 
-    public override ToolInputs Inputs { get; } = new("Sisa y manga", ("Δx de la sisa (cm)", ""), ("Δy de la sisa (cm)", ""), ("La sisa se mueve", "0"), ("La copa se mueve", "0"),
-        ("Cuánto se mueve la copa (% de la sisa; vacío = lo que haga falta para que crezca igual)", ""))
+    public ArmholeSleeveTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : base(editor, view, report, note) => Inputs.Options[0] = true;
+
+    public override ToolInputs Inputs { get; } = new("Sisa y manga", ("Δx de la sisa (cm)", ""), ("Δy de la sisa (cm)", ""), ("El ratón mueve la sisa", "0"),
+        ("El punto que vas a marcar se mueve", "0"), ("Cuánto (% de lo que se mueve la sisa; vacío = entero, y en la copa lo que haga falta para que case)", ""))
     {
         Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical"), null, null, null],
         Choices =
         [
             (Way, () => ["En cualquier dirección", "En horizontal", "En vertical"]),
-            (CapWay, () => ["Hacia donde va la sisa", "Solo en horizontal", "Solo en vertical"]),
+            (How, () => ["Hacia donde va la sisa", "Solo en horizontal", "Solo en vertical", "En espejo: a lo ancho, al contrario", "Nada: se queda quieto"]),
         ],
-        OptionTexts = ["Si es una punta de la copa (la axila), mover las dos a la vez"],
+        OptionTexts = ["Al marcar una axila de la manga, mover también la otra"],
         ButtonText = "Aplicar",
     };
 
-    protected override PointEntity? Moving => step == 4 ? Doc.FindPoint(armPoint) : null;
+    /// <summary>El punto que sigue al ratón: el primero de la sisa que se mueve.</summary>
+    protected override PointEntity? Moving => step == 4 && armPoints.FirstOrDefault(p => !p.Still) is { } first ? Doc.FindPoint(first.PointId) : null;
 
     public override bool HasPopup => false;
 
-    public override bool UsesFinish => step is 0 or 2;
+    public override bool UsesFinish => step < 4;
 
     public override string Hint => step switch
     {
         0 => "Sisa y manga (1 de 5): haz clic en las líneas de la sisa, en orden, y pulsa Intro",
-        1 => "Sisa y manga (2 de 5): haz clic en el punto de la sisa que se mueve · Esc vuelve atrás",
+        1 => "Sisa y manga (2 de 5): haz clic en los puntos de la sisa que se mueven, uno o varios, y pulsa Intro · Esc vuelve atrás",
         2 => "Sisa y manga (3 de 5): haz clic en las líneas de la copa de la manga y pulsa Intro · Esc vuelve atrás",
-        3 => "Sisa y manga (4 de 5): haz clic en el punto de la copa que acompaña a la sisa · Esc vuelve atrás",
+        3 => "Sisa y manga (4 de 5): haz clic en los puntos de la copa que se mueven con ella y pulsa Intro · Esc vuelve atrás",
         _ => "Sisa y manga (5 de 5): haz clic donde va el punto de la sisa, o escribe Δx y Δy y pulsa Intro · Esc vuelve atrás",
     };
 
@@ -270,14 +272,15 @@ internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
                 else (step == 0 ? armhole : cap).Toggle(Doc, line.Id);
                 return;
             case 1 or 3:
-                if (PointOf((step == 1 ? armhole : cap).Of(Doc), screenPx) is not int id)
+                var (lines, points) = step == 1 ? (armhole, armPoints) : (cap, capPoints);
+                if (PointOf(lines.Of(Doc), screenPx) is not int id)
                 {
                     Say(step == 1 ? "Haz clic en un punto de la sisa." : "Haz clic en un punto de la copa.");
                     return;
                 }
-                if (step == 1) armPoint = id;
-                else capPoint = id;
-                step++;
+                // Otro clic en el mismo lo quita.
+                if (points.RemoveAll(p => p.PointId == id) > 0) return;
+                Try(() => points.Add(Inputs.Choice(How) == Stay ? new CurveMove(id, Percent: 0) : new CurveMove(id, (CurveWay)Inputs.Choice(How), Inputs.IsEmpty(Percent) ? null : EditRun.Number(Inputs, Percent))));
                 return;
             default:
                 Apply(withMouse: true);
@@ -287,39 +290,46 @@ internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
 
     public override void Finish()
     {
-        if (step is not (0 or 2)) return;
-        if ((step == 0 ? armhole : cap).Of(Doc).Count == 0) Say(step == 0 ? "Haz clic en las líneas de la sisa." : "Haz clic en las líneas de la copa.");
-        else step++;
+        switch (step)
+        {
+            case 0 or 2 when (step == 0 ? armhole : cap).Of(Doc).Count == 0:
+                Say(step == 0 ? "Haz clic en las líneas de la sisa." : "Haz clic en las líneas de la copa.");
+                return;
+            case 1 or 3 when (step == 1 ? armPoints : capPoints).All(p => p.Still):
+                Say(step == 1 ? "Haz clic en al menos un punto de la sisa que se mueva." : "Haz clic en al menos un punto de la copa que se mueva.");
+                return;
+            case 4:
+                return;
+        }
+        // Un punto de una línea que luego se ha quitado ya no cuenta.
+        Prune();
+        step++;
     }
 
     public override void Submit()
     {
-        if (step is 0 or 2) Finish();
-        else if (Moving is null) Say("Haz clic en el punto que se mueve.");
+        if (step < 4) Finish();
         else if (Inputs.IsEmpty(X) && Inputs.IsEmpty(Y)) Say("Escribe Δx y Δy, o haz clic donde va el punto.");
         else Apply(withMouse: false);
     }
 
-    private ICommand Make(PatternDocument d, Vec2 shift) => CurveReshape.ArmholeSleeve(d, new CurveGroup([.. armhole.Of(Doc)], armPoint), new CurveGroup([.. cap.Of(Doc)], capPoint, BothEnds: Inputs.Option), shift,
-        (SleeveWay)Inputs.Choice(CapWay), Inputs.IsEmpty(Percent) ? null : EditRun.Number(Inputs, Percent));
+    private ICommand Make(PatternDocument d, Vec2 shift) =>
+        CurveReshape.ArmholeSleeve(d, new CurveGroup([.. armhole.Of(Doc)], [.. armPoints]), new CurveGroup([.. cap.Of(Doc)], [.. capPoints], BothEnds: Inputs.Option), shift);
+
+    private double Ease => CurveReshape.Length(Doc, cap.Of(Doc)) - CurveReshape.Length(Doc, armhole.Of(Doc));
 
     private void Apply(bool withMouse)
     {
-        var before = CurveReshape.Length(Doc, cap.Of(Doc)) - CurveReshape.Length(Doc, armhole.Of(Doc));
+        var before = Ease;
         if (!Run(() => Make(Doc, Shift(withMouse)))) return;
-        var after = CurveReshape.Length(Doc, cap.Of(Doc)) - CurveReshape.Length(Doc, armhole.Of(Doc));
-        Tell($"Sisa {Cm(CurveReshape.Length(Doc, armhole.Of(Doc)))}, copa {Cm(CurveReshape.Length(Doc, cap.Of(Doc)))}. Lo que la copa mide de más pasa de {Units.Format(before)} a {Cm(after)}.");
-        // Se puede seguir moviendo: los dos puntos siguen elegidos.
+        Tell($"Sisa {Cm(CurveReshape.Length(Doc, armhole.Of(Doc)))}, copa {Cm(CurveReshape.Length(Doc, cap.Of(Doc)))}. Diferencia entre la copa y la sisa: antes {Units.Format(before)}, ahora {Cm(Ease)}.");
+        // Se puede seguir moviendo: los puntos siguen elegidos.
     }
 
     public override void Cancel()
     {
-        if (step > 0)
-        {
-            step--;
-            return;
-        }
-        Reset();
+        if (step > 0) step--;
+        else Reset();
     }
 
     public void Leave() => Reset();
@@ -330,32 +340,64 @@ internal sealed class ArmholeSleeveTool : ReshapeTool, ITool
         step = 0;
         armhole.Clear();
         cap.Clear();
+        armPoints.Clear();
+        capPoints.Clear();
         Previews.Clear();
+    }
+
+    /// <summary>Fuera los puntos que ya no están en su curva. Si a un paso ya dado le falta algo, se vuelve a él.</summary>
+    private void Prune()
+    {
+        bool On(LinePicks lines, CurveMove p) => lines.Of(Doc).Any(l => Doc.FindLine(l)!.Uses(p.PointId));
+        armPoints.RemoveAll(p => !On(armhole, p));
+        capPoints.RemoveAll(p => !On(cap, p));
+        if (step > 0 && armhole.Of(Doc).Count == 0) step = 0;
+        if (step > 1 && armPoints.All(p => p.Still)) step = 1;
+        if (step > 2 && cap.Of(Doc).Count == 0) step = 2;
+        if (step > 3 && capPoints.All(p => p.Still)) step = 3;
     }
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        // Si algo de lo elegido ya no está, se vuelve a empezar.
-        if ((step > 0 && armhole.Of(Doc).Count == 0) || (step > 2 && cap.Of(Doc).Count == 0) || (step > 1 && Doc.FindPoint(armPoint) is null) || (step > 3 && Doc.FindPoint(capPoint) is null)) Reset();
+        Prune();
         if (step is 0 or 2) Glow(dc, v, Editor.HitLine(MouseScreen, v)?.Id);
         armhole.Draw(dc, v, Doc, numbers: step == 0);
         cap.Draw(dc, v, Doc, numbers: step == 2);
         void Name(LinePicks picks, string name)
         {
-            if (picks.Of(Doc) is not [var first, ..] lines || Doc.LinePolyline(Doc.FindLine(first)!) is not { Count: > 1 } poly) return;
+            if (picks.Of(Doc) is not [var first, ..] lines) return;
+            var poly = Doc.LinePolyline(Doc.FindLine(first)!);
             Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point, $"{name}: {Cm(CurveReshape.Length(Doc, lines))}");
         }
-        if (step > 0) Name(armhole, "Sisa");
-        if (step > 2) Name(cap, "Copa");
+        if (step is 2 or 4) Name(armhole, "Sisa");
+        if (step == 4) Name(cap, "Copa");
         if (step is 1 or 3)
             foreach (var id in (step == 1 ? armhole : cap).Of(Doc).SelectMany(l => Doc.FindLine(l)!.PointIds).Distinct()) Preview.Marker(dc, v, Doc.FindPoint(id)!.Position);
-        if (step > 1) Preview.Marker(dc, v, Doc.FindPoint(armPoint)!.Position);
-        if (step > 3) Preview.Marker(dc, v, Doc.FindPoint(capPoint)!.Position);
+        void Points(List<CurveMove> all, bool words)
+        {
+            foreach (var p in all)
+            {
+                var at = Doc.FindPoint(p.PointId)!.Position;
+                Preview.Pin(dc, v, at);
+                if (words) Preview.LabelAt(dc, v, at, Words(p, ReferenceEquals(all, capPoints)));
+            }
+        }
+        Points(armPoints, step == 1);
+        Points(capPoints, step == 3);
         if (Moving is null) return;
-        var at = Cursor;
-        Ghost(dc, v, $"{at}|{armPoint}|{capPoint}", d => Make(d, Shift(withMouse: true)));
-        int[] all = [.. armhole.Of(Doc)];
-        if (LengthAfter($"{at}|{armPoint}|{capPoint}", all, d => Make(d, Shift(withMouse: true))) is double after)
-            Preview.LabelAt(dc, v, at, $"Sisa: {Units.Format(CurveReshape.Length(Doc, all))} → {Cm(after)}");
+        var cursor = Cursor;
+        var key = $"{cursor}|{string.Join(",", armPoints)}|{string.Join(",", capPoints)}";
+        Ghost(dc, v, key, d => Make(d, Shift(withMouse: true)));
+        int[] arm = [.. armhole.Of(Doc)];
+        if (LengthAfter(key, arm, d => Make(d, Shift(withMouse: true))) is double after)
+            Preview.LabelAt(dc, v, cursor, $"Sisa: {Units.Format(CurveReshape.Length(Doc, arm))} → {Cm(after)}");
+    }
+
+    /// <summary>Cómo se mueve un punto, en dos palabras: «↕ 50 %».</summary>
+    private static string Words(CurveMove p, bool cap)
+    {
+        if (p.Still) return "Quieto";
+        var way = p.Way switch { CurveWay.Horizontal => "↔ ", CurveWay.Vertical => "↕ ", CurveWay.Mirror => "En espejo ", _ => "" };
+        return way + (p.Percent is double v ? $"{v:0.##} %" : cap ? "Lo que haga falta" : "Entero");
     }
 }
