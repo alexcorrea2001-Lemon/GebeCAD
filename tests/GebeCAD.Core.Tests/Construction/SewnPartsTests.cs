@@ -122,6 +122,7 @@ public class SewnPartsTests
             Assert.Equal(80, Len(piece.Edges[1].LineId, k), 6);
         }
         Assert.Equal(2, piece.Notches.Count);
+        Assert.All(piece.Edges, e => Assert.InRange(doc.LineOf(e.LineId).PointIds.Count, 2, 14));
     }
 
     [Fact]
@@ -151,7 +152,8 @@ public class SewnPartsTests
         Assert.Equal("Entretela Delantero", piece.Name);
         Assert.All(piece.SeamMm, s => Assert.Equal(0, s));
         Assert.Equal(5, piece.Edges.Count);
-        for (var k = 0; k < 3; k++) Assert.InRange(Gap(piece.Id, front, k), 0, 0.35);
+        for (var k = 0; k < 3; k++) Assert.InRange(Gap(piece.Id, front, k), 0, 0.6);
+        Assert.InRange(piece.Edges.Sum(e => doc.LineOf(e.LineId).PointIds.Count - 1), 5, 9);
         Assert.Equal("Entretela", doc.Model.CutOf(piece.Id)!.Fabric);
         // Al lado de lo que había, no encima.
         Assert.True(doc.PieceSewLine(piece).Min(p => p.X) > 860);

@@ -123,7 +123,9 @@ public static class SewnParts
     private static AddGeometryCommand Ring(PatternDocument doc, double[] lengths, Vec2 at, StripOptions options)
     {
         var turn = options.Degrees * Math.PI / 180;
-        const int per = 48;
+        // Un punto cada 25 grados como mucho: con menos la curva se aplana, y con más estorban.
+        var spans = Math.Max(2, (int)Math.Ceiling(options.Degrees / 25));
+        var per = spans * 4;
         Vec2[][] places = [.. lengths.Select(l =>
         {
             // Simétrico respecto a la vertical y abierto por arriba: la costura, de izquierda a derecha por debajo.
@@ -133,11 +135,12 @@ public static class SewnParts
         var own = places[doc.Sizes.BaseIndex];
         var shift = at - new Vec2(own.Min(p => p.X), own.Min(p => p.Y));
         foreach (var p in places) for (var i = 0; i < p.Length; i++) p[i] += shift;
-        var lines = new GradedLines(places, doc.Sizes, 0.05);
-        const int n = per + 1;
-        lines.Add([.. Enumerable.Range(0, n)], [0, per], []);
+        var lines = new GradedLines(places, doc.Sizes, 0.5);
+        var n = per + 1;
+        int[] even = [.. Enumerable.Range(0, spans + 1).Select(i => i * 4)];
+        lines.Add([.. Enumerable.Range(0, n)], even, []);
         lines.Add([per, n], [0, 1], []);
-        lines.Add([.. Enumerable.Range(n, n)], [0, per], []);
+        lines.Add([.. Enumerable.Range(n, n)], even, []);
         lines.Add([(2 * n) - 1, 0], [0, 1], []);
         return lines.Create("Volante");
     }
@@ -157,7 +160,8 @@ public static class SewnParts
         var ends = NestMatch.LineEnds(ring);
         Ring RingOf(IReadOnlyList<Vec2> r, IEnumerable<int> more) => new(r, [.. NestMatch.CornersOf(r, 12).Union(more).Order()]);
         Vec2[][] places = [.. rings.Select((r, k) => k == doc.Sizes.BaseIndex ? r : NestMatch.Closed(RingOf(ring, ends), RingOf(r, [])))];
-        var lines = new GradedLines(places, doc.Sizes, CurveToleranceMm);
+        // A la entretela le sobra con medio milímetro, y así entra con pocos puntos.
+        var lines = new GradedLines(places, doc.Sizes, 0.5);
         for (var c = 0; c < ends.Length; c++)
         {
             var run = new List<int> { ends[c] };

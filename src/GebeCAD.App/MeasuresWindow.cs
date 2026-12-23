@@ -193,7 +193,7 @@ internal sealed class MeasuresWindow : Window
         if (doc.Measures.Count == 0) return;
         table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(178) });
         foreach (var _ in sizes) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
-        if (Comparing) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+        if (Comparing) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
         table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         void Put(UIElement e, int row, int column, int span = 1)
         {
@@ -207,7 +207,7 @@ internal sealed class MeasuresWindow : Window
         for (var k = 0; k < sizes.Count; k++) Put(Head(sizes[k], k == doc.Sizes.BaseIndex), 0, k + 1);
         if (Comparing)
         {
-            var may = Head("Puede irse");
+            var may = Head("Tolerancia ±");
             may.ToolTip = $"Cuánto puede separarse de lo pedido, a un lado o al otro ({Units.Symbol})";
             Put(may, 0, sizes.Count + 1);
         }

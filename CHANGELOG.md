@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## [0.47.0]
+
+Lo que mide la prenda, siempre a la vista, y trabajar en varias piezas a la vez: la sisa con la manga, tiras, volantes y entretelas.
+
+**Nuevo**
+
+- **Medidas de la prenda** (Medir › Medidas de la prenda): una tabla con nombre para cada medida («Pecho», «Largo de manga») y lo que mide en cada talla. Se toman una vez, con clics, y cambian solas cuando tocas el patrón. La ventana se queda abierta mientras trabajas y, al señalar una medida, la ves en el dibujo.
+- **Comparar con lo que pide el cliente**: escribe su medida en cada talla y la tolerancia. La tabla dice en cuáles te pasas o te quedas corto, y cuánto. Se puede imprimir y guardar para Excel, y se guarda con el patrón.
+- **Sisa y manga** (Confección › Varias piezas): eliges la sisa y la copa de la manga y se mueven las dos a la vez. Si no escribes cuánto se mueve la copa, crece lo mismo que la sisa, así que siguen casando igual que antes.
+- **Curva en varias piezas**: una sisa o un escote hechos con varias piezas se retocan como una sola línea. Vale con las piezas juntas o separadas, y también si una está puesta en espejo.
+- **Tira o volante** (Confección › Piezas que se cosen): haz clic en las costuras, de una o varias piezas, y sale la pieza a su medida en todas las tallas, con un piquete en cada unión. Sirve para vivos, cintas, puños y cuellos de punto, volantes para fruncir y volantes de capa.
+- **Entretela**: sale de la pieza un poco metida por dentro del corte, o solo una franja a lo largo de las costuras que elijas. Lleva el mismo hilo y escalado, y va al tejido «Entretela» del modelo.
+
 ## [0.46.0]
 
 El escalado de una vez: abrir un DXF con todas sus tallas, escalar una pieza entera y juntar las tallas que tengas dibujadas sueltas.

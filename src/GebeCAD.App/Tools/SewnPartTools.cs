@@ -13,7 +13,7 @@ namespace GebeCAD.App.Tools;
 /// <summary>Tira o volante (0.47: «Create Binding» y «Ruffle»): se eligen las costuras, de una o varias piezas, y sale la pieza a su medida en todas las tallas.</summary>
 internal sealed class StripTool : PieceStepTool
 {
-    private const int Shape = 0, Name = 1, Width = 2, Percent = 3, Degrees = 4, Number = 5, Seam = 6;
+    private const int Shape = 0, Width = 1, Percent = 2, Degrees = 3, Name = 4, Number = 5, Seam = 6;
     private const int ToModel = 0, Notched = 1, Bias = 2;
 
     private readonly LinePicks picks = new();
@@ -24,11 +24,10 @@ internal sealed class StripTool : PieceStepTool
         (Inputs.Options[ToModel], Inputs.Options[Notched]) = (true, true);
 
     public override ToolInputs Inputs => inputs ??= new("Tira o volante",
-        ("Qué se saca", "0"), ("Nombre (vacío = Tira o Volante)", ""), ("Ancho (cm)", "3"),
-        ("Largo, en % de lo que miden las costuras (vacío = 100; para fruncir, 180)", ""), ("De capa: cuánto da la vuelta (°, vacío = 180)", ""),
+        ("Qué se saca", "0"), ("Ancho (cm)", "3"),
+        ("Largo, en % de lo que miden las costuras (vacío = 100; para fruncir, 180)", ""), ("De capa: cuánto da la vuelta (°, vacío = 180)", ""), ("Nombre (vacío = Tira o Volante)", ""),
         ("Número de piquete", "0"), ("Margen (cm, vacío = el de siempre)", ""))
     {
-        Map = [null, null, (DataField.Dist, "ancho"), null, null, null, null],
         TextFields = [Name],
         Choices = [(Shape, () => ["Tira: vivo, cinta, puño o cuello de punto", "Volante para fruncir", "Volante de capa (con vuelo, sin fruncir)"]), (Number, () => NotchHelp.Names(Editor))],
         OptionTexts = [ModelOption, "Piquete en cada unión y en cada piquete", "Al bies (hilo a 45°)"],
@@ -103,7 +102,7 @@ internal sealed class StripTool : PieceStepTool
 /// <summary>Entretela (0.47: «Create Fusible»): la pieza un poco metida por dentro del corte, o solo una franja a lo largo de unas costuras.</summary>
 internal sealed class FusibleTool : PieceStepTool
 {
-    private const int Name = 0, Inset = 1, Strip = 2;
+    private const int Inset = 0, Strip = 1, Name = 2;
     private const int ToModel = 0;
 
     private readonly LinePicks picks = new();
@@ -113,10 +112,9 @@ internal sealed class FusibleTool : PieceStepTool
     public FusibleTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, Func<double> defaultSeam) : base(editor, view, report, note, defaultSeam) =>
         Inputs.Options[ToModel] = true;
 
-    public override ToolInputs Inputs { get; } = new("Entretela", ("Nombre (vacío = Entretela y el de la pieza)", ""), ("Metida por dentro del corte (cm)", "0,3"),
-        ("Solo una franja: su ancho (cm, vacío = la pieza entera)", ""))
+    public override ToolInputs Inputs { get; } = new("Entretela", ("Metida por dentro del corte (cm)", "0,3"),
+        ("Solo una franja: su ancho (cm, vacío = la pieza entera)", ""), ("Nombre (vacío = Entretela y el de la pieza)", ""))
     {
-        Map = [null, (DataField.Dist, "lo que se mete"), null],
         TextFields = [Name],
         OptionTexts = ["Añadir al modelo, en el tejido «Entretela»"],
         ButtonText = "Crear",

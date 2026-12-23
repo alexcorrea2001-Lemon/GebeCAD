@@ -28,9 +28,16 @@ public partial class MainWindow
             Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
             UpdateLayout();
         }
-        void Picture(string name)
+        void Picture(string name, Vec2? mouse = null)
         {
             Settle();
+            if (mouse is { } at)
+            {
+                // Al pintar puede colarse la posición del ratón de verdad.
+                Surface.SimulateMove(Surface.View.WorldToScreen(at));
+                Surface.InvalidateVisual();
+                UpdateLayout();
+            }
             if (shot(name) is { } path) SaveScreenshot(path);
         }
         PatternDocument Doc() => editor.Document;
@@ -122,7 +129,7 @@ public partial class MainWindow
         reshape.Finish();
         Click(new Vec2(255, 420));
         Move(new Vec2(262, 380));
-        Picture("curva-varias.png");
+        Picture("curva-varias.png", new Vec2(262, 380));
         Type(reshape.Inputs, 0, "0");
         Type(reshape.Inputs, 1, "-1");
         reshape.Submit();
@@ -144,7 +151,7 @@ public partial class MainWindow
         Click(new Vec2(650, 400));
         Type(both.Inputs, 3, "2");
         Move(new Vec2(255, 385));
-        Picture("sisa-manga.png");
+        Picture("sisa-manga.png", new Vec2(255, 385));
         Type(both.Inputs, 0, "0");
         Type(both.Inputs, 1, "-2");
         both.Submit();
@@ -159,30 +166,30 @@ public partial class MainWindow
         Click(Middle(back.Lines[4]));
         strip.Finish();
         Move(new Vec2(100, -160));
-        Picture("tira.png");
+        Picture("tira.png", new Vec2(100, -160));
         Click(new Vec2(100, -160));
         Expect(Doc().Pieces[^1] is { Name: "Tira", Notches.Count: 1 } made && Math.Abs(Doc().LineLength(Doc().FindLine(made.Edges[0].LineId)!) - Length(front.Lines[4], back.Lines[4])) < 0.01, "la tira no mide lo que el escote.");
         Type(strip.Inputs, 0, "2");
-        Type(strip.Inputs, 2, "8");
+        Type(strip.Inputs, 1, "8");
         Click(Middle(sleeve.Lines[0]));
         strip.Finish();
         Click(new Vec2(720, -260));
         Expect(Doc().Pieces[^1] is { Name: "Volante", Edges.Count: 4 }, "no salió el volante.");
-        (strip.Inputs.Values[0], strip.Inputs.Values[2]) = ("0", "3");
+        (strip.Inputs.Values[0], strip.Inputs.Values[1]) = ("0", "3");
 
         // Entretela del delantero entero y una franja en el bajo de la espalda.
         Execute("fusible");
         var fusible = (FusibleTool)tools["fusible"];
         Move(new Vec2(110, 300));
-        Picture("entretela.png");
+        Picture("entretela.png", new Vec2(110, 300));
         Click(new Vec2(110, 300));
         Expect(Doc().Pieces[^1].Name == "Entretela Delantero" && Doc().Model.CutOf(Doc().Pieces[^1].Id)?.Fabric == "Entretela", "no salió la entretela.");
-        Type(fusible.Inputs, 2, "4");
+        Type(fusible.Inputs, 1, "4");
         Click(Middle(back.Lines[0]));
         Picture("entretela-franja.png");
         fusible.Finish();
         Expect(Doc().Pieces[^1] is { Name: "Entretela Espalda", Edges.Count: 4 }, "no salió la franja.");
-        Type(fusible.Inputs, 2, "");
+        Type(fusible.Inputs, 1, "");
         Surface.FitToDocument();
         GradingToggle.IsChecked = true;
         Execute("select");
