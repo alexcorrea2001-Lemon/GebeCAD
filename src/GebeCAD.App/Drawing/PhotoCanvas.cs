@@ -74,7 +74,7 @@ internal sealed class PhotoCanvas : FrameworkElement
 
     // Encima de una foto los colores no pueden depender del tema: van con un borde claro para que se vean en cualquier suelo.
     internal static readonly Brush Seam = CuttingMat.Solid(0xFF1769E0), Chosen = CuttingMat.Solid(0xFFE8590C), Ink = CuttingMat.Solid(0xFF1B2733);
-    private static readonly Brush Sheet = CuttingMat.Solid(0xFF3FD0A4), Halo = CuttingMat.Solid(0x90FFFFFF), Pill = CuttingMat.Solid(0xF5FFFFFF), Off = CuttingMat.Solid(0xFFB9C4C2), Fold = CuttingMat.Solid(0xFF8E3FD1), Paper = CuttingMat.Solid(0xFFFBFAF6);
+    private static readonly Brush Sheet = CuttingMat.Solid(0xFF3FD0A4), Halo = CuttingMat.Solid(0x90FFFFFF), Pill = CuttingMat.Solid(0xF5FFFFFF), Off = CuttingMat.Solid(0xFFB9C4C2), Faded = CuttingMat.Solid(0xFF66726F), Fold = CuttingMat.Solid(0xFF8E3FD1), Paper = CuttingMat.Solid(0xFFFBFAF6);
     private static readonly Pen HaloPen = CuttingMat.Line(Halo, 4), CutPen = CuttingMat.Line(Ink, 1.3), SeamPen = CuttingMat.Line(Seam, 1.7), HotPen = CuttingMat.Line(Seam, 3), ChosenPen = CuttingMat.Line(Chosen, 3.2), SheetPen = CuttingMat.Line(Sheet, 1.8),
         OffPen = CuttingMat.Line(Off, 1.6, 4, 3), FoldPen = CuttingMat.Line(Fold, 3.6, 5, 1.5, 1, 1.5), BumpPen = CuttingMat.Line(Chosen, 2), GrainPen = CuttingMat.Line(Ink, 2), PointPen = CuttingMat.Line(Brushes.White, 1.3), CornerPen = CuttingMat.Line(Seam, 2), ChosenCornerPen = CuttingMat.Line(Chosen, 2);
 
@@ -154,8 +154,9 @@ internal sealed class PhotoCanvas : FrameworkElement
         var (min, max) = (photo!.Min, photo.Max);
         Vec2[] seen = [.. session!.Pieces.SelectMany(p => p.Sides).SelectMany(s => s.Points), .. SheetVisible && corners is { Length: 4 } c ? c.Select(session.ToMm) : Enumerable.Empty<Vec2>()];
         if (session.Pieces.Count > 0 && !WholePhoto) (min, max) = (new Vec2(seen.Min(p => p.X), seen.Min(p => p.Y)), new Vec2(seen.Max(p => p.X), seen.Max(p => p.Y)));
-        // Sitio para las medidas, que van por fuera.
-        view.FitTo(min, max, ActualWidth, ActualHeight, Math.Min(ActualWidth, ActualHeight) * 0.1);
+        // Sitio para las medidas, que van por fuera, y para lo que hay abajo encima del tapete.
+        const double below = 46;
+        view.FitTo(min, max, ActualWidth, Math.Max(60, ActualHeight - below), Math.Min(ActualWidth, ActualHeight) * 0.09);
     }
 
     private Point P(Vec2 mm)
@@ -227,7 +228,7 @@ internal sealed class PhotoCanvas : FrameworkElement
         dc.DrawGeometry(null, SheetPen, Path(mm, true));
         foreach (var c in mm) dc.DrawEllipse(Sheet, PointPen, P(c), 6, 6);
         // El nombre, arriba a la izquierda: en medio lo taparían las medidas de la pieza de al lado.
-        if (new[] { 0, 1 }.Min(i => (P(mm[i + 1]) - P(mm[i])).Length) < 76) return;
+        if (WholePhoto || new[] { 0, 1 }.Min(i => (P(mm[i + 1]) - P(mm[i])).Length) < 76) return;
         var middle = P((mm[0] + mm[1] + mm[2] + mm[3]) * 0.25);
         var tip = mm.Select(P).MinBy(p => p.X + p.Y);
         var name = Text(SheetName, 14, Brushes.White, dpi);
@@ -244,7 +245,7 @@ internal sealed class PhotoCanvas : FrameworkElement
         if (!piece.Included)
         {
             dc.DrawGeometry(null, OffPen, Path(outline, true));
-            Label(dc, dpi, null, piece.Name, P(Polygon.Centroid(outline)), Off, 13);
+            Label(dc, dpi, null, piece.Name, P(Polygon.Centroid(outline)), Faded, 13);
             return;
         }
         var bare = !PhotoVisible && !WholePhoto;
@@ -298,12 +299,15 @@ internal sealed class PhotoCanvas : FrameworkElement
     }
 
     /// <summary>Etiqueta blanca con su texto; delante, si lo lleva, un número en un círculo.</summary>
-    private static void Label(DrawingContext dc, double dpi, string? number, string text, Point middle, Brush ink, double size)
+    private void Label(DrawingContext dc, double dpi, string? number, string text, Point middle, Brush ink, double size)
     {
         var t = Text(text, size, ink, dpi);
         var ball = number is null ? 0 : size + 6;
         var width = (text.Length == 0 ? 0 : t.Width + 12) + (number is null ? 0 : ball + (text.Length == 0 ? 4 : -2));
         var height = Math.Max(t.Height + 4, ball + 4);
+        // Que no se corte en el borde de la ventana, si la pieza se ve.
+        if (middle.X > 0 && middle.X < ActualWidth && middle.Y > 0 && middle.Y < ActualHeight)
+            middle = new Point(Math.Max((width / 2) + 4, Math.Min(ActualWidth - (width / 2) - 4, middle.X)), Math.Max((height / 2) + 4, Math.Min(ActualHeight - (height / 2) - 4, middle.Y)));
         var r = new Rect(middle.X - (width / 2), middle.Y - (height / 2), width, height);
         dc.DrawRoundedRectangle(Pill, null, r, height / 2, height / 2);
         var x = r.X + 6;
