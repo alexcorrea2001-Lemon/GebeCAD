@@ -153,7 +153,7 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>Cómo está colocada una pieza: a su sitio de partida (<c>First</c>), lo que se le quita allí si está partida o doblada, y de ahí a la tela.</summary>
-    private static (IReadOnlyList<Vec2> Cut, Affine2 First, Half[] Halves, Affine2 Rest) Posed(PatternDocument doc, Placement p)
+    private static (IReadOnlyList<Vec2> Cut, Affine2 First, Half[] Halves, Affine2 Onto) Posed(PatternDocument doc, Placement p)
     {
         var (cut, first, size) = InstanceMap(doc, p.Instance);
         var halves = HalvesOf(doc, p, first);
