@@ -23,6 +23,7 @@ public partial class MainWindow
         SetValueMode(false);
         var wrong = new List<string>();
         CheckExits(wrong);
+        CheckQuickHand(wrong);
         CheckNothingIsTyped(wrong);
         CheckStalls(wrong);
         SetValueMode(false);

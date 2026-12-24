@@ -1006,11 +1006,35 @@ internal sealed class DrawingSurface : FrameworkElement
         if (Tool is null) return;
         chord.ActsOnPress = Tool.ActsOnPress;
         chord.DragAsTwoClicks = Tool.DragAsTwoClicks;
-        if (e.ChangedButton == MouseButton.Left) Dispatch(chord.LeftDown(V(pos), e.ClickCount));
+        if (e.ChangedButton == MouseButton.Left)
+        {
+            pressedAt = e.Timestamp;
+            LeftPressed(V(pos), e.ClickCount);
+        }
         else if (e.ChangedButton == MouseButton.Right) Dispatch(chord.RightDown(V(pos)));
         else return;
         if (!chord.IsIdle) CaptureMouse();
         e.Handled = true;
+    }
+
+    /// <summary>Cuándo se pulsó el izquierdo, según Windows: vale aunque la ventana vaya con retraso.</summary>
+    private int pressedAt;
+
+    private void LeftPressed(Vec2 s, int clickCount) => Dispatch(chord.LeftDown(s, clickCount));
+
+    /// <param name="heldMs">Lo que se ha tenido pulsado.</param>
+    private void LeftReleased(Vec2 s, int heldMs)
+    {
+        var events = chord.LeftUp(s);
+        if (pressActive && events.Count == 0)
+        {
+            // Herramientas de arrastre: reciben el soltar como siempre.
+            pressActive = false;
+            Tool!.OnMouseUp(s, View.ScreenToWorld(s));
+            ToolStateChanged?.Invoke();
+            InvalidateVisual();
+        }
+        Dispatch(events);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -1076,16 +1100,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var s = V(e.GetPosition(this));
         if (e.ChangedButton == MouseButton.Left)
         {
-            var events = chord.LeftUp(s);
-            if (pressActive && events.Count == 0)
-            {
-                // Herramientas de arrastre: reciben el soltar como siempre.
-                pressActive = false;
-                Tool.OnMouseUp(s, View.ScreenToWorld(s));
-                ToolStateChanged?.Invoke();
-                InvalidateVisual();
-            }
-            Dispatch(events);
+            LeftReleased(s, unchecked(e.Timestamp - pressedAt));
         }
         else if (e.ChangedButton == MouseButton.Right) Dispatch(chord.RightUp(s));
         if (chord.IsIdle && IsMouseCaptured) ReleaseMouseCapture();
@@ -1151,23 +1166,18 @@ internal sealed class DrawingSurface : FrameworkElement
     }
 
     /// <summary>Prueba de humo: simula pulsaciones de ratón sin ratón real.</summary>
-    internal void Simulate(MouseButton button, bool down, Vec2 screenPx, int clickCount = 1)
+    internal void Simulate(MouseButton button, bool down, Vec2 screenPx, int clickCount = 1, int heldMs = 1000)
     {
-        chord.ActsOnPress = Tool?.ActsOnPress ?? false;
-        chord.DragAsTwoClicks = Tool?.DragAsTwoClicks ?? false;
-        var events = (button, down) switch
+        if (Tool is null) return;
+        chord.ActsOnPress = Tool.ActsOnPress;
+        chord.DragAsTwoClicks = Tool.DragAsTwoClicks;
+        switch (button, down)
         {
-            (MouseButton.Left, true) => chord.LeftDown(screenPx, clickCount),
-            (MouseButton.Left, false) => chord.LeftUp(screenPx),
-            (MouseButton.Right, true) => chord.RightDown(screenPx),
-            _ => chord.RightUp(screenPx),
-        };
-        if (button == MouseButton.Left && !down && pressActive && events.Count == 0)
-        {
-            pressActive = false;
-            Tool?.OnMouseUp(screenPx, View.ScreenToWorld(screenPx));
+            case (MouseButton.Left, true): LeftPressed(screenPx, clickCount); break;
+            case (MouseButton.Left, false): LeftReleased(screenPx, heldMs); break;
+            case (_, true): Dispatch(chord.RightDown(screenPx)); break;
+            default: Dispatch(chord.RightUp(screenPx)); break;
         }
-        Dispatch(events);
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
