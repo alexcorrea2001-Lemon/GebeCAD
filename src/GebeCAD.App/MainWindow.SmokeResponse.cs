@@ -118,7 +118,8 @@ public partial class MainWindow
         {
             typed = 0;
             for (var i = 0; i < 12; i++) Surface.SimulateMove(Surface.View.WorldToScreen(new Vec2(120 + i * 9, 240 - i * 4)));
-            if (typed > 0 && !noisy.Contains(what)) noisy.Add(what);
+            // Alguna vez sí puede cambiar: un valor escrito pasa de Ini a Fin cuando el ratón se acerca al otro extremo de la línea.
+            if (typed > 6 && !noisy.Contains(what)) noisy.Add(what);
         }
         foreach (var id in tools.Keys)
         {

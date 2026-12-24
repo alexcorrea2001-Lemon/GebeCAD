@@ -161,6 +161,73 @@ public partial class MainWindow
             image.Render(Surface);
         });
 
+        // Lo que se hace a cada rato fuera del dibujo.
+        Time("cambiar de pestaña", 20, 60, i =>
+        {
+            ribbon.SelectedTab = i % 2 == 0 ? "Modificar" : "Pieza";
+            Frame();
+        });
+        Execute("line");
+        Time("clic con «Línea»", 20, 60, i =>
+        {
+            Click(In(-100 - i * 3, -60 - i % 2 * 40));
+            Frame();
+        });
+        Execute("select");
+        editor.SelectPiece(editor.Document.Pieces[3].Id);
+        Time("menú del botón derecho", 10, 100, _ =>
+        {
+            menuItems = GebeCAD.Core.Ui.CanvasMenu.Items(MenuContext());
+            var menu = BuildCanvasMenu();
+            menu.IsOpen = true;
+            Frame();
+            menu.IsOpen = false;
+        });
+        editor.ClearSelection();
+
+        // La marcada con muchas piezas: 24 piezas, pares y cinco tallas.
+        Must(new SetModelCommand(new GebeCAD.Core.Production.GarmentModel("1", "Prueba", [new GebeCAD.Core.Production.Fabric("Principal", 1500)],
+            editor.Document.Pieces.ToDictionary(p => p.Id, _ => new GebeCAD.Core.Production.PieceCut("Principal", 2, true, null)), [])));
+        MarkerModeButton.IsChecked = true;
+        Frame();
+        Must(new SetMarkerCommand(editor.Document.Marker with { SizeQuantities = [.. Enumerable.Repeat(1, editor.Document.Sizes.Count)] }, "Prendas"));
+        clock.Restart();
+        Execute("mkAllDown");
+        MarkerArea.FitToFabric();
+        Frame();
+        Console.WriteLine($"Tiempo bajar todas a la tela: {clock.ElapsedMilliseconds} ms, {editor.Document.Marker.Placements.Count} piezas");
+        System.Windows.Point On(int i, double dx, double dy)
+        {
+            var c = Polygon.Centroid(GebeCAD.Core.Markers.MarkerGeometry.PlacedShape(editor.Document, editor.Document.Marker, editor.Document.Marker.Placements[i]));
+            var s = MarkerArea.View.WorldToScreen(c);
+            return new(s.X + dx, s.Y + dy);
+        }
+        Time("marcada: elegir una pieza", 10, 100, i =>
+        {
+            MarkerArea.Press(On(i + 1, 0, 0), false);
+            MarkerArea.Release();
+            Frame();
+        });
+        Time("marcada: pasar el ratón", 30, 20, i =>
+        {
+            MarkerArea.Drag(On(2, i, i));
+            Frame();
+        });
+        MarkerArea.Press(On(4, 0, 0), false);
+        Time("marcada: arrastrar una pieza", 30, 20, i =>
+        {
+            MarkerArea.Drag(On(4, 10 + i * 5, i * 2));
+            Frame();
+        });
+        MarkerArea.Release();
+        Time("marcada: acercar y alejar", 10, 60, i =>
+        {
+            MarkerArea.View.ZoomAt(new Vec2(300, 200), i % 2 == 0 ? 1.2 : 1 / 1.2);
+            MarkerArea.InvalidateVisual();
+            Frame();
+        });
+        PatternModeButton.IsChecked = true;
+
         editor.Reset(saved);
         Surface.FitToDocument();
         Execute("select");
