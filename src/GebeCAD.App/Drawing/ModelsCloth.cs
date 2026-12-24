@@ -123,12 +123,13 @@ internal sealed class ModelsCloth : FrameworkElement
         dc.DrawRoundedRectangle(Res("SegmentBackBrush"), new Pen(Res("MutedTextBrush"), 1.2), new Rect(end - 4, top - 4, RollPx + 2, tall + 8), 7, 7);
         foreach (var x in new[] { 6.0, 13 }) dc.DrawLine(new Pen(Res("CardBorderBrush"), 1.4), new Point(end + x - 1, top + 2), new Point(end + x - 1, top + tall - 2));
 
-        // Una raya en cada metro, para ver de un vistazo cuánta tela es.
+        // Una raya en cada metro, para ver de un vistazo cuánta tela es; con mucha tela, cada 2, 5, 10…
+        var each = new[] { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 }.FirstOrDefault(m => m * 1000 * k >= 44, 2000);
         var (used, y) = (usedMm, top + tall + 11);
         var measured = used > 0 ? Words($"{(used / 1000).ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} m colocados", "TealBrush", FontWeights.SemiBold) : null;
         var (from, to) = (To(new Vec2(0, 0)).X, To(new Vec2(used, 0)).X);
         var metre = new Pen(Res("CardBorderBrush"), 1);
-        for (var m = 1; To(new Vec2(m * 1000, 0)).X < end - 16; m++)
+        for (var m = each; To(new Vec2(m * 1000, 0)).X < end - 16; m += each)
         {
             var x = To(new Vec2(m * 1000, 0)).X;
             dc.DrawLine(metre, new Point(x, top + 1), new Point(x, top + tall - 1));
@@ -136,11 +137,14 @@ internal sealed class ModelsCloth : FrameworkElement
             if (measured is null || x - label.Width / 2 > to + measured.Width + 16) dc.DrawText(label, new Point(x - label.Width / 2, y - label.Height / 2));
         }
 
+        // Con cientos de piezas los trazos no se distinguen y tardan en dibujarse.
+        var dashes = pieces.Length <= 600;
+
         // Primero las de los demás modelos y encima las del elegido.
         foreach (var p in pieces.OrderBy(p => p.Model == chosen))
         {
             var on = p.Model == chosen;
-            dc.DrawGeometry(ModelColors.Brush(p.Model, p.Placed ? on ? 0.5 : 0.28 : on ? 0.16 : 0.07), ModelColors.Pen(p.Model, on ? 1.8 : 1.1, dashed: !p.Placed), Outline(p.Shape, To));
+            dc.DrawGeometry(ModelColors.Brush(p.Model, p.Placed ? on ? 0.5 : 0.28 : on ? 0.16 : 0.07), ModelColors.Pen(p.Model, on ? 1.8 : 1.1, dashed: dashes && !p.Placed), Outline(p.Shape, To));
         }
 
         // Lo que se gasta. Si aún no hay nada colocado, no se sabe.

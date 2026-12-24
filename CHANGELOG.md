@@ -6,7 +6,7 @@ Varios modelos en la misma tela: una chaqueta y su pantalón, por ejemplo, se co
 
 **Nuevo**
 
-- **Otros modelos** (Marcada › Otros modelos): añade a la tela las piezas de otro patrón, con sus tallas y sus cantidades. Dices con qué tela tuya va cada tejido suyo, y si alguno no se corta aquí. En la bandeja salen separadas y con otro color, y todo lo demás funciona con las de todos: arrimar, colocar sola, compactar, repetir…
+- **Otros modelos** (Marcada › Toda la marcada › Otros modelos): añade a la tela las piezas de otro patrón, con sus tallas y sus cantidades. Arriba ves la tela con cada modelo en su color, y cambia mientras escribes. Dices con qué tela tuya va cada tejido suyo, y si alguno no se corta aquí. En la bandeja salen separadas y con otro color, y todo lo demás funciona con las de todos: arrimar, colocar sola, compactar, repetir…
 - **Traer una marcada ya hecha**: si el otro patrón ya tiene la suya, puede venir colocada detrás de la tuya. Hace falta que la tela sea igual de ancha.
 - Va una copia del otro patrón dentro del tuyo. Si lo cambias en su archivo, «Volver a leer su archivo» trae los cambios sin mover lo colocado.
 - **Líneas de guía**: de orillo a orillo, a lo largo o entre dos puntos. Las piezas paran en ellas al arrimarlas y al colocarse solas, y pueden llevar un texto, como el tono o las capas. Se ponen con un clic o escribiendo la medida, y se arrastran.
@@ -19,7 +19,8 @@ Varios modelos en la misma tela: una chaqueta y su pantalón, por ejemplo, se co
 
 **Cambia**
 
-- En la barra de la marcada, «Partir» y «Juntar partes» van en un solo botón, y «Elegir todas» y «Las de la derecha», en otro. «Guardar para el plotter» está dentro de «Imprimir y plotter».
+- **La barra de la marcada, en tres pestañas**: «Colocar», «Pieza elegida» y «Toda la marcada». Los botones que más se usan van en grande y todos llevan su nombre, también con la ventana estrecha. Las telas del modelo están siempre a la izquierda, con lo que mide cada marcada.
+- «Guardar para el plotter» está dentro de «Imprimir y plotter».
 - Al coger una pieza de la bandeja con las prendas alternas, ya sale con su media vuelta.
 - El costo de un patrón que comparte marcada cuenta solo la tela que ocupan sus piezas.
 

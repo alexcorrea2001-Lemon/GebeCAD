@@ -397,7 +397,7 @@ internal sealed class MarkerModelsWindow : Window
             quantities.Add(box);
             RepeatButton Key(string text, int by)
             {
-                var key = new RepeatButton { Content = text, Width = 28, Padding = new Thickness(0), Delay = 400, Interval = 90, Focusable = false, VerticalAlignment = VerticalAlignment.Stretch };
+                var key = new RepeatButton { Content = text, Width = 28, Padding = new Thickness(0, 0, 0, 4), Delay = 400, Interval = 90, Focusable = false, VerticalAlignment = VerticalAlignment.Stretch };
                 AutomationProperties.SetName(key, $"{(by > 0 ? "Una prenda más" : "Una prenda menos")} de la talla {box.Tag}");
                 key.Click += (_, _) => box.Text = Math.Clamp((int.TryParse(box.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0) + by, 0, Marker.MaxQuantity).ToString(Es);
                 return key;
@@ -481,7 +481,7 @@ internal sealed class MarkerModelsWindow : Window
         var made = model.Markers.First(m => m.Placements.Count > 0);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
         words.Children.Add(new TextBlock { Text = "Traer su marcada ya hecha", FontSize = 14, FontWeight = FontWeights.SemiBold });
-        var says = Muted(can ? $"Viene colocada detrás de la nuestra, con sus {Count(made.SizeQuantities.Sum(), "prenda", "prendas")} y {(MarkerGeometry.Length(model, made) / 1000).ToString("0.00", Es)} m de largo." : why, 12.5);
+        var says = Muted(can ? $"Viene colocada detrás de la nuestra, con {Count(made.SizeQuantities.Sum(), "prenda", "prendas")} y {(MarkerGeometry.Length(model, made) / 1000).ToString("0.00", Es)} m de largo." : why, 12.5);
         says.Margin = new Thickness(0, 2, 0, 0);
         words.Children.Add(says);
         var picture = new Border { Width = 118, Height = 64, Child = new MarkerPicture(model, made) };
