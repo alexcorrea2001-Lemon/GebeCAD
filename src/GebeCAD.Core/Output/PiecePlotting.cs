@@ -318,11 +318,11 @@ public static class PiecePlotting
                 var edge = sized.LinePolyline(sized.FindLine(graded.Edges[i].LineId)!);
                 var length = Polyline.Length(edge);
                 if (length < step * count + 10) continue;
-                // Dentro del margen, si cabe; si no, por dentro de la costura.
+                // Pegada por dentro a la línea de corte, si cabe en el margen; si no, a la de costura.
                 var seam = graded.SeamMm[i];
                 var side = inward * (graded.Edges[i].Reversed ? -1 : 1);
                 var inMargin = seam >= height + 2 * air;
-                var letters = TextOnLine.Place(edge, widths, height, 0.5 + (order - (count - 1) / 2.0) * step / length, inMargin ? (seam - height) / 2 : air, inMargin ? -side : side);
+                var letters = TextOnLine.Place(edge, widths, height, 0.5 + (order - (count - 1) / 2.0) * step / length, inMargin ? seam - height - air : air, inMargin ? -side : side);
                 for (var c = 0; c < letters.Count; c++)
                     texts.Add(new PlotText(place.Apply(letters[c].At), name[c].ToString(), height, PieceEntity.NormalizeAngle(letters[c].AngleDeg + (turned ? 90 : 0))));
             }

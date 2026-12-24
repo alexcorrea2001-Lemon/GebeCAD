@@ -32,7 +32,7 @@ internal sealed class PhrasesWindow : Window
             Children =
             {
                 DialogParts.Heading("Frases hechas"),
-                DialogParts.Caption("Salen en la lista de «Anotación» y de «Texto por una línea». Son tuyas: valen para todos los patrones de este ordenador."),
+                DialogParts.Caption("Salen en la lista de «Anotación» y de «Texto por línea». Son tuyas: valen para todos los patrones de este ordenador."),
                 new Border { Height = 8 },
                 DialogParts.Card(new StackPanel { Children = { new ScrollViewer { Content = rows, MaxHeight = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, marks } }), message,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, DialogParts.PrimaryBtn("Aceptar", Accept) } },

@@ -114,6 +114,8 @@ public class SmallThings054Tests : LinesFixture
         var plain = PiecePlotting.Build(Doc, PiecePlot.Default, new DateTime(2026, 1, 1)).Sheet;
         var sheet = PiecePlotting.Build(Doc, PiecePlot.Default with { SizeOnEdge = true }, new DateTime(2026, 1, 1)).Sheet;
         var added = sheet.Texts.Count(t => t.Text.Length == 1) - plain.Texts.Count(t => t.Text.Length == 1);
+        // Pegada por dentro a la línea de corte, no en medio del margen: con varias tallas juntas se ve de cuál es.
+        Assert.Contains(sheet.Texts, t => t.Text.Length == 1 && Math.Abs(t.At.Y - (sheet.Paths.Where(p => p.Kind == PlotKind.Cut).SelectMany(p => p.Points).Min(p => p.Y) + 1.2 + t.HeightMm / 2)) < 0.01);
         // En los cuatro lados, las letras de cada talla que sale.
         Assert.True(added >= 4 * Doc.Sizes.BaseName.Length && added % (4 * Doc.Sizes.BaseName.Length) == 0, $"{added}");
     }

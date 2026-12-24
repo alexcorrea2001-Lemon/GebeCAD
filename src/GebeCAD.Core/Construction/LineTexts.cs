@@ -44,7 +44,7 @@ public static class LineTexts
         var written = doc.AnnotationText(piece, new Annotation(default, text.Text.Trim(), text.HeightMm, 0));
         var (needs, has) = (written.Length * text.HeightMm * Output.PlotText.LetterWidth, doc.LineLength(doc.LineOf(text.LineId)));
         if (needs > has * 1.25) throw new ArgumentException($"El texto no cabe en esa línea: ocupa unos {needs / 10:0.#} cm y la línea mide {has / 10:0.#}. Hazlo más corto o más pequeño.");
-        return new SetLineTextsCommand(pieceId, "Texto por una línea", [.. piece.Style.LineTexts, text with { Text = text.Text.Trim(), At = Math.Clamp(text.At, 0, 1) }]);
+        return new SetLineTextsCommand(pieceId, "Texto por línea", [.. piece.Style.LineTexts, text with { Text = text.Text.Trim(), At = Math.Clamp(text.At, 0, 1) }]);
     }
 
     /// <summary>Quita el texto de esa línea que esté más cerca de ese sitio de ella.</summary>

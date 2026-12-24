@@ -10,14 +10,14 @@ using ICommand = GebeCAD.Core.Commands.ICommand;
 
 namespace GebeCAD.App.Tools;
 
-/// <summary>Texto por una línea (0.54: «Annotation on Line»): las letras siguen el contorno o una línea de dentro, y se mueven con ella.</summary>
+/// <summary>Texto por línea (0.54: «Annotation on Line»): las letras siguen el contorno o una línea de dentro, y se mueven con ella.</summary>
 internal sealed class TextOnLineTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, Func<IReadOnlyList<string>> phrases) : StepTool(editor, view, report, note)
 {
     private const int What = 0, Phrase = 1, Text = 2, Height = 3;
 
     private ToolInputs? inputs;
 
-    public override ToolInputs Inputs => inputs ??= new("Texto por una línea", ("Qué se hace", "0"), ("Frase", "0"), ("Texto ({pieza}, {talla} y {corte} se rellenan solos)", "COSTURA"), ("Alto de las letras (cm)", "0,8"))
+    public override ToolInputs Inputs => inputs ??= new("Texto por línea", ("Qué se hace", "0"), ("Frase", "0"), ("Texto ({pieza}, {talla} y {corte} se rellenan solos)", "COSTURA"), ("Alto de las letras (cm)", "0,8"))
     {
         TextFields = [Text],
         Map = [null, null, null, (DataField.Dist, "alto de las letras")],
@@ -34,8 +34,8 @@ internal sealed class TextOnLineTool(Editor editor, Func<ViewTransform> view, Ac
     private string Words => Inputs.Choice(Phrase) is > 0 and var k && k <= phrases().Count ? phrases()[k - 1] : Inputs.Values[Text];
 
     public override string Hint => Removing
-        ? "Texto por una línea: haz clic en la línea del texto que quieres quitar"
-        : "Texto por una línea: haz clic en el sitio de la línea donde va el centro del texto";
+        ? "Texto por línea: haz clic en la línea del texto que quieres quitar"
+        : "Texto por línea: haz clic en el sitio de la línea donde va el centro del texto";
 
     protected override bool IsDrawn => !Removing && Under(MouseScreen, Mouse) is not null;
 
