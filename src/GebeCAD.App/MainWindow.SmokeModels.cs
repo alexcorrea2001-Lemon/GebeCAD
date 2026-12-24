@@ -179,8 +179,8 @@ public partial class MainWindow
         // Retocar: sin arreglos lo dice; con uno, solo cambia esa.
         MarkerArea.Choose([Now().Placements[0].Instance], add: false);
         Expect(NewRetouchWindow() is null && MessageText.Text.Contains("arreglo"), "sin arreglos no dice qué hacer.");
-        var front = Doc().PieceOf(ids["Delantero"]);
-        var hem = front.Edges.SelectMany(e => Doc().LineOf(e.LineId).PointIds).Distinct().Where(id => Doc().PointOf(id).Position.Y < 30).ToDictionary(id => id, _ => new Vec2(0, -1));
+        var front = Doc().FindPiece(ids["Delantero"])!;
+        var hem = front.Edges.SelectMany(e => Doc().FindLine(e.LineId)!.PointIds).Distinct().Where(id => Doc().FindPoint(id)!.Position.Y < 30).ToDictionary(id => id, _ => new Vec2(0, -1));
         Must(new SetSpecialSizesCommand([new Alteration("Largo", hem)], []));
         MarkerArea.Choose([Now().Placements.First(p => p.Instance.PieceId == ids["Delantero"]).Instance], add: false);
         var retouch = NewRetouchWindow()!;
