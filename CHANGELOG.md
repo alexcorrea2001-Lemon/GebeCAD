@@ -1,5 +1,20 @@
 # Historial de versiones
 
+## [0.52.1]
+
+Sin tirones, y se sale de cualquier herramienta.
+
+**Arreglado**
+
+- **Tirones al mover el ratón.** Con «Línea» y otras 23 herramientas, la ventana se paraba un momento cada segundo y pico mientras dibujabas. Ya no.
+- **De cerca, el dibujo va igual de ligero.** Antes, cuanto más acercabas, más trabajo le costaba.
+- **Marcada con muchas piezas**: elegir una podía tardar varios segundos y arrastrarla iba a saltos. Ahora responde al momento.
+- **Salir de una herramienta.** Antes solo se podía pulsando «Seleccionar». Ahora se sale de todas así:
+  - Con **Esc**. Si tenías algo a medias, el primer Esc lo deja sin hacer y el siguiente sale.
+  - Con el botón derecho y **«Cancelar y salir»**. También con «Aceptar», si no queda nada que aceptar.
+  - Pulsando otra vez **su botón**, el que está marcado.
+- En la marcada, pulsar otra vez el botón de una línea de guía también la deja.
+
 ## [0.52.0]
 
 Órdenes: escribes lo que se pide y la app lo reparte en marcadas, con sus tallas y sus capas.

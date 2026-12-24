@@ -369,7 +369,8 @@ public partial class MainWindow
         {
             panelQueued = false;
             BuildMarkerPanel();
-        }, System.Windows.Threading.DispatcherPriority.Render);
+            // Después de pintar la tela: lo que se acaba de elegir se ve al momento y sus datos salen a continuación.
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     /// <summary>Panel derecho de la marcada. No se reconstruye mientras se escribe en uno de sus campos.</summary>
