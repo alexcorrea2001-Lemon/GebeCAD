@@ -16,10 +16,11 @@ Lo que marcas se respeta y lo que ves es lo que sale.
 
 **Arreglado**
 
-- **Al escribir una medida, la herramienta se olvidaba de lo que ya habías marcado** y el resultado salía en otro sitio. Pasaba en Rectángulo y en muchas más, como Línea, Mover línea, Girar pieza o Mover pinza. Ahora lo marcado se queda.
-- **Lo que se ve es lo que sale**, igual con «Aplicar» que con un clic en el lienzo. Si escribes solo X, la otra cuenta como 0, y así se ve en el dibujo.
-- **«Aplicar» e Intro ya sirven en Paralela, Mover paralelo, Empalme, Redondear esquina, Círculo, Perpendicular y Tangente.** Con la medida escrita y el dibujo a la vista, lo hacen. Antes solo repetían la ayuda y había que hacer otro clic.
-- **Mover varios puntos** enseña dónde van a quedar mientras escribes, y **Redondear esquina**, cómo va a quedar antes del clic.
+- **Al escribir una medida, la herramienta se olvidaba de lo que ya habías marcado** y el resultado salía en otro sitio. Pasaba en Rectángulo y en otras, como Cambiar largo, Ajustar pinza o Pinza de doble punta. Ahora lo marcado se queda.
+- **Lo que se ve es lo que sale**, igual con «Aplicar» que con un clic en el lienzo. Si para mover o desplazar escribes solo X, la otra cuenta como 0, y así se ve en el dibujo.
+- **Lo escrito cuenta siempre.** En Mover pieza, Girar pieza, Girar línea, Caminar pieza o Añadir punto, el clic no hacía caso de la medida escrita. En Pinza, Perpendicular, Tangente, Empalme, Círculo y Fijar y girar, Ini y Fin no valían si los escribías después de elegir la línea.
+- **«Aplicar» e Intro ya sirven en Paralela, Mover paralelo, Empalme, Redondear esquina, Círculo, Perpendicular, Tangente, Pinza con holgura, Varias pinzas iguales y Esquina del margen.** Con el dibujo a la vista, lo hacen. Antes solo repetían la ayuda y había que hacer otro clic.
+- **Se ve antes de hacerlo** en Mover puntos al escribir cuánto, Redondear esquina con el radio escrito, Girar pieza con un paso fijo y Pliegue al llegar al otro borde.
 - **Punto y Marcar punto**: si escribes solo X o solo Y, el clic la respeta y el ratón pone la otra.
 - «Mover pieza» ponía el nombre de un dato en otro.
 - La ayuda de «Importar DXF» decía que solo traía la talla base. Trae todas.
