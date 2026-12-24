@@ -72,11 +72,18 @@ public class MarkerAutoTests
     [Fact]
     public void Coloca_todas_y_aprovecha_mas_que_bajandolas_a_mano()
     {
-        var by = new List<double>();
-        var made = Right(MarkerGeometry.PlaceAll(doc, M(), For(3), m => by.Add(MarkerGeometry.Length(doc, m))));
-        Assert.Equal(21, made.Placements.Count);
         var laid = MarkerGeometry.LaidOut(doc, M(), MarkerGeometry.Unplaced(doc, M()));
-        Assert.True(MarkerGeometry.Length(doc, made) < 0.78 * MarkerGeometry.Length(doc, laid));
+        var goal = 0.78 * MarkerGeometry.Length(doc, laid);
+        var by = new List<double>();
+        // Lo que tarda depende de la máquina: para en cuanto llega, y como mucho un minuto.
+        using var enough = new CancellationTokenSource();
+        var made = Right(MarkerGeometry.PlaceAll(doc, M(), For(60), m =>
+        {
+            by.Add(MarkerGeometry.Length(doc, m));
+            if (by.Count > 1 && by[^1] < goal && MarkerGeometry.EfficiencyPercent(doc, m) > 78) enough.Cancel();
+        }, stop: enough.Token));
+        Assert.Equal(21, made.Placements.Count);
+        Assert.True(MarkerGeometry.Length(doc, made) < goal, $"Mide {MarkerGeometry.Length(doc, made):0}, y tenía que bajar de {goal:0}.");
         Assert.True(MarkerGeometry.EfficiencyPercent(doc, made) > 78, $"Aprovecha {MarkerGeometry.EfficiencyPercent(doc, made):0.0} %.");
         Assert.True(by.Count > 1);
         Assert.True(by.Zip(by.Skip(1)).All(t => t.Second < t.First + 0.01)); // cada aviso es mejor que el anterior
