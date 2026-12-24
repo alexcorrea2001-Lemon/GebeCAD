@@ -99,7 +99,7 @@ public static class OrderSheet
                 var (length, real) = OrderPlan.LengthOf(doc, plan, m);
                 var (plies, each) = (OrderPlan.PliesOf(doc, plan, m), OrderPlan.PliesOf(doc, plan, m) / Math.Max(1, m.Repeats));
                 (all, guessed) = (all + length * plies, guessed || !real);
-                var garments = plan.Items.Select((i, n) => (i.Model, Text: $"{names[i.Model].Names[i.Size]} × {m.Garments[n]}", Many: m.Garments[n])).Where(x => x.Many > 0).GroupBy(x => x.Model)
+                var garments = plan.Items.Select((i, n) => (i.Model, Text: $"{names[i.Model].Names[i.Size]}\u00a0×\u00a0{m.Garments[n]}", Many: m.Garments[n])).Where(x => x.Many > 0).GroupBy(x => x.Model)
                     .Select(g => (many ? names[g.Key].Name + ": " : "") + string.Join(", ", g.Select(x => x.Text)));
                 sb.Append("<tr><td>").Append(k + 1).Append("</td><td>").Append(string.Join("<br>", garments.Select(E))).Append("</td>");
                 if (colored) foreach (var t in m.Times) sb.Append("<td class=\"n\">").Append(t == 0 ? "" : (t * each).ToString("#,0", Es)).Append("</td>");
