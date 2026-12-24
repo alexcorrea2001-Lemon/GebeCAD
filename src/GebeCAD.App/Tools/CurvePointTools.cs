@@ -211,6 +211,10 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
 
     private Vec2? grabWorld;
     private Vec2 dragWorld;
+    private readonly PreviewCache preview = new();
+
+    /// <summary>Lo que se mueven: lo escrito manda sobre lo arrastrado, y si falta una de las dos es 0 (0.53).</summary>
+    private Vec2 Delta(Vec2 dragged) => DataEntry.Offset(EditRun.OptionalMm(Inputs, 0), EditRun.OptionalMm(Inputs, 1), dragged);
 
     public override string Hint => selected.Count == 0
         ? "Mover puntos: encierra los puntos en un rectángulo o haz clic en ellos (Mayús añade o quita)"
@@ -245,7 +249,7 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
         var to = Ed.Snap(screenPx, worldMm, View()).Position;
         if (to.DistanceTo(from) <= LineEdits.SameSpotMm) return;
         var ids = selected.ToArray();
-        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids, to - from), report, note);
+        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids, Delta(to - from)), report, note);
     }
 
     protected override void Clicked(Vec2 screenPx, Vec2 worldMm, bool add)
@@ -275,8 +279,7 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
             return;
         }
         var ids = selected.ToArray();
-        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids,
-            new Vec2(Inputs.IsEmpty(0) ? 0 : EditRun.Mm(Inputs, 0), Inputs.IsEmpty(1) ? 0 : EditRun.Mm(Inputs, 1))), report, note);
+        EditRun.Run(Ed, () => PointEdits.MovePoints(Ed.Document, ids, Delta(Vec2.Zero)), report, note);
     }
 
     /// <summary>Valores exactos: mueve los puntos elegidos (si no hay, el de debajo del cursor).</summary>
@@ -297,9 +300,20 @@ internal sealed class MovePointsTool(Editor editor, Func<ViewTransform> view, Ac
     {
         base.Render(dc, v);
         var delta = grabWorld is { } from ? dragWorld - from : Vec2.Zero;
+        try
+        {
+            delta = Delta(delta);
+        }
+        catch (ArgumentException)
+        {
+            // Mientras se escribe, lo que hay puede no ser todavía un número.
+        }
+        var ids = selected.Where(id => Ed.Document.FindPoint(id) is not null).ToArray();
+        if (ids.Length > 0 && delta.Length > LineEdits.SameSpotMm)
+            preview.Draw(dc, v, Ed.Document, $"{string.Join(",", ids)}|{delta}", d => PointEdits.MovePoints(d, ids, delta));
         foreach (var id in selected)
             if (Ed.Document.FindPoint(id) is { } p) Preview.Marker(dc, v, p.Position + delta);
-        if (grabWorld is not null) Preview.LabelAt(dc, v, dragWorld, $"Δx {Units.Format(delta.X)}  Δy {Units.Format(delta.Y)} {Units.Symbol}");
+        if (grabWorld is not null || delta != Vec2.Zero) Preview.LabelAt(dc, v, grabWorld is null && ids.Length > 0 ? Ed.Document.FindPoint(ids[0])!.Position + delta : dragWorld, $"Δx {Units.Format(delta.X)}  Δy {Units.Format(delta.Y)} {Units.Symbol}");
     }
 }
 

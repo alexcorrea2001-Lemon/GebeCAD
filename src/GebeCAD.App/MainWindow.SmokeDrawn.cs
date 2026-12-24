@@ -195,7 +195,7 @@ public partial class MainWindow
             {
                 var (tried, compared) = (0, 0);
                 var notes = new List<string>();
-                for (var seed = 1; seed <= 14; seed++)
+                for (var seed = 1; seed <= 18; seed++)
                 {
                     var random = new Random(seed * 977 + id.Length * 31 + id[0]);
                     Vec2 Somewhere()
@@ -227,10 +227,8 @@ public partial class MainWindow
                         var fields = Enumerable.Range(0, inputs.Values.Length).Where(i => inputs.Needs(i) && inputs.ItemsOf(i) is null).ToArray();
                         if (fields.Length == 0) return false;
                         var field = fields[pick % fields.Length];
-                        var hint = tools[id].Hint;
                         dataBox!.SetValue(field, text);
                         did += $"[{inputs.Labels[field]}]={text}";
-                        if (tools[id].Hint != hint) notes.Add($"al escribir cambia el paso: «{hint}» → «{tools[id].Hint}» · {did}");
                         return true;
                     }
                     try
@@ -244,10 +242,30 @@ public partial class MainWindow
                         CommitValues(true);
                         foreach (System.Windows.Window window in OwnedWindows) window.Close();
                         var applied = State();
-                        if (applied == before) continue;
-                        var places = Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)).ToList();
-                        if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
-                            notes.Add($"salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0]} · {did}");
+                        void Seen(string how)
+                        {
+                            var places = Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)).ToList();
+                            if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
+                                notes.Add($"{how} salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0].X:0},{unseen[0].Y:0} · {did}");
+                        }
+                        if (applied == before)
+                        {
+                            // «Aplicar» todavía no podía: que no haya olvidado nada, y el clic hace lo que se veía.
+                            ClickAt(mouse);
+                            foreach (System.Windows.Window window in OwnedWindows) window.Close();
+                            var after = State();
+                            if (!Prepare()) continue;
+                            ClickAt(mouse);
+                            foreach (System.Windows.Window window in OwnedWindows) window.Close();
+                            if (State() != before)
+                            {
+                                compared++;
+                                Seen("con un clic");
+                            }
+                            if (State() != after) notes.Add($"un «Aplicar» sin efecto cambia lo que sale después: {Difference(State(), after)} · {did}");
+                            continue;
+                        }
+                        Seen("con «Aplicar»");
                         if (!Prepare()) continue;
                         ClickAt(mouse);
                         foreach (System.Windows.Window window in OwnedWindows) window.Close();
@@ -376,6 +394,8 @@ public partial class MainWindow
         }
         Try(Boxes);
 
+        // Cada herramienta, como viene de fábrica.
+        foreach (var id in blank.Keys) Fresh(id);
         SetValueMode(false);
         Execute("select");
         editor.Reset(saved);

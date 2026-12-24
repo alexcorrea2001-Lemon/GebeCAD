@@ -460,7 +460,8 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
             return;
         }
         var angle = 0.0;
-        if (Try(() => angle = Inputs.IsEmpty(Turn) ? 0 : EditRun.Number(Inputs, Turn))) Complete(angle);
+        // Sin ángulo escrito, queda como se ve: girada hacia el ratón (0.53).
+        if (grip is { } g && target is { } t && Find(g.LineId) is not null && Try(() => angle = AngleAt(g, t, Cursor))) Complete(angle);
     }
 
     private void Complete(double angle)
