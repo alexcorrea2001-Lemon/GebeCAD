@@ -45,13 +45,13 @@ internal sealed class MarkerBar
 
         // Los números dicen qué nombres se quedan más tiempo al estrechar la ventana: los que peor se adivinan por el dibujo.
         Group("Colocar", Column(9, "mkAuto", "mkGarment", "mkAllDown"), Column(6, "mkCompact", "mkCopy", "mkRepeat"), Picks());
-        Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad());
+        Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas", step, Units.Symbol)), AlignPad());
         var turns = Names(2);
         Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
         var pieces = Names(5);
-        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Rows(Menu("Partir", "IconSplitPiece", "Parte una pieza en dos para aprovechar un hueco, o la vuelve a juntar", pieces, "mkSplit", "mkJoin"), Tool("mkRetouch", pieces), Tool("mkSides", pieces)));
-        Group("Tela", Column(8, "mkFabric", "mkFlaw", "mkOverride"));
+        Group("Piezas", Column(6, "mkGroup", "mkUngroup", "mkFold"), Rows(Menu("Partir", "IconSplitPiece", "Parte una pieza en dos para aprovechar un hueco, o la vuelve a juntar", pieces, "mkSplit", "mkJoin"), Tool("mkRetouch", pieces), Tool("mkSides", pieces)));
+        Group("Tela", Column(7, "mkFabric", "mkFlaw", "mkOverride"));
         var whole = Names(8);
         var look = Names(3);
         Group("Marcada", Rows(Tool("mkModels", whole), Menu("Línea de guía", "IconGuideAcross", "Pone una línea en la que paran las piezas al arrimarlas", whole, "mkGuideAcross", "mkGuideAlong", "mkGuideFree"),
@@ -174,7 +174,7 @@ internal sealed class MarkerBar
     {
         var name = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         labels.Add(name);
-        var arrow = new Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.2, Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var arrow = new Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.2, Margin = new Thickness(4, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var button = new Button
         {
             Style = Find("RibbonSmallButton"), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = tip,
