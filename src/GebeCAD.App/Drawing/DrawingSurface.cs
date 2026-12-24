@@ -789,18 +789,18 @@ internal sealed class DrawingSurface : FrameworkElement
                 var sized = doc.ForSize(k);
                 var sizedHidden = sized.UntouchableGeometry().Lines;
                 // Piezas apiladas en un punto: sus líneas y su corte, desplazados para que ese punto coincida.
-                var shifts = new Dictionary<int, Vec2>();
+                var shifts = new Dictionary<int, Affine2>();
                 foreach (var piece in sized.PiecesInUse)
-                    if (StackPointOf(piece.Id) is int stack)
-                        foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackOffset(doc, stack, k);
-                IReadOnlyList<Vec2> Moved(IReadOnlyList<Vec2> points, Vec2 by) => by == Vec2.Zero ? points : [.. points.Select(p => p + by)];
+                    if (SizeView.StackPoint(doc, piece, StackPointOf(piece.Id)) is int stack)
+                        foreach (var line in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId))) shifts[line] = SizeView.StackMap(doc, piece, stack, k);
+                IReadOnlyList<Vec2> Moved(IReadOnlyList<Vec2> points, Affine2 by) => by == Affine2.Identity ? points : [.. points.Select(by.Apply)];
                 // Las plegadas, plegadas también en cada talla.
                 var folded = sized.PiecesInUse.Select(p => (Piece: p, Seen: GebeCAD.Core.Construction.FoldedView.Of(sized, p))).Where(f => f.Seen is not null).ToDictionary(f => f.Piece.Id, f => f.Seen!);
                 var foldedLines = LinesOf(sized.PiecesInUse.Where(p => folded.ContainsKey(p.Id)));
-                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id) && !foldedLines.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id)), pen);
+                foreach (var l in sized.Lines.Where(l => !sizedHidden.Contains(l.Id) && !foldedLines.Contains(l.Id))) Preview.Polyline(dc, View, Moved(sized.LinePolyline(l), shifts.GetValueOrDefault(l.Id, Affine2.Identity)), pen);
                 foreach (var piece in sized.PiecesInUse)
                 {
-                    var by = StackPointOf(piece.Id) is int fixedAt ? SizeView.StackOffset(doc, fixedAt, k) : Vec2.Zero;
+                    var by = SizeView.StackPoint(doc, piece, StackPointOf(piece.Id)) is int fixedAt ? SizeView.StackMap(doc, piece, fixedAt, k) : Affine2.Identity;
                     if (folded.TryGetValue(piece.Id, out var seen))
                     {
                         foreach (var line in seen.Lines.Where(x => x.Part is not (GebeCAD.Core.Construction.FoldedPart.Notch or GebeCAD.Core.Construction.FoldedPart.Grain)))
@@ -818,7 +818,7 @@ internal sealed class DrawingSurface : FrameworkElement
                             foreach (var l in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId).Except(piece.Style.OneSide)))
                                 if (sized.FindLine(l) is { } line) Preview.Polyline(dc, View, Moved([.. sized.LinePolyline(line).Select(map.Apply)], by), pen);
                         }
-                        foreach (var drill in piece.Drills.Where(x => x.Grade is not null)) DrawDrill(dc, View, drill.Position + by, drill.DiameterMm, pen);
+                        foreach (var drill in piece.Drills.Where(x => x.Grade is not null)) DrawDrill(dc, View, by.Apply(drill.Position), drill.DiameterMm, pen);
                     }
                     catch (ArgumentException)
                     {

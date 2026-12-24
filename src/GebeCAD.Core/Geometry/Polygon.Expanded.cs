@@ -7,22 +7,46 @@ public static partial class Polygon
     /// El contorno agrandado lo que se diga hacia cada lado: por donde quiera que se corra la pieza dentro de ese margen, no se sale de él. Vale con entrantes;
     /// los que se cierran del todo quedan rellenos. En sentido antihorario.
     /// </summary>
-    public static IReadOnlyList<Vec2> Expanded(IReadOnlyList<Vec2> outline, double left, double right, double bottom, double top)
+    public static IReadOnlyList<Vec2> Expanded(IReadOnlyList<Vec2> outline, double left, double right, double bottom, double top,
+        IReadOnlyList<(Vec2 From, Vec2 To)>? only = null)
     {
         if (left == 0 && right == 0 && bottom == 0 && top == 0) return outline;
         Vec2[] shape = [.. outline.Where((v, i) => v.DistanceTo(outline[(i + 1) % outline.Count]) > 1e-9)];
         if (shape.Length < 3) return outline;
         if (SignedArea(shape) < 0) Array.Reverse(shape);
+        if (only is { Count: > 0 })
+        {
+            // Solo en esos tramos (0.54), que van en el sentido del reloj: aquí se recorre al revés, de su fin a su principio.
+            var ring = shape.ToList();
+            foreach (var p in only.SelectMany(s => new[] { s.From, s.To })) Insert(ring, p);
+            var active = new bool[ring.Count];
+            foreach (var (from, to) in only)
+            {
+                var (i, end) = (Nearest(ring, to), Nearest(ring, from));
+                for (; i != end; i = (i + 1) % ring.Count) active[i] = true;
+            }
+            var part = Swept([.. ring], left, right, bottom, top, active);
+            return Outside(part) ?? [.. Swept(shape, left, right, bottom, top)];
+        }
         var swept = Swept(shape, left, right, bottom, top);
         // Si algo no cuadra (contornos que se tocan a sí mismos), el de fuera de todos: ocupa de más, nunca de menos.
         return Outside(swept) ?? [.. Swept(Hull(shape), left, right, bottom, top)];
+    }
+
+    private static int Nearest(List<Vec2> ring, Vec2 p) => Enumerable.Range(0, ring.Count).MinBy(i => ring[i].DistanceTo(p));
+
+    /// <summary>Mete en el contorno el sitio de él más cercano a ese punto.</summary>
+    private static void Insert(List<Vec2> ring, Vec2 p)
+    {
+        var best = Enumerable.Range(0, ring.Count).Select(i => (I: i, Hit: Polyline.Closest([ring[i], ring[(i + 1) % ring.Count]], p))).MinBy(x => x.Hit.Distance);
+        if (ring[best.I].DistanceTo(best.Hit.Point) > 1e-6 && ring[(best.I + 1) % ring.Count].DistanceTo(best.Hit.Point) > 1e-6) ring.Insert(best.I + 1, best.Hit.Point);
     }
 
     /// <summary>
     /// Cada lado, corrido hasta la esquina del margen que mira hacia su lado de fuera, y en cada esquina de la pieza, el trozo de margen que va de una a otra.
     /// En los entrantes la línea se cruza consigo misma: lo de dentro sobra.
     /// </summary>
-    private static List<Vec2> Swept(Vec2[] shape, double left, double right, double bottom, double top)
+    private static List<Vec2> Swept(Vec2[] shape, double left, double right, double bottom, double top, bool[]? active = null)
     {
         // Las esquinas del margen, en sentido antihorario desde abajo a la derecha.
         Vec2[] corners = [new(right, -bottom), new(right, top), new(-left, top), new(-left, -bottom)];
@@ -38,6 +62,15 @@ public static partial class Polygon
         {
             var (before, at, after) = (shape[(i + n - 1) % n], shape[i], shape[(i + 1) % n]);
             var (from, to) = (Corner(at - before), Corner(after - at));
+            if (active is not null && !(active[(i + n - 1) % n] && active[i]))
+            {
+                // Punta de un tramo con hueco, o un sitio sin él: ahí el hueco acaba a escuadra con el borde, sin pasar de él.
+                Vec2 Square(Vec2 d, int corner) => new Vec2(d.Y, -d.X).Normalized() is var normal ? at + normal * corners[corner].Dot(normal) : at;
+                if (active[(i + n - 1) % n]) Add(Square(at - before, from));
+                Add(at);
+                if (active[i]) Add(Square(after - at, to));
+                continue;
+            }
             var turn = (at - before).Cross(after - at);
             var steps = (to - from + 4) % 4;
             // En un entrante se vuelve por donde se vino.

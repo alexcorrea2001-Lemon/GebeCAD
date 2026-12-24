@@ -62,7 +62,7 @@ internal sealed class HoleTool(Editor editor, Func<ViewTransform> view, Action<s
         {
             var copy = Doc.CloneForPreview();
             Make(copy, piece.Id, Mouse).Do(copy);
-            hole = copy.WholeHolesOf(copy.PieceOf(piece.Id)).FirstOrDefault(h => h.LineIds.Contains(loop[0]));
+            hole = copy.WholeHolesOf(copy.FindPiece(piece.Id)!).FirstOrDefault(h => h.LineIds.Contains(loop[0]));
         }
         catch (ArgumentException)
         {

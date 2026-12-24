@@ -232,7 +232,7 @@ public static class PiecePlotting
             }
             try
             {
-                var stack = stacks is not null && stacks.TryGetValue(piece.Id, out var at) ? at : (int?)null;
+                var stack = SizeView.StackPoint(doc, piece, stacks is not null && stacks.TryGetValue(piece.Id, out var at) ? at : null);
                 foreach (var group in plot.Nested ? [cut] : cut.Select(k => new[] { k }).ToArray())
                     drawings.Add(new Drawing(piece, group, Draw(doc, piece, group, plot, when, stack, false), Draw(doc, piece, group, plot, when, stack, true)));
             }
@@ -258,7 +258,7 @@ public static class PiecePlotting
         {
             var sized = doc.ForSize(k).Whole;
             var graded = sized.PieceOf(piece.Id);
-            var place = Affine2.Translation(stack is int point && sizes.Count > 1 ? SizeView.StackOffset(doc, point, k) : Vec2.Zero).Then(map);
+            var place = (stack is int point && sizes.Count > 1 ? SizeView.StackMap(doc, piece, point, k) : Affine2.Identity).Then(map);
             void Add(PlotPath p) => paths.Add(p with { Points = p.Points.Select(place.Apply).ToArray() });
             Add(new PlotPath(PlotKind.Cut, sized.PieceCutLine(graded), true));
             foreach (var p in PlotDrawing.Details(sized, graded))
@@ -286,7 +286,7 @@ public static class PiecePlotting
         if (plot.JoinGrades && sizes.Count > 1)
             foreach (var id in PointsOf(doc.Whole, doc.Whole.PieceOf(piece.Id)))
             {
-                var track = sizes.Select(k => map.Apply(doc.ForSize(k).Whole.PointOf(id).Position + (stack is int point ? SizeView.StackOffset(doc, point, k) : Vec2.Zero))).ToArray();
+                var track = sizes.Select(k => map.Apply((stack is int point ? SizeView.StackMap(doc, piece, point, k) : Affine2.Identity).Apply(doc.ForSize(k).Whole.PointOf(id).Position))).ToArray();
                 if (track.Any(p => !p.NearlyEquals(track[0], 1e-6))) paths.Add(new PlotPath(PlotKind.Guide, track, false));
             }
         var lines = Lines(doc, piece, sizes, plot, when);

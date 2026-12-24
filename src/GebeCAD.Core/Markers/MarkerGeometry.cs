@@ -85,7 +85,7 @@ public static partial class MarkerGeometry
         if (saved.Shapes.TryGetValue((instance.PieceId, instance.SizeIndex, with), out var ready)) return ready;
         var (sized, piece) = doc.ForMarkers.Sized(instance, with);
         var cut = sized.PieceCutLine(piece);
-        var g = piece.GrainEnd - piece.GrainStart;
+        var g = sized.FacingOf(piece); // el hilo, o la recta de sus dos puntos F
         var angle = g.Length > 1e-9 ? -Math.Atan2(g.Y, g.X) : 0;
         var turn = Math.Abs(angle) < 1e-12 ? Affine2.Identity : Affine2.Rotation(Vec2.Zero, angle);
         var (min, max) = Bounds([.. cut.Select(turn.Apply)]);
@@ -176,8 +176,8 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>¿Una de las dos cabe entera en un hueco de la otra? Entonces no se pisan.</summary>
-    public static bool OneInsideTheOther(PatternDocument doc, Marker m, (Placement At, Vec2[] Shape) a, (Placement At, Vec2[] Shape) b) =>
-        (HoleAround(doc, m, a.At, b.Shape) ?? HoleAround(doc, m, b.At, a.Shape)) is not null;
+    public static bool OneInsideTheOther(PatternDocument doc, Marker m, (Placement At, IReadOnlyList<Vec2> Shape) a, (Placement At, IReadOnlyList<Vec2> Shape) b) =>
+        (HoleAround(doc, m, a.At, [.. b.Shape]) ?? HoleAround(doc, m, b.At, [.. a.Shape])) is not null;
 
     /// <summary>El hueco de esa pieza en el que cabe entera la otra, o null.</summary>
     private static (Vec2[] Ring, Vec2[] Inside)? HoleAround(PatternDocument doc, Marker m, Placement p, Vec2[] other)

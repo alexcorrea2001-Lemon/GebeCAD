@@ -14,19 +14,19 @@ public sealed record PointInfo(int? Number, string Attributes)
     public static IReadOnlyList<(char Letter, string Name, string Use)> Known { get; } =
     [
         ('A', "Regla media", "escala con la media del punto escalado de antes y el de después"),
-        ('B', "Principio de separación", "empieza el tramo del borde que se separa de las demás piezas en la marcada"),
-        ('E', "Entrada", "por aquí entra la cuchilla"),
+        ('B', "Principio de separación", "el hueco por lado de la marcada va solo de aquí a la Q siguiente"),
+        ('E', "Entrada", "por aquí entra la cuchilla (para la cortadora: aquí solo se guarda)"),
         ('F', "Orientación", "dos puntos F dicen cómo se coloca la pieza en la marcada"),
-        ('K', "Otra salida", "otro sitio por el que se puede empezar a cortar"),
-        ('L', "Levantar y clavar", "la cuchilla sale, gira y vuelve a entrar"),
-        ('M', "Ajuste a medida", "punto que se mueve al ajustar la línea a medida"),
+        ('K', "Otra salida", "otro sitio por el que se puede empezar a cortar (para la cortadora: aquí solo se guarda)"),
+        ('L', "Levantar y clavar", "la cuchilla sale, gira y vuelve a entrar (para la cortadora: aquí solo se guarda)"),
+        ('M', "Ajuste a medida", "punto que se mueve al ajustar la línea a medida en AccuMark (aquí solo se guarda)"),
         ('N', "Sin suavizar", "esquina: la línea no se redondea"),
-        ('P', "Fijo al anterior", "misma distancia al punto anterior en todas las tallas"),
-        ('Q', "Fin de separación", "acaba el tramo del borde que se separa"),
-        ('R', "Giro del apilado", "las tallas giran para que casen los puntos Z y R"),
+        ('P', "Fijo al anterior", "misma distancia al punto anterior en todas las tallas; si el punto ya tiene regla, no cuenta"),
+        ('Q', "Fin de separación", "aquí acaba el tramo que se separa, siguiendo el reloj desde la B"),
+        ('R', "Giro del apilado", "con una Z, las tallas superpuestas giran para que casen los dos puntos"),
         ('S', "Suavizar", "la línea pasa redondeada"),
-        ('X', "Fijo al siguiente", "misma distancia al punto siguiente en todas las tallas"),
-        ('Z', "Apilado", "las tallas se apilan en este punto"),
+        ('X', "Fijo al siguiente", "misma distancia al punto siguiente en todas las tallas; si el punto ya tiene regla, no cuenta"),
+        ('Z', "Apilado", "al ver todas las tallas, coinciden en este punto"),
     ];
 
     /// <summary>Letras ordenadas y sin repetir («z, n» → «NZ»); lanza un aviso si alguna no existe.</summary>

@@ -204,7 +204,10 @@ public static partial class MarkerGeometry
         Vec2[]? space = null;
         if (SidesOf(m, p) is { } sides)
         {
-            Vec2[] grown = [.. Polygon.Expanded(shape, sides.Start, sides.End, sides.Bottom, sides.Top)];
+            // Con las letras B y Q (0.54), el hueco va solo en ese trozo del borde.
+            var (sized, piece) = doc.ForMarkers.Sized(p);
+            var only = halves.Length > 0 ? [] : sized.SpacedStretches(piece).Select(s => (first.Apply(s.From), first.Apply(s.To))).ToArray();
+            Vec2[] grown = [.. Polygon.Expanded(shape, sides.Start, sides.End, sides.Bottom, sides.Top, only)];
             if (sides.Cut) shape = grown;
             else space = grown;
         }

@@ -56,11 +56,19 @@ public static class InfoEdits
         if (at.PointId is int id)
         {
             if (form.Name.Trim() != now.Name) steps.Add(_ => new RenamePointCommand(id, form.Name));
-            var info = new PointInfo(form.Number, PointInfo.Clean(form.Attributes));
+            // N y S mandan en la forma (0.54): poner la letra hace el punto esquina o curva; cambiar la forma a mano quita la que diga lo contrario.
+            var letters = PointInfo.Clean(form.Attributes);
+            if (letters.Contains('N') && letters.Contains('S')) throw new ArgumentException("N (sin suavizar) y S (suavizar) son contrarias: deja una.");
+            if (form.Corner is bool byHand && now.Corner is bool before && byHand != before) letters = letters.Replace(byHand ? "S" : "N", "");
+            else if (now.Corner is bool shape && letters.Contains('N') && !now.Attributes.Contains('N') && !shape) form = form with { Corner = true };
+            else if (now.Corner is bool shaped && letters.Contains('S') && !now.Attributes.Contains('S') && shaped) form = form with { Corner = false };
+            var info = new PointInfo(form.Number, letters);
             if (info != doc.InfoOfPoint(id))
             {
                 CheckNumber(doc, id, form.Number);
-                steps.Add(_ => Put("Datos del punto", new() { [id] = info }));
+                var infos = OnlyOnes(doc, id, now.Attributes, letters);
+                infos[id] = info;
+                steps.Add(_ => Put("Datos del punto", infos));
             }
             if (form.Rule != now.Rule)
             {
@@ -86,6 +94,20 @@ public static class InfoEdits
             }
         }
         return All("Datos del punto", steps);
+    }
+
+    /// <summary>Z y R van en un solo punto de la pieza: al ponerlas en otro, el de antes las pierde. F, en dos.</summary>
+    private static Dictionary<int, PointInfo> OnlyOnes(PatternDocument doc, int pointId, string before, string letters)
+    {
+        var infos = new Dictionary<int, PointInfo>();
+        foreach (var c in letters.Where(c => !before.Contains(c)))
+        {
+            var others = c is 'Z' or 'R' or 'F' ? Neighbours(doc, pointId).Where(id => id != pointId && doc.InfoOfPoint(id).Attributes.Contains(c)).ToArray() : [];
+            if (c == 'F' && others.Length >= 2) throw new ArgumentException("La orientación va con dos puntos F, y esa pieza ya los tiene: quita antes uno.");
+            if (c == 'F') continue;
+            foreach (var id in others) infos[id] = (infos.GetValueOrDefault(id) ?? doc.InfoOfPoint(id)) is var info ? info with { Attributes = info.Attributes.Replace(c.ToString(), "") } : info;
+        }
+        return infos;
     }
 
     private static ApplyEditCommand Put(string text, Dictionary<int, PointInfo> points) => new(text, _ =>

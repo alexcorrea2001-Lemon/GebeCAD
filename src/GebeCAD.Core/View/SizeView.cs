@@ -29,6 +29,26 @@ public sealed record SizeView
         return [.. sizes.Where(k => k == 0 || k == last || k == doc.Sizes.BaseIndex || grades.Any(g => !g[k - 1].NearlyEquals(g[k], 1e-6)))];
     }
 
+    /// <summary>
+    /// Punto en el que se apilan las tallas de la pieza: el elegido para verlas o, si no, el que lleva la letra Z (0.54).
+    /// </summary>
+    public static int? StackPoint(PatternDocument doc, PieceEntity piece, int? chosen) =>
+        chosen ?? (doc.PointsWith(piece, 'Z') is [var z, ..] ? z : null);
+
+    /// <summary>
+    /// Cómo se mueve una talla de la pieza para apilarla en ese punto. Si es el de la letra Z y la pieza tiene otro con la R, además gira hasta que los dos
+    /// casan con los de la base.
+    /// </summary>
+    public static Affine2 StackMap(PatternDocument doc, PieceEntity piece, int pointId, int sizeIndex)
+    {
+        if (doc.FindPoint(pointId) is not { } p) return Affine2.Identity;
+        var here = doc.GradedPosition(p, sizeIndex);
+        var shift = Affine2.Translation(p.Position - here);
+        if (!doc.InfoOfPoint(pointId).Attributes.Contains('Z') || doc.PointsWith(piece, 'R') is not [var other, ..] || other == pointId) return shift;
+        var (now, wanted) = (doc.GradedPosition(doc.FindPoint(other)!, sizeIndex) - here, doc.FindPoint(other)!.Position - p.Position);
+        return now.Length < 1e-6 || wanted.Length < 1e-6 ? shift : Affine2.Rotation(here, Math.Atan2(now.Cross(wanted), now.Dot(wanted))).Then(shift);
+    }
+
     /// <summary>Cuánto se desplaza una talla para que ese punto coincida con el de la base (tallas apiladas en un punto).</summary>
     public static Vec2 StackOffset(PatternDocument doc, int pointId, int sizeIndex) =>
         doc.FindPoint(pointId) is { } p ? p.Position - doc.GradedPosition(p, sizeIndex) : Vec2.Zero;

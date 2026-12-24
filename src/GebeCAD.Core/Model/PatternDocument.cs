@@ -248,6 +248,7 @@ public sealed partial class PatternDocument
         sewLines.Clear();
         cutLines.Clear();
         holes.Clear();
+        lettered = null;
         sizeCopies.Clear();
         retouched.Clear();
     }
@@ -257,6 +258,7 @@ public sealed partial class PatternDocument
     {
         if (sizeIndex >= Sizes.Count && sizeIndex < CutSizes.Count) return ForSize(sizeIndex).FindPoint(point.Id)?.Position ?? point.Position;
         if (sizeIndex < 0 || sizeIndex >= Sizes.Count) throw new ArgumentOutOfRangeException(nameof(sizeIndex));
+        if (LetterTotals(point.Id) is { } byLetter) return point.Position + byLetter[sizeIndex];
         if (point.Grade is not { } steps || steps.Count != Sizes.StepCount) return point.Position;
         var delta = Vec2.Zero;
         for (var i = Sizes.BaseIndex; i < sizeIndex; i++) delta += steps[i];
@@ -667,8 +669,11 @@ public sealed partial class PatternDocument
 
     internal void SetInfo(int pointId, PointInfo info)
     {
+        // Una letra puede cambiar cómo escala: lo calculado de las tallas ya no vale.
+        var letters = InfoOfPoint(pointId).Attributes != info.Attributes;
         pointInfos = info == PointInfo.None ? pointInfos.Remove(pointId) : pointInfos.SetItem(pointId, info);
-        Version++;
+        if (letters) InvalidateGeometry();
+        else Version++;
     }
 
     internal void SetInfo(int pieceId, PieceInfo info)

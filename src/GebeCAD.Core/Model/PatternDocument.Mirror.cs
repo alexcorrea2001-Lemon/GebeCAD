@@ -117,20 +117,26 @@ public sealed partial class PatternDocument
 
     private void Open(WholePiece made)
     {
-        foreach (var (id, name, at) in made.Points) if (FindPoint(id) is null) AddPointDirect(new PointEntity(id, name, at));
+        foreach (var (id, name, at, from) in made.Points)
+        {
+            if (FindPoint(id) is null) AddPointDirect(new PointEntity(id, name, at));
+            // El tramo que se separa en la marcada (0.54) sale también en la otra mitad, que se recorre al revés: la B pasa a Q y la Q a B.
+            var turned = new string([.. InfoOfPoint(from).Attributes.Where(c => c is 'B' or 'Q').Select(c => c == 'B' ? 'Q' : 'B').Order()]);
+            if (turned.Length > 0) pointInfos = pointInfos.SetItem(id, new PointInfo(null, turned));
+        }
         foreach (var line in made.Lines) if (FindLine(line.Id) is null) AddLineDirect(line);
         ReplacePiece(made.Piece);
     }
 }
 
 /// <summary>Una pieza simétrica ya abierta: lo que se añade para la otra mitad, y la pieza entera.</summary>
-internal sealed record WholePiece(IReadOnlyList<(int Id, string Name, Vec2 At)> Points, IReadOnlyList<LineEntity> Lines, PieceEntity Piece)
+internal sealed record WholePiece(IReadOnlyList<(int Id, string Name, Vec2 At, int From)> Points, IReadOnlyList<LineEntity> Lines, PieceEntity Piece)
 {
     public static WholePiece Build(PatternDocument doc, PieceEntity piece, MirrorIds ids)
     {
         var batch = new EditBatch();
         PieceEdits.Unfold(doc, batch, piece, piece.MirrorLineId, (kind, id) => ids.Of(piece.Id, kind, id), graded: false);
-        return new WholePiece([.. batch.AddedPoints.Select(p => (p.Id, doc.PointOf(batch.Turned[p.Id].From).Name + "'", p.Position))], batch.AddedLines, batch.ReplacedPieces[0]);
+        return new WholePiece([.. batch.AddedPoints.Select(p => (p.Id, doc.PointOf(batch.Turned[p.Id].From).Name + "'", p.Position, batch.Turned[p.Id].From))], batch.AddedLines, batch.ReplacedPieces[0]);
     }
 }
 

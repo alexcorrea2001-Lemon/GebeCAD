@@ -175,17 +175,18 @@ internal sealed class InfoPanel : StackPanel
     private UIElement Attributes(InfoField field)
     {
         var meaning = DialogParts.Caption("");
+        meaning.TextWrapping = TextWrapping.Wrap;
         var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-        var buttons = new List<(char Letter, string Name, ToggleButton Button)>();
+        var buttons = new List<(char Letter, string Name, string Use, ToggleButton Button)>();
         foreach (var k in PointInfo.Known)
         {
             var b = new ToggleButton { Content = k.Letter.ToString(), Width = 28, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4), IsChecked = field.Value.Contains(k.Letter), ToolTip = $"{k.Name}: {k.Use}" };
             b.Checked += (_, _) => Explain();
             b.Unchecked += (_, _) => Explain();
             row.Children.Add(b);
-            buttons.Add((k.Letter, k.Name, b));
+            buttons.Add((k.Letter, k.Name, k.Use, b));
         }
-        void Explain() => meaning.Text = string.Join(" · ", buttons.Where(b => b.Button.IsChecked == true).Select(b => $"{b.Letter}: {b.Name}"));
+        void Explain() => meaning.Text = string.Join("\n", buttons.Where(b => b.Button.IsChecked == true).Select(b => $"{b.Letter} · {b.Name}: {b.Use}."));
         Explain();
         readers[field.Key] = () => new string([.. buttons.Where(b => b.Button.IsChecked == true).Select(b => b.Letter).Order()]);
         setters[field.Key] = v =>

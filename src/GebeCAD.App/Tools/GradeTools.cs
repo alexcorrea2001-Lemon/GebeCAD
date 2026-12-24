@@ -646,7 +646,7 @@ internal sealed class SizesViewTool(Editor editor, Func<ViewTransform> view, Act
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        foreach (var piece in Doc.PiecesInUse) Ring(dc, v, StackOf(piece.Id));
+        foreach (var piece in Doc.PiecesInUse) Ring(dc, v, SizeView.StackPoint(Doc, piece, StackOf(piece.Id)));
         Ring(dc, v, HoverPoint);
     }
 }
