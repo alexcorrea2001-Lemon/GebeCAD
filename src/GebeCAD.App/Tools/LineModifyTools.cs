@@ -223,10 +223,14 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     private int? TargetUnder(int lineId, Vec2 screenPx) => Editor.HitLine(screenPx, View()) is { } other && other.Id != lineId ? other.Id : null;
 
-    private static ICommand ToHere(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at, bool both) =>
-        !both ? OneEnd(doc, p, target, at) : new SequenceCommand("Cambiar largo por las dos puntas", d => OneEnd(d, p, target, at),
-            // La otra punta, lo mismo que se ha movido la primera.
-            d => LineEdits.ChangeLength(d, p.LineId, !p.AtStart, LengthMode.Total, 2 * d.LineLength(d.FindLine(p.LineId)!) - doc.LineLength(doc.FindLine(p.LineId)!)));
+    private static ICommand ToHere(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at, bool both)
+    {
+        if (!both) return OneEnd(doc, p, target, at);
+        // Se mide antes de tocarla: la otra punta se mueve lo mismo que se ha movido la primera.
+        var before = doc.LineLength(doc.FindLine(p.LineId)!);
+        return new SequenceCommand("Cambiar largo por las dos puntas", d => OneEnd(d, p, target, at),
+            d => LineEdits.ChangeLength(d, p.LineId, !p.AtStart, LengthMode.Total, 2 * d.LineLength(d.FindLine(p.LineId)!) - before));
+    }
 
     private static ICommand OneEnd(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) => target is int wall ? LineEdits.ExtendTo(doc, p.LineId, p.AtStart, wall, at)
         : LineEdits.ChangeLength(doc, p.LineId, p.AtStart, LengthMode.Total, LineEdits.LengthToward(doc, p.LineId, p.AtStart, at));

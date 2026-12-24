@@ -1,5 +1,45 @@
 # Historial de versiones
 
+## [0.54.0]
+
+Costuras, escalado y detalles.
+
+**Costuras**
+
+- **Huecos en la pieza** (Hueco): una ventana o un ojal grande dentro de la pieza, con su margen de costura. El margen va hacia dentro del hueco. Sale en el papel, en el DXF y en la marcada, y ahí puedes meter otra pieza dentro.
+- **Tres esquinas más**: sobre, escalón inclinado y espejo recortado.
+- **Unir piezas**: eliges qué escalado se queda en la unión. Si los lados no miden lo mismo, puedes casarlos por el sitio que quieras de cada uno.
+- **Copia sin costura** (Cambiar costura y corte): sale al lado una copia sin margen, y la pieza no cambia.
+
+**Escalado**
+
+- **Mover una talla**: con todas a la vista, coges el punto de una sola y lo llevas a otro sitio. Las demás no cambian.
+- **Sacar una talla**: una talla sale como pieza suelta, que ya no crece.
+- **Más de una línea de hilo por pieza**. Cada punto dice con cuál crece.
+- **Las letras de los puntos ya hacen algo**: escalar con la media, apilar las tallas por un punto, girarlas, hacer esquina o curva y dejar hueco en la marcada. En los datos del punto pone lo que hace cada una. Las cuatro que son de otras máquinas (E, K, L y M) se guardan y nada más.
+- **Reglas**: la ventana dice qué piezas usa cada una, y puedes cambiarle el número.
+
+**Colores y textos**
+
+- **Colores**: piezas rellenas, y un color a tu gusto para cada pieza, cada talla y cada tipo de piquete.
+- **Frases hechas**: guardas los textos que más usas y los pones sin escribirlos.
+- **Texto por línea**: un texto que sigue una línea y se mueve con ella.
+
+**Más cosas**
+
+- **Cambiar largo**, por las dos puntas a la vez.
+- **Holgura en línea**, solo hasta una línea de dentro. De ella para allá no cambia nada.
+- **Taladro** solo en una mitad de una pieza simétrica.
+- **Caminar piezas**: puedes saltarte un trozo, que no cuenta en el recorrido.
+- **Marcada**: «Solo el casado» deja a la vista las líneas de casado, para encontrar la que falla.
+- **Imprimir**: la talla, escrita en cada lado de la pieza.
+- **El imán**: en Ajustes eliges desde qué distancia atrae.
+- Cada pieza guarda la fecha en que se tocó por última vez.
+
+**Arreglado**
+
+- Al cortar una línea de dentro se perdía su letra.
+
 ## [0.53.0]
 
 Lo que marcas se respeta y lo que ves es lo que sale.
