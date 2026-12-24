@@ -26,7 +26,7 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
 
     protected override bool AtStart => Find(lineId) is null;
 
-    protected override bool Drawn => Find(lineId) is not null;
+    protected override bool IsDrawn => Find(lineId) is not null;
 
     public override string Hint => Find(lineId) is null
         ? "Paralela: haz clic en la línea o curva"

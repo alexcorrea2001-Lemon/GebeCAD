@@ -37,7 +37,7 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
 
     protected override bool AtStart => foot is null && from is null && Mode == 0;
 
-    protected override bool Drawn => foot is { } on && Find(on.LineId) is not null;
+    protected override bool IsDrawn => foot is { } on && Find(on.LineId) is not null;
 
     public override Vec2? Anchor => foot?.At ?? from?.At;
 
@@ -148,7 +148,7 @@ internal sealed class TangentTool(Editor editor, Func<ViewTransform> view, Actio
 
     protected override bool AtStart => touch is null && from is null && !Outside;
 
-    protected override bool Drawn => !Outside && touch is { } on && Find(on.LineId) is not null;
+    protected override bool IsDrawn => !Outside && touch is { } on && Find(on.LineId) is not null;
 
     public override Vec2? Anchor => touch?.At ?? from?.At;
 
@@ -245,7 +245,7 @@ internal sealed class CircleTool(Editor editor, Func<ViewTransform> view, Action
 
     protected override bool AtStart => points.Count + lines.Count == 0 && Mode == ByCenter && Inputs.IsEmpty(Size);
 
-    protected override bool Drawn => points.Count + lines.Count == (Mode is ByCenter or OneLine ? 1 : 2);
+    protected override bool IsDrawn => points.Count + lines.Count == (Mode is ByCenter or OneLine ? 1 : 2);
 
     public override Vec2? Anchor => points.Count > 0 ? points[^1] : lines.Count > 0 ? lines[^1].At : null;
 

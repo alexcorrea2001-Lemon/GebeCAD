@@ -160,7 +160,7 @@ internal sealed class BlendTool(Editor editor, Func<ViewTransform> view, Action<
 
     protected override bool AtStart => pivot is null;
 
-    protected override bool Drawn => pivot is { } on && Find(on.LineId) is not null;
+    protected override bool IsDrawn => pivot is { } on && Find(on.LineId) is not null;
 
     public override Vec2? Anchor => pivot?.At;
 
@@ -314,7 +314,7 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
 
     public override ToolInputs Inputs { get; } = new("Redondear esquina", ("Radio (cm, vacío = con el ratón)", "")) { Map = [(DataField.Dist, "radio")] };
 
-    protected override bool Drawn => Anchor is not null;
+    protected override bool IsDrawn => Anchor is not null;
 
     public override Vec2? Anchor => corner is int id ? Doc.FindPoint(id)?.Position : null;
 

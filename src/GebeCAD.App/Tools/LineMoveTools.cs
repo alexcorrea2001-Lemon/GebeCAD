@@ -24,7 +24,7 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
 
     protected override bool AtStart => picked.Count == 0 && Needed == 1;
 
-    protected override bool Drawn => Ready;
+    protected override bool IsDrawn => Ready;
 
     private bool Ready => picked.Count == Needed && picked.All(id => Doc.FindLine(id) is not null);
 

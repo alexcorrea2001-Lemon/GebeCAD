@@ -40,10 +40,10 @@ internal abstract class StepTool(Editor editor, Func<ViewTransform> view, Action
     public virtual bool UsesFinish => false;
 
     /// <summary>Todo está marcado y dibujado: solo falta el último clic (0.53).</summary>
-    protected virtual bool Drawn => false;
+    protected virtual bool IsDrawn => false;
 
     /// <summary>¿Puede hacerlo ya «Aplicar»? Con la medida escrita y el dibujo a la vista, sí.</summary>
-    public bool CanSubmit => Drawn && Inputs.HasTyped;
+    public bool CanSubmit => IsDrawn && Inputs.HasTyped;
 
     /// <summary>Hace lo que se ve dibujado, como un clic donde está el ratón.</summary>
     public virtual void Submit()
