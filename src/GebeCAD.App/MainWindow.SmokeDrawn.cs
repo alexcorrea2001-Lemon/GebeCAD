@@ -147,6 +147,12 @@ public partial class MainWindow
             new("perpendicular", () => Click(75, -100), [(0, "4")], new(90, -40)),
             new("tangent", () => Click(330, -90), [(0, "4")], new(400, -60)),
             new("blend", () => Click(300, -103), [(0, "2")], new(230, -120)),
+            new("dart", () => Click(0, 150), [(0, "2")], new(90, 160)),
+            new("dart", () => Click(0, 150), [(0, "2"), (1, "8")], new(90, 160)),
+            new("dartFullness", () => { Click(0, 150); Click(90, 155); Click(251, 110); }, [(0, "2")], new(-40, 190)),
+            new("dartFullness", () => { Click(0, 150); Click(90, 155); Click(251, 110); }, [(1, "20")], new(-40, 190)),
+            new("dartSeries", () => Click(0, 150), [(2, "6")], new(90, 160)),
+            new("slash", () => { Click(0, 200); Click(257, 160); }, [(1, "2")], new(120, 260)),
             new("reshapeCurve", () => { Click(200, 245); tools["reshapeCurve"].Finish(); Click(200, 245); }, [(1, "-1")], new(230, 260)),
         ];
         foreach (var c in cases)
@@ -205,6 +211,8 @@ public partial class MainWindow
                 var notes = new List<string>();
                 // Las que hacen una pieza nueva la dejan a un lado, a la derecha de todo; las de un punto solo enseñan su marca.
                 var aside = id is "strip" or "facing" or "fusible";
+                // Unir piezas enseña el contorno nuevo, no las líneas de dentro.
+                var outline = id is "joinPieces";
                 var dots = id is "point" or "markPoint";
                 for (var seed = 1; seed <= 16; seed++)
                 {
@@ -272,7 +280,7 @@ public partial class MainWindow
                         var applied = State();
                         void Seen(string how)
                         {
-                            if (aside) return;
+                            if (aside || outline) return;
                             var places = Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)).ToList();
                             if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
                                 notes.Add($"{how} salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0].X:0},{unseen[0].Y:0} · {did}");
@@ -313,7 +321,7 @@ public partial class MainWindow
                         compared++;
                         Counts(clicked);
                         // Si no sale nada, es de las que primero se eligen cosas y luego se aplican: ahí el clic elige otra.
-                        if (clicked != before && clicked != applied && id != "lineName") notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
+                        if (clicked != before && clicked != applied && id != "lineName" && !aside) notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
                     }
                     catch (Exception e)
                     {

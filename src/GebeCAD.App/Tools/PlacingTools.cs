@@ -312,7 +312,9 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         Map = [(DataField.Ang, "giro"), (DataField.Dist, "lo que recorre el punto de referencia"), null, null],
         Choices = [(Step, () => ["No", "15°", "30°", "45°", "90°", "180°"]), (Align, () => ["No", "En horizontal con el de giro", "En vertical con el de giro"])],
         OptionTexts = ["El ángulo es dónde queda el hilo (desde la horizontal), no cuánto gira", SeveralOption, "Elegir el punto de giro (si no, el centro)", "Paso fijo en el sentido del reloj"],
-        ShowOptionIf = [(Clockwise, x => x.Choice(Step) > 0)],
+        // Con un paso fijo ya se sabe cuánto gira; al alinear, lo dice el punto de referencia (0.53).
+        ShowIf = [(Angle, x => x.Choice(Step) == 0 && x.Choice(Align) == 0), (Dist, x => x.Choice(Step) == 0 && x.Choice(Align) == 0), (Align, x => x.Choice(Step) == 0)],
+        ShowOptionIf = [(Clockwise, x => x.Choice(Step) > 0), (ToGrain, x => x.Choice(Step) == 0 && x.Choice(Align) == 0)],
         More = [Dist, Align],
         MoreOptions = [ToGrain],
         ButtonText = "Aplicar",
@@ -403,6 +405,7 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         var ids = Targets();
         if (ids.Count == 0) Say("Primero haz clic dentro de la pieza.");
         else if (Inputs.Options[AskPivot] && pivot is null) Say("Haz clic en el punto alrededor del que gira.");
+        else if (FixedStep != 0) Apply(ids, FixedStep, pivot ?? Center(ids));
         else if (Inputs.IsEmpty(Angle)) Say(NeedsReference ? "Haz clic en el punto de referencia de la pieza." : "Escribe el ángulo, o gira la pieza con el ratón y haz clic.");
         else ApplyWritten(ids, pivot ?? Center(ids));
     }
@@ -445,7 +448,13 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         {
             GlowPieces(dc, v);
             // Antes de girar: cómo está ahora (hilo respecto a la horizontal).
-            if (Doc.PieceAt(Mouse) is { } under) Preview.LabelAt(dc, v, Mouse, $"Hilo a {Normalize(GrainAngle(under)):0.#}° de la horizontal");
+            if (Doc.PieceAt(Mouse) is not { } under) return;
+            Preview.LabelAt(dc, v, Mouse, $"Hilo a {Normalize(GrainAngle(under)):0.#}° de la horizontal");
+            // Con un paso fijo, el clic ya la gira: se ve antes (0.53).
+            if (FixedStep == 0 || Several || Inputs.Options[AskPivot]) return;
+            var all = PieceGroups.WithMates(Doc, [under.Id]).Prepend(under.Id).Distinct().ToArray();
+            var middle = Center(all);
+            Ghost(dc, v, $"{under.Id}|{FixedStep}", d => PiecePlacing.Rotate(d, all, FixedStep, middle));
             return;
         }
         var ids = Pieces.ToArray();
@@ -454,6 +463,8 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         if (pivot is not { } center)
         {
             Preview.Marker(dc, v, Cursor);
+            var around = Cursor;
+            if (FixedStep != 0) Ghost(dc, v, $"{around}|{FixedStep}", d => PiecePlacing.Rotate(d, ids, FixedStep, around));
             return;
         }
         // #56: el centro de giro, marcado y con su nombre, y una línea hasta el ratón.

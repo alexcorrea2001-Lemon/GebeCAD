@@ -170,19 +170,20 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
             return;
         }
         // #36: vista previa en vivo de la tela que se añade y de las líneas que quedarán (doblez, colocación, centro).
-        if (a.OnEdge && !Inputs.IsEmpty(Count) && editor.HitPieceEdge(v.WorldToScreen(cursor), cursor, v) is { } opposite)
+        var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
+        var fabric = Pleats.AddedFabricMm(kind, depth, Inputs.Options[2]);
+        if (a.OnEdge && editor.HitPieceEdge(v.WorldToScreen(cursor), cursor, v) is { } opposite)
         {
-            // Varios: se enseña la pieza como va a quedar.
+            // Sobre el otro borde, donde el clic ya lo hace, se enseña la pieza como va a quedar.
+            if (Inputs.IsEmpty(Count)) Preview.LabelAt(dc, v, cursor, fabric > 0 ? $"+{Units.Format(fabric)} {Units.Symbol} de tela" : "Solo marcas: no añade tela");
             var to = Polyline.Closest(editor.Document.LinePolyline(opposite.Line), cursor).Point;
             previews.Draw(dc, v, editor.Document, $"{a}|{to}|{string.Join("|", Inputs.Values)}|{string.Join("|", Inputs.Options)}", d => Make(d, a, to, true, null));
             return;
         }
-        var kind = Inputs.Options[1] ? PleatKind.Inverted : Inputs.Options[0] ? PleatKind.Box : PleatKind.Knife;
         var unit = new Vec2(-axis.Y, axis.X) * (1 / axis.Length);
         var width = Pleats.Factor(kind) * depth;
         foreach (var f in Pleats.Fractions(kind))
             Preview.Polyline(dc, v, [a.At + unit * (width * f), cursor + unit * (width * f)], f is 0 or 1 ? Preview.Highlight : Preview.Pen);
-        var fabric = Pleats.AddedFabricMm(kind, depth, Inputs.Options[2]);
         Preview.LabelAt(dc, v, cursor, fabric > 0 ? $"+{Units.Format(fabric)} {Units.Symbol} de tela" : "Solo marcas: no añade tela");
     }
 }

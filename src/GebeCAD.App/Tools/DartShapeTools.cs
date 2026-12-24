@@ -289,6 +289,8 @@ internal sealed class DartSeriesTool(Editor editor, Func<ViewTransform> view, Ac
 
     protected override bool AtStart => first is null && Inputs.IsEmpty(Length);
 
+    protected override bool IsDrawn => first is not null;
+
     public override string Hint => first is null
         ? "Varias pinzas iguales: haz clic en el borde (por ejemplo el escote); se reparten a la misma distancia"
         : "Varias pinzas iguales: haz clic hacia dentro para dar el largo (Esc cancela)";

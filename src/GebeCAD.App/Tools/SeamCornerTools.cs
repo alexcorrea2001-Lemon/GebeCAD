@@ -113,6 +113,8 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
     private bool IsStep => Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep;
     private bool NeedsLine => Kind is { } k && SeamCorner.UsesLine(k);
 
+    protected override bool IsDrawn => corner is not null && !IsMatch && (!NeedsLine || lineId is not null);
+
     /// <summary>Le falta una medida que puede dar el ratón.</summary>
     private bool NeedsSize => Kind is CornerKind.Miter or CornerKind.Tab or CornerKind.Extension && Inputs.IsEmpty(Size);
 

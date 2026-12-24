@@ -503,6 +503,8 @@ internal sealed class DartFullnessTool(Editor editor, Func<ViewTransform> view, 
 
     protected override bool AtStart => opening is null;
 
+    protected override bool IsDrawn => slash is not null;
+
     public override string Hint => opening is null ? "Pinza con holgura: haz clic en el borde, donde se abre la pinza"
         : apex is null ? "Pinza con holgura: haz clic en la punta de la pinza, dentro de la pieza"
         : slash is null ? "Pinza con holgura: haz clic en el otro borde, hasta donde se corta la pieza"
