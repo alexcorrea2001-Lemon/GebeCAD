@@ -148,6 +148,9 @@ internal sealed class DrawingSurface : FrameworkElement
         AddVisualChild(mouseLayer);
     }
 
+    /// <summary>Lo que ocupa la imagen guardada del patrón (prueba de humo): no puede ser más que lo que se ve.</summary>
+    internal Rect PatternBounds => VisualTreeHelper.GetContentBounds(patternLayer);
+
     protected override int VisualChildrenCount => 2;
 
     protected override Visual GetVisualChild(int index) => index switch

@@ -161,6 +161,15 @@ public partial class MainWindow
             image.Render(Surface);
         });
 
+        // Muy de cerca, la imagen guardada no crece con el patrón entero.
+        for (var i = 0; i < 12; i++) Surface.ZoomCentered(1.25);
+        Frame();
+        var seen = Surface.PatternBounds;
+        Console.WriteLine($"Tiempo: de cerca, la imagen del patrón es de {seen.Width:0} × {seen.Height:0} y se ven {Surface.ActualWidth:0} × {Surface.ActualHeight:0}");
+        if (seen.Width > Surface.ActualWidth + 2 || seen.Height > Surface.ActualHeight + 2) slow.Add($"la imagen guardada del patrón ocupa {seen.Width:0} × {seen.Height:0}");
+        Surface.FitToDocument();
+        Frame();
+
         // Lo que se hace a cada rato fuera del dibujo.
         Time("cambiar de pestaña", 20, 60, i =>
         {
@@ -202,25 +211,25 @@ public partial class MainWindow
             var s = MarkerArea.View.WorldToScreen(c);
             return new(s.X + dx, s.Y + dy);
         }
-        Time("marcada: elegir una pieza", 10, 100, i =>
+        Time("marcada: elegir una pieza", 5, 100, i =>
         {
             MarkerArea.Press(On(i + 1, 0, 0), false);
             MarkerArea.Release();
             Frame();
         });
-        Time("marcada: pasar el ratón", 30, 20, i =>
+        Time("marcada: pasar el ratón", 10, 20, i =>
         {
             MarkerArea.Drag(On(2, i, i));
             Frame();
         });
         MarkerArea.Press(On(4, 0, 0), false);
-        Time("marcada: arrastrar una pieza", 30, 20, i =>
+        Time("marcada: arrastrar una pieza", 10, 20, i =>
         {
             MarkerArea.Drag(On(4, 10 + i * 5, i * 2));
             Frame();
         });
         MarkerArea.Release();
-        Time("marcada: acercar y alejar", 10, 60, i =>
+        Time("marcada: acercar y alejar", 6, 60, i =>
         {
             MarkerArea.View.ZoomAt(new Vec2(300, 200), i % 2 == 0 ? 1.2 : 1 / 1.2);
             MarkerArea.InvalidateVisual();

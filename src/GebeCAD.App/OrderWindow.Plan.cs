@@ -31,7 +31,12 @@ internal sealed partial class OrderWindow
     private FabricPlan? Plan => plans.GetValueOrDefault(fabric);
 
     /// <summary>Reparto de una tela (prueba de humo).</summary>
-    internal FabricPlan? PlanOf(string name) => plans.GetValueOrDefault(name);
+    internal FabricPlan? PlanOf(string name)
+    {
+        // Si el reparto espera a que se deje de escribir, se hace ya.
+        if (later.IsEnabled) Recalculate();
+        return plans.GetValueOrDefault(name);
+    }
 
     /// <summary>Al abrir, si las marcadas del proyecto no son las que saldrían solas, son cambiadas a mano: se enseñan tal cual.</summary>
     private void StartFromMarkers()
