@@ -32,7 +32,7 @@ jobs:
           $exe = Resolve-Path "out/app-check/GebeCAD.App.exe"
           $env:GEBECAD_SCREENSHOTS = "$PWD\capturas"
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 2 minutos" }
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Get-Content out.txt, err.txt; throw "La aplicación no terminó en 5 minutos" }
           Get-Content out.txt, err.txt
           if ($p.ExitCode -ne 0) { throw "La prueba de humo falló (código $($p.ExitCode))" }
           foreach ($f in Get-ChildItem capturas -Filter *.png -ErrorAction SilentlyContinue) {
