@@ -61,4 +61,34 @@ public class Curve2PointsTests
         var e = Assert.Throws<ArgumentException>(() => Construct.Curve2Points((null, new Vec2(5, 5)), (null, new Vec2(5, 5)), 10));
         Assert.Contains("dos sitios distintos", e.Message);
     }
+
+    // ---------- Libre: pasa por donde esté el ratón (0.53) ----------
+
+    [Theory]
+    [InlineData(40, 60)]    // descentrada
+    [InlineData(150, -30)]  // al otro lado
+    [InlineData(-30, 50)]   // más allá del inicio
+    [InlineData(260, 10)]   // más allá del final
+    public void Libre_pasa_por_el_sitio(double x, double y)
+    {
+        var command = Construct.CurveThrough((null, new Vec2(0, 0)), (null, new Vec2(200, 0)), new Vec2(x, y));
+        stack.Execute(command);
+        var line = doc.LineOf(command.CreatedLineIds[0]);
+        Assert.Equal(LineKind.Curve, line.Kind);
+        Assert.Equal(3, line.PointIds.Count);
+        Assert.True(Polyline.Closest(doc.LinePolyline(line), new Vec2(x, y)).Distance < 1e-6);
+        Assert.Equal([new Vec2(0, 0), new Vec2(x, y), new Vec2(200, 0)], doc.LineVertices(line));
+    }
+
+    [Fact]
+    public void Libre_sobre_la_recta_es_una_recta()
+    {
+        var command = Construct.CurveThrough((null, new Vec2(0, 0)), (null, new Vec2(200, 0)), new Vec2(60, 0));
+        stack.Execute(command);
+        Assert.Equal(LineKind.Straight, doc.LineOf(command.CreatedLineIds[0]).Kind);
+    }
+
+    [Fact]
+    public void Libre_en_una_punta_no_vale() =>
+        Assert.Contains("punta", Assert.Throws<ArgumentException>(() => Construct.CurveThrough((null, new Vec2(0, 0)), (null, new Vec2(200, 0)), new Vec2(200, 0))).Message);
 }

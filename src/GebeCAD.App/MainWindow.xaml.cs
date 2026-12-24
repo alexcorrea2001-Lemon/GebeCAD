@@ -146,7 +146,7 @@ public partial class MainWindow : Window
             ["reducePoints"] = new ReducePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["movePoints"] = new MovePointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["alignPoints"] = new AlignPointsTool(editor, () => Surface.View, ShowMessage, ShowResult),
-            ["trace"] = new TraceTool(editor, () => Surface.View, ShowMessage, () => settings.DefaultSeamMm),
+            ["trace"] = new TraceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
             ["unfold"] = new MirroredPieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["mirrorPiece"] = new MirrorPieceTool(editor, () => Surface.View, ShowMessage),
             ["cutPiece"] = new SplitPieceTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.DefaultSeamMm),
@@ -180,6 +180,7 @@ public partial class MainWindow : Window
             ["hideLines"] = new HideLinesTool(editor, () => Surface.View, ShowMessage),
             ["takeMeasure"] = new TakeMeasureTool(editor, () => Surface.View, ShowMessage, ShowResult, () => { if (currentTool == "takeMeasure") BuildToolInputs(tools![currentTool].Inputs); }, () => { if (nowDoing.Length == 0) ShowMeasures(); }),
         };
+        if (smokeTest) RememberBlankInputs();
         var sizesView = (SizesViewTool)tools["sizesView"];
         Surface.SizesShown = () => sizesView.Chosen;
         Surface.StackPointOf = sizesView.StackOf;

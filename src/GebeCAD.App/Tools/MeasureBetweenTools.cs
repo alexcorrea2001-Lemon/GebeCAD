@@ -74,6 +74,7 @@ internal sealed class MeasureLinesTool(Editor editor, Func<ViewTransform> view, 
         Map = [null, (DataField.Ini, "desde dónde se mide"), (DataField.Fin, "")],
         Choices = [(How, () => ["Lo más corto entre las dos", "En vertical", "En horizontal", "Paralela al hilo", "Perpendicular al hilo"])],
         OptionTexts = ["Dejar la cota dibujada"],
+        ShowIf = [(Ini, x => x.Choice(How) != Shortest), (Fin, x => x.Choice(How) != Shortest)],
     };
 
     private int Mode => Inputs.Choice(How);

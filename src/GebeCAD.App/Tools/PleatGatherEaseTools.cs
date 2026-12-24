@@ -36,6 +36,9 @@ internal sealed class PleatTool(Editor editor, Func<ViewTransform> view, Action<
     {
         Map = [(DataField.Dist, "profundidad"), null, null, null, null, (DataField.Ini, "por dónde entra"), (DataField.Fin, "")],
         OptionTexts = ["Hueco (tabla hacia fuera)", "Encontrado (tabla hacia dentro)", "Solo marcar (no añade tela)", "Planchar hacia el otro lado", "Abrir la pieza (y poner los demás) hacia el otro lado"],
+        ShowIf = [(Spacing, x => int.TryParse(x.Values[Count].Trim(), out var n) && n > 1)],
+        More = [1],
+        MoreOptions = [3, OtherSide],
     };
 
     public string Hint => first is null

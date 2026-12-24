@@ -1,5 +1,26 @@
 # Historial de versiones
 
+## [0.53.0]
+
+Lo que marcas se respeta y lo que ves es lo que sale.
+
+**Nuevo**
+
+- **Crear trazo calca de verdad.** Vas haciendo clic en las líneas que rodean la pieza nueva, aunque se crucen, sigan de largo o sean de piezas distintas: cada una se corta sola en el cruce. Después marcas las líneas de dentro que quieras llevarte, y la pieza va con el ratón hasta que haces clic donde la quieres. Tiene sus propias líneas, así que el molde no cambia. Puedes decir si lo calcado es la línea de costura o la de corte.
+- **Curva 2 puntos, libre.** Al mover el ratón, la curva pasa por donde lo tengas, hacia cualquier lado. También puedes escribir el punto por el que pasa. La forma de antes, con el alto en el centro, sigue en «Por su alto».
+
+**Cambia**
+
+- **El cajetín enseña solo lo que hace falta.** Cada herramienta pide sus datos y ninguno más, según lo que tengas elegido. Lo que se usa poco está en «Más opciones». Ya no hay casillas grises que no sirven.
+- **Rectángulo**: solo ancho y alto. La esquina del primer clic no se mueve, y el rectángulo crece hacia donde esté el ratón. Si escribes solo una medida, la otra la pones con el ratón.
+
+**Arreglado**
+
+- **Al escribir una medida, la herramienta se olvidaba de lo que ya habías marcado** y el resultado salía en otro sitio. Pasaba en Rectángulo y en muchas más, como Línea, Mover línea, Girar pieza o Mover pinza. Ahora lo marcado se queda.
+- **Lo que se ve es lo que sale**, igual con «Aplicar» que con un clic en el lienzo. Si escribes solo X, la otra cuenta como 0, y así se ve en el dibujo.
+- «Mover pieza» ponía el nombre de un dato en otro.
+- La ayuda de «Importar DXF» decía que solo traía la talla base. Trae todas.
+
 ## [0.52.2]
 
 La app entiende la mano rápida.

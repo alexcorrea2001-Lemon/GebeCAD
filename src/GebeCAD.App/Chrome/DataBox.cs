@@ -8,8 +8,8 @@ using GebeCAD.Core.Input;
 namespace GebeCAD.App.Chrome;
 
 /// <summary>
-/// Caja de datos común (0.28), la misma para todas las herramientas: qué toca hacer, las opciones, los seis campos
-/// fijos (Ini, Fin, Dist, X, Y y Ang; en gris los que no sirven), Cursor | Valor y Aceptar, Cancelar y Aplicar.
+/// Caja de datos común (0.28), la misma para todas las herramientas: qué toca hacer, las opciones, los campos fijos (Ini, Fin, X, Y, Dist y
+/// Ang), Cursor | Valor y Aceptar, Cancelar y Aplicar. Desde la 0.53 solo salen los datos que hacen falta con lo que hay elegido.
 /// Está en el panel derecho y es también lo que sale junto al cursor con los dos botones del ratón.
 /// Lo que escribes sale en negro; lo que mide el ratón, en gris.
 /// </summary>
@@ -29,6 +29,17 @@ internal sealed class DataBox : StackPanel
     private readonly Dictionary<DataField, TextBlock> measured = [];
     private readonly Dictionary<int, TextBox> extra = [];
     private readonly Dictionary<int, ComboBox> lists = [];
+
+    /// <summary>Lo que se enseña o se esconde según lo elegido, y cuándo.</summary>
+    private readonly List<(FrameworkElement Element, Func<bool> When)> parts = [];
+    private readonly Dictionary<DataField, TextBlock> names = [];
+    private readonly Grid grid = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock legend;
+
+    /// <summary>«Más opciones» y lo que hay plegado dentro.</summary>
+    private readonly StackPanel more = new();
+    private readonly Button moreButton;
+    private string? layout;
     private readonly TextBlock step;
     private readonly ToggleButton cursorMode, valueMode;
     private ToggleButton? cm, pct, ini, fin;
@@ -42,15 +53,30 @@ internal sealed class DataBox : StackPanel
         step = Muted("", 11.5);
         step.Margin = new Thickness(0, 0, 0, 8);
         Children.Add(step);
+        legend = Muted("", 11.5);
+        legend.Margin = new Thickness(0, 0, 0, 5);
+        moreButton = new Button { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(4, 2, 6, 2), Margin = new Thickness(-4, 0, 0, 8), Style = (Style)Application.Current.FindResource("LinkButton") };
+        moreButton.Click += (_, _) =>
+        {
+            fields.MoreOpen = !fields.MoreOpen;
+            Sync();
+        };
         BuildOptions();
         BuildExtraFields();
         BuildSixFields();
         if (MeasuresLine) BuildPercentRow();
+        Children.Add(moreButton);
+        Children.Add(more);
+        parts.Add((moreButton, () => fields.HasMore));
+        parts.Add((more, () => fields.MoreOpen && fields.HasMore));
 
         cursorMode = Toggle("Cursor", "Mandan los clics del ratón; los campos enseñan lo que mide", () => host.SetMode(false));
         valueMode = Toggle("Valor", "Manda lo que escribes; un campo vacío lo decide el ratón", () => host.SetMode(true));
         cursorMode.MinWidth = valueMode.MinWidth = 70;
-        Children.Add(Segmented(cursorMode, valueMode));
+        var mode = Segmented(cursorMode, valueMode);
+        Children.Add(mode);
+        // Sin nada que pueda dar el ratón o escribirse, no hay modo que elegir.
+        parts.Add((mode, () => MeasuresLine || Enumerable.Range(0, fields.Values.Length).Any(i => fields.IsMouseField(i) && fields.Shows(i))));
 
         var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -6, 0) };
         buttons.Children.Add(Command("Aceptar", "Hacerlo y terminar; si no hay nada que hacer, salir de la herramienta", () => host.Commit(false)));
@@ -107,7 +133,8 @@ internal sealed class DataBox : StackPanel
                 fields.Options[index] = false;
                 host.Changed();
             };
-            Children.Add(check);
+            (fields.MoreOptions.Contains(index) ? more : this).Children.Add(check);
+            parts.Add((check, () => fields.ShowsOption(index)));
         }
     }
 
@@ -118,7 +145,10 @@ internal sealed class DataBox : StackPanel
         {
             if ((MeasuresLine && i == 0) || fields.FieldOf(i) is not null) continue;
             var index = i;
-            Children.Add(Muted(Units.Text(fields.Labels[i]), 11.5));
+            Panel into = fields.More.Contains(i) ? more : this;
+            var label = Muted(Units.Text(fields.Labels[i]), 11.5);
+            into.Children.Add(label);
+            parts.Add((label, () => fields.Shows(index)));
             if (fields.ItemsOf(i) is { } items)
             {
                 var list = new ComboBox { ItemsSource = items(), Margin = new Thickness(0, 3, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -130,7 +160,8 @@ internal sealed class DataBox : StackPanel
                     host.Changed();
                 };
                 lists[i] = list;
-                Children.Add(list);
+                into.Children.Add(list);
+                parts.Add((list, () => fields.Shows(index)));
                 continue;
             }
             var box = NewBox();
@@ -143,35 +174,28 @@ internal sealed class DataBox : StackPanel
                 host.Changed();
             };
             extra[i] = box;
-            Children.Add(box);
+            into.Children.Add(box);
+            parts.Add((box, () => fields.Shows(index)));
         }
     }
 
+    /// <summary>Los campos fijos, de dos en dos como se usan: Ini y Fin, X e Y, Dist y Ang.</summary>
+    private static readonly (DataField Left, DataField Right)[] Pairs = [(DataField.Ini, DataField.Fin), (DataField.X, DataField.Y), (DataField.Dist, DataField.Ang)];
+
+    private bool ShowsField(DataField field) => IsLineField(field) || (fields.IndexOf(field) is var i and >= 0 && fields.Shows(i));
+
     private void BuildSixFields()
     {
-        var meanings = DataEntry.Fields.Where(f => fields.IndexOf(f) >= 0)
-            .Select(f => (Field: f, Text: fields.Map[fields.IndexOf(f)]!.Value.Meaning)).Where(m => m.Text.Length > 0)
-            .Select(m => $"{DataEntry.Name(m.Field)}: {m.Text}").ToArray();
-        if (meanings.Length > 0)
-        {
-            var legend = Muted(string.Join(" · ", meanings), 11.5);
-            legend.Margin = new Thickness(0, 0, 0, 5);
-            Children.Add(legend);
-        }
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        Children.Add(legend);
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(1, GridUnitType.Star) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         for (var r = 0; r < 3; r++) grid.RowDefinitions.Add(new RowDefinition());
-        // En dos columnas: Ini, Fin y Dist a la izquierda; X, Y y Ang a la derecha.
-        for (var k = 0; k < DataEntry.Fields.Count; k++)
+        foreach (var field in DataEntry.Fields.Where(f => IsLineField(f) || fields.IndexOf(f) >= 0))
         {
-            var field = DataEntry.Fields[k];
-            var (row, col) = (k % 3, k / 3 * 2);
-            var enabled = IsLineField(field) || fields.IndexOf(field) >= 0;
-            var name = new TextBlock { Text = DataEntry.Name(field), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(col == 0 ? 0 : 10, 0, 6, 0), ToolTip = Tip(field) };
-            name.SetResourceReference(TextBlock.ForegroundProperty, enabled ? "TextBrush" : "MutedTextBrush");
+            var name = new TextBlock { Text = DataEntry.Name(field), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tip(field) };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            names[field] = name;
             var box = NewBox();
-            box.IsEnabled = enabled;
             box.Margin = new Thickness(0, 0, 0, 4);
             box.ToolTip = Tip(field);
             box.TextChanged += (_, _) => { if (!syncing) Typed(field, box.Text); };
@@ -194,12 +218,6 @@ internal sealed class DataBox : StackPanel
                 Sync();
                 host.Changed();
             };
-            Grid.SetRow(name, row);
-            Grid.SetRow(box, row);
-            Grid.SetRow(live, row);
-            Grid.SetColumn(name, col);
-            Grid.SetColumn(box, col + 1);
-            Grid.SetColumn(live, col + 1);
             grid.Children.Add(name);
             grid.Children.Add(box);
             grid.Children.Add(live);
@@ -207,6 +225,52 @@ internal sealed class DataBox : StackPanel
         }
         Children.Add(grid);
     }
+
+    /// <summary>
+    /// Enseña solo lo que hace falta con lo que hay elegido (0.53). Los campos van de dos en dos; el que se queda sin pareja ocupa toda la fila.
+    /// </summary>
+    private void Arrange()
+    {
+        var shown = six.Keys.Where(ShowsField).ToHashSet();
+        var state = string.Join(",", parts.Select(p => p.When() ? 1 : 0)) + "|" + string.Join(",", shown) + "|" + fields.MoreOpen + fields.MoreUsed;
+        if (state == layout) return;
+        layout = state;
+        foreach (var (element, when) in parts) element.Visibility = when() ? Visibility.Visible : Visibility.Collapsed;
+        moreButton.Content = (fields.MoreOpen ? "▾  Menos opciones" : "▸  Más opciones") + (!fields.MoreOpen && fields.MoreUsed is > 0 and var used ? $" ({used} en uso)" : "");
+
+        grid.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var field in six.Keys)
+        {
+            var visibility = shown.Contains(field) ? Visibility.Visible : Visibility.Collapsed;
+            (names[field].Visibility, six[field].Visibility, measured[field].Visibility) = (visibility, visibility, visibility);
+        }
+        // Primero las parejas; después, los sueltos, también de dos en dos.
+        var rows = Pairs.Where(p => shown.Contains(p.Left) && shown.Contains(p.Right)).Select(p => new[] { p.Left, p.Right }).ToList();
+        rows.AddRange(Pairs.Where(p => shown.Contains(p.Left) != shown.Contains(p.Right)).Select(p => shown.Contains(p.Left) ? p.Left : p.Right).Chunk(2));
+        for (var row = 0; row < rows.Count; row++)
+            for (var k = 0; k < rows[row].Length; k++)
+            {
+                var (field, alone) = (rows[row][k], rows[row].Length == 1);
+                names[field].Margin = new Thickness(k == 0 ? 0 : 10, 0, 6, 0);
+                Grid.SetColumn(names[field], k * 2);
+                Grid.SetRow(names[field], row);
+                foreach (FrameworkElement cell in new FrameworkElement[] { six[field], measured[field] })
+                {
+                    Grid.SetRow(cell, row);
+                    Grid.SetColumn(cell, k * 2 + 1);
+                    Grid.SetColumnSpan(cell, alone ? 3 : 1);
+                }
+            }
+        var meanings = rows.SelectMany(r => r).Where(f => fields.IndexOf(f) >= 0).Select(f => (Field: f, Text: fields.Map[fields.IndexOf(f)]!.Value.Meaning))
+            .Where(m => m.Text.Length > 0).Select(m => $"{DataEntry.Name(m.Field)}: {m.Text}").ToArray();
+        legend.Text = string.Join(" · ", meanings);
+        legend.Visibility = meanings.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>¿Se ve ese campo ahora? (Para la prueba de humo.)</summary>
+    internal bool IsShown(DataField field) => six.TryGetValue(field, out var box) && box.Visibility == Visibility.Visible;
+
+    internal bool IsShown(int index) => BoxOf(index) is { } box ? box.Visibility == Visibility.Visible && fields.Shows(index) : lists.TryGetValue(index, out var list) && list.Visibility == Visibility.Visible;
 
     private void BuildPercentRow()
     {
@@ -247,7 +311,7 @@ internal sealed class DataBox : StackPanel
             else if (line!.PopupLine is null) line.FromStartOverride = null;
             if (text.Trim().EndsWith('%') && fields.Options.Length > 0) fields.Options[0] = true;
         }
-        else fields.Values[fields.IndexOf(field)] = text;
+        else if (fields.IndexOf(field) is var at and >= 0) fields.Values[at] = text;
         // Escribir una medida que también puede dar el ratón pasa al modo Valor.
         if (!empty && (IsLineField(field) || fields.IsMouseField(fields.IndexOf(field)))) ToolInputs.ValueMode = true;
         Sync();
@@ -260,6 +324,7 @@ internal sealed class DataBox : StackPanel
         syncing = true;
         try
         {
+            Arrange();
             var now = StepOf(tool);
             if (step.Text != now) step.Text = now;
             (cursorMode.IsChecked, valueMode.IsChecked) = (!ToolInputs.ValueMode, ToolInputs.ValueMode);
@@ -272,7 +337,7 @@ internal sealed class DataBox : StackPanel
                 // Con cada movimiento del ratón pasa por aquí: el campo solo cambia si ha cambiado lo escrito.
                 var typed = TypedText(field) ?? "";
                 if (box.Text != typed) box.Text = typed;
-                var live = typed.Length > 0 || box.IsKeyboardFocused ? "" : LiveText(field);
+                var live = typed.Length > 0 || box.IsKeyboardFocused || box.Visibility != Visibility.Visible ? "" : LiveText(field);
                 if (measured[field].Text != live) measured[field].Text = live;
             }
             foreach (var (index, list) in lists)
@@ -296,7 +361,7 @@ internal sealed class DataBox : StackPanel
         TextBox? wrong = null;
         for (var i = 0; i < fields.Values.Length; i++)
         {
-            if (BoxOf(i) is not { } box) continue;
+            if (BoxOf(i) is not { } box || !fields.Needs(i)) continue;
             if (fields.TextFields.Contains(i) || fields.IsEmpty(i) || Calculator.TryEvaluate(fields.Values[i], out _, out _))
                 box.ClearValue(Control.BorderBrushProperty);
             else
@@ -315,7 +380,7 @@ internal sealed class DataBox : StackPanel
     {
         if (extra.TryGetValue(index, out var own)) return own;
         if (MeasuresLine && index == 0) return six[line!.MeasuresFromStart ? DataField.Ini : DataField.Fin];
-        return fields.FieldOf(index) is { } f ? six[f] : null;
+        return fields.FieldOf(index) is { } f ? six.GetValueOrDefault(f) : null;
     }
 
     public void SetValue(int index, string text)
@@ -326,15 +391,15 @@ internal sealed class DataBox : StackPanel
     /// <summary>Pone el cursor de escribir en el primer campo.</summary>
     public void FocusFirst()
     {
-        var box = fields.Values.Length == 0 ? null : BoxOf(fields.Values.Length > 1 && extra.ContainsKey(0) ? 0 : FirstIndex());
-        if (box is null) return;
+        var box = fields.Values.Length == 0 ? null : BoxOf(fields.Values.Length > 1 && extra.ContainsKey(0) && fields.Shows(0) ? 0 : FirstIndex());
+        if (box is null || box.Visibility != Visibility.Visible) return;
         box.Focus();
         Keyboard.Focus(box);
         box.SelectAll();
     }
 
     private int FirstIndex() => MeasuresLine ? 0
-        : DataEntry.Fields.Select(fields.IndexOf).FirstOrDefault(i => i >= 0 && fields.FieldOf(i) is not (DataField.Ini or DataField.Fin));
+        : DataEntry.Fields.Select(fields.IndexOf).FirstOrDefault(i => i >= 0 && fields.Shows(i) && fields.FieldOf(i) is not (DataField.Ini or DataField.Fin));
 
     /// <summary>Elige el extremo desde el que se mide (Ini = true).</summary>
     public void SetFromStart(bool fromStart)

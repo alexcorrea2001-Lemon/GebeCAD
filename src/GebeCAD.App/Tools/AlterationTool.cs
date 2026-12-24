@@ -24,6 +24,7 @@ internal sealed class AlterationTool(Editor editor, Func<ViewTransform> view, Ac
     {
         TextFields = [NewName],
         Choices = [(Which, () => [.. Doc.Alterations.Select(a => a.Name), "Uno nuevo"])],
+        ShowIf = [(NewName, x => x.Choice(Which) >= Doc.Alterations.Count)],
     };
 
     public override bool HasPopup => false;

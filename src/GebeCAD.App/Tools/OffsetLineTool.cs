@@ -8,7 +8,7 @@ namespace GebeCAD.App.Tools;
 
 /// <summary>
 /// Línea con desplazamiento X/Y: clic sobre una línea (o en uno de sus puntos) para el inicio; el final sale del
-/// inicio más ΔX y ΔY. Campo vacío = lo decide el ratón. «Invertir X / Y» cambian el signo de lo escrito.
+/// inicio más ΔX y ΔY (con un menos, a la izquierda o hacia abajo). Sin nada escrito, lo decide el ratón; con una sola, la otra es 0.
 /// Con los dos valores escritos, Intro o «Aplicar» crea la línea sin otro clic.
 /// </summary>
 internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
@@ -20,14 +20,13 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
         ("Desplazamiento X (cm, vacío = con el ratón)", ""),
         ("Desplazamiento Y (cm, vacío = con el ratón)", ""))
     {
-        OptionTexts = ["Invertir X (hacia la izquierda)", "Invertir Y (hacia abajo)"],
         ButtonText = "Aplicar",
         Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical")],
     };
 
     public string Hint => start is null
         ? "Línea con desplazamiento: haz clic sobre una línea (o en uno de sus puntos) donde empieza"
-        : Inputs.IsEmpty(0) || Inputs.IsEmpty(1)
+        : Inputs.IsEmpty(0) && Inputs.IsEmpty(1)
             ? "Línea con desplazamiento: haz clic en el final, o escribe ΔX y ΔY y pulsa Intro (Esc cancela)"
             : "Línea con desplazamiento: pulsa Intro o «Aplicar» para crearla (o haz clic)";
 
@@ -77,7 +76,7 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
     private void Create((int? ExistingId, Vec2 Position, int? OnLineId) a, Vec2 mouse)
     {
         if (!Inputs.TryGetOptionalMm(0, report, out var dx) || !Inputs.TryGetOptionalMm(1, report, out var dy)) return;
-        var end = Construct.OffsetEnd(a.Position, dx, dy, mouse, Inputs.Options[0], Inputs.Options[1]);
+        var end = a.Position + DataEntry.Offset(dx, dy, mouse - a.Position);
         if (EditRun.Run(editor, () => Construct.OffsetLine(a, end), report, _ => { })) start = null;
     }
 
@@ -89,6 +88,21 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
         if (!hadStart && !StartIsGone(out var a) && !Inputs.IsEmpty(0) && !Inputs.IsEmpty(1)) Create(a, worldMm);
     }
 
+    /// <summary>Dónde acaba, con lo escrito y el ratón.</summary>
+    private Vec2 End(Vec2 from)
+    {
+        Inputs.TryGetOptionalMm(0, _ => { }, out var dx);
+        Inputs.TryGetOptionalMm(1, _ => { }, out var dy);
+        return from + DataEntry.Offset(dx, dy, cursor - from);
+    }
+
+    public double? Live(DataField field)
+    {
+        if (StartIsGone(out var a)) return null;
+        var d = End(a.Position) - a.Position;
+        return field switch { DataField.X => d.X, DataField.Y => d.Y, _ => null };
+    }
+
     public void Finish() => start = null;
 
     public void Cancel() => start = null;
@@ -96,9 +110,7 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
     public void Render(DrawingContext dc, ViewTransform v)
     {
         if (StartIsGone(out var a)) return;
-        Inputs.TryGetOptionalMm(0, _ => { }, out var dx);
-        Inputs.TryGetOptionalMm(1, _ => { }, out var dy);
-        var end = Construct.OffsetEnd(a.Position, dx, dy, cursor, Inputs.Options[0], Inputs.Options[1]);
+        var end = End(a.Position);
         // Los dos tramos del desplazamiento (primero X, luego Y) y la línea que se va a crear.
         var corner = new Vec2(end.X, a.Position.Y);
         Preview.Polyline(dc, v, [a.Position, corner, end], Preview.Pen);
@@ -106,12 +118,11 @@ internal sealed class OffsetLineTool(Editor editor, Func<ViewTransform> view, Ac
         Preview.Marker(dc, v, a.Position);
         var d = end - a.Position;
         var (distance, angle) = Construct.OffsetMeasure(a.Position, end);
-        // Recuadro de valores: inicio y fin en X/Y, el desplazamiento (con las inversiones ya puestas), distancia y ángulo.
-        var inv = (Inputs.Options[0] ? "X" : "") + (Inputs.Options[1] ? "Y" : "");
+        // Recuadro de valores: inicio y fin en X/Y, el desplazamiento, distancia y ángulo.
         Preview.LabelAt(dc, v, end,
             $"Inicio  X {Units.Format(a.Position.X)}  Y {Units.Format(a.Position.Y)}\n"
             + $"Fin     X {Units.Format(end.X)}  Y {Units.Format(end.Y)}\n"
-            + $"ΔX {Units.Format(d.X)} · ΔY {Units.Format(d.Y)} {Units.Symbol}" + (inv.Length > 0 ? $" (invertido {inv})" : "") + "\n"
+            + $"ΔX {Units.Format(d.X)} · ΔY {Units.Format(d.Y)} {Units.Symbol}\n"
             + $"{Units.Format(distance)} {Units.Symbol} · {angle:0.#}°");
     }
 }

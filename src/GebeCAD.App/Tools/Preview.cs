@@ -73,9 +73,13 @@ internal static class Preview
     }
     private static readonly Typeface Font = new("Segoe UI");
 
+    /// <summary>Lo que se va dibujando, si alguien lo apunta: la prueba de humo comprueba que lo que se ve es lo que sale (0.53).</summary>
+    internal static List<IReadOnlyList<Vec2>>? Recorder { get; set; }
+
     public static void Polyline(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> worldPts, Pen pen)
     {
         if (worldPts.Count < 2) return;
+        Recorder?.Add(worldPts);
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {

@@ -133,14 +133,20 @@ internal sealed class SplitLineTool(Editor editor, Func<ViewTransform> view, Act
 
 /// <summary>Cambiar largo: alarga o acorta la línea por el extremo más cercano al clic.</summary>
 internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note)
-    : LineEndTool(editor, view, report, note)
+    : LineEndTool(editor, view, report, note), ITool
 {
-    /// <summary>Con el ratón: línea y extremo elegidos, a la espera del clic que fija el largo.</summary>
+    /// <summary>Línea y extremo ya marcados, a la espera de hasta dónde llegan (con el ratón o escrito).</summary>
     private (int LineId, bool AtStart)? pending;
     private Vec2 cursorWorld;
 
-    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", "")) 
-        { OptionTexts = ["Es el largo total de la línea", "Alargarla hasta la línea que tiene delante"], Map = [(DataField.Dist, "cantidad")] };
+    public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", ""))
+    {
+        OptionTexts = ["Es el largo total de la línea", "Alargarla hasta la línea que tiene delante"],
+        Map = [(DataField.Dist, "cantidad")],
+        ShowIf = [(0, x => !x.Options[1])],
+        ShowOptionIf = [(0, x => !x.Options[1])],
+        ButtonText = "Aplicar",
+    };
 
     /// <summary>Con un clic, hasta la línea que tiene delante (0.49).</summary>
     private bool ToNext => Inputs.Options[1];
@@ -149,7 +155,8 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     public override string Hint => ToNext ? "Cambiar largo: haz clic en la línea cerca del extremo que se alarga; llega hasta la línea que tiene delante"
         : pending is not null
-        ? "Cambiar largo: lleva el extremo hasta donde quieras, o hasta otra línea, y haz clic (Esc cancela)"
+        ? Inputs.IsEmpty(0) ? "Cambiar largo: lleva el extremo hasta donde quieras, o hasta otra línea, y haz clic (o escribe la cantidad) · Esc cancela"
+            : "Cambiar largo: pulsa Intro o «Aplicar», o haz clic · Esc cancela"
         : Inputs.IsEmpty(0)
             ? "Cambiar largo: haz clic en la línea cerca del extremo que quieres alargar o acortar"
             : Inputs.Option
@@ -164,16 +171,17 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     public override void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        if (ToNext || !Inputs.IsEmpty(0) || PopupLine is not null)
-        {
-            base.OnMouseDown(screenPx, worldMm);
-            return;
-        }
-        if (pending is { } p && Editor.Document.FindLine(p.LineId) is not null)
+        // El extremo ya marcado no se olvida por escribir después la cantidad (0.53).
+        if (PopupLine is null && pending is { } p && Editor.Document.FindLine(p.LineId) is not null)
         {
             var toLine = TargetUnder(p.LineId, screenPx);
-            if (EditRun.Run(Editor, () => ToHere(Editor.Document, p, toLine, worldMm), Report, Note))
-                pending = null;
+            if (EditRun.Run(Editor, () => Of(Editor.Document, p, toLine, worldMm), Report, Note)) Done();
+            return;
+        }
+        if (ToNext || !Inputs.IsEmpty(0) || PopupLine is not null)
+        {
+            pending = null;
+            base.OnMouseDown(screenPx, worldMm);
             return;
         }
         if (Editor.HitLine(screenPx, View()) is not { } line)
@@ -186,6 +194,24 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
     }
 
     /// <summary>Otra línea bajo el ratón: se llega justo hasta ella.</summary>
+    /// <summary>«Aplicar» o Intro: lo escrito, en el extremo que ya está marcado.</summary>
+    public void Submit()
+    {
+        if (pending is not { } p || Editor.Document.FindLine(p.LineId) is null) Report("Primero haz clic en la línea, cerca del extremo que se mueve.");
+        else if (!ToNext && Inputs.IsEmpty(0)) Report("Escribe la cantidad, o haz clic hasta donde llega el extremo.");
+        else if (EditRun.Run(Editor, () => Of(Editor.Document, p, null, cursorWorld), Report, Note)) Done();
+    }
+
+    private void Done()
+    {
+        pending = null;
+        Inputs.ClearTyped();
+    }
+
+    /// <summary>Lo que se hace con el extremo marcado: lo escrito o, si no, hasta el ratón o la línea que haya debajo.</summary>
+    private ICommand Of(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) =>
+        ToNext || !Inputs.IsEmpty(0) ? Make(doc, doc.FindLine(p.LineId)!, p.AtStart, HoverScreen) : ToHere(doc, p, target, at);
+
     private int? TargetUnder(int lineId, Vec2 screenPx) => Editor.HitLine(screenPx, View()) is { } other && other.Id != lineId ? other.Id : null;
 
     private static ICommand ToHere(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) => target is int wall ? LineEdits.ExtendTo(doc, p.LineId, p.AtStart, wall, at)
@@ -218,6 +244,11 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
             return;
         }
         Preview.Polyline(dc, v, Editor.Document.LinePolyline(line), Preview.Highlight);
+        if (ToNext || !Inputs.IsEmpty(0))
+        {
+            Previews.Draw(dc, v, Editor.Document, $"escrito|{p.AtStart}|{Key(line, p.AtStart)}", d => Of(d, p, null, default));
+            return;
+        }
         var length = LineEdits.LengthToward(Editor.Document, p.LineId, p.AtStart, cursorWorld);
         if (length <= 0.1) return;
         var target = TargetUnder(p.LineId, HoverScreen);

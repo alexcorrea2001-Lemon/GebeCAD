@@ -63,15 +63,21 @@ public partial class MainWindow
         SetValueMode(false);
         if (tools["pointOnLine"].Inputs!.HasTyped) Fail("Al pasar a Cursor quedaron medidas escritas.");
 
-        // Rectángulo con ancho y diagonal.
+        // Rectángulo (0.53): la esquina del primer clic no se mueve al escribir el ancho y el alto.
         Execute("rectangle");
-        var rect = tools["rectangle"].Inputs!;
+        Click(600, 0);
+        Surface.SimulateMove(S(650, 90));
         dataBox!.SetValue(0, "3");
-        dataBox.SetValue(4, "5");
         if (!ToolInputs.ValueMode) Fail("Escribir una medida no pasó a Valor.");
-        (rect.Values[2], rect.Values[3]) = ("60", "0");
+        dataBox.SetValue(1, "4");
         CommitValues(true);
-        if (!HasPoint(630, 40)) Fail($"Rectángulo con ancho 3 y diagonal 5: falta la esquina (63, 4). {MessageText.Text}");
+        if (!HasPoint(600, 0) || !HasPoint(630, 40)) Fail($"Rectángulo de 3 × 4 desde (60, 0): faltan esquinas. {MessageText.Text}");
+        if (tools["rectangle"].Inputs!.HasTyped) Fail("Rectángulo: al crearlo no se vaciaron sus medidas.");
+        // Y con las dos medidas escritas antes, un clic basta.
+        dataBox.SetValue(0, "2");
+        dataBox.SetValue(1, "1");
+        Click(600, 200);
+        if (!HasPoint(620, 210)) Fail($"Rectángulo con las medidas ya escritas: no salió con un clic. {MessageText.Text}");
         SetValueMode(false);
 
         // Botón derecho: punto medio de una línea.
@@ -138,7 +144,8 @@ public partial class MainWindow
         Execute("movePiece");
         Click(300, 200);
         Surface.SimulateMove(S(330, 240));
-        if (tools["movePiece"].Live(DataField.Dist) is not double moved || Math.Abs(moved - 50) > 0.5) Fail("Mover pieza: la caja no enseña la distancia.");
+        if (tools["movePiece"].Live(DataField.X) is not double moved || Math.Abs(moved - 30) > 0.5) Fail("Mover pieza: la caja no enseña lo que se mueve.");
+        if (tools["movePiece"].Live(DataField.Dist) is not null || tools["movePiece"].Live(DataField.Ang) is not null) Fail("Mover pieza: la caja rellena datos que no usa.");
         tools["movePiece"].Cancel();
 
         // Seleccionar todo desde el botón derecho.

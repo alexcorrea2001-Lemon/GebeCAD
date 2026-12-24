@@ -36,19 +36,18 @@ public partial class MainWindow
         Surface.FitToDocument();
         Render();
 
-        // Línea con desplazamiento X/Y (0.17 #17): desde el bajo, 3 cm a la izquierda (invertido) y 5 cm arriba.
+        // Línea con desplazamiento X/Y (0.17 #17): desde el bajo, 3 cm a la izquierda (con un menos) y 5 cm arriba.
         var before17 = editor.Document.Lines.Count;
         Execute("offsetLine");
         Click(MouseButton.Left, Screen(1050, 0));
         var offset = tools["offsetLine"].Inputs!;
-        offset.Values[0] = "3";
+        offset.Values[0] = "-3";
         offset.Values[1] = "5";
-        offset.Options[0] = true;
         tools["offsetLine"].Submit();
         if (editor.Document.Lines.Count != before17 + 2) Fail($"Línea con desplazamiento: {editor.Document.Lines.Count - before17} líneas nuevas (se esperaban 2: la nueva y el bajo partido). {MessageText.Text}");
         if (!editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(1020, 50), 1e-6))) Fail("Línea con desplazamiento: el final no está en ΔX −3, ΔY 5.");
         editor.Undo.Undo();
-        (offset.Values[0], offset.Values[1], offset.Options[0]) = ("", "", false);
+        (offset.Values[0], offset.Values[1]) = ("", "");
         if (editor.Document.Lines.Count != before17) Fail("Línea con desplazamiento no se deshizo de una vez.");
 
         // Cota dibujada (0.17 #19): medir de esquina a esquina la deja en el lienzo; «Borrar cotas» las quita.
@@ -74,13 +73,21 @@ public partial class MainWindow
         Execute("curve2");
         Click(MouseButton.Left, Screen(1300, 0));
         var curve2 = tools["curve2"].Inputs!;
-        (curve2.Values[0], curve2.Values[1], curve2.Values[2]) = ("10", "0", "2");
+        (curve2.Values[0], curve2.Values[1]) = ("10", "0");
+        tools["curve2"].Submit();
+        (curve2.Values[2], curve2.Values[5]) = ("1", "2");
         tools["curve2"].Submit();
         if (editor.Document.Lines.Count != linesBefore20 + 1) Fail($"Curva 2 puntos no creó la curva. {MessageText.Text}");
         var made = editor.Document.Lines[^1];
         if (made.Kind != LineKind.Curve || !editor.Document.LinePolyline(made).Any(p => p.NearlyEquals(new Vec2(1350, 20), 1e-6))) Fail("Curva 2 puntos: la flecha no es de 2 cm.");
         editor.Undo.Undo();
-        (curve2.Values[0], curve2.Values[1], curve2.Values[2]) = ("", "", "");
+        curve2.Values[2] = "0";
+        // Libre (0.53): pasa por donde se haga clic, aunque no sea por el centro.
+        Click(MouseButton.Left, Screen(1300, 0));
+        Click(MouseButton.Left, Screen(1400, 0));
+        Click(MouseButton.Left, Screen(1320, 50));
+        if (editor.Document.Lines.Count != linesBefore20 + 1 || !editor.Document.Points.Any(p => p.Position.NearlyEquals(new Vec2(1320, 50), 1))) Fail($"Curva libre: no pasa por el clic. {MessageText.Text}");
+        editor.Undo.Undo();
 
         // Entre líneas (0.17 #9): del bajo al borde de arriba, 30 cm.
         Execute("measureLines");
@@ -181,7 +188,7 @@ public partial class MainWindow
         {
             if (tools[id].Inputs is not { } inputs) continue;
             for (var i = 0; i < inputs.Values.Length; i++)
-                if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
+                inputs.Values[i] = inputs.ItemsOf(i) is null ? "" : "0";
             for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = id == "move" && i == 1; // «Mover juntos» viene marcada
         }
         var saved = editor.Document;
@@ -214,6 +221,9 @@ public partial class MainWindow
         RunCanvasMenu("ok");
         Click(MouseButton.Right, Screen(2070, 300));
         RunCanvasMenu("ok");
+        // Se deja encima de su dibujo y se quita el dibujo: la pieza tiene sus propias líneas (0.53).
+        Click(MouseButton.Left, Screen(2000, 150));
+        foreach (var id in half.CreatedLineIds) Must(new GebeCAD.Core.Commands.DeleteLineCommand(id));
         tools["trace"].Inputs!.Options[0] = false;
         if (editor.Document.Pieces.Count != pieces + 1) Fail($"Crear trazo en lomo no creó la pieza: {MessageText.Text}");
         var skirt = editor.Document.Pieces[^1];
@@ -242,6 +252,7 @@ public partial class MainWindow
         RunDartShapesSmokeTest(name => Shot(name));
         RunThemeSmokeTest(name => Shot(name));
         RunDataBoxSmokeTest(name => Shot(name));
+        RunDrawnSmokeTest(name => Shot(name));
         RunMarksSmokeTest(name => Shot(name));
         RunLinesSmokeTest(name => Shot(name));
         RunSeamsSmokeTest(name => Shot(name));
@@ -329,7 +340,7 @@ public partial class MainWindow
         {
             if (tools[id].Inputs is not { } inputs) continue;
             for (var i = 0; i < inputs.Values.Length; i++)
-                if (!(id == "rectangle" && i >= 2)) inputs.Values[i] = "";
+                inputs.Values[i] = inputs.ItemsOf(i) is null ? "" : "0";
             for (var i = 0; i < inputs.Options.Length; i++) inputs.Options[i] = id == "move" && i == 1; // «Mover juntos» viene marcada
         }
         var saved = editor.Document;

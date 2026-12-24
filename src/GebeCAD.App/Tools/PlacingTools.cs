@@ -120,6 +120,7 @@ internal sealed class MovePieceTool(Editor editor, Func<ViewTransform> view, Act
         Map = [(DataField.X, "horizontal (a la rejilla: coordenada)"), (DataField.Y, "vertical (a la rejilla: coordenada)"), null, (DataField.Ang, "giro después")],
         Choices = [(Way, () => ["Libre, o Δx y Δy", "Un punto suyo contra otro punto", "Un punto suyo a la rejilla"])],
         OptionTexts = [SeveralOption, "Girarla después alrededor de ese punto"],
+        ShowIf = [(X, x => x.Choice(Way) != ToPoint), (Y, x => x.Choice(Way) != ToPoint), (Angle, x => x.Options[Turn])],
         ButtonText = "Aplicar",
     };
 
@@ -147,29 +148,36 @@ internal sealed class MovePieceTool(Editor editor, Func<ViewTransform> view, Act
         if (grab is not { } g) return null;
         if (Mode == ToGrid) return field switch { DataField.X => Target(Mouse).X, DataField.Y => Target(Mouse).Y, _ => null };
         var d = Target(Mouse) - g;
-        return field switch { DataField.X => d.X, DataField.Y => d.Y, DataField.Dist => d.Length, DataField.Ang => Math.Atan2(d.Y, d.X) * 180 / Math.PI, _ => null };
+        return field switch { DataField.X => d.X, DataField.Y => d.Y, _ => null };
     }
 
     private Vec2 Target(Vec2 at)
     {
         if (Mode == ToPoint) return Cursor;
-        if (Mode != ToGrid) return Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && grab is { } g ? Editor.ConstrainAngle(g, at) : at;
-        var grid = PiecePlacing.GridPoint(at, Editor.GridStepMm);
+        var mouse = Mode == ToGrid ? PiecePlacing.GridPoint(at, Editor.GridStepMm)
+            : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && grab is { } g ? Editor.ConstrainAngle(g, at) : at;
         try
         {
-            return new Vec2(EditRun.OptionalMm(Inputs, X) ?? grid.X, EditRun.OptionalMm(Inputs, Y) ?? grid.Y);
+            var (x, y) = (EditRun.OptionalMm(Inputs, X), EditRun.OptionalMm(Inputs, Y));
+            if (grab is not { } from || (x is null && y is null)) return mouse;
+            // Lo escrito manda también en el dibujo y en el clic (0.53). A la rejilla son coordenadas; si no, lo que se mueve.
+            return Mode == ToGrid ? new Vec2(x ?? from.X, y ?? from.Y) : from + DataEntry.Offset(x, y, default);
         }
         catch (ArgumentException)
         {
-            return grid;
+            return mouse;
         }
     }
+
+    /// <summary>Lo que gira después: lo escrito o lo que marca el ratón (null si todavía no se ha separado del punto).</summary>
+    private double? TurnAt(Vec2 center, Vec2 at) =>
+        !Inputs.IsEmpty(Angle) ? EditRun.Number(Inputs, Angle) : reference is double r ? Rounded(AngleOf(center, at) - r) : null;
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (pivot is { } center)
         {
-            TurnTo(center, reference is double r ? Rounded(AngleOf(center, worldMm) - r) : 0);
+            Try(() => TurnTo(center, TurnAt(center, worldMm) ?? 0));
             return;
         }
         if (Ready && Pieces.Count == 0) Cancel();
@@ -257,8 +265,14 @@ internal sealed class MovePieceTool(Editor editor, Func<ViewTransform> view, Act
             if (reference is null && v.WorldToScreen(center).DistanceTo(MouseScreen) > 12) reference = AngleOf(center, Mouse);
             Preview.Marker(dc, v, center);
             Preview.Polyline(dc, v, [center, Mouse], Preview.Pen);
-            if (reference is not double r) return;
-            var turn = Rounded(AngleOf(center, Mouse) - r);
+            var turn = 0.0;
+            try
+            {
+                turn = TurnAt(center, Mouse) ?? 0;
+            }
+            catch (ArgumentException)
+            {
+            }
             if (Math.Abs(turn) < 0.05) return;
             Ghost(dc, v, $"g{center}|{turn:0.##}", d => PiecePlacing.Rotate(d, ids, turn, center));
             Preview.LabelAt(dc, v, Mouse, $"Giro {PieceMoves.DescribeTurn(turn)}");
@@ -298,6 +312,9 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         Map = [(DataField.Ang, "giro"), (DataField.Dist, "lo que recorre el punto de referencia"), null, null],
         Choices = [(Step, () => ["No", "15°", "30°", "45°", "90°", "180°"]), (Align, () => ["No", "En horizontal con el de giro", "En vertical con el de giro"])],
         OptionTexts = ["El ángulo es dónde queda el hilo (desde la horizontal), no cuánto gira", SeveralOption, "Elegir el punto de giro (si no, el centro)", "Paso fijo en el sentido del reloj"],
+        ShowOptionIf = [(Clockwise, x => x.Choice(Step) > 0)],
+        More = [Dist, Align],
+        MoreOptions = [ToGrain],
         ButtonText = "Aplicar",
     };
 
@@ -306,7 +323,7 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
     private double FixedStep => Steps[Math.Min(Inputs.Choice(Step), Steps.Length - 1)] * (Inputs.Options[Clockwise] ? -1 : 1);
 
     /// <summary>Hace falta señalar un punto de referencia: para alinearlo o para medir lo que recorre.</summary>
-    private bool NeedsReference => Inputs.Choice(Align) > 0 || !Inputs.IsEmpty(Dist);
+    private bool NeedsReference => Inputs.IsEmpty(Angle) && (Inputs.Choice(Align) > 0 || !Inputs.IsEmpty(Dist));
 
     protected override bool AtStart => !Several && !Ready;
 
@@ -339,8 +356,23 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
             Try(() => Apply(Pieces, Reference(Cursor, center), center));
             return;
         }
-        if (reference is double r) Apply(Pieces, Rounded(AngleOf(center, worldMm) - r), center);
+        if (!Inputs.IsEmpty(Angle)) ApplyWritten(Pieces, center);
+        else if (reference is double r) Apply(Pieces, Rounded(AngleOf(center, worldMm) - r), center);
     }
+
+    /// <summary>Lo que gira con el ángulo escrito: eso mismo o lo que falta para que el hilo quede así.</summary>
+    private double Written(int pieceId)
+    {
+        var value = EditRun.Number(Inputs, Angle);
+        return Inputs.Options[ToGrain] ? PieceMoves.TurnToGrain(GrainAngle(Doc.FindPiece(pieceId)!), value) : value;
+    }
+
+    private void ApplyWritten(IReadOnlyList<int> ids, Vec2 center) => Try(() =>
+    {
+        var turn = Written(ids[0]);
+        if (Inputs.Options[ToGrain] && Math.Abs(turn) < 1e-9) Say($"El hilo ya está a {Normalize(GrainAngle(Doc.FindPiece(ids[0])!)):0.#}° de la horizontal.");
+        else Apply(ids, turn, center);
+    });
 
     private double Reference(Vec2 at, Vec2 center) => Inputs.Choice(Align) > 0
         ? PiecePlacing.AngleToAxis(center, at, Inputs.Choice(Align) == 1)
@@ -372,14 +404,7 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         if (ids.Count == 0) Say("Primero haz clic dentro de la pieza.");
         else if (Inputs.Options[AskPivot] && pivot is null) Say("Haz clic en el punto alrededor del que gira.");
         else if (Inputs.IsEmpty(Angle)) Say(NeedsReference ? "Haz clic en el punto de referencia de la pieza." : "Escribe el ángulo, o gira la pieza con el ratón y haz clic.");
-        else Try(() =>
-        {
-            var value = EditRun.Number(Inputs, Angle);
-            var piece = Doc.FindPiece(ids[0])!;
-            var turn = Inputs.Options[ToGrain] ? PieceMoves.TurnToGrain(GrainAngle(piece), value) : value;
-            if (Inputs.Options[ToGrain] && Math.Abs(turn) < 1e-9) Say($"El hilo ya está a {Normalize(GrainAngle(piece)):0.#}° de la horizontal.");
-            else Apply(ids, turn, pivot ?? Center(ids));
-        });
+        else ApplyWritten(ids, pivot ?? Center(ids));
     }
 
     public override void ApplyAt(Vec2 screenPx, Vec2 worldMm)
@@ -450,8 +475,16 @@ internal sealed class RotatePieceTool(Editor editor, Func<ViewTransform> view, A
         else
         {
             if (reference is null && v.WorldToScreen(center).DistanceTo(MouseScreen) > 12) reference = AngleOf(center, Mouse);
-            if (reference is not double r) return;
-            turn = Rounded(AngleOf(center, Mouse) - r);
+            try
+            {
+                if (!Inputs.IsEmpty(Angle)) turn = Written(ids[0]);
+                else if (reference is double r) turn = Rounded(AngleOf(center, Mouse) - r);
+                else return;
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
         }
         if (Math.Abs(turn) < 0.05) return;
         Ghost(dc, v, $"{center}|{turn:0.##}", d => PiecePlacing.Rotate(d, ids, turn, center));
@@ -556,6 +589,7 @@ internal sealed class PlacePieceTool(Editor editor, Func<ViewTransform> view, Ac
     {
         Map = [(DataField.Ang, "ángulo con la línea"), (DataField.Dist, "del punto a la línea"), (DataField.Ini, "el sitio que casa"), (DataField.Fin, ""), null],
         Choices = [(How, () => ["Sobre la línea (o lo escrito)", "Girándola con el ratón", "Alineada en horizontal", "Alineada en vertical"])],
+        ShowIf = [(Angle, x => x.Choice(How) == 0), (Dist, x => x.Choice(How) == 0)],
     };
 
     private int Mode => Inputs.Choice(How);
@@ -719,6 +753,7 @@ internal sealed class PositionsTool(Editor editor, Func<ViewTransform> view, Act
         Choices = [(What, () => ["Usar una guardada", "Guardar cómo están ahora", "Quitar una guardada"]), (Saved, () => Editor.Document.Positions.Count == 0 ? ["(todavía no hay ninguna)"] : [.. Editor.Document.Positions.Select(p => p.Name)])],
         OptionTexts = ["Solo las piezas en las que haga clic (si no, todas)"],
         ButtonText = "Aplicar",
+        ShowIf = [(Saved, x => x.Choice(What) != Save), (Name, x => x.Choice(What) == Save)],
     };
 
     protected override bool Several => Inputs.Option;

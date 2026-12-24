@@ -116,6 +116,7 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
     {
         Map = [null, (DataField.Ini, "dónde se abre"), (DataField.Fin, ""), (DataField.Dist, "largo de la nueva")],
         OptionTexts = ["Elegir el punto de giro (si no, la punta)", "Elegir la línea que no se mueve", "Poner la punta nueva con el ratón"],
+        ButtonText = "Aplicar",
     };
 
     /// <summary>¿Se lleva la pinza entera?</summary>
@@ -159,8 +160,22 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
             }
             opening = edge.Place;
         }
-        var place = opening.Value;
-        var length = axis is null ? null : (double?)TipLength(Cursor);
+        Apply(opening.Value, piece);
+    }
+
+    /// <summary>Hasta dónde llega la pinza nueva: lo escrito manda; si no, donde está el ratón (o hasta el punto de giro).</summary>
+    private double? Tip => axis is null || !Inputs.IsEmpty(Length) ? null : TipLength(Cursor);
+
+    public override void Submit()
+    {
+        if (PickedPiece is not { } piece || opening is not { } place) Say(Chrome.DataBox.StepOf(this));
+        else if (Inputs.IsEmpty(Length)) Say("Escribe el largo de la pinza nueva, o haz clic donde va la punta.");
+        else Apply(place, piece);
+    }
+
+    private void Apply(LinePlace place, PieceEntity piece)
+    {
+        var length = Tip;
         if (Run(() => Make(Doc, place, length)))
         {
             Editor.SelectPiece(piece.Id);
@@ -219,7 +234,7 @@ internal sealed class TransferDartTool(Editor editor, Func<ViewTransform> view, 
                 if (Doc.FindPoint(PickedDart.ApexPointId) is { } apex) Preview.Polyline(dc, v, [pivot ?? apex.Position, Cursor], Preview.Pen);
                 return;
             }
-            var tip = axis is null ? null : (double?)TipLength(Cursor);
+            var tip = Tip;
             Preview.Marker(dc, v, p.At);
             Ghost(dc, v, $"{Picked}|{p}|{pivot}|{hold}|{tip}", d => Make(d, p, tip));
             if (tip is double l) Preview.LabelAt(dc, v, Cursor, $"Largo {Cm(l)}");
@@ -389,6 +404,7 @@ internal sealed class CombineDartTool(Editor editor, Func<ViewTransform> view, A
         Map = [null, (DataField.Dist, "largo final")],
         Choices = [(Way, () => ["En la misma línea (se mueve)", "En otra línea (gira)"])],
         OptionTexts = ["Al girar: elegir el punto de giro (si no, la punta de la primera)", "Al girar: elegir la línea que no se mueve"],
+        ShowOptionIf = [(AskPivot, x => x.Choice(Way) == 1), (AskHold, x => x.Choice(Way) == 1)],
     };
 
     private bool Rotate => Inputs.Choice(Way) == 1;
@@ -648,6 +664,7 @@ internal sealed class FoldDartTool(Editor editor, Func<ViewTransform> view, Acti
         {
             Choices = [(Number, () => NotchHelp.Names(Editor))],
             OptionTexts = ["Con la línea de doblez", "Con el taladro en la punta", "Con dos piquetes en el borde", "Al abrirla, quitar el taladro"],
+            ShowIf = [(Number, x => x.Options[WithNotches])],
         };
         made.Options[FoldLine] = made.Options[DrillHole] = made.Options[WithNotches] = true;
         return made;

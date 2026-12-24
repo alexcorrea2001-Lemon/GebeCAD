@@ -175,6 +175,7 @@ internal sealed class KeepAngleTool(Editor editor, Func<ViewTransform> view, Act
     {
         TextFields = [Length],
         Choices = [(How, () => ["El del propio punto", "El de la esquina de al lado, moviéndolo en horizontal", "El de la esquina de al lado, moviéndolo en vertical", "El de la esquina de al lado, a lo largo de la línea"])],
+        ShowIf = [(Length, x => x.Choice(How) == 3)],
     };
 
     public override bool HasPopup => false;
@@ -220,6 +221,7 @@ internal sealed class ParallelGradeTool(Editor editor, Func<ViewTransform> view,
     {
         TextFields = [Length],
         Choices = [(How, () => ["En horizontal", "En vertical", "A lo largo de la línea"])],
+        ShowIf = [(Length, x => x.Choice(How) == 2)],
     };
 
     public override bool HasPopup => false;
@@ -321,6 +323,8 @@ internal sealed class ContourGradeTool(Editor editor, Func<ViewTransform> view, 
         TextFields = [Away],
         Choices = [(How, () => ["En horizontal", "En vertical", "Paralela, siguiendo a su otra punta", "Paralela, separándose lo escrito"])],
         OptionTexts = ["Separándose: las dos puntas a la vez"],
+        ShowIf = [(Away, x => x.Choice(How) == 3)],
+        ShowOptionIf = [(0, x => x.Choice(How) == 3)],
     };
 
     public override bool HasPopup => false;
@@ -601,6 +605,7 @@ internal sealed class SizesViewTool(Editor editor, Func<ViewTransform> view, Act
     public override ToolInputs Inputs => inputs ??= new("Qué tallas se ven", ("Tallas", "0"), ("De la talla", "0"), ("A la talla", "0"))
     {
         Choices = [(What, () => ["Todas", "Solo donde cambia el salto", "De una talla a otra", "Una sola (con la base)"]), (From, () => Doc.Sizes.Names), (To, () => Doc.Sizes.Names)],
+        ShowIf = [(From, x => x.Choice(What) >= 2), (To, x => x.Choice(What) == 2)],
     };
 
     public override bool HasPopup => false;

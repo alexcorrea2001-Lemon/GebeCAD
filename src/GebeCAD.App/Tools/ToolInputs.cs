@@ -10,7 +10,10 @@ internal sealed class ToolInputs
         Title = title;
         Labels = fields.Select(f => f.Label).ToArray();
         Values = fields.Select(f => f.Default).ToArray();
+        defaults = [.. Values];
     }
+
+    private readonly string[] defaults;
 
     /// <summary>
     /// Modo de la caja de datos, común a todas las herramientas y hasta que se cambie: true = Valor (manda lo escrito),
@@ -30,6 +33,44 @@ internal sealed class ToolInputs
             if (c.Index == index) return c.Items;
         return null;
     }
+
+    // ── Qué se enseña (0.53) ────────────────────────────────────────────
+
+    /// <summary>
+    /// Valores que solo hacen falta con cierta opción o en cierto paso: mientras no, ni se enseñan ni cuentan. La condición mira lo elegido
+    /// (<see cref="Choice"/>, <see cref="Options"/>, <see cref="Step"/>), nunca por dónde pasa el ratón: la caja no puede ir dando saltos.
+    /// </summary>
+    public (int Index, Func<ToolInputs, bool> When)[] ShowIf { get; init; } = [];
+
+    /// <summary>Lo mismo, para las casillas.</summary>
+    public (int Index, Func<ToolInputs, bool> When)[] ShowOptionIf { get; init; } = [];
+
+    /// <summary>Valores y casillas que se usan poco: van plegados en «Más opciones».</summary>
+    public int[] More { get; init; } = [];
+
+    public int[] MoreOptions { get; init; } = [];
+
+    /// <summary>¿Está desplegado «Más opciones»?</summary>
+    public bool MoreOpen { get; set; }
+
+    /// <summary>Paso en el que va la herramienta, si según el paso hacen falta unos valores u otros.</summary>
+    public int Step { get; set; }
+
+    /// <summary>¿Hace falta ese valor con lo que hay elegido?</summary>
+    public bool Needs(int index) => ShowIf.All(c => c.Index != index || c.When(this));
+
+    public bool NeedsOption(int index) => ShowOptionIf.All(c => c.Index != index || c.When(this));
+
+    /// <summary>¿Se ve ese valor? (Hace falta y no está plegado.)</summary>
+    public bool Shows(int index) => Needs(index) && (MoreOpen || !More.Contains(index));
+
+    public bool ShowsOption(int index) => NeedsOption(index) && (MoreOpen || !MoreOptions.Contains(index));
+
+    /// <summary>¿Hay algo que plegar, tal como está?</summary>
+    public bool HasMore => More.Any(Needs) || MoreOptions.Any(NeedsOption);
+
+    /// <summary>Cuánto de lo plegado está cambiado: se dice, para que no actúe a escondidas.</summary>
+    public int MoreUsed => More.Count(i => Needs(i) && Values[i].Trim() != defaults[i]) + MoreOptions.Count(i => NeedsOption(i) && Options[i]);
 
     /// <summary>Elemento elegido en la lista de ese valor.</summary>
     public int Choice(int index) => int.TryParse(Values[index], out var n) && n >= 0 ? n : 0;
@@ -102,14 +143,14 @@ internal sealed class ToolInputs
         return false;
     }
 
-    /// <summary>Campo opcional en cm: vacío = null (sin valor). Si tiene texto no válido, informa y devuelve false.</summary>
-    /// <summary>¿El campo está vacío? (vacío = lo decide el ratón).</summary>
-    public bool IsEmpty(int index) => string.IsNullOrWhiteSpace(Values[index]);
+    /// <summary>¿El campo está vacío? (Vacío = lo decide el ratón.) Un valor que ahora no hace falta cuenta como vacío.</summary>
+    public bool IsEmpty(int index) => string.IsNullOrWhiteSpace(Values[index]) || !Needs(index);
 
+    /// <summary>Campo opcional en cm: vacío = null (sin valor). Si tiene texto no válido, informa y devuelve false.</summary>
     public bool TryGetOptionalMm(int index, Action<string> report, out double? mm)
     {
         mm = null;
-        if (string.IsNullOrWhiteSpace(Values[index])) return true;
+        if (IsEmpty(index)) return true;
         if (!TryGetMm(index, report, out var value)) return false;
         mm = value;
         return true;

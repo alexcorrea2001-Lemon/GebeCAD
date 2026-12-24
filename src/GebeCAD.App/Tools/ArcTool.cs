@@ -38,6 +38,8 @@ internal sealed class ArcTool : ITool
         ExclusiveOptions = true,
         ButtonText = "Aplicar",
         Map = [(DataField.Dist, "radio"), (DataField.Ang, "giro")],
+        // Por tres puntos lo dicen los clics; la circunferencia entera solo tiene radio.
+        ShowIf = [(0, x => x.SelectedOption != 0), (1, x => x.SelectedOption == 1)],
     };
 
     private int Mode => Math.Max(0, Inputs.SelectedOption);
@@ -94,6 +96,17 @@ internal sealed class ArcTool : ITool
         return r is double rr && d.Length > 1e-9 ? start + d * (rr / d.Length) : toward;
     }
 
+    /// <summary>El centro marcado; si después se escribe el radio, se corre hasta que lo cumpla (0.53).</summary>
+    private Vec2? Middle
+    {
+        get
+        {
+            if (center is not { } c || clicks.Count == 0) return null;
+            var typed = !Inputs.IsEmpty(0) && Inputs.TryGetMm(0, _ => { }, out var mm) ? mm : (double?)null;
+            return CenterToward(clicks[0].Position, c, typed);
+        }
+    }
+
     /// <summary>Giro actual: con Mayús, de 15 en 15°.</summary>
     private double Turn => ArcSweep.Snap(sweep!.Sweep, Shift ? 15 : 0);
 
@@ -126,7 +139,7 @@ internal sealed class ArcTool : ITool
             return;
         }
         var start = clicks[0];
-        if (center is not Vec2 c0)
+        if (Middle is not { } c0)
         {
             c0 = CenterToward(start.Position, at.Position, r);
             center = c0;
@@ -158,7 +171,7 @@ internal sealed class ArcTool : ITool
             Run(() => Construct.Circle(c, rr));
             return;
         }
-        if (clicks.Count == 0 || center is not Vec2 c0 || turn is not double t)
+        if (clicks.Count == 0 || Middle is not { } c0 || turn is not double t)
         {
             report(clicks.Count == 0 ? "Primero haz clic donde empieza el arco." : center is null ? "Haz clic en el centro." : "Escribe el giro, o haz clic donde acaba.");
             return;
@@ -176,7 +189,15 @@ internal sealed class ArcTool : ITool
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         cursor = Snap(screenPx, worldMm).Position;
-        if (!ByThree && !FullCircle && center is Vec2 c) sweep?.Follow(AngleOf(c, cursor));
+        if (!ByThree && !FullCircle && Middle is { } c) sweep?.Follow(AngleOf(c, cursor));
+    }
+
+    public double? Live(DataField field)
+    {
+        if (ByThree || clicks.Count == 0) return null;
+        var from = clicks[0].Position;
+        if (field == DataField.Dist) return FullCircle ? from.DistanceTo(cursor) : from.DistanceTo(Middle ?? cursor);
+        return field == DataField.Ang && !FullCircle && Middle is not null ? Turn : null;
     }
 
     public void Cancel()
@@ -215,7 +236,7 @@ internal sealed class ArcTool : ITool
             return;
         }
         var start = clicks[0];
-        if (center is not Vec2 c0)
+        if (Middle is not { } c0)
         {
             var guess = CenterToward(start.Position, cursor, rField);
             Preview.Polyline(dc, v, [start.Position, guess], Preview.Pen);

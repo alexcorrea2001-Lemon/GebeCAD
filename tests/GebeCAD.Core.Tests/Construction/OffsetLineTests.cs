@@ -21,23 +21,6 @@ public class OffsetLineTests
         reference = line.CreatedLineIds[0];
     }
 
-    [Theory]
-    [InlineData(false, false, 130, 80)]
-    [InlineData(true, false, 70, 80)]
-    [InlineData(false, true, 130, -40)]
-    [InlineData(true, true, 70, -40)]
-    public void Los_valores_escritos_con_inversion_de_signo(bool invertX, bool invertY, double x, double y) =>
-        Assert.Equal(new Vec2(x, y), Construct.OffsetEnd(new Vec2(100, 20), 30, 60, new Vec2(999, 999), invertX, invertY));
-
-    [Fact]
-    public void Campo_vacio_lo_decide_el_raton()
-    {
-        var mouse = new Vec2(250, -70);
-        Assert.Equal(mouse, Construct.OffsetEnd(new Vec2(100, 0), null, null, mouse, true, true));
-        Assert.Equal(new Vec2(130, -70), Construct.OffsetEnd(new Vec2(100, 0), 30, null, mouse, false, false));
-        Assert.Equal(new Vec2(250, -60), Construct.OffsetEnd(new Vec2(100, 0), null, 60, mouse, false, true));
-    }
-
     [Fact]
     public void Crea_la_linea_desde_el_clic_y_parte_la_referencia()
     {

@@ -45,6 +45,13 @@ internal sealed class MoveTool : ITool
         Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical"), (DataField.Ini, "por la línea"), (DataField.Fin, ""), (DataField.Dist, "lo que se desliza"), null, null, null],
         Choices = [(Way, () => ["En cualquier dirección", "Por la línea", "En horizontal", "En vertical"])],
         OptionTexts = ["Suave: la curva acompaña al punto", "Mover juntos los extremos unidos"],
+        ShowIf =
+        [
+            (OffsetX, x => x.Choice(Way) is 0 or 2), (OffsetY, x => x.Choice(Way) is 0 or 3),
+            (FromIni, x => x.Choice(Way) == 1), (FromFin, x => x.Choice(Way) == 1), (Slip, x => x.Choice(Way) == 1),
+            (StillIni, x => x.Options[0]), (StillFin, x => x.Options[0]),
+        ],
+        ShowOptionIf = [(1, x => !x.Options[0])],
         ButtonText = "Aplicar",
     };
 
@@ -143,7 +150,8 @@ internal sealed class MoveTool : ITool
             return (PointMoves.PositionAt(doc, s.LineId, along), s.LineId, along);
         }
         if (!Inputs.TryGetOptionalMm(OffsetX, onError, out var dx) || !Inputs.TryGetOptionalMm(OffsetY, onError, out var dy)) return null;
-        var mouse = withMouse ? PointMoves.Constrain(Direction, p.Position, cursor) : p.Position;
+        // Con algo escrito, lo que falta es 0: así el dibujo enseña lo mismo que sale con «Aplicar» (0.53).
+        var mouse = withMouse && dx is null && dy is null ? PointMoves.Constrain(Direction, p.Position, cursor) : p.Position;
         return (new Vec2(dx is double x && Direction != MoveDirection.Vertical ? p.Position.X + x : mouse.X,
             dy is double y && Direction != MoveDirection.Horizontal ? p.Position.Y + y : mouse.Y), null, 0);
     }

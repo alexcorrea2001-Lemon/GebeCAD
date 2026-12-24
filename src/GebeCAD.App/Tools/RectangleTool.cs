@@ -6,138 +6,84 @@ using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Tools;
 
-/// <summary>Rectángulo de ancho × alto: esquina con un clic, o escribiendo X e Y y pulsando «Crear».</summary>
+/// <summary>
+/// Rectángulo (0.53, como en AccuMark): un clic en una esquina, que ya no se mueve, y otro en la contraria, o el ancho (X) y el alto (Y) escritos. Lo que
+/// se escribe va hacia el lado donde está el ratón; lo que falte lo da él. Con las dos medidas ya escritas, basta un clic donde va la esquina.
+/// </summary>
 internal sealed class RectangleTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
-    private Vec2 cursor;
+    private const int Width = 0, Height = 1;
 
+    private Vec2 cursor;
     private (int? Id, Vec2 Position)? first;
 
-    public bool DragAsTwoClicks => first is null;
+    public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm, vacío = con el ratón)", ""), ("Alto (cm, vacío = con el ratón)", ""))
+    {
+        Map = [(DataField.X, "ancho"), (DataField.Y, "alto")],
+        ButtonText = "Aplicar",
+    };
+
+    public bool DragAsTwoClicks => first is null && !Sized;
 
     public Vec2? Anchor => first?.Position;
 
-    /// <summary>¿Se han escrito dos de las tres medidas (ancho, alto, diagonal)? Si no, el tamaño lo marca el ratón.</summary>
-    private bool Sized => (Inputs.IsEmpty(0) ? 0 : 1) + (Inputs.IsEmpty(1) ? 0 : 1) + (Inputs.IsEmpty(4) ? 0 : 1) >= 2;
+    /// <summary>¿Están escritas las dos medidas? Si no, lo que falta lo marca el ratón.</summary>
+    private bool Sized => !Inputs.IsEmpty(Width) && !Inputs.IsEmpty(Height);
 
-    public ToolInputs Inputs { get; } = new("Rectángulo", ("Ancho (cm, vacío = con el ratón)", ""), ("Alto (cm, vacío = con el ratón)", ""), ("Esquina X (cm)", "0"), ("Esquina Y (cm)", "0"), ("Diagonal (cm, vacío = con el ratón)", ""))
+    public string Hint => (first is null, Sized) switch
     {
-        Map = [(DataField.X, "ancho"), (DataField.Y, "alto"), null, null, (DataField.Dist, "diagonal")],
-        ButtonText = "Aplicar",
-        PositionField = 2,
+        (true, false) => "Rectángulo: haz clic en una esquina",
+        (true, true) => "Rectángulo: haz clic donde va la esquina de abajo a la izquierda; sale con las medidas escritas",
+        (false, false) => "Rectángulo: haz clic en la esquina contraria, o escribe el ancho (X) y el alto (Y) · Esc cancela",
+        _ => "Rectángulo: pulsa Intro o «Aplicar», o haz clic hacia el lado en el que va · Esc cancela",
     };
-
-    public string Hint => Sized
-        ? "Rectángulo: haz clic en la esquina inferior izquierda, o escribe la posición de la esquina y pulsa «Aplicar»"
-        : first is null
-            ? "Rectángulo: haz clic en una esquina (o escribe dos medidas a la derecha: ancho, alto o diagonal)"
-            : "Rectángulo: haz clic en la esquina opuesta (Esc cancela)";
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        var (id, corner) = editor.Snap(screenPx, worldMm, view());
-        if (Sized)
-        {
-            Create(corner, id);
-            return;
-        }
-        if (first is not { } a)
-        {
-            first = (id, corner);
-            return;
-        }
-        var size = corner - a.Position;
-        try
-        {
-            var command = Construct.Rectangle(a.Position, size.X, size.Y, a.Id);
-            if (editor.TryExecute(command) is { } error) report(error);
-            else
-            {
-                editor.ClearSelection();
-                first = null;
-            }
-        }
-        catch (ArgumentException e)
-        {
-            report(e.Message);
-        }
+        var at = editor.Snap(screenPx, worldMm, view());
+        cursor = at.Position;
+        if (first is { } a) Create(a, cursor);
+        else if (Sized) Create(at, cursor);
+        else first = at;
+    }
+
+    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = editor.Snap(screenPx, worldMm, view()).Position;
+
+    public void Submit()
+    {
+        if (first is not { } a) report("Primero haz clic en una esquina del rectángulo.");
+        else if (Inputs.IsEmpty(Width) && Inputs.IsEmpty(Height)) report("Escribe el ancho (X) y el alto (Y), o haz clic en la esquina contraria.");
+        else Create(a, cursor);
     }
 
     public void Cancel() => first = null;
 
-    public double? Live(DataField field)
+    private Vec2? Sides(Vec2 from, Vec2 mouse, Action<string> onError) =>
+        Inputs.TryGetOptionalMm(Width, onError, out var w) && Inputs.TryGetOptionalMm(Height, onError, out var h) ? DataEntry.RectangleSides(w, h, mouse - from) : null;
+
+    private void Create((int? Id, Vec2 Position) corner, Vec2 mouse)
     {
-        Vec2 d;
-        if (Sized)
-        {
-            if (!Size(_ => { }, out var w, out var h)) return null;
-            d = new Vec2(w, h);
-        }
-        else if (first is { } a) d = cursor - a.Position;
-        else return null;
-        return field switch { DataField.X => Math.Abs(d.X), DataField.Y => Math.Abs(d.Y), DataField.Dist => d.Length, _ => null };
+        if (Sides(corner.Position, mouse, report) is not { } side) return;
+        if (!EditRun.Run(editor, () => Construct.Rectangle(corner.Position, side.X, side.Y, corner.Id), report, _ => { })) return;
+        editor.ClearSelection();
+        // Lo escrito era para este; si se escribió antes de empezar, es para poner varios iguales.
+        if (first is not null) Inputs.ClearTyped();
+        first = null;
     }
 
-    public void OnMouseMove(Vec2 screenPx, Vec2 worldMm) => cursor = Snap(screenPx, worldMm);
-
-    public void Submit()
+    public double? Live(DataField field)
     {
-        if (!Sized)
-        {
-            report("Escribe dos de las tres medidas: ancho (X), alto (Y) o diagonal (Dist).");
-            return;
-        }
-        if (Inputs.TryGetMm(2, report, out var x) && Inputs.TryGetMm(3, report, out var y)) Create(new Vec2(x, y), null);
+        if (first is not { } a || Sides(a.Position, cursor, _ => { }) is not { } side) return null;
+        return field switch { DataField.X => Math.Abs(side.X), DataField.Y => Math.Abs(side.Y), _ => null };
     }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (!Sized)
-        {
-            if (first is not { } a) return;
-            var c = a.Position;
-            var d = cursor - c;
-            Preview.Polyline(dc, v, [c, new Vec2(cursor.X, c.Y), cursor, new Vec2(c.X, cursor.Y), c], Preview.Pen);
-            Preview.LabelAt(dc, v, cursor, $"{Units.Format(Math.Abs(d.X))} × {Units.Format(Math.Abs(d.Y))} {Units.Symbol}");
-            return;
-        }
-        if (!Size(_ => { }, out var w, out var h)) return;
-        Preview.Polyline(dc, v, [cursor, cursor + new Vec2(w, 0), cursor + new Vec2(w, h), cursor + new Vec2(0, h), cursor], Preview.Pen);
-        Preview.LabelAt(dc, v, cursor + new Vec2(w, 0), $"{Units.Format(Math.Abs(w))} × {Units.Format(Math.Abs(h))} {Units.Symbol}");
+        if (first is null && !Sized) return;
+        var a = first?.Position ?? cursor;
+        if (Sides(a, cursor, _ => { }) is not { } side) return;
+        Preview.Marker(dc, v, a);
+        Preview.Polyline(dc, v, [a, a + new Vec2(side.X, 0), a + side, a + new Vec2(0, side.Y), a], Preview.Pen);
+        Preview.LabelAt(dc, v, a + side, $"{Units.Format(Math.Abs(side.X))} × {Units.Format(Math.Abs(side.Y))} {Units.Symbol}");
     }
-
-    private void Create(Vec2 corner, int? cornerPointId)
-    {
-        if (!Size(report, out var w, out var h)) return;
-        try
-        {
-            var command = Construct.Rectangle(corner, w, h, cornerPointId);
-            if (editor.TryExecute(command) is { } error) report(error);
-            else editor.ClearSelection();
-        }
-        catch (ArgumentException e)
-        {
-            report(e.Message);
-        }
-    }
-
-    private bool Size(Action<string> onError, out double w, out double h)
-    {
-        (w, h) = (0, 0);
-        if (!Inputs.TryGetOptionalMm(0, onError, out var width) || !Inputs.TryGetOptionalMm(1, onError, out var height)
-            || !Inputs.TryGetOptionalMm(4, onError, out var diagonal)) return false;
-        try
-        {
-            if (DataEntry.RectangleSize(width, height, diagonal) is not { } size) return false;
-            (w, h) = size;
-            return true;
-        }
-        catch (ArgumentException e)
-        {
-            onError(e.Message);
-            return false;
-        }
-    }
-
-    private Vec2 Snap(Vec2 screenPx, Vec2 worldMm) => editor.Snap(screenPx, worldMm, view()).Position;
 }

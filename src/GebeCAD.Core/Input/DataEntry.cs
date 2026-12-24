@@ -1,3 +1,5 @@
+using GebeCAD.Core.Geometry;
+
 namespace GebeCAD.Core.Input;
 
 /// <summary>Los seis campos fijos de la caja de datos (0.28), iguales en todas las herramientas.</summary>
@@ -39,20 +41,15 @@ public static class DataEntry
         mm < -1e-6 || mm > lengthMm + 1e-6 ? null : Math.Clamp(lengthMm - mm, 0, lengthMm);
 
     /// <summary>
-    /// Tamaño del rectángulo con dos de las tres medidas: ancho (X), alto (Y) y diagonal (Dist). Null si falta alguna
-    /// (lo decide el ratón).
+    /// Lados del rectángulo desde su primera esquina: lo escrito, hacia el lado donde está el ratón (con un menos, siempre a la izquierda o abajo), y lo
+    /// que falte, lo que marque el ratón.
     /// </summary>
-    public static (double Width, double Height)? RectangleSize(double? width, double? height, double? diagonal)
+    public static Vec2 RectangleSides(double? width, double? height, Vec2 mouse)
     {
-        if (width is double w && height is double h)
-        {
-            if (diagonal is double all && Math.Abs(Math.Sqrt(w * w + h * h) - all) > 0.1)
-                throw new ArgumentException("La diagonal (Dist) no cuadra con ese ancho y ese alto: deja una de las tres medidas vacía.");
-            return (w, h);
-        }
-        if (diagonal is not double d || (width ?? height) is not double side) return null;
-        if (d <= Math.Abs(side)) throw new ArgumentException("La diagonal (Dist) tiene que ser más larga que el lado.");
-        var rest = Math.Sqrt(d * d - side * side);
-        return width is null ? (rest, side) : (side, rest);
+        static double Side(double? typed, double at) => typed is not double t ? at : t < 0 || at >= 0 ? t : -t;
+        return new Vec2(Side(width, mouse.X), Side(height, mouse.Y));
     }
+
+    /// <summary>Desplazamiento con X e Y: si solo se escribe una, la otra es 0; sin ninguna, el que marca el ratón.</summary>
+    public static Vec2 Offset(double? x, double? y, Vec2 mouse) => x is null && y is null ? mouse : new Vec2(x ?? 0, y ?? 0);
 }

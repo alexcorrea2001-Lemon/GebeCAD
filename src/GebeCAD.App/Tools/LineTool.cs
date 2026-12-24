@@ -164,7 +164,7 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
             report("Escribe Dist y Ang, o X e Y, o haz clic en el final.");
             return;
         }
-        // Sin ratón, la X o la Y que falta es 0; si solo hay largo, la dirección es la del ratón.
+        // La X o la Y que falta es 0 (0.53: también en el dibujo); si solo hay largo, la dirección es la del ratón.
         if (Target(last.Position, offset ? (null, last.Position, null) : (null, cursor.Position, null), report) is { } target) Add(target);
     }
 
@@ -231,7 +231,7 @@ internal sealed class LineTool(Editor editor, Func<ViewTransform> view, Action<s
         if (!Inputs.TryGetOptionalMm(OffsetX, onError, out var dx) || !Inputs.TryGetOptionalMm(OffsetY, onError, out var dy)
             || !Inputs.TryGetOptionalMm(Length, onError, out var fixedLength)) return null;
         if (dx is not null || dy is not null)
-            return (null, new Vec2(dx is double x ? from.X + x : to.X, dy is double y ? from.Y + y : to.Y), null);
+            return (null, from + DataEntry.Offset(dx, dy, to - from), null);
         if (!Inputs.IsEmpty(Angle))
         {
             if (!Inputs.TryGetNumber(Angle, onError, out var degrees)) return null;

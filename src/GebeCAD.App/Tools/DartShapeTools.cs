@@ -133,6 +133,8 @@ internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, A
             Choices = [(Way, () => ["Siguiendo el hilo", "En vertical", "En horizontal"])],
             OptionTexts = ["Con marcas (un taladro en cada punta y a los lados)"],
             ButtonText = "Aplicar",
+            ShowIf = [(Inside, x => x.Options[0])],
+            More = [Inside],
         };
         made.Options[0] = true;
         return made;
@@ -171,6 +173,16 @@ internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, A
         else Create(worldMm);
     }
 
+    /// <summary>¿Se sabe ya lo que mide a cada lado, sin mirar el ratón?</summary>
+    private bool Complete => (one is null ? 0 : 1) + (Inputs.IsEmpty(First) ? 0 : 1) + (Inputs.IsEmpty(Second) ? 0 : 1) >= 2;
+
+    public override void Submit()
+    {
+        if (center is not { } c || Doc.FindPiece(c.PieceId) is null) Say("Primero haz clic dentro de la pieza, en el centro de la pinza.");
+        else if (!Complete) Say("Escribe los dos largos, o haz clic hasta donde llega cada punta.");
+        else Create(Mouse);
+    }
+
     private double Along(Vec2 at) => (at - center!.Value.At).Dot(Axis(Doc.FindPiece(center.Value.PieceId)!));
 
     private void Create(Vec2 mouse)
@@ -193,8 +205,12 @@ internal sealed class DiamondDartTool(Editor editor, Func<ViewTransform> view, A
         var (a, b) = (EditRun.OptionalMm(Inputs, First), EditRun.OptionalMm(Inputs, Second));
         if (a is double up && b is double down) return (up, down);
         var now = Along(mouse);
-        // Uno escrito: el ratón da el otro, y dice de qué lado va.
-        if ((a ?? b) is double typed) return now >= 0 ? (now, typed) : (typed, -now);
+        if ((a ?? b) is double typed)
+        {
+            // Uno escrito: el otro es la punta que ya se ha marcado (0.53) o, si no, la del ratón, que dice de qué lado va.
+            var other = one ?? now;
+            return other >= 0 ? (other, typed) : (typed, -other);
+        }
         if (one is not double before) return now >= 0 ? (now, now) : (-now, -now);
         return before >= 0 ? (before, Math.Abs(now)) : (Math.Abs(now), -before);
     }

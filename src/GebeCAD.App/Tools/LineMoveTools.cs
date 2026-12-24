@@ -101,6 +101,8 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
         {
             Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical"), (DataField.Dist, "hacia el ratón"), null],
             OptionTexts = ["Mover dos líneas a la vez", "Topar con otra línea", "Con ancla: las vecinas acompañan"],
+            // Al topar, lo que se mueve lo dice la otra línea.
+            ShowIf = [(X, x => !x.Options[Bump]), (Y, x => !x.Options[Bump]), (Extra, x => !x.Options[Bump]), (Blend, x => x.Options[Anchored])],
             ButtonText = "Aplicar",
         };
 
@@ -163,8 +165,9 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
         var way = to - grip;
         if (Is(Bump) && Find(wall) is { } target)
             return way.Normalized() * (LineBump.Distance(Doc, picked[0], way, target.Id) ?? throw new ArgumentException("Hacia ahí no topa con esa línea."));
-        if (!copy && EditRun.OptionalMm(Inputs, Extra) is double typed) return way.Normalized() * typed;
-        return new Vec2(EditRun.OptionalMm(Inputs, X) ?? way.X, EditRun.OptionalMm(Inputs, Y) ?? way.Y);
+        var (x, y) = (EditRun.OptionalMm(Inputs, X), EditRun.OptionalMm(Inputs, Y));
+        if (x is null && y is null && !copy && EditRun.OptionalMm(Inputs, Extra) is double typed) return way.Normalized() * typed;
+        return DataEntry.Offset(x, y, way);
     }
 
     /// <summary>Valores exactos: si hay una línea bajo el cursor, la elige y aplica el desplazamiento escrito.</summary>
@@ -182,13 +185,13 @@ internal sealed class ShiftLineTool(Editor editor, Func<ViewTransform> view, Act
             Say("Primero haz clic en la línea.");
             return;
         }
-        if (Inputs.IsEmpty(X) && Inputs.IsEmpty(Y))
+        if (Inputs.IsEmpty(X) && Inputs.IsEmpty(Y) && (copy || Inputs.IsEmpty(Extra)))
         {
-            Say(Is(Bump) || (!copy && !Inputs.IsEmpty(Extra)) ? "Haz clic en el lienzo hacia donde se mueve." : "Escribe X e Y, o haz clic en el lienzo donde va la línea.");
+            Say(Is(Bump) ? "Haz clic en el lienzo hacia donde se mueve." : "Escribe X e Y, o haz clic en el lienzo donde va la línea.");
             return;
         }
         var delta = Vec2.Zero;
-        if (Try(() => delta = new Vec2(EditRun.OptionalMm(Inputs, X) ?? 0, EditRun.OptionalMm(Inputs, Y) ?? 0))) Apply(delta);
+        if (Try(() => delta = Delta(Cursor))) Apply(delta);
     }
 
     private void Apply(Vec2 delta)
@@ -261,6 +264,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
     {
         Map = [(DataField.Ang, "giro"), (DataField.Dist, "lo que se separa la punta")],
         OptionTexts = ["Elegir el eje con un clic", "Topar con otra línea"],
+        ShowIf = [(Turn, x => !x.Options[Bump]), (Gap, x => !x.Options[Bump])],
         ButtonText = "Aplicar",
     };
 
@@ -301,7 +305,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
         var mouse = Toward(line, axis, at);
         if (Inputs.Options[Bump] && Find(wall) is { } target)
             return LineBump.Angle(Doc, line.Id, axis, target.Id, mouse >= 0) ?? throw new ArgumentException("Girando hacia ahí no topa con esa línea.");
-        return mouse;
+        return TypedAngle(line, axis) ?? mouse;
     }
 
     private void Choose(LineEntity line, Vec2 worldMm)
@@ -364,7 +368,7 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
         if (Line is not { } line || pivot is not { } axis || NeedsWall) return null;
         try
         {
-            var angle = TypedAngle(line, axis) ?? Angle(line, axis, Cursor);
+            var angle = Angle(line, axis, Cursor);
             return field == DataField.Ang ? angle
                 : field == DataField.Dist ? 2 * axis.DistanceTo(Tip(line, axis)) * Math.Sin(angle * Math.PI / 360) : null;
         }
@@ -393,7 +397,8 @@ internal sealed class RotateLineTool(Editor editor, Func<ViewTransform> view, Ac
         {
             var angle = Angle(line, axis, Cursor);
             Ghost(dc, v, $"{line.Id}|{axis}|{angle:0.###}", d => LineEdits.RotateAbout(d, line.Id, axis, angle));
-            var absolute = Math.Atan2(Cursor.Y - axis.Y, Cursor.X - axis.X) * 180 / Math.PI;
+            var tip = Tip(line, axis) - axis;
+            var absolute = Math.IEEERemainder(Math.Atan2(tip.Y, tip.X) * 180 / Math.PI + angle, 360);
             Preview.LabelAt(dc, v, Cursor, Inputs.Options[Bump] ? $"Giro {angle:0.#}°" : $"Giro {angle:0.#}° · a {absolute:0.#}° de la horizontal");
         }
         catch (ArgumentException)
@@ -443,7 +448,8 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
             if (!Inputs.IsEmpty(Turn)) Submit();
             return;
         }
-        Complete(Toward(g, target.Value, Cursor));
+        var angle = 0.0;
+        if (Try(() => angle = AngleAt(g, target.Value, Cursor))) Complete(angle);
     }
 
     public override void Submit()
@@ -463,6 +469,9 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
     }
 
     /// <summary>Giro para que la punta más lejana de la línea, ya colocada, apunte al ratón.</summary>
+    /// <summary>Lo que gira: lo escrito o, si no, hacia donde apunta el ratón.</summary>
+    private double AngleAt(LinePlace g, Vec2 at, Vec2 mouse) => Inputs.IsEmpty(Turn) ? Toward(g, at, mouse) : EditRun.Number(Inputs, Turn);
+
     private double Toward(LinePlace g, Vec2 at, Vec2 mouse)
     {
         var line = Doc.FindLine(g.LineId)!;
@@ -486,7 +495,16 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
         Glow(dc, v, g.LineId);
         Preview.Marker(dc, v, g.At);
         var at = target ?? Cursor;
-        var angle = target is null ? 0 : Toward(g, at, Cursor);
+        double angle;
+        try
+        {
+            // Con el giro ya escrito se ve girada desde que se busca el sitio: es como va a quedar.
+            angle = target is null && Inputs.IsEmpty(Turn) ? 0 : AngleAt(g, at, Cursor);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
         if (at.DistanceTo(g.At) > 0.01 || Math.Abs(angle) > 1e-6)
             Ghost(dc, v, $"{g}|{at}|{angle:0.###}", d => LineEdits.SetAndRotate(d, g.LineId, g.At, at, angle));
         if (target is not null) Preview.LabelAt(dc, v, Cursor, $"Giro {angle:0.#}°");

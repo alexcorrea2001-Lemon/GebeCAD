@@ -88,11 +88,25 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
             (Number, () => NotchHelp.Names(editor)),
         ],
         OptionTexts = ["En todas las esquinas de la pieza", "Escalón: a escuadra con la otra línea"],
+        ShowIf =
+        [
+            (Size, x => KindOf(x) is CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame or CornerKind.Squared
+                or CornerKind.PerpendicularStep or CornerKind.BisectStep),
+            (Second, x => KindOf(x) is CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension),
+            (Number, x => x.Choice(Notch) > 0),
+        ],
+        ShowOptionIf =
+        [
+            (Whole, x => KindOf(x) is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame),
+            (OtherLine, x => KindOf(x) is CornerKind.PerpendicularStep or CornerKind.BisectStep),
+        ],
     };
 
     public override bool HasPopup => false;
 
-    private CornerKind? Kind => CornerNames.List[Math.Min(Inputs.Choice(Shape), CornerNames.List.Length - 1)].Kind;
+    private static CornerKind? KindOf(ToolInputs x) => CornerNames.List[Math.Min(x.Choice(Shape), CornerNames.List.Length - 1)].Kind;
+
+    private CornerKind? Kind => KindOf(Inputs);
     private string Name => CornerNames.List[Math.Min(Inputs.Choice(Shape), CornerNames.List.Length - 1)].Name.Split(" (")[0];
     private bool All => Kind is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame && Inputs.Options[Whole];
     private bool IsMatch => Kind is CornerKind.MatchSeam or CornerKind.MatchSquared;
@@ -301,6 +315,7 @@ internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Acti
     {
         Map = [null, (DataField.Dist, "margen (solo al sacar la costura)")],
         Choices = [(0, () => ["Lo dibujado es el corte", "Dibujar el corte"])],
+        ShowIf = [(1, x => x.Choice(0) == 0)],
     };
 
     private bool ToCut => Inputs.Choice(0) == 1;

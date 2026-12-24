@@ -95,14 +95,19 @@ public partial class MainWindow
         if (!created.Position.NearlyEquals(expected)) throw new InvalidOperationException($"Punto en {created.Position}, se esperaba {expected}.");
         editor.Undo.Undo();
 
-        // Rectángulo: la esquina se rellena con la posición del pop-up.
+        // Rectángulo (0.53): con la esquina ya marcada, el pop-up pide el ancho y el alto y sale desde ella.
         Execute("rectangle");
         var at = Surface.View.WorldToScreen(new GebeCAD.Core.Geometry.Vec2(500, 500));
-        OnPopupRequested(at, Surface.View.ScreenToWorld(at));
-        var rectInputs = tools["rectangle"].Inputs!;
-        if (rectInputs.Values[2] != Units.Format(500) || rectInputs.Values[3] != Units.Format(500))
-            throw new InvalidOperationException($"La esquina no se rellenó: {rectInputs.Values[2]} / {rectInputs.Values[3]}.");
-        Values.Close();
+        var rectangles = editor.Document.Lines.Count;
+        tools["rectangle"].OnMouseDown(at, Surface.View.ScreenToWorld(at));
+        var beyond = Surface.View.WorldToScreen(new GebeCAD.Core.Geometry.Vec2(560, 580));
+        OnPopupRequested(beyond, Surface.View.ScreenToWorld(beyond));
+        Values.SetValue(0, "7");
+        Values.SetValue(1, "3");
+        if (!Values.Accept() || editor.Document.Lines.Count != rectangles + 4 || !editor.Document.Points.Any(p => p.Position.NearlyEquals(new GebeCAD.Core.Geometry.Vec2(570, 530), 1)))
+            throw new InvalidOperationException($"Rectángulo con el pop-up: no sale desde la esquina marcada. {MessageText.Text}");
+        editor.Undo.Undo();
+        SetValueMode(false);
 
         // Sin campos o fuera de una línea: no se abre y se explica.
         Execute("piece");

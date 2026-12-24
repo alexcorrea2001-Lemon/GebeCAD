@@ -65,14 +65,23 @@ internal sealed class PieceSizeTool(Editor editor, Func<ViewTransform> view, Act
 
     public override ToolInputs Inputs => inputs ??= new("Pieza por medidas",
         ("Qué pieza", "0"), ("Nombre (vacío = Falda o Cuello)", ""),
-        ("Falda: cintura entera (cm)", ""), ("Falda: largo (cm)", ""),
-        ("Cuello: ancho (cm)", ""), ("Cuello: del centro de la espalda al hombro (cm)", ""), ("Cuello: del hombro al centro delantero (cm)", ""),
-        ("Cuello: giro hacia arriba (°, vacío = recto)", ""), ("Cuello: número de piquete", "0"))
+        ("Cintura entera (cm)", ""), ("Largo (cm)", ""),
+        ("Ancho (cm)", ""), ("Del centro de la espalda al hombro (cm)", ""), ("Del hombro al centro delantero (cm)", ""),
+        ("Giro hacia arriba (°, vacío = recto)", ""), ("Número de piquete", "0"))
     {
         TextFields = [Name],
         Choices = [(Shape, () => ["Falda de capa (un cuarto)", "Cuello"]), (Number, () => NotchHelp.Names(Editor))],
-        OptionTexts = [ModelOption, "Falda: marcar el centro del círculo", "Cuello: piquete en el hombro", "Cuello: entero (sin marcar, medio cuello)"],
+        OptionTexts = [ModelOption, "Marcar el centro del círculo", "Piquete en el hombro", "Cuello entero (sin marcar, medio cuello)"],
         ButtonText = "Crear",
+        ShowIf =
+        [
+            (Waist, x => x.Choice(Shape) == 0), (Length, x => x.Choice(Shape) == 0),
+            (Width, x => x.Choice(Shape) == 1), (Back, x => x.Choice(Shape) == 1), (Front, x => x.Choice(Shape) == 1), (Turn, x => x.Choice(Shape) == 1),
+            (Number, x => x.Choice(Shape) == 1 && x.Options[Notched]),
+        ],
+        ShowOptionIf = [(Center, x => x.Choice(Shape) == 0), (Notched, x => x.Choice(Shape) == 1), (Whole, x => x.Choice(Shape) == 1)],
+        More = [Name],
+        MoreOptions = [ToModel],
     };
 
     private bool Skirt => Inputs.Choice(Shape) == 0;
@@ -331,6 +340,9 @@ internal sealed class SplitPieceTool(Editor editor, Func<ViewTransform> view, Ac
         Choices = [(Way, () => ["Por una línea que ya está", "Por una línea marcada con clics", "De un punto a otro", "Horizontal", "Vertical", "Diagonal hacia arriba", "Diagonal hacia abajo"])],
         OptionTexts = ["Conservar la original (las partes salen al lado)", ModelOption],
         ButtonText = "Aplicar",
+        ShowIf = [(Ini, x => x.Choice(Way) != ByLine), (Fin, x => x.Choice(Way) != ByLine)],
+        More = [First, Second, Seam],
+        MoreOptions = [ToModel],
     };
 
     private int Mode => Inputs.Choice(Way);
@@ -527,6 +539,8 @@ internal sealed class FoldPieceTool(Editor editor, Func<ViewTransform> view, Act
     {
         Choices = [(Way, () => ["Por una línea de dentro", "Casando dos puntos", "Abrir: quitar el lomo"])],
         OptionTexts = ["Pasar a esta mitad las líneas de la otra", "Dejarla simétrica: la otra mitad se hace sola"],
+        ShowIf = [(Seam, x => x.Choice(Way) != Open)],
+        ShowOptionIf = [(Internals, x => x.Choice(Way) != Open), (Mirror, x => x.Choice(Way) != Open)],
     };
 
     private int Mode => Inputs.Choice(Way);

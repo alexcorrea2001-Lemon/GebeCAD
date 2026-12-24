@@ -30,6 +30,7 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
         Map = [(DataField.Dist, "largo a cada lado"), null, (DataField.Ini, "dónde nace"), (DataField.Fin, "")],
         Choices = [(Way, () => ["De un punto de la línea", "De un punto de fuera, hasta la línea", "De la mitad entre dos puntos"])],
         OptionTexts = ["Entera: hacia los dos lados"],
+        ShowIf = [(Size, x => x.Choice(Way) != 1), (Ini, x => x.Choice(Way) != 1), (Fin, x => x.Choice(Way) != 1)],
     };
 
     private int Mode => Inputs.Choice(Way);
@@ -138,6 +139,7 @@ internal sealed class TangentTool(Editor editor, Func<ViewTransform> view, Actio
     {
         Map = [(DataField.Dist, "largo"), null, (DataField.Ini, "dónde roza"), (DataField.Fin, "")],
         Choices = [(Way, () => ["De un punto de la curva", "De un punto de fuera, hasta la curva"])],
+        ShowIf = [(Size, x => x.Choice(Way) == 0), (Ini, x => x.Choice(Way) == 0), (Fin, x => x.Choice(Way) == 0)],
     };
 
     private bool Outside => Inputs.Choice(Way) == 1;
@@ -226,6 +228,13 @@ internal sealed class CircleTool(Editor editor, Func<ViewTransform> view, Action
             (Center, () => ["No", "Con un taladro", "Con una X"]),
         ],
         OptionTexts = ["Como pieza nueva", "La medida es el contorno (no el radio)"],
+        // Por tres puntos, el tamaño lo dicen los clics.
+        ShowIf =
+        [
+            (Size, x => x.Choice(Way) != ByThree), (Hole, x => x.Choice(Center) == 1),
+            (Ini, x => x.Choice(Way) is ByCenter or >= OneLine), (Fin, x => x.Choice(Way) is ByCenter or >= OneLine),
+        ],
+        ShowOptionIf = [(1, x => x.Choice(Way) != ByThree)],
     };
 
     private int Mode => Inputs.Choice(Way);

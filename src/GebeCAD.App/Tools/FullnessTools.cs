@@ -39,6 +39,8 @@ internal sealed class SlashTool(Editor editor, Func<ViewTransform> view, Action<
         Choices = [(Way, () => ["Paralela: igual en las dos puntas", "Cónica: gira en el primer clic", "Variable: distinta en cada punta"])],
         OptionTexts = ["Varios cortes (Intro para terminar)", "Varias piezas a la vez: todas las que cruce el corte", "Elegir la parte que no se mueve", "A los dos lados por igual"],
         ButtonText = "Aplicar",
+        ShowIf = [(Second, x => x.Choice(Way) == Variable), (Angle, x => x.Choice(Way) != Parallel)],
+        MoreOptions = [Stack, AskHold, Both],
     };
 
     private int Mode => Inputs.Choice(Way);
@@ -247,6 +249,7 @@ internal sealed class FullnessTool(Editor editor, Func<ViewTransform> view, Acti
     {
         Map = [(DataField.Dist, "lo que se añade"), (DataField.Ini, "desde dónde, si no es entera"), (DataField.Fin, "")],
         OptionTexts = ["Solo desde un punto: el del clic, hasta el final de la línea"],
+        ShowIf = [(Ini, x => x.Options[0]), (Fin, x => x.Options[0])],
     };
 
     private bool OnePoint => Inputs.Option;

@@ -101,7 +101,10 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
 
     public override ToolInputs Inputs { get; } = new("Taladro", ("Diámetro (cm)", "0,3"),
         ("Crece por talla en horizontal (cm; vacío = nada)", ""), ("Crece por talla en vertical (cm; vacío = nada)", ""))
-    { Map = [(DataField.Dist, "diámetro"), null, null], TextFields = [GrowX, GrowY] };
+    {
+        Map = [(DataField.Dist, "diámetro"), null, null], TextFields = [GrowX, GrowY],
+        More = [GrowX, GrowY],
+    };
 
     protected override string Noun => "Taladro";
 
@@ -249,12 +252,13 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
     public ToolInputs Inputs { get; } = new("Margen en un tramo", ("Margen del tramo (cm)", "2"), ("Ini (cm, vacío = con el ratón)", ""), ("Fin (cm, vacío = con el ratón)", ""))
     {
         Map = [(DataField.Dist, "margen"), (DataField.Ini, "dónde empieza el tramo"), (DataField.Fin, "dónde acaba")],
+        ButtonText = "Aplicar",
     };
 
     public string Hint => first is null
         ? !Inputs.IsEmpty(1) && !Inputs.IsEmpty(2) ? "Margen en un tramo: haz clic en la línea; el tramo va de Ini a Fin"
             : "Margen en un tramo: haz clic en el contorno de una pieza, donde empieza el tramo"
-        : "Margen en un tramo: haz clic en la misma línea, donde acaba el tramo (Esc cancela)";
+        : "Margen en un tramo: haz clic en la misma línea, donde acaba el tramo (o escribe Fin y pulsa Intro) · Esc cancela";
 
     private (int PieceId, int LineId, double Along, Vec2 Point)? Locate(Vec2 screenPx, Vec2 worldMm)
     {
@@ -265,44 +269,79 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
         return (hit.Piece.Id, hit.Line.Id, along, point);
     }
 
+    /// <summary>
+    /// De dónde a dónde va el tramo en esa línea: Ini y Fin mandan aunque se escriban después del primer clic (0.53); si no, empieza en el primero y
+    /// acaba en el ratón. Null si falta dónde acaba; error si no cabe.
+    /// </summary>
+    private (double From, double To)? Span(int lineId, double clicked, double? mouse)
+    {
+        var length = editor.Document.LineLength(editor.Document.FindLine(lineId)!);
+        var (ini, fin) = (EditRun.OptionalMm(Inputs, 1), EditRun.OptionalMm(Inputs, 2));
+        if ((ini ?? 0) < 0 || (fin ?? 0) < 0 || (ini ?? 0) + (fin ?? 0) >= length) throw new ArgumentException($"La línea mide {Units.Format(length)} {Units.Symbol}: ese tramo no cabe.");
+        var from = ini ?? clicked;
+        return (fin is double f ? length - f : mouse) is double to ? (Math.Min(from, to), Math.Max(from, to)) : null;
+    }
+
+    private bool Create(int pieceId, int lineId, (double From, double To) span)
+    {
+        if (!EditRun.Run(editor, () => PieceEdits.SeamOnSpan(editor.Document, pieceId, lineId, span.From, span.To, EditRun.Mm(Inputs, 0)), report, _ => { })) return false;
+        editor.SelectPiece(pieceId);
+        first = null;
+        return true;
+    }
+
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
-        if (first is not { } a)
+        cursor = worldMm;
+        try
         {
-            if (Locate(screenPx, worldMm) is not { } at)
+            if (first is not { } a)
             {
-                report("Haz clic sobre el contorno de una pieza.");
+                if (Locate(screenPx, worldMm) is not { } at)
+                {
+                    report("Haz clic sobre el contorno de una pieza.");
+                    return;
+                }
+                // Con las dos puntas ya sabidas (Ini y Fin, o Fin y el clic) no hace falta otro clic.
+                if (!Inputs.IsEmpty(2) && Span(at.LineId, at.Along, null) is { } known)
+                {
+                    Create(at.PieceId, at.LineId, known);
+                    return;
+                }
+                first = (at.PieceId, at.LineId, at.Along);
+                editor.SelectPiece(at.PieceId);
                 return;
             }
-            if (!Inputs.TryGetOptionalMm(1, report, out var ini) || !Inputs.TryGetOptionalMm(2, report, out var fin)) return;
-            var length = editor.Document.LineLength(editor.Document.FindLine(at.LineId)!);
-            if ((ini ?? 0) < 0 || (fin ?? 0) < 0 || (ini ?? 0) + (fin ?? 0) >= length)
-            {
-                report($"La línea mide {Units.Format(length)} {Units.Symbol}: ese tramo no cabe.");
-                return;
-            }
-            // Un extremo escrito es fijo; el que falta lo da el clic.
-            double? from = ini ?? (fin is null ? null : at.Along), to = fin is double f ? length - f : null;
-            if (from is double a1 && to is double b1)
-            {
-                if (EditRun.Run(editor, () => PieceEdits.SeamOnSpan(editor.Document, at.PieceId, at.LineId, a1, b1, EditRun.Mm(Inputs, 0)), report, _ => { })) editor.SelectPiece(at.PieceId);
-                return;
-            }
-            first = (at.PieceId, at.LineId, from ?? at.Along);
-            editor.SelectPiece(at.PieceId);
-            return;
+            if (Now(a) is { } span) Create(a.PieceId, a.LineId, span);
         }
-        var line = editor.Document.FindLine(a.LineId);
-        if (line is null || editor.Document.FindPiece(a.PieceId) is null)
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+        }
+    }
+
+    /// <summary>El tramo tal como está ahora, con el ratón; null (y se empieza de nuevo) si la línea ya no está.</summary>
+    private (double From, double To)? Now((int PieceId, int LineId, double Along) a)
+    {
+        if (editor.Document.FindLine(a.LineId) is not { } line || editor.Document.FindPiece(a.PieceId) is null)
         {
             first = null;
-            return;
+            return null;
         }
-        var along = Polyline.Closest(editor.Document.LinePolyline(line), worldMm).Along;
-        if (EditRun.Run(editor, () => PieceEdits.SeamOnSpan(editor.Document, a.PieceId, a.LineId, a.Along, along, EditRun.Mm(Inputs, 0)), report, _ => { }))
+        return Span(a.LineId, a.Along, Polyline.Closest(editor.Document.LinePolyline(line), cursor).Along);
+    }
+
+    public void Submit()
+    {
+        try
         {
-            editor.SelectPiece(a.PieceId);
-            first = null;
+            if (first is not { } a) report("Primero haz clic en el contorno de una pieza.");
+            else if (Inputs.IsEmpty(1) && Inputs.IsEmpty(2)) report("Escribe Ini o Fin, o haz clic donde acaba el tramo.");
+            else if (Now(a) is { } span) Create(a.PieceId, a.LineId, span);
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
         }
     }
 
@@ -314,9 +353,17 @@ internal sealed class SeamSpanTool(Editor editor, Func<ViewTransform> view, Acti
     {
         if (first is not { } a || editor.Document.FindLine(a.LineId) is not { } line) return;
         var poly = editor.Document.LinePolyline(line);
-        var b = Polyline.Closest(poly, cursor).Along;
-        var (lo, hi) = (Math.Min(a.Along, b), Math.Max(a.Along, b));
-        Preview.Marker(dc, v, Polyline.AtDistance(poly, a.Along).Point);
+        double lo, hi;
+        try
+        {
+            if (Now(a) is not { } now) return;
+            (lo, hi) = now;
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+        Preview.Marker(dc, v, Polyline.AtDistance(poly, Inputs.IsEmpty(1) ? a.Along : lo).Point);
         if (hi - lo < 0.5) return;
         var span = new List<Vec2>();
         const int steps = 40;

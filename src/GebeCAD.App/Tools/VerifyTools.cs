@@ -215,6 +215,9 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
     private (int Version, bool SameWay) pathKey;
     private double s;
 
+    /// <summary>Línea de la quieta por la que iba el ratón: en ella se miden Ini y Fin mientras se escriben.</summary>
+    private int hereLine;
+
     public ToolInputs Inputs { get; } = new("Caminar pieza",
         ("Recorrido (cm, vacío = con el ratón)", ""),
         ("Desde el principio de la línea (cm)", ""),
@@ -259,7 +262,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
                 Cancel();
                 return;
             }
-            if (!Typed) s = Polyline.Closest(walk.PathA, worldMm).Along;
+            Follow(walk, worldMm);
             Mark(walk);
             return;
         }
@@ -280,7 +283,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
             return;
         }
         walkerStart = (hit.Piece.Id, hit.At);
-        s = 0;
+        (s, hereLine) = (0, 0);
     }
 
     public void Submit()
@@ -311,7 +314,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
     private double Written(WalkPath walk)
     {
         if (!Inputs.IsEmpty(Dist)) return Math.Clamp(EditRun.Mm(Inputs, Dist), 0, walk.LengthA);
-        var line = editor.Document.LinePolyline(editor.Document.FindLine(EdgeHere(walk).LineId)!);
+        var line = editor.Document.LinePolyline(editor.Document.FindLine(hereLine) ?? editor.Document.FindLine(EdgeHere(walk).LineId)!);
         var length = Polyline.Length(line);
         var along = !Inputs.IsEmpty(Ini) ? EditRun.Mm(Inputs, Ini) : length - EditRun.Mm(Inputs, Fin);
         if (along < 0 || along > length) throw new ArgumentException($"Esa línea mide {VerifyPick.Cm(length)}.");
@@ -336,12 +339,33 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
-        if (Walk is { } walk && !Typed) s = Polyline.Closest(walk.PathA, worldMm).Along;
+        if (Walk is { } walk) Follow(walk, worldMm);
+    }
+
+    /// <summary>Hasta dónde ha caminado: lo escrito, mientras se escribe, o donde está el ratón (null = no se ha movido).</summary>
+    private void Follow(WalkPath walk, Vec2? mouse)
+    {
+        if (!Typed)
+        {
+            if (mouse is not { } at) return;
+            s = Polyline.Closest(walk.PathA, at).Along;
+            hereLine = EdgeHere(walk).LineId;
+            return;
+        }
+        try
+        {
+            s = Written(walk);
+        }
+        catch (ArgumentException)
+        {
+            // A medio escribir: se queda donde estaba.
+        }
     }
 
     public double? Live(DataField field)
     {
         if (Walk is not { } walk) return null;
+        Follow(walk, null);
         if (field == DataField.Dist) return s;
         if (field is not (DataField.Ini or DataField.Fin)) return null;
         var (line, along) = EdgeHere(walk);
@@ -354,6 +378,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         if (fixedStart is { } a) Preview.Marker(dc, v, a.At);
         if (Walk is not { } walk || editor.Document.FindPiece(walkerStart!.Value.Piece) is not { } walker) return;
+        Follow(walk, null);
         var t = walk.At(s);
         var here = walk.PointA(s);
         if (Inputs.Options[OtherSide])

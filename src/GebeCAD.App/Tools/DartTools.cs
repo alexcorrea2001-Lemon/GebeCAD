@@ -98,6 +98,10 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
             Choices = [(Way, () => ["A escuadra con el borde", "Siguiendo el hilo", "Hacia donde haga clic"])],
             OptionTexts = ["Con marcas (dos piquetes en el borde y un taladro en la punta)", "Plancharla hacia el otro lado", "Un taladro también en cada pata"],
             ButtonText = "Aplicar",
+            ShowIf = [(Inside, x => x.Options[Marks])],
+            ShowOptionIf = [(Legs, x => x.Options[Marks])],
+            More = [Back, Inside],
+            MoreOptions = [PressB, Legs],
         };
         made.Options[Marks] = true;
         return made;
@@ -265,6 +269,7 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
         ButtonText = "Aplicar",
         Map = [null, (DataField.Dist, "largo"), null, (DataField.Ini, "hasta dónde se corta"), (DataField.Fin, "")],
         Choices = [(Side, () => ["Las dos patas", "Solo la pata del clic"])],
+        ShowIf = [(Ini, x => x.Options[Slash]), (Fin, x => x.Options[Slash])],
     };
 
     private bool NeedSlash => Inputs.Options[Slash] && !Inputs.IsEmpty(0) && slash is null;
@@ -308,7 +313,7 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
         var doc = editor.Document;
         if (Moving() is { } m)
         {
-            if (EditRun.Run(editor, () => Darts.Adjust(doc, m.PieceId, m.Index, null, LengthAt(m, worldMm)), report, _ => { })) moving = null;
+            if (EditRun.Run(editor, () => MoveTip(doc, m, worldMm), report, _ => { })) moving = null;
             return;
         }
         if (Chosen() is not null && NeedSlash && DartPick.Hit(editor, screenPx, view()) is null)
@@ -363,8 +368,25 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
         showResult(NeedSlash ? "Pinza elegida: haz clic ahora en el borde hasta donde se corta la pieza." : "Pinza elegida: mira la vista previa y pulsa «Aplicar» (o haz clic otra vez en ella).");
     }
 
+    /// <summary>El largo de la pinza cuya punta se está moviendo: el escrito, aunque se escriba después de cogerla (0.53), o hasta el ratón.</summary>
+    private double LengthNow((int PieceId, int Index) m, Vec2 mouse) => EditRun.OptionalMm(Inputs, 1) ?? LengthAt(m, mouse);
+
+    private ICommand MoveTip(PatternDocument doc, (int PieceId, int Index) m, Vec2 mouse)
+    {
+        var (percent, mouth) = DartStepTool.Amount(Inputs, 0);
+        var piece = doc.FindPiece(m.PieceId)!;
+        if (percent is double pc) mouth = DartGeometry.Shape(doc, piece, piece.Darts[m.Index]).MouthMm * (1 + pc / 100);
+        return Darts.Adjust(doc, m.PieceId, m.Index, mouth, LengthNow(m, mouse));
+    }
+
     public void Submit()
     {
+        if (Moving() is { } m)
+        {
+            if (Inputs.IsEmpty(0) && Inputs.IsEmpty(1)) report("Escribe el largo, o haz clic donde va la punta.");
+            else if (EditRun.Run(editor, () => MoveTip(editor.Document, m, hoverWorld), report, _ => { })) (moving, Inputs.Values[0], Inputs.Values[1]) = (null, "", "");
+            return;
+        }
         if (Chosen() is null)
         {
             report("Primero haz clic en la pinza que quieres ajustar.");
@@ -430,9 +452,17 @@ internal sealed class AdjustDartTool(Editor editor, Func<ViewTransform> view, Ac
     {
         if (Moving() is { } m)
         {
-            var length = LengthAt(m, hoverWorld);
+            double length;
+            try
+            {
+                length = LengthNow(m, hoverWorld);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
             DartPick.HighlightLegs(dc, v, editor.Document, editor.Document.FindPiece(m.PieceId)!.Darts[m.Index]);
-            previews.Draw(dc, v, editor.Document, $"{m}|{length}", d => Darts.Adjust(d, m.PieceId, m.Index, null, length));
+            previews.Draw(dc, v, editor.Document, $"{m}|{length}|{Inputs.Values[0]}", d => MoveTip(d, m, hoverWorld));
             Preview.LabelAt(dc, v, hoverWorld, $"Largo {Units.Format(Math.Max(0, length))} {Units.Symbol}");
             return;
         }

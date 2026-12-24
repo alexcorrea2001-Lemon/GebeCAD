@@ -41,14 +41,6 @@ public static class Construct
     }
 
     /// <summary>
-    /// Final de la línea con desplazamiento X/Y: el inicio más ΔX y ΔY escritos (con el signo cambiado si se
-    /// invierte; Y positiva = hacia arriba). Un campo vacío lo decide el ratón (su X o su Y).
-    /// </summary>
-    public static Vec2 OffsetEnd(Vec2 start, double? dxMm, double? dyMm, Vec2 mouse, bool invertX, bool invertY) =>
-        new(dxMm is double dx ? start.X + (invertX ? -dx : dx) : mouse.X,
-            dyMm is double dy ? start.Y + (invertY ? -dy : dy) : mouse.Y);
-
-    /// <summary>
     /// Línea con desplazamiento X/Y: del inicio (un punto o un sitio sobre una línea, que se parte ahí) al final.
     /// </summary>
     public static ICommand OffsetLine((int? ExistingId, Vec2 Position, int? OnLineId) start, Vec2 end)
@@ -85,6 +77,17 @@ public static class Construct
         if (!double.IsFinite(bulgeMm)) throw new ArgumentException("Escribe una flecha válida (cm).");
         if (Math.Abs(bulgeMm) <= 1e-6) return Line(start, end);
         return Curve([start, (null, BulgePoint(start.Position, end.Position, bulgeMm)), end]);
+    }
+
+    /// <summary>
+    /// Curva de 2 puntos libre (0.53): de inicio a fin pasando por ese sitio, esté donde esté. Sobre la recta que los une, sale una recta.
+    /// </summary>
+    public static AddGeometryCommand CurveThrough((int? ExistingId, Vec2 Position) start, (int? ExistingId, Vec2 Position) end, Vec2 through)
+    {
+        var (a, b) = (start.Position, end.Position);
+        if (!a.IsFinite || !b.IsFinite || a.DistanceTo(b) <= 1e-6) throw new ArgumentException("La curva necesita dos sitios distintos.");
+        if (!through.IsFinite || through.DistanceTo(a) <= 0.1 || through.DistanceTo(b) <= 0.1) throw new ArgumentException("La curva tiene que pasar separada de sus puntas.");
+        return Polyline.Closest([a, b], through).Distance <= 1e-6 ? Line(start, end) : Curve([start, (null, through), end]);
     }
 
     /// <summary>Grados como mucho entre dos puntos de un arco: así la curva suave queda redonda (error &lt; 0,04 % del radio).</summary>

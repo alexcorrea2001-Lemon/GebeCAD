@@ -54,6 +54,7 @@ internal sealed class SpreadTool(Editor editor, Func<ViewTransform> view, Action
     {
         Map = [(DataField.Ini, "dónde empieza el tramo"), (DataField.Fin, "dónde acaba"), (DataField.Dist, "distancia entre ellos"), null, null, null, null, null],
         Choices = [(Kind, () => ["Piquetes", "Marcas X", "Taladros", "Puntos"]), (Ends, () => SpreadHelp.Ends), (Number, () => NotchHelp.Names(editor))],
+        ShowIf = [(Number, x => x.Choice(Kind) == 0), (Diameter, x => x.Choice(Kind) == 2)],
         ButtonText = "Aplicar",
     };
 
@@ -207,7 +208,7 @@ internal sealed class DrillRowTool(Editor editor, Func<ViewTransform> view, Acti
     private Vec2? End(Vec2 from, Vec2 mouse, Action<string> onError)
     {
         if (!Inputs.TryGetOptionalMm(OffsetX, onError, out var dx) || !Inputs.TryGetOptionalMm(OffsetY, onError, out var dy)) return null;
-        return new Vec2(dx is double x ? from.X + x : mouse.X, dy is double y ? from.Y + y : mouse.Y);
+        return from + DataEntry.Offset(dx, dy, mouse - from);
     }
 
     private void Create(Vec2 from, Vec2 to)

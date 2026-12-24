@@ -32,6 +32,8 @@ internal sealed class BaseSleeveTool : PieceStepTool, ITool
         Choices = [(Fit, () => ["Normal: copa de 1/4 de la sisa", "Ajustada: copa de 1/3 (más alta)", "Plana: copa de 1/5 (más baja)"]), (Number, () => NotchHelp.Names(Editor))],
         OptionTexts = [ModelOption, "La axila está en la otra punta de la sisa"],
         ButtonText = "Crear",
+        More = [LengthStep, CuffStep, Name, Number, Seam],
+        MoreOptions = [ToModel, OtherEnd],
     };
 
     private SleeveFit Kind => Inputs.Choice(Fit) switch { 1 => SleeveFit.Fitted, 2 => SleeveFit.Flat, _ => SleeveFit.Normal };

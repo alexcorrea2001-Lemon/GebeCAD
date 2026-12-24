@@ -32,6 +32,9 @@ internal sealed class StripTool : PieceStepTool
         Choices = [(Shape, () => ["Tira: vivo, cinta, puño o cuello de punto", "Volante para fruncir", "Volante de capa (con vuelo, sin fruncir)"]), (Number, () => NotchHelp.Names(Editor))],
         OptionTexts = [ModelOption, "Piquete en cada unión y en cada piquete", "Al bies (hilo a 45°)"],
         ButtonText = "Crear",
+        ShowIf = [(Percent, x => x.Choice(Shape) != 2), (Degrees, x => x.Choice(Shape) == 2), (Number, x => x.Options[Notched])],
+        More = [Name, Number, Seam],
+        MoreOptions = [ToModel],
     };
 
     private StripKind Kind => (StripKind)Inputs.Choice(Shape);
@@ -118,6 +121,8 @@ internal sealed class FusibleTool : PieceStepTool
         TextFields = [Name],
         OptionTexts = ["Añadir al modelo, en el tejido «Entretela»"],
         ButtonText = "Crear",
+        More = [Name],
+        MoreOptions = [ToModel],
     };
 
     private bool Whole => Inputs.IsEmpty(Strip);

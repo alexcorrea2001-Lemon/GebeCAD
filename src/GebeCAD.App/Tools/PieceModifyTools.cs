@@ -8,127 +8,6 @@ using ICommand = GebeCAD.Core.Commands.ICommand;
 namespace GebeCAD.App.Tools;
 
 /// <summary>
-/// Crear trazo: clic en las líneas del contorno (en cualquier orden) y clic derecho; después, si se
-/// quiere, en las líneas internas y clic derecho otra vez. «En lomo»: la primera línea es el lomo.
-/// </summary>
-internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<string> report, Func<double> seamMm) : ITool
-{
-    private readonly List<int> contour = [];
-    private readonly List<int> internals = [];
-    private bool choosingInternals;
-
-    public ToolInputs Inputs { get; } = new("Crear trazo") { OptionTexts = ["En lomo: simétrica (la primera línea que elijas es el lomo)"] };
-
-    public bool HasPopup => false;
-    public bool UsesFinish => true;
-
-    private bool Fold => Inputs.Option;
-
-    public string Hint => (choosingInternals, contour.Count) switch
-    {
-        (true, _) => $"Crear trazo: contorno cerrado. Elige las líneas internas si las hay ({internals.Count}) y pulsa Intro otra vez para crear la pieza",
-        (false, 0) => Fold
-            ? "Crear trazo: haz clic primero en la recta del lomo y después en las demás líneas del contorno"
-            : "Crear trazo: haz clic en las líneas del contorno, en cualquier orden",
-        _ => Loose().Count switch
-        {
-            0 => $"Crear trazo: contorno cerrado ({contour.Count} líneas). Intro para seguir con las líneas internas",
-            var n => $"Crear trazo: {contour.Count} líneas; faltan por unir {n} extremos (en rojo). Elige las líneas que los cierran",
-        },
-    };
-
-    private static readonly Pen LoosePen = MakeLoosePen();
-
-    private static Pen MakeLoosePen()
-    {
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0xD6, 0x45, 0x45)), 2.5);
-        pen.Freeze();
-        return pen;
-    }
-
-    /// <summary>Extremos del contorno elegido que aún no se unen con otra línea.</summary>
-    private IReadOnlyList<int> Loose()
-    {
-        var doc = editor.Document;
-        var ids = contour.Where(id => doc.FindLine(id) is not null).ToArray();
-        return GebeCAD.Core.Commands.CreatePieceCommand.LooseEnds(doc, ids);
-    }
-
-    public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
-    {
-        if (editor.HitLine(screenPx, view()) is not { } line)
-        {
-            report("Haz clic sobre una línea.");
-            return;
-        }
-        var list = choosingInternals ? internals : contour;
-        if (list.Remove(line.Id)) return;
-        if ((choosingInternals ? contour : internals).Contains(line.Id))
-        {
-            report("Esa línea ya está elegida como " + (choosingInternals ? "contorno." : "interna."));
-            return;
-        }
-        if (!choosingInternals && Fold && contour.Count == 0 && line.PointIds.Count != 2)
-        {
-            report("El lomo tiene que ser una recta.");
-            return;
-        }
-        list.Add(line.Id);
-    }
-
-    public void Finish()
-    {
-        if (!choosingInternals)
-        {
-            if (contour.Count == 0)
-            {
-                report("Elige primero las líneas del contorno.");
-                return;
-            }
-            if (GebeCAD.Core.Commands.CreatePieceCommand.ContourProblem(editor.Document, contour) is { } problem)
-            {
-                report(problem);
-                return;
-            }
-            choosingInternals = true;
-            return;
-        }
-        var (c, i) = (contour.ToArray(), internals.ToArray());
-        int? fold = Fold ? c[0] : null;
-        if (EditRun.Run(editor, () => PieceEdits.CreateTrace(editor.Document, c, i, fold, seamMm(), mirrored: true), report, _ => { }))
-        {
-            Cancel();
-            if (editor.Document.Pieces.Count > 0) editor.SelectPiece(editor.Document.Pieces[^1].Id);
-        }
-    }
-
-    public void Cancel()
-    {
-        contour.Clear();
-        internals.Clear();
-        choosingInternals = false;
-    }
-
-    public void Render(DrawingContext dc, ViewTransform v)
-    {
-        var doc = editor.Document;
-        contour.RemoveAll(id => doc.FindLine(id) is null);
-        internals.RemoveAll(id => doc.FindLine(id) is null);
-        for (var k = 0; k < contour.Count; k++)
-        {
-            var poly = doc.LinePolyline(doc.FindLine(contour[k])!);
-            Preview.Polyline(dc, v, poly, Preview.Highlight);
-            Preview.LabelAt(dc, v, Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point, Fold && k == 0 ? "Lomo" : (k + 1).ToString());
-        }
-        foreach (var id in internals) Preview.Polyline(dc, v, doc.LinePolyline(doc.FindLine(id)!), Preview.Pen);
-        // Los extremos que faltan por unir, en rojo: así se ve antes del clic derecho si el contorno cierra.
-        if (!choosingInternals)
-            foreach (var id in Loose())
-                if (doc.FindPoint(id) is { } p) dc.DrawEllipse(null, LoosePen, Preview.P(v.WorldToScreen(p.Position)), 7, 7);
-    }
-}
-
-/// <summary>
 /// Pieza simétrica (0.49; antes «Desdoblar», y en AccuMark «Mirror», «Fold Mirror» y «Open Mirror»): clic en la recta del lomo y la otra mitad se hace
 /// sola. También la saca entera, con cada lado por su cuenta, o la deja en media.
 /// </summary>
@@ -144,6 +23,7 @@ internal sealed class MirroredPieceTool(Editor editor, Func<ViewTransform> view,
             (What, () => ["La otra mitad se hace sola", "Entera, cada lado aparte", "Quedarse solo con la mitad"]),
             (Notches, () => ["Ninguno", "En las dos puntas", "En la punta más cerca del clic"]),
         ],
+        ShowIf = [(Notches, x => x.Choice(What) == Make)],
     };
 
     private int Mode => Inputs.Choice(What);

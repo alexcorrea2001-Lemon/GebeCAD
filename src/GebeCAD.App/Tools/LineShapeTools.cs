@@ -38,11 +38,20 @@ internal sealed class OffsetUnevenTool(Editor editor, Func<ViewTransform> view, 
     /// <summary>Lo que se separa el punto con el ratón ahí: positivo, hacia fuera.</summary>
     private double Measure(LineEntity line, int pointId, Vec2 mouse)
     {
+        var (at, unit) = Way(line, pointId);
+        return (mouse - at).Dot(unit.Normalized()) / unit.Length;
+    }
+
+    /// <summary>El punto y hacia dónde va por cada milímetro que se separa.</summary>
+    private (Vec2 At, Vec2 Unit) Way(LineEntity line, int pointId)
+    {
         var k = line.PointIds.ToList().IndexOf(pointId);
         var vertices = Doc.LineVertices(line);
-        var unit = GebeCAD.Core.Geometry.LineGeometry.OffsetVertices(vertices, line.Corners, LineEdits.OutwardSign(Doc, line.Id))[k] - vertices[k];
-        return (mouse - vertices[k]).Dot(unit.Normalized()) / unit.Length;
+        return (vertices[k], GebeCAD.Core.Geometry.LineGeometry.OffsetVertices(vertices, line.Corners, LineEdits.OutwardSign(Doc, line.Id))[k] - vertices[k]);
     }
+
+    /// <summary>La distancia del punto elegido: la escrita o, si no, la del ratón.</summary>
+    private double Given(LineEntity line, int pointId, Vec2 mouse) => EditRun.OptionalMm(Inputs, 0) ?? Measure(line, pointId, mouse);
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
@@ -55,8 +64,11 @@ internal sealed class OffsetUnevenTool(Editor editor, Func<ViewTransform> view, 
         }
         if (pending is int waiting && line.Uses(waiting))
         {
-            offsets[waiting] = Measure(line, waiting, worldMm);
-            pending = null;
+            if (Try(() => offsets[waiting] = Given(line, waiting, worldMm)))
+            {
+                pending = null;
+                Inputs.Values[0] = "";
+            }
             return;
         }
         if (Editor.HitPoint(screenPx, View) is not { } p || !line.Uses(p.Id))
@@ -115,7 +127,16 @@ internal sealed class OffsetUnevenTool(Editor editor, Func<ViewTransform> view, 
         if (pending is int waiting && Doc.FindPoint(waiting) is { } at)
         {
             Preview.Marker(dc, v, at.Position);
-            Preview.LabelAt(dc, v, Mouse, Cm(Measure(line, waiting, Mouse)));
+            try
+            {
+                var distance = Given(line, waiting, Mouse);
+                var to = at.Position + Way(line, waiting).Unit * distance;
+                Preview.Polyline(dc, v, [at.Position, to], Preview.Pen);
+                Preview.LabelAt(dc, v, to, Cm(distance));
+            }
+            catch (ArgumentException)
+            {
+            }
         }
         if (offsets.Count >= 2) Ghost(dc, v, $"{line.Id}|{string.Join(",", offsets)}", d => Make(d, line.Id));
     }

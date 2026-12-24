@@ -1,0 +1,266 @@
+using System.Windows.Input;
+using GebeCAD.App.Tools;
+using GebeCAD.Core.Commands;
+using GebeCAD.Core.Construction;
+using GebeCAD.Core.Geometry;
+using GebeCAD.Core.Input;
+using GebeCAD.Core.IO;
+using GebeCAD.Core.Model;
+using ICommand = GebeCAD.Core.Commands.ICommand;
+
+namespace GebeCAD.App;
+
+/// <summary>
+/// Prueba de humo de la 0.53: lo que se escribe a medias no hace olvidar lo que ya está marcado, y lo que se ve dibujado es lo que sale, igual con
+/// «Aplicar» que con un clic. También que la caja de datos solo enseñe lo que se usa, y el trazo con líneas que se cruzan.
+/// </summary>
+public partial class MainWindow
+{
+    /// <param name="Pick">Los clics con los que la herramienta queda a medias.</param>
+    /// <param name="Typed">Lo que se escribe entonces.</param>
+    /// <param name="Mouse">Dónde está el ratón mientras se escribe, y dónde se hace el clic.</param>
+    /// <param name="Ready">Cómo se deja la caja antes de empezar (opciones).</param>
+    private sealed record HalfDone(string Id, Action Pick, (int Index, string Text)[] Typed, Vec2 Mouse, Action<ToolInputs>? Ready = null);
+
+    private void RunDrawnSmokeTest(Func<string, string?> shot)
+    {
+        void Expect(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException($"{message} «{MessageText.Text}»");
+        }
+        PatternDocument Doc() => editor.Document;
+        Vec2 S(Vec2 at) => Surface.View.WorldToScreen(at);
+        void Render()
+        {
+            UpdateLayout();
+            Surface.InvalidateVisual();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+        }
+        void Move(Vec2 at)
+        {
+            Surface.SimulateMove(S(at));
+            OnDataChanged();
+        }
+        void ClickAt(Vec2 at)
+        {
+            Surface.SimulateMove(S(at));
+            Surface.Simulate(MouseButton.Left, true, S(at));
+            Surface.Simulate(MouseButton.Left, false, S(at));
+        }
+        void Click(double x, double y) => ClickAt(new Vec2(x, y));
+        void Must(ICommand command)
+        {
+            if (editor.TryExecute(command) is { } error) throw new InvalidOperationException(error);
+        }
+        void Picture(string name)
+        {
+            Render();
+            if (shot(name) is { } path) SaveScreenshot(path);
+        }
+        void Box(string name)
+        {
+            OnDataChanged();
+            Render();
+            if (shot(name) is { } path) SaveElementImage(ToolInputsBox, path);
+        }
+        Vec2 Middle(int line)
+        {
+            var poly = Doc().LinePolyline(Doc().FindLine(line)!);
+            return Polyline.AtDistance(poly, Polyline.Length(poly) / 2).Point;
+        }
+        // Una herramienta como recién cogida, sin nada escrito ni marcado de antes.
+        ToolInputs Fresh(string id)
+        {
+            var tool = tools[id];
+            tool.Leave();
+            var inputs = tool.Inputs!;
+            var clean = blank[id];
+            clean.Values.CopyTo(inputs.Values, 0);
+            clean.Options.CopyTo(inputs.Options, 0);
+            inputs.MoreOpen = false;
+            SetValueMode(false);
+            Execute("select");
+            Execute(id);
+            return inputs;
+        }
+
+        var saved = editor.Document;
+        var start = GbcSerializer.Serialize(ReviewPattern());
+
+        // ── Lo escrito a medias ─────────────────────────────────────────
+        var dart = ReviewPattern().Pieces[0].Darts[0];
+        Vec2 Apex() => Doc().FindPoint(dart.ApexPointId)!.Position;
+        HalfDone[] cases =
+        [
+            new("rectangle", () => Click(500, -150), [(0, "4"), (1, "3")], new(560, -90)),
+            new("rectangle", () => Click(500, -150), [(0, "4")], new(440, -90)),
+            new("line", () => Click(500, -150), [(2, "4")], new(560, -90)),
+            new("line", () => Click(500, -150), [(0, "4"), (1, "30")], new(560, -90)),
+            new("curve2", () => { Click(500, -150); Click(600, -150); }, [(4, "3")], new(560, -120)),
+            new("curve2", () => { Click(500, -150); Click(600, -150); }, [(5, "3")], new(560, -170), i => i.Values[2] = "1"),
+            new("offsetLine", () => Click(75, -200), [(1, "3")], new(160, -230)),
+            new("drillRow", () => Click(60, 250), [(4, "8")], new(150, 300)),
+            new("move", () => Click(150, -100), [(0, "2")], new(200, -50)),
+            new("moveLine", () => Click(75, -100), [(1, "2")], new(200, -50)),
+            new("moveLine", () => Click(75, -100), [(2, "2")], new(200, -50)),
+            new("copyLine", () => Click(75, -100), [(1, "2")], new(200, -50)),
+            new("rotateLine", () => Click(20, -100), [(0, "30")], new(200, -30)),
+            new("rotateLine", () => Click(20, -100), [(1, "2")], new(200, -30)),
+            new("setRotate", () => { Click(250, -180); Click(520, -100); }, [(0, "45")], new(600, -60)),
+            new("movePiece", () => Click(100, 250), [(0, "5")], new(160, 300)),
+            new("rotatePiece", () => Click(100, 250), [(0, "30")], new(230, 60)),
+            new("changeLength", () => Click(450, -160), [(0, "2")], new(520, -230)),
+            new("adjustDart", () => ClickAt(Apex()), [(1, "8")], new(125, 60)),
+            new("diamondDart", () => { Click(330 + 130, 250); Click(330 + 130, 290); }, [(2, "4")], new(330 + 150, 200)),
+            new("arc", () => { Click(500, -150); Click(560, -150); }, [(0, "4"), (1, "90")], new(560, -60), i => i.SelectOption(1)),
+            new("transferDart", () => { ClickAt(Middle(dart.LegALineId)); Click(250, 97.5); }, [(3, "9")], new(180, 140), i => i.Options[2] = true),
+            new("seamSpan", () => Click(243, 40), [(2, "3")], new(252, 110)),
+            new("walk", () => { Click(260, 180); Click(340, 0); }, [(0, "12")], new(230, 220), i => i.Values[3] = "3"),
+            new("reshapeCurve", () => { Click(200, 245); tools["reshapeCurve"].Finish(); Click(200, 245); }, [(1, "-1")], new(230, 260)),
+        ];
+        foreach (var c in cases)
+        {
+            var name = $"{c.Id} con «{string.Join(" y ", c.Typed.Select(t => t.Text))}»";
+            // Deja la herramienta a medias, con el ratón en su sitio y lo escrito en la caja.
+            void Prepare()
+            {
+                editor.Reset(GbcSerializer.Deserialize(start));
+                Surface.FitToDocument();
+                var inputs = Fresh(c.Id);
+                c.Ready?.Invoke(inputs);
+                c.Pick();
+                Expect(Same(GbcSerializer.Serialize(Doc())) == Same(start), $"{name}: los primeros clics ya cambian el patrón.");
+                Move(c.Mouse);
+                Render();
+                foreach (var (index, text) in c.Typed)
+                {
+                    Expect(inputs.Needs(index), $"{name}: la caja no enseña el dato {index}.");
+                    dataBox!.SetValue(index, text);
+                }
+                Expect(inputs.HasTyped || c.Typed.All(t => inputs.Values[t.Index] == t.Text), $"{name}: no se ha escrito.");
+            }
+
+            Prepare();
+            var known = Doc().Points.Select(p => p.Position).ToList();
+            Preview.Recorder = [];
+            Render();
+            var drawn = Preview.Recorder;
+            Preview.Recorder = null;
+            Expect(CommitValues(true), $"{name}: «Aplicar» no lo hace.");
+            var applied = Same(GbcSerializer.Serialize(Doc()));
+            Expect(applied != Same(start), $"{name}: «Aplicar» no cambia nada.");
+            foreach (var p in Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)))
+                Expect(drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6), $"{name}: sale un punto en {p} donde no se veía nada.");
+
+            Prepare();
+            ClickAt(c.Mouse);
+            Expect(Same(GbcSerializer.Serialize(Doc())) == applied, $"{name}: con un clic no sale lo mismo que con «Aplicar».");
+        }
+
+        // Paralela desigual: la distancia escrita es la del punto que está esperando.
+        editor.Reset(GbcSerializer.Deserialize(start));
+        Surface.FitToDocument();
+        Fresh("offsetUneven");
+        Click(330, -90);
+        Click(250, -180);
+        dataBox!.SetValue(0, "1");
+        Click(300, -230);
+        Click(450, -160);
+        dataBox.SetValue(0, "2");
+        CommitValues(true);
+        CommitValues(true);
+        var uneven = Doc().LinePolyline(Doc().Lines[^1]);
+        Expect(uneven.Min(p => p.DistanceTo(new Vec2(250, -180))) is > 9.5 and < 10.6 && uneven.Min(p => p.DistanceTo(new Vec2(450, -160))) is > 18.5 and < 21, "Paralela desigual: no respeta lo escrito.");
+
+        // ── Rectángulo y curva, como se ven ─────────────────────────────
+        editor.Reset(new PatternDocument());
+        Must(Construct.Rectangle(new Vec2(0, 0), 300, 200));
+        Surface.FitToDocument();
+        Fresh("rectangle");
+        Click(60, 40);
+        Move(new Vec2(150, 120));
+        dataBox!.SetValue(0, "18");
+        dataBox.SetValue(1, "10");
+        Picture("rectangulo-escrito.png");
+        Box("caja-rectangulo.png");
+        Expect(!dataBox.IsShown(DataField.Dist) && dataBox.IsShown(DataField.X) && dataBox.IsShown(DataField.Y), "Rectángulo: la caja tiene que enseñar solo X e Y.");
+        Fresh("curve2");
+        Click(40, 60);
+        Box("caja-curva-1.png");
+        Click(260, 60);
+        Move(new Vec2(90, 160));
+        Picture("curva-libre.png");
+        Box("caja-curva-2.png");
+        tools["curve2"].Leave();
+
+        // ── Trazo: líneas que se cruzan, de dos piezas ──────────────────
+        editor.Reset(GbcSerializer.Deserialize(start));
+        Must(Construct.Line((null, new Vec2(-30, 120)), (null, new Vec2(300, 135))));
+        Must(Construct.Line((null, new Vec2(650, -200)), (null, new Vec2(920, -200))));
+        var pieces = Doc().Pieces.Count;
+        Surface.FitToDocument();
+        var trace = Fresh("trace");
+        Box("caja-trazo.png");
+        // El delantero, de esa línea para arriba: la línea, el costado, la sisa, el hombro, el escote y el centro.
+        Click(120, 126.8);
+        Click(257, 155);
+        Picture("trazo-a-medias.png");
+        Click(200, 245);
+        Click(130, 415);
+        Click(45, 372);
+        Click(0, 250);
+        Picture("trazo-contorno.png");
+        Expect(tools["trace"].Hint.Contains("contorno cerrado"), $"Trazo: no se cierra. {tools["trace"].Hint}");
+        tools["trace"].Finish();
+        Click(95, 210);
+        tools["trace"].Finish();
+        Move(new Vec2(780, 150));
+        Picture("trazo-colocar.png");
+        var mold = Doc().Pieces.Take(pieces).Select(p => (Polygon.SignedArea(Doc().PieceSewLine(p)), p.Edges.Count)).ToArray();
+        Click(780, 150);
+        Expect(Doc().Pieces.Count == pieces + 1, "Trazo: no creó la pieza.");
+        Expect(Doc().Pieces.Take(pieces).Select(p => (Polygon.SignedArea(Doc().PieceSewLine(p)), p.Edges.Count)).SequenceEqual(mold), "Trazo: ha cambiado el molde.");
+        var made = Doc().Pieces[^1];
+        Expect(made.Edges.Count == 6 && made.Internals.Count == 1, $"Trazo: tiene {made.Edges.Count} lados y {made.Internals.Count} líneas de dentro.");
+        var cut = Doc().PieceCutLine(made);
+        Expect(Math.Abs((cut.Min(p => p.X) + cut.Max(p => p.X)) / 2 - 780) < 1 && Math.Abs((cut.Min(p => p.Y) + cut.Max(p => p.Y)) / 2 - 150) < 1, "Trazo: no quedó donde se hizo clic.");
+        Picture("trazo-hecho.png");
+        trace.Options[0] = false;
+
+        // ── La caja, en unas cuantas ────────────────────────────────────
+        foreach (var id in new[] { "measure", "equalDart", "circle", "rotatePiece", "dart", "pleat", "pieceSize", "cutPiece", "move", "slash", "line", "pointOnLine" })
+        {
+            Fresh(id);
+            Box($"caja-{id}.png");
+            foreach (var field in DataEntry.Fields)
+                Expect(!dataBox!.IsShown(field) || tools[id].Inputs!.IndexOf(field) >= 0 || tools[id] is ILineMeasureTool, $"{id}: la caja enseña {field} y no lo usa.");
+        }
+        var circle = Fresh("circle");
+        circle.Values[1] = "2";
+        OnDataChanged();
+        dataBox!.Sync();
+        Expect(!dataBox.IsShown(DataField.Dist) && !dataBox.IsShown(3), "Círculo por tres puntos: la caja enseña el tamaño o el taladro.");
+        circle.Values[1] = "0";
+        var turn = Fresh("rotatePiece");
+        Expect(!dataBox!.IsShown(3), "Girar pieza: «Alinear» tiene que ir en «Más opciones».");
+        turn.MoreOpen = true;
+        dataBox.Sync();
+        Expect(dataBox.IsShown(3) && dataBox.IsShown(DataField.Dist), "Girar pieza: «Más opciones» no enseña lo plegado.");
+        Box("caja-mas-opciones.png");
+        turn.MoreOpen = false;
+
+        SetValueMode(false);
+        Execute("select");
+        editor.Reset(saved);
+        Surface.FitToDocument();
+    }
+
+    /// <summary>Cómo viene cada caja de fábrica, para dejarla así entre prueba y prueba.</summary>
+    private readonly Dictionary<string, (string[] Values, bool[] Options)> blank = [];
+
+    private void RememberBlankInputs()
+    {
+        foreach (var (id, tool) in tools)
+            if (tool.Inputs is { } inputs) blank[id] = ([.. inputs.Values], [.. inputs.Options]);
+    }
+}

@@ -1,3 +1,4 @@
+using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
 
 namespace GebeCAD.Core.Tests.Input;
@@ -23,29 +24,28 @@ public class DataEntryTests
         Assert.Null(DataEntry.Other(-1, 100));
     }
 
+    // ---------- Rectángulo desde la primera esquina (0.53) ----------
+
     [Theory]
-    [InlineData(30.0, 40.0, null, 30, 40)]
-    [InlineData(30.0, null, 50.0, 30, 40)]
-    [InlineData(null, 40.0, 50.0, 30, 40)]
-    [InlineData(-30.0, null, 50.0, -30, 40)]
-    public void Rectangulo_con_dos_de_tres_medidas(double? w, double? h, double? diagonal, double ew, double eh)
-    {
-        var size = DataEntry.RectangleSize(w, h, diagonal)!.Value;
-        Assert.Equal(ew, size.Width, 6);
-        Assert.Equal(eh, size.Height, 6);
-    }
+    [InlineData(null, null, 70, -20, 70, -20)]   // nada escrito: el ratón
+    [InlineData(30.0, 40.0, 70, 20, 30, 40)]     // las dos: no importa hasta dónde llegue el ratón
+    [InlineData(30.0, 40.0, -70, -20, -30, -40)] // hacia el lado del ratón
+    [InlineData(30.0, 40.0, -70, 20, -30, 40)]
+    [InlineData(30.0, null, 70, -20, 30, -20)]   // solo el ancho: el alto, con el ratón
+    [InlineData(null, 40.0, -70, 20, -70, 40)]
+    [InlineData(-30.0, 40.0, 70, 20, -30, 40)]   // con un menos, siempre a la izquierda
+    [InlineData(-30.0, -40.0, -70, 20, -30, -40)]
+    [InlineData(30.0, 40.0, 0, 0, 30, 40)]       // sin mover el ratón: a la derecha y arriba
+    public void Rectangulo_desde_la_primera_esquina(double? w, double? h, double mx, double my, double ex, double ey) =>
+        Assert.Equal(new Vec2(ex, ey), DataEntry.RectangleSides(w, h, new Vec2(mx, my)));
 
-    [Fact]
-    public void Rectangulo_con_una_sola_medida_lo_decide_el_raton() => Assert.Null(DataEntry.RectangleSize(30, null, null));
+    // ---------- Solo X o solo Y (0.53) ----------
 
-    [Fact]
-    public void Rectangulo_con_diagonal_corta_da_error() =>
-        Assert.Throws<ArgumentException>(() => DataEntry.RectangleSize(30, null, 20));
-
-    [Fact]
-    public void Rectangulo_con_las_tres_que_no_cuadran_da_error()
-    {
-        Assert.NotNull(DataEntry.RectangleSize(30, 40, 50));
-        Assert.Throws<ArgumentException>(() => DataEntry.RectangleSize(30, 40, 70));
-    }
+    [Theory]
+    [InlineData(null, null, 7, 9)]
+    [InlineData(30.0, null, 30, 0)]
+    [InlineData(null, -40.0, 0, -40)]
+    [InlineData(30.0, 40.0, 30, 40)]
+    public void Con_solo_X_o_solo_Y_la_otra_es_cero(double? x, double? y, double ex, double ey) =>
+        Assert.Equal(new Vec2(ex, ey), DataEntry.Offset(x, y, new Vec2(7, 9)));
 }
