@@ -7,7 +7,7 @@ Lo que marcas se respeta y lo que ves es lo que sale.
 **Nuevo**
 
 - **Crear trazo calca de verdad.** Vas haciendo clic en las líneas que rodean la pieza nueva, aunque se crucen, sigan de largo o sean de piezas distintas: cada una se corta sola en el cruce. Después marcas las líneas de dentro que quieras llevarte, y la pieza va con el ratón hasta que haces clic donde la quieres. Tiene sus propias líneas, así que el molde no cambia. Puedes decir si lo calcado es la línea de costura o la de corte.
-- **Curva 2 puntos, libre.** Al mover el ratón, la curva pasa por donde lo tengas, hacia cualquier lado. También puedes escribir el punto por el que pasa. La forma de antes, con el alto en el centro, sigue en «Por su alto».
+- **Curva 2 puntos, libre.** Al mover el ratón, la curva pasa por donde lo tengas, hacia cualquier lado. También puedes escribir el punto por el que pasa. La forma de antes sigue en «Recta por el centro (flecha)».
 
 **Cambia**
 
