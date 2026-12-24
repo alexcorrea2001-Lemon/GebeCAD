@@ -414,7 +414,7 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
 {
     private const int Turn = 0, Ini = 1, Fin = 2;
 
-    private LinePlace? grip;
+    private LinePlace? chosen;
     private Vec2? target;
 
     public override ToolInputs Inputs { get; } = new("Fijar y girar",
@@ -426,20 +426,22 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
         ButtonText = "Aplicar",
     };
 
-    public override Vec2? Anchor => target ?? grip?.At;
+    private LinePlace? Grip => chosen is { } place ? Placed(place, Ini, Fin) : null;
 
-    public override string Hint => grip is null
+    public override Vec2? Anchor => target ?? Grip?.At;
+
+    public override string Hint => Grip is null
         ? "Fijar y girar: haz clic en la línea que se mueve, en el punto que tiene que casar"
         : target is null ? "Fijar y girar: haz clic en el sitio donde va ese punto (Esc cancela)"
         : "Fijar y girar: haz clic hacia donde debe apuntar, o escribe el ángulo y pulsa Intro";
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
-        if (grip is not { } g || Find(g.LineId) is null)
+        if (Grip is not { } g || Find(g.LineId) is null)
         {
             Cancel();
-            grip = PlaceUnder(screenPx, worldMm, Ini, Fin);
-            if (grip is { } chosen) Editor.SelectLine(chosen.LineId);
+            chosen = PlaceUnder(screenPx, worldMm, Ini, Fin);
+            if (chosen is { } line) Editor.SelectLine(line.LineId);
             return;
         }
         if (target is null)
@@ -456,19 +458,19 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
 
     public override void Submit()
     {
-        if (grip is null || target is null)
+        if (Grip is null || target is null)
         {
-            Say(grip is null ? "Primero haz clic en la línea que se mueve." : "Haz clic en el sitio donde va ese punto.");
+            Say(Grip is null ? "Primero haz clic en la línea que se mueve." : "Haz clic en el sitio donde va ese punto.");
             return;
         }
         var angle = 0.0;
         // Sin ángulo escrito, queda como se ve: girada hacia el ratón (0.53).
-        if (grip is { } g && target is { } t && Find(g.LineId) is not null && Try(() => angle = AngleAt(g, t, Cursor))) Complete(angle);
+        if (Grip is { } g && target is { } t && Find(g.LineId) is not null && Try(() => angle = AngleAt(g, t, Cursor))) Complete(angle);
     }
 
     private void Complete(double angle)
     {
-        if (grip is { } g && target is { } t && Run(() => LineEdits.SetAndRotate(Doc, g.LineId, g.At, t, angle))) Cancel();
+        if (Grip is { } g && target is { } t && Run(() => LineEdits.SetAndRotate(Doc, g.LineId, Placed(g, Ini, Fin, strict: true).At, t, angle))) Cancel();
     }
 
     /// <summary>Giro para que la punta más lejana de la línea, ya colocada, apunte al ratón.</summary>
@@ -483,14 +485,14 @@ internal sealed class SetRotateTool(Editor editor, Func<ViewTransform> view, Act
         return to.Length < 0.01 ? 0 : Math.IEEERemainder(Math.Atan2(to.Y, to.X) - Math.Atan2(from.Y, from.X), 2 * Math.PI) * 180 / Math.PI;
     }
 
-    public override void Cancel() => (grip, target) = (null, null);
+    public override void Cancel() => (chosen, target) = (null, null);
 
     public override double? Live(DataField field) =>
-        field == DataField.Ang && grip is { } g && target is { } t && Find(g.LineId) is not null ? Toward(g, t, Cursor) : null;
+        field == DataField.Ang && Grip is { } g && target is { } t && Find(g.LineId) is not null ? Toward(g, t, Cursor) : null;
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (grip is not { } g || Find(g.LineId) is null)
+        if (Grip is not { } g || Find(g.LineId) is null)
         {
             MarkPlace(dc, v, Ini, Fin);
             return;

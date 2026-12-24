@@ -147,7 +147,7 @@ internal sealed class BlendTool(Editor editor, Func<ViewTransform> view, Action<
 {
     private const int Open = 0, Ini = 1, Fin = 2;
 
-    private LinePlace? pivot;
+    private LinePlace? chosen;
     private bool towardEnd;
 
     public override ToolInputs Inputs { get; } = new("Empalme",
@@ -158,13 +158,15 @@ internal sealed class BlendTool(Editor editor, Func<ViewTransform> view, Action<
         Map = [(DataField.Dist, "lo que se abre el extremo"), (DataField.Ini, "dónde empalma"), (DataField.Fin, "")],
     };
 
-    protected override bool AtStart => pivot is null;
+    private LinePlace? Pivot => chosen is { } place ? Placed(place, Ini, Fin) : null;
 
-    protected override bool IsDrawn => pivot is { } on && Find(on.LineId) is not null;
+    protected override bool AtStart => chosen is null;
 
-    public override Vec2? Anchor => pivot?.At;
+    protected override bool IsDrawn => Pivot is { } on && Find(on.LineId) is not null;
 
-    public override string Hint => pivot is null
+    public override Vec2? Anchor => Pivot?.At;
+
+    public override string Hint => Pivot is null
         ? "Empalme: haz clic en la línea donde empalma, cerca del extremo que se abre"
         : Inputs.IsEmpty(Open) ? "Empalme: haz clic hasta donde se abre el extremo (o escribe cuánto) · Esc cancela"
         : "Empalme: haz clic en el lado hacia el que se abre, o pulsa Intro · Esc cancela";
@@ -181,24 +183,24 @@ internal sealed class BlendTool(Editor editor, Func<ViewTransform> view, Action<
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
-        if (pivot is not { } at || Find(at.LineId) is not { } line)
+        if (Pivot is not { } at || Find(at.LineId) is not { } line)
         {
-            pivot = PlaceUnder(screenPx, worldMm, Ini, Fin);
-            if (pivot is not { } p) return;
+            chosen = PlaceUnder(screenPx, worldMm, Ini, Fin);
+            if (chosen is not { } p) return;
             towardEnd = p.Along > Doc.LineLength(Doc.FindLine(p.LineId)!) / 2;
             Editor.SelectLine(p.LineId);
             return;
         }
-        if (Run(() => LineEdits.Blend(Doc, line.Id, at.Along, Amount(at, worldMm), worldMm, towardEnd))) Cancel();
+        if (Run(() => LineEdits.Blend(Doc, line.Id, Placed(at, Ini, Fin, strict: true).Along, Amount(at, worldMm), worldMm, towardEnd))) Cancel();
     }
 
-    public override void Cancel() => pivot = null;
+    public override void Cancel() => chosen = null;
 
-    public override double? Live(DataField field) => field == DataField.Dist && pivot is { } at && Find(at.LineId) is not null && Inputs.IsEmpty(Open) ? Amount(at, Mouse) : null;
+    public override double? Live(DataField field) => field == DataField.Dist && Pivot is { } at && Find(at.LineId) is not null && Inputs.IsEmpty(Open) ? Amount(at, Mouse) : null;
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (pivot is not { } at || Find(at.LineId) is not { } line)
+        if (Pivot is not { } at || Find(at.LineId) is not { } line)
         {
             MarkPlace(dc, v, Ini, Fin);
             return;

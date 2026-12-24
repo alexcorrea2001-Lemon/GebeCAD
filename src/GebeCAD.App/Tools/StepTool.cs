@@ -120,6 +120,23 @@ internal abstract class StepTool(Editor editor, Func<ViewTransform> view, Action
         return Try(() => place = PlaceOn(line, screenPx, worldMm, ini, fin)) ? place : null;
     }
 
+    /// <summary>
+    /// Un sitio ya elegido con un clic: si después se escribe Ini o Fin, manda lo escrito (0.53). Lo que no vale se queda donde estaba, o lo dice
+    /// (ArgumentException) si es estricto.
+    /// </summary>
+    protected LinePlace Placed(LinePlace place, int ini, int fin, bool strict = false)
+    {
+        if ((Inputs.IsEmpty(ini) && Inputs.IsEmpty(fin)) || Find(place.LineId) is not { } line) return place;
+        try
+        {
+            return PlaceOn(line, default, place.At, ini, fin);
+        }
+        catch (ArgumentException) when (!strict)
+        {
+            return place;
+        }
+    }
+
     protected LinePlace PlaceOn(LineEntity line, Vec2 screenPx, Vec2 worldMm, int ini, int fin)
     {
         var poly = Doc.LinePolyline(line);

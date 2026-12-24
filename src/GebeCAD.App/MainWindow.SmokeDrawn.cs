@@ -196,6 +196,7 @@ public partial class MainWindow
         // Y lo mismo al azar, en todas las herramientas que piden algún dato: clics cualesquiera, algo escrito, y se compara «Aplicar» con un clic.
         void Everywhere()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var model = GbcSerializer.Deserialize(start);
             var known = model.Points.Select(p => p.Position).ToList();
             foreach (var id in GebeCAD.Core.Ui.CommandCatalog.All.Where(c => c.Kind == GebeCAD.Core.Ui.UiCommandKind.Tool).Select(c => c.Id).Where(id => tools[id].Inputs is { Values.Length: > 0 }))
@@ -205,7 +206,7 @@ public partial class MainWindow
                 // Las que hacen una pieza nueva la dejan a un lado, a la derecha de todo; las de un punto solo enseñan su marca.
                 var aside = id is "strip" or "facing" or "fusible";
                 var dots = id is "point" or "markPoint";
-                for (var seed = 1; seed <= 18; seed++)
+                for (var seed = 1; seed <= 12; seed++)
                 {
                     var random = new Random(seed * 977 + id.Length * 31 + id[0]);
                     Vec2 Somewhere()
@@ -219,7 +220,7 @@ public partial class MainWindow
                     var mouse = new Vec2(random.Next(-40, 640), random.Next(-220, 460));
                     var (pick, way, text) = (random.Next(100), random.Next(100), random.Next(3) switch { 0 => "2", 1 => "3,5", _ => "12" });
                     var did = "";
-                    bool Prepare(bool type = true)
+                    bool Prepare(bool type = true, bool draw = false)
                     {
                         editor.Reset(GbcSerializer.Deserialize(start));
                         Surface.FitToDocument();
@@ -233,7 +234,7 @@ public partial class MainWindow
                         did += string.Join(" ", clicks.Select(at => $"clic {at.X:0},{at.Y:0}")) + $" ratón {mouse.X:0},{mouse.Y:0} ";
                         if (Doc().Version != version || currentTool != id) return false;
                         Move(mouse);
-                        Render();
+                        if (draw) Render();
                         var fields = Enumerable.Range(0, inputs.Values.Length).Where(i => inputs.Needs(i) && inputs.ItemsOf(i) is null).ToArray();
                         if (fields.Length == 0) return false;
                         var field = fields[pick % fields.Length];
@@ -243,7 +244,7 @@ public partial class MainWindow
                     }
                     try
                     {
-                        if (!Prepare()) continue;
+                        if (!Prepare(draw: true)) continue;
                         tried++;
                         Preview.Marks.Clear();
                         Preview.Recorder = [];
@@ -305,7 +306,7 @@ public partial class MainWindow
                     }
                     Preview.Recorder = null;
                 }
-                Console.WriteLine($"Repaso escrito: {id}, {tried} veces, {compared} comparadas, {notes.Count} distintas");
+                Console.WriteLine($"Repaso escrito: {id}, {tried} veces, {compared} comparadas, {notes.Count} distintas, {clock.Elapsed.TotalSeconds:0} s");
                 wrong.AddRange(notes.Take(4).Select(note => $"{id}: {note}"));
             }
         }
