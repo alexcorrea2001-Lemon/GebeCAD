@@ -74,14 +74,14 @@ internal sealed class GuideStrip : Border
     /// <summary>Texto completo del paso (para la prueba de humo).</summary>
     public string StepText => step.Text;
 
-    public void Show(string toolName, string hint, bool finish, bool popup)
+    public void Show(string toolName, string hint, bool finish, bool popup, bool leaves)
     {
         // Cerrada con la ✕: vuelve a salir solo al cambiar de herramienta.
         if (toolName != shownTool) Reopen();
         shownTool = toolName;
         tool.Text = toolName;
         step.Text = Guide.StepOf(hint);
-        legend.Text = Guide.Legend(finish, popup);
+        legend.Text = Guide.Legend(finish, popup, leaves);
     }
 
     /// <summary>En la marcada: su propia guía, sin leyenda de valores exactos.</summary>

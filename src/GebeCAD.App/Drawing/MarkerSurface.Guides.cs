@@ -83,6 +83,12 @@ internal sealed partial class MarkerSurface
     /// <summary>Empieza a poner una línea: con un clic en la tela o escribiendo la medida en el panel.</summary>
     public void StartGuide(GuideKind kind)
     {
+        // Pulsar otra vez la misma orden, que está marcada, la deja.
+        if (PlacingGuide == kind)
+        {
+            CancelHold();
+            return;
+        }
         chosen.Clear();
         (SelectedFlaw, SelectedGuide) = (null, null);
         CancelHold();

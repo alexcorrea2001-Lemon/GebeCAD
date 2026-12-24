@@ -39,11 +39,7 @@ public partial class MainWindow
     private void SetupCanvas()
     {
         Surface.MenuRequested += OpenCanvasMenu;
-        Surface.Cancelled += () =>
-        {
-            ResetPointMode();
-            Unpin();
-        };
+        Surface.ActionStarting += () => clicksInTool++;
         Surface.ClickFilter = FilterClick;
         Surface.MoveFilter = FilterMove;
         Surface.Overlay = DrawOverlay;
@@ -118,10 +114,10 @@ public partial class MainWindow
         switch (id)
         {
             case "ok":
-                if (pinned is not null || !tool.UsesFinish) CommitValues(false);
-                else tool.Finish();
+                if (pinned is not null || !tool.UsesFinish) CommitValues(false, fromMenu: true);
+                else AcceptOrLeave(tool.Finish, fromMenu: true);
                 break;
-            case "cancel": CancelValues(); break;
+            case "cancel": LeaveTool(); break;
             case "undo" or "redo" or "storePiece" or "settings": Execute(id); break;
             case "info": ShowInfoOfSelection(); break;
             case "removePiece" or "deleteSelection": Execute("delete"); break;

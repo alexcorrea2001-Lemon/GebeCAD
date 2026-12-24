@@ -966,9 +966,6 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Doble botón (izquierdo + derecho) o Tab: abrir los valores exactos en esa posición.</summary>
     public event Action<Vec2, Vec2>? PopupRequested;
 
-    /// <summary>Esc en el lienzo.</summary>
-    public event Action? Cancelled;
-
     /// <summary>Clic derecho en el lienzo: abrir su menú (0.28).</summary>
     public event Action<Vec2, Vec2>? MenuRequested;
 
@@ -1189,15 +1186,6 @@ internal sealed class DrawingSurface : FrameworkElement
         else if (e.Key == Key.Enter && Tool is not null)
         {
             Tool.Finish();
-            ToolStateChanged?.Invoke();
-            InvalidateVisual();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            Tool?.Cancel();
-            Cancelled?.Invoke();
-            Editor?.ClearSelection();
             ToolStateChanged?.Invoke();
             InvalidateVisual();
             e.Handled = true;

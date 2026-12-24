@@ -46,8 +46,8 @@ internal sealed class DataBox : StackPanel
         Children.Add(Segmented(cursorMode, valueMode));
 
         var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -6, 0) };
-        buttons.Children.Add(Command("Aceptar", "Hacerlo y terminar", () => host.Commit(false)));
-        buttons.Children.Add(Command("Cancelar", "Dejarlo sin hacer (Esc)", host.Cancel));
+        buttons.Children.Add(Command("Aceptar", "Hacerlo y terminar; si no hay nada que hacer, salir de la herramienta", () => host.Commit(false)));
+        buttons.Children.Add(Command("Cancelar", "Dejarlo sin hacer (Esc); si no hay nada a medias, salir de la herramienta", host.Cancel));
         var apply = Command("Aplicar", "Hacerlo y seguir con la misma herramienta (Intro)", () => host.Commit(true));
         if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) apply.Style = accent;
         buttons.Children.Add(apply);

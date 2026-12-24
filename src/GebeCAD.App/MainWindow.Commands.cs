@@ -216,7 +216,7 @@ public partial class MainWindow
             tools[currentTool].Leave();
             ResetPointMode();
             Unpin();
-            currentTool = key;
+            (currentTool, toolSince, clicksInTool) = (key, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
             Surface.Tool = tools[key];
             MessageText.Text = "";
             toast.Hide();

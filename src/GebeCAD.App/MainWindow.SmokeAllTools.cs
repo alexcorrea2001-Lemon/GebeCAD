@@ -149,6 +149,8 @@ public partial class MainWindow
             {
                 System.Threading.Interlocked.Exchange(ref nowSince, System.Diagnostics.Stopwatch.GetTimestamp());
                 nowDoing = $"{id}: {string.Join(" / ", log.TakeLast(8))}";
+                // «Aceptar» sin nada que aceptar sale de la herramienta (0.52.1): se vuelve a coger.
+                if (currentTool != id) Execute(id);
                 var doc = editor.Document;
                 var version = doc.Version;
                 Step(random, tool, log, plain: seed == 1);

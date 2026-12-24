@@ -23,7 +23,7 @@ public partial class MainWindow
     {
         ribbon?.CloseMenu();
         MenuLayout.Current = style;
-        ribbon = new Ribbon(style, IsChecked, Execute, AddToQuickBar, target => filePanel.Show(target), RecentTools.Normalize(settings.RecentTools)) { IsEnabled = CanRun };
+        ribbon = new Ribbon(style, IsChecked, PressCommand, AddToQuickBar, target => filePanel.Show(target), RecentTools.Normalize(settings.RecentTools)) { IsEnabled = CanRun };
         if (settings.RibbonTab is { } tab) ribbon.SelectedTab = tab;
         ribbon.TabChanged += t =>
         {
@@ -74,7 +74,7 @@ public partial class MainWindow
 
     private void BuildQuickBar()
     {
-        quickBar = new QuickBarView(QuickBarPanel, IsChecked, Execute, CustomizeQuickBar,
+        quickBar = new QuickBarView(QuickBarPanel, IsChecked, PressCommand, CustomizeQuickBar,
             section => settings.CollapsedSections.Contains(section),
             (section, folded) =>
             {

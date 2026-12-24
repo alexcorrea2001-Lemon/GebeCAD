@@ -356,6 +356,7 @@ public partial class MainWindow : Window
     {
         Title = $"GEBECAD Professional — {DocumentName}{(editor.Undo.IsDirty ? " *" : "")}";
         FileNameText.Text = $"{DocumentName}{(editor.Undo.IsDirty ? " · sin guardar" : " · guardado")}";
+        NoteChange();
         var doc = editor.Document;
         EmptyCanvasHint.Visibility = !markerMode && doc.Points.Count == 0 && doc.Lines.Count == 0 && doc.Pieces.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
@@ -499,7 +500,7 @@ public partial class MainWindow : Window
             return;
         }
         var tool = tools[currentTool];
-        guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", tool is ILineMeasureTool { PopupLine: not null } ? Chrome.DataBox.StepOf(tool) : Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup);
+        guide.Show(GebeCAD.Core.Ui.CommandCatalog.Find(currentTool)?.Name ?? "", tool is ILineMeasureTool { PopupLine: not null } ? Chrome.DataBox.StepOf(tool) : Units.Text(tool.Hint), tool.UsesFinish, tool.HasPopup, currentTool != "select");
         dataBox?.Sync();
     }
 
@@ -575,6 +576,7 @@ public partial class MainWindow : Window
 
     private void ShowResult(string message)
     {
+        resultsShown++;
         MessageText.Foreground = ResultBrush;
         MessageText.Text = message;
         toast.Show(message, error: false);
@@ -680,6 +682,15 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (!LetterKeys.TryGetValue(e.Key, out var id)) return;
         Execute(id);
+        e.Handled = true;
+    }
+
+    /// <summary>Esc que nadie ha usado antes (una lista abierta, un menú…), esté el foco en el lienzo, en un botón o en un campo.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.Escape || markerMode || ribbon.OpenMenuName is not null) return;
+        StepBack();
         e.Handled = true;
     }
 

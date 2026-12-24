@@ -46,7 +46,7 @@ public partial class MainWindow
         ToolInputsBox.Visibility = inputs is null ? Visibility.Collapsed : Visibility.Visible;
         if (inputs is null) return;
         ToolInputsTitle.Text = inputs.Title;
-        dataBox = new DataBox(tools[currentTool], inputs, new DataBoxHost("panel", OnDataChanged, CommitValues, CancelValues, SetValueMode, EnterKeepsOpen: true));
+        dataBox = new DataBox(tools[currentTool], inputs, new DataBoxHost("panel", OnDataChanged, CommitValues, StepBack, SetValueMode, EnterKeepsOpen: true));
         ToolInputsPanel.Children.Add(dataBox);
     }
 
@@ -76,7 +76,9 @@ public partial class MainWindow
     }
 
     /// <summary>Botones Aplicar (seguir) y Aceptar (terminar) del panel.</summary>
-    private bool CommitValues(bool keepGoing)
+    private bool CommitValues(bool keepGoing) => CommitValues(keepGoing, fromMenu: false);
+
+    private bool CommitValues(bool keepGoing, bool fromMenu)
     {
         MessageText.Text = "";
         var tool = tools[currentTool];
@@ -92,8 +94,13 @@ public partial class MainWindow
             // La línea pudo partirse o desaparecer: solo se sigue si aún está bajo ese sitio.
             if (messagesShown == errors && (!keepGoing || measure.LineAt(Surface.View.WorldToScreen(at))?.Id != line.Id)) Unpin();
         }
-        else if (!keepGoing && tool.UsesFinish && tool.Inputs?.HasTyped != true) tool.Finish();
-        else if (tool.Inputs?.ButtonText is not null) tool.Submit();
+        else if (!keepGoing && tool.UsesFinish && tool.Inputs?.HasTyped != true) AcceptOrLeave(tool.Finish, fromMenu);
+        else if (tool.Inputs?.ButtonText is not null)
+        {
+            if (keepGoing) tool.Submit();
+            else AcceptOrLeave(tool.Submit, fromMenu);
+        }
+        else if (!keepGoing) LeaveTool();
         else ShowMessage(DataBox.StepOf(tool));
         var ok = messagesShown == errors;
         if (ok && !keepGoing) Surface.Focus();

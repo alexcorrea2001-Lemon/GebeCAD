@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.IO;
@@ -87,8 +86,12 @@ public partial class MainWindow
                 Click(100, 250);
                 RunCanvasMenu("cancel");
             });
-            if (!tools[id].UsesFinish && tools[id].Inputs?.ButtonText is null) Try("Aceptar del botón derecho sin nada hecho", () => RunCanvasMenu("ok"));
-            Try("volver a pulsar su botón", () => ribbon.Click(id));
+            Try("Aceptar del botón derecho sin nada hecho", () => RunCanvasMenu("ok"));
+            Try("volver a pulsar su botón", () =>
+            {
+                toolSince = 0;
+                ribbon.Click(id);
+            });
         }
         foreach (var (how, ids) in stuck)
         {
@@ -101,6 +104,10 @@ public partial class MainWindow
     /// Mueve el ratón de verdad (los avisos los manda Windows) y mira cada cuánto pinta la ventana. <paramref name="extraMs"/>: lo que cuesta
     /// de más atender cada posición, para que se parezca a un ordenador más lento que el de las pruebas.
     /// </summary>
+    /// <remarks>
+    /// WPF no enseña un fotograma hasta que le llega un temporizador de Windows, y Windows solo los da cuando no quedan avisos del ratón por
+    /// atender. Si el temporizador no llega, la pantalla está congelada: eso es lo que se mide, porque aquí no hay pantalla que mirar.
+    /// </remarks>
     private (int Moves, double PerSecond, double WorstMs) RealMouse(FrameworkElement over, int perSecond, double extraMs, double seconds = 1.5)
     {
         var a = over.PointToScreen(new Point(over.ActualWidth * 0.15, over.ActualHeight * 0.3));
@@ -110,7 +117,8 @@ public partial class MainWindow
         var frames = new List<double>();
         var clock = Stopwatch.StartNew();
         void Moved(object sender, MouseEventArgs e) => moves++;
-        void Painted(object? sender, EventArgs e) => frames.Add(clock.Elapsed.TotalMilliseconds);
+        var refresh = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(10) };
+        refresh.Tick += (_, _) => frames.Add(clock.Elapsed.TotalMilliseconds);
         void Slow(Vec2 at)
         {
             var spin = Stopwatch.StartNew();
@@ -119,7 +127,7 @@ public partial class MainWindow
         over.PreviewMouseMove += Moved;
         Surface.CursorMoved += Slow;
         MarkerArea.CursorMoved += Slow;
-        CompositionTarget.Rendering += Painted;
+        refresh.Start();
         var loop = new DispatcherFrame();
         var hand = new Thread(() =>
         {
@@ -135,7 +143,7 @@ public partial class MainWindow
         }) { IsBackground = true };
         hand.Start();
         Dispatcher.PushFrame(loop);
-        CompositionTarget.Rendering -= Painted;
+        refresh.Stop();
         over.PreviewMouseMove -= Moved;
         Surface.CursorMoved -= Slow;
         MarkerArea.CursorMoved -= Slow;
@@ -155,9 +163,9 @@ public partial class MainWindow
         void Measure(string what, FrameworkElement over, int perSecond, double extraMs)
         {
             var (moves, rate, worst) = RealMouse(over, perSecond, extraMs);
-            Console.WriteLine($"Ratón de verdad, {what}, {perSecond} avisos/s, {extraMs} ms de más: {moves} avisos, {rate:0} fotogramas/s, el parón más largo {worst:0} ms");
+            Console.WriteLine($"Ratón de verdad, {what}, {perSecond} avisos/s, {extraMs} ms de más: {moves} atendidos, {rate:0} turnos/s para la pantalla, el parón más largo {worst:0} ms");
             if (moves == 0) wrong.Add($"{what}: la ventana no ha recibido el ratón");
-            else if (worst > 120 || rate < 20) wrong.Add($"{what} con {perSecond} avisos/s y {extraMs} ms de más: {rate:0} fotogramas/s, parón de {worst:0} ms");
+            else if (worst > 120 || rate < 20) wrong.Add($"{what} con {perSecond} avisos/s y {extraMs} ms de más: {rate:0} turnos/s, parón de {worst:0} ms");
         }
         Execute("line");
         var at = Surface.View.WorldToScreen(new Vec2(-40, -100));
