@@ -13,38 +13,34 @@ public partial class MainWindow
 {
     private sealed record Beat(double At, string What, int Gen0, int Gen1, int Gen2, double PauseMs, int Methods, long Bytes);
 
-    private void FindStalls()
+    /// <summary>Con un ratón de verdad, ningún aviso puede tardar tanto que se note.</summary>
+    private void CheckStalls(List<string> wrong)
     {
+        const double limitMs = 60;
         editor.Reset(GbcSerializer.Deserialize(GbcSerializer.Serialize(ReviewPattern())));
         Surface.FitToDocument();
         Topmost = true;
         Activate();
         Surface.Focus();
         UpdateLayout();
-        var all = Process.GetCurrentProcess().ProcessorAffinity;
-        Console.WriteLine($"Parones: {Environment.ProcessorCount} procesadores, limpieza de memoria en servidor: {System.Runtime.GCSettings.IsServerGC}, modo {System.Runtime.GCSettings.LatencyMode}, {GC.GetTotalMemory(false) / 1048576} MB, montón {GC.GetGCMemoryInfo().HeapSizeBytes / 1048576} MB");
-        foreach (var (cores, mask) in new[] { ("todos los procesadores", all), ("un solo procesador", (IntPtr)1) })
+        foreach (var (id, seconds) in new[] { ("line", 6.0), ("movePiece", 2), ("hideLines", 2), ("select", 2) })
         {
-            Process.GetCurrentProcess().ProcessorAffinity = mask;
-            foreach (var id in new[] { "line", "hideLines" })
+            Execute("select");
+            Execute(id);
+            if (id is "line" or "movePiece")
             {
-                Execute("select");
-                Execute(id);
-                if (id == "line")
-                {
-                    var at = Surface.View.WorldToScreen(new Vec2(-40, -100));
-                    Surface.Simulate(MouseButton.Left, true, at);
-                    Surface.Simulate(MouseButton.Left, false, at);
-                }
-                Stalls($"«{id}», {cores}", 5);
+                var at = Surface.View.WorldToScreen(id == "line" ? new Vec2(-40, -100) : new Vec2(100, 250));
+                Surface.Simulate(MouseButton.Left, true, at);
+                Surface.Simulate(MouseButton.Left, false, at);
             }
+            if (Stalls($"«{id}»", seconds) is { } worst && worst > limitMs) wrong.Add($"con «{id}» atender el ratón tardó {worst:0} ms de una vez");
         }
-        Process.GetCurrentProcess().ProcessorAffinity = all;
         Topmost = false;
         Execute("select");
     }
 
-    private void Stalls(string what, double seconds)
+    /// <summary>Mueve el ratón y devuelve lo que más tardó en atenderse un aviso (ms), o null si la ventana no recibió ninguno.</summary>
+    private double? Stalls(string what, double seconds)
     {
         var beats = new List<Beat>(20000);
         var clock = Stopwatch.StartNew();
@@ -104,5 +100,7 @@ public partial class MainWindow
             spent[key] = (times + 1, ms + n.At - p.At);
         }
         foreach (var (key, (times, ms)) in spent.OrderByDescending(x => x.Value.Ms).Take(10)) Console.WriteLine($"Parones   {key}: {ms:0} ms en {times} veces, {ms / times:0.00} cada una");
+        var handled = beats.Zip(beats.Skip(1)).Where(x => x.First.What == "ratón").Select(x => x.Second.At - x.First.At).ToArray();
+        return handled.Length == 0 ? null : handled.Max();
     }
 }
