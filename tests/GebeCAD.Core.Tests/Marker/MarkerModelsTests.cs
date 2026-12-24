@@ -225,6 +225,38 @@ public class MarkerModelsTests
     }
 
     [Fact]
+    public void Las_prendas_de_nuestro_patron_se_cambian_igual()
+    {
+        // Sin ninguna marcada empezada, valen para la de todos los tejidos.
+        stack.Execute(new SetGuestsCommand(MarkerModels.Ordered(doc, 0, [0, 1, 2, 0, 0]), "Prendas"));
+        Assert.All(doc.MarkerFabrics, f => Assert.Equal([0, 1, 2, 0, 0], doc.MarkerOf(f).SizeQuantities));
+        Add(0, 1, 0);
+        foreach (var fabric in doc.MarkerFabrics)
+            stack.Execute(new SetMarkerCommand(MarkerGeometry.LaidOut(doc, doc.MarkerOf(fabric), MarkerGeometry.Unplaced(doc, doc.MarkerOf(fabric))), "Bajar"));
+        stack.Execute(new SetGuestsCommand(MarkerModels.Ordered(doc, 0, [0, 0, 1, 0, 0]), "Prendas"));
+        Assert.Equal(["Delantero 40", "Delantero 40", "Pierna M", "Pierna M"], Names(doc.MarkerOf("Algodón")));
+        // Lo que sobra sale de la tela, y lo del otro modelo no se toca.
+        Assert.Equal(4, doc.MarkerOf("Algodón").Placements.Count);
+        Assert.Empty(MarkerGeometry.Unplaced(doc, doc.MarkerOf("Forro")));
+    }
+
+    [Fact]
+    public void Se_ve_como_quedaria_antes_de_hacerlo()
+    {
+        stack.Execute(new SetMarkerCommand(MarkerGeometry.LaidOut(doc, doc.Marker, MarkerGeometry.Unplaced(doc, doc.Marker)), "Bajar"));
+        var before = GbcSerializer.Serialize(doc);
+        var now = MarkerModels.Applied(doc, MarkerModels.With(doc, trousers, "Pantalón", "", [0, 1, 0]));
+        // Lo que ya está en la tela, en su sitio; lo demás, detrás y sin pisarse.
+        var (laid, placed) = MarkerModels.AsLaid(now, "Algodón");
+        Assert.Equal((2, 4), (placed, laid.Placements.Count));
+        Assert.Equal(doc.Marker.Placements, laid.Placements.Take(2));
+        Assert.Empty(MarkerGeometry.Issues(now, laid));
+        Assert.Equal((0, 6), (MarkerModels.AsLaid(now, "Forro").Placed, MarkerModels.AsLaid(now, "Forro").Laid.Placements.Count));
+        // Y el proyecto sigue como estaba.
+        Assert.Equal(before, GbcSerializer.Serialize(doc));
+    }
+
+    [Fact]
     public void Volver_a_leer_el_archivo_conserva_lo_colocado()
     {
         var guest = Add(0, 1, 0);

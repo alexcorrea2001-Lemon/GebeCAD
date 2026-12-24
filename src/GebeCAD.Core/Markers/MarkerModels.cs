@@ -134,17 +134,18 @@ public static class MarkerModels
             .WithQuantities(number, Moved(m.Quantities(number))))], doc.MarkerState.Shown, [.. doc.Guests.Select(g => g.Number == number ? guest : g)]);
     }
 
-    /// <summary>Con otras prendas de ese modelo en todas sus marcadas. Lo que ya no se pide se quita de la tela.</summary>
+    /// <summary>Con otras prendas de ese modelo (0, el nuestro) en las marcadas de todos los tejidos. Lo que ya no se pide se quita de la tela.</summary>
     public static MarkerSet Ordered(PatternDocument doc, int number, IReadOnlyList<int> quantities)
     {
-        var guest = Found(doc, number);
+        var guest = number == 0 ? null : Found(doc, number);
         if (quantities.Any(q => q is < 0 or > Marker.MaxQuantity)) throw new ArgumentException($"Las prendas de cada talla van de 0 a {Marker.MaxQuantity}.");
-        return new MarkerSet([.. doc.Markers.Select(m =>
+        // Las nuestras hay que apuntarlas también en las marcadas sin empezar: si no, saldrían con las de la orden.
+        return new MarkerSet([.. (number == 0 ? doc.MarkerFabrics.Select(doc.MarkerOf) : doc.Markers).Select(m =>
         {
             var now = m.WithQuantities(number, [.. quantities]);
             var needed = MarkerGeometry.RequiredInstances(doc, now).ToHashSet();
             return Keeping(now, number, i => needed.Contains(i) ? i : null);
-        })], doc.MarkerState.Shown, [.. doc.Guests.Select(g => g.Number == number ? guest with { Quantities = [.. quantities] } : g)]);
+        })], doc.MarkerState.Shown, [.. doc.Guests.Select(g => g.Number == number ? guest! with { Quantities = [.. quantities] } : g)]);
     }
 
     /// <summary>Con otro nombre o con otros tejidos. Las piezas que ya no van en una marcada se quitan de ella.</summary>
@@ -172,6 +173,22 @@ public static class MarkerModels
     {
         bool Stays(int id) => MarkerBook.ModelOf(id) != number || !gone(id % GuestModel.Step);
         return m with { Limits = m.Limits.Where(l => Stays(l.Key)).ToDictionary(l => l.Key, l => l.Value), PieceCopies = m.PieceCopies.Where(c => Stays(c.Key)).ToDictionary(c => c.Key, c => c.Value) };
+    }
+
+    /// <summary>Una copia del patrón con las marcadas así, para ver cómo quedaría. El de verdad no cambia.</summary>
+    public static PatternDocument Applied(PatternDocument doc, MarkerSet now)
+    {
+        var copy = doc.CloneForPreview();
+        copy.MarkerState = now;
+        return copy;
+    }
+
+    /// <summary>La marcada de un tejido con lo que falta por colocar puesto detrás, en columnas: para hacerse una idea. Dice cuántas hay ya colocadas de verdad, que van delante.</summary>
+    public static (Marker Laid, int Placed) AsLaid(PatternDocument doc, string fabric)
+    {
+        var m = doc.MarkerOf(fabric);
+        m = m with { Placements = MarkerGeometry.ValidPlacements(doc, m) };
+        return (MarkerGeometry.LaidOut(doc, m, MarkerGeometry.Unplaced(doc, m)), m.Placements.Count);
     }
 
     private static Marker Keeping(Marker m, int number, Func<MarkerInstance, MarkerInstance?> now)

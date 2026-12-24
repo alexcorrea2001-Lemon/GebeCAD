@@ -39,6 +39,34 @@ public partial class MainWindow
         return doc;
     }
 
+    /// <summary>La barra de la marcada, con sus tres pestañas, en pantallas de varios anchos: para ver que nada queda apretado.</summary>
+    private void MarkerBars(Func<string, string?> shot)
+    {
+        foreach (var width in new[] { 980, 1360, 1900 })
+        {
+            if (shot($"marcada-barra-{width}.png") is not { } path) continue;
+            var all = new System.Windows.Controls.StackPanel { Width = width };
+            foreach (var tab in GebeCAD.Core.Ui.MarkerLayout.Tabs)
+            {
+                var bar = NewMarkerBar();
+                ShowFabricsIn(bar);
+                bar.SelectedTab = tab.Name;
+                all.Children.Add(bar.TabsBar);
+                all.Children.Add(bar.Body);
+            }
+            var holder = new System.Windows.Controls.Border { Child = all, Background = DialogParts.Res("ChromeBackBrush") };
+            System.Windows.Documents.TextElement.SetFontFamily(holder, FontFamily);
+            System.Windows.Documents.TextElement.SetForeground(holder, DialogParts.Res("TextBrush"));
+            for (var i = 0; i < 2; i++)
+            {
+                holder.Measure(new Size(width, double.PositiveInfinity));
+                holder.Arrange(new Rect(holder.DesiredSize));
+                holder.UpdateLayout();
+            }
+            SaveElementImage(holder, path);
+        }
+    }
+
     /// <summary>0.51: varios modelos en la misma tela, líneas de guía, medir, dar la vuelta, hueco por lado, retocar, encoger y qué se escribe en cada pieza.</summary>
     private void RunMarkerModelsSmokeTest(Func<string, string?> shot)
     {
@@ -91,11 +119,23 @@ public partial class MainWindow
         Expect(!window.Add() && window.Says.Length > 0, "deja añadir un modelo sin ninguna prenda.");
         window.Type(1, 1, 0);
         window.UpdateLayout();
+        Expect(window.OnCloth(0) == 4 && window.OnCloth(1) == 8, $"en la tela de la ventana hay {window.OnCloth(0)} y {window.OnCloth(1)} piezas, y son 4 y 8.");
         if (shot("modelos-anadir.png") is { } adding) SaveWindowImage(window, adding);
         Expect(window.Add(), "no añadió el modelo. " + window.Says);
         Expect(window.Listed == 2 && Doc().Guests.Count == 1, "el modelo no sale en la lista.");
         window.UpdateLayout();
         if (shot("modelos.png") is { } both) SaveWindowImage(window, both);
+        // Al pasar a otro modelo, lo cambiado se guarda; y las prendas del nuestro se cambian igual.
+        window.Type(2, 1, 0);
+        window.Pick(0);
+        Expect(Doc().Guests[0].Quantities.SequenceEqual([2, 1, 0]) && window.OnCloth(1) == 12, "al pasar a otro modelo se pierde lo escrito. " + window.Says);
+        window.Type(0, 0, 2, 0, 0);
+        window.UpdateLayout();
+        if (shot("modelos-nuestro.png") is { } own) SaveWindowImage(window, own);
+        Expect(window.Save() && Now().QuantityOf(2) == 2, "no cambia las prendas de nuestro patrón. " + window.Says);
+        window.Type(0, 0, 1, 0, 0);
+        window.Pick(1);
+        window.Type(1, 1, 0);
         Expect(window.Save() && window.Reread(trousers, "bermuda.gbc"), "no guarda los cambios o no vuelve a leer el archivo. " + window.Says);
         window.Close();
         Expect(Pending() == 4 + 8, $"en la bandeja hay {Pending()} piezas y son 12.");
@@ -240,7 +280,10 @@ public partial class MainWindow
         window.Offer(trousers, "bermuda.gbc");
         Expect(window.CanBring, "no deja traer su marcada.");
         var mine = MarkerGeometry.Length(Doc(), Now());
-        Expect(window.Add(bring: true) && MarkerGeometry.Length(Doc(), Now()) > mine + 100 && Pending() == 0, "no trajo su marcada detrás. " + window.Says);
+        window.Bring();
+        window.UpdateLayout();
+        if (shot("modelos-traer.png") is { } br) SaveWindowImage(window, br);
+        Expect(window.Add() && MarkerGeometry.Length(Doc(), Now()) > mine + 100 && Pending() == 0, "no trajo su marcada detrás. " + window.Says);
         window.Close();
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
         Execute("mkLabelsBasic");

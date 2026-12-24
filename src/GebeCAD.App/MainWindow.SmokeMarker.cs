@@ -62,7 +62,15 @@ public partial class MainWindow
         Settle();
         Expect(ReferenceEquals(RibbonBodyHost.Content, markerBar.Body), "arriba sigue el menú de dibujar.");
         Expect(markerBar.Fabrics.SequenceEqual(["Principal", "Forro"]), "no hay una pestaña por tejido.");
-        Expect(markerBar.Fits && markerBar.Named >= 2, $"la barra {markerBar.Room}, y solo se leen los nombres de {markerBar.Named} columnas.");
+        foreach (var tab in GebeCAD.Core.Ui.MarkerLayout.Tabs)
+        {
+            markerBar.SelectedTab = tab.Name;
+            Settle();
+            Expect(markerBar.Fits && markerBar.AllNamed, $"en la barra, {markerBar.Room}, y {(markerBar.AllNamed ? "se leen todos los nombres" : "hay nombres que no se leen")}.");
+        }
+        markerBar.SelectedTab = "Colocar";
+        Settle();
+        MarkerBars(shot);
         Must(new SetMarkerCommand(Now() with { SizeQuantities = [0, 1, 1, 1, 0] }, "Prendas"));
         Expect(Pending() == 15, $"se piden {Pending()} piezas y son 15.");
         Picture("marcada-bandeja.png");
@@ -299,7 +307,13 @@ public partial class MainWindow
         Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
         Width = MinWidth;
         Settle();
-        Expect(markerBar.Fits, "con la ventana estrecha la barra " + markerBar.Room);
+        foreach (var tab in GebeCAD.Core.Ui.MarkerLayout.Tabs)
+        {
+            markerBar.SelectedTab = tab.Name;
+            Settle();
+            Expect(markerBar.Fits, "con la ventana estrecha, " + markerBar.Room);
+        }
+        markerBar.SelectedTab = "Colocar";
         Picture("marcada-estrecha.png");
         Width = width;
         PatternModeButton.IsChecked = true;

@@ -9,59 +9,63 @@ using static GebeCAD.App.DialogParts;
 
 namespace GebeCAD.App.Chrome;
 
-/// <summary>Una marcada en las pestañas de arriba: su tejido y cómo va («1,24 m» o «sin hacer»).</summary>
-internal sealed record MarkerTab(string Fabric, string State);
+/// <summary>La marcada de un tejido, para elegirla en la barra: cómo se llama y cómo va («1,24 m» o «sin hacer»).</summary>
+internal sealed record FabricTab(string Fabric, string State);
 
 /// <summary>
-/// Barra de la marcada (0.42). Ocupa el sitio del menú de dibujar mientras se marca: una pestaña por tejido y, debajo, solo lo que sirve para colocar
-/// piezas. Las flechas de arrimar están como en el teclado numérico, que hace lo mismo.
+/// Barra de la marcada (0.42). Ocupa el sitio del menú de dibujar mientras se marca. Desde la 0.51 va en pestañas, como el de dibujar: a la izquierda, las
+/// telas del modelo, siempre a la vista; al lado, las herramientas de la pestaña, con las que más se usan en grande. Las flechas de arrimar están como en
+/// el teclado numérico, que hace lo mismo. Con la ventana estrecha se encoge por partes y lo último que pierde son los nombres.
 /// </summary>
 internal sealed class MarkerBar
 {
-    private const double RowHeight = 22;
+    private const double RowHeight = 24;
+    private const int RowCount = 3;
+
+    /// <summary>Con más telas que filas, una lista que se abre.</summary>
+    private const int MostFabrics = RowCount;
 
     private readonly Func<string, bool> isChecked;
     private readonly Action<string> execute;
     private readonly Action<string> showFabric;
+    private readonly UIElement step, leave, tilt;
     private readonly List<(string Id, Button Button)> buttons = [];
-
-    /// <summary>Los nombres que se quitan juntos cuando no caben; se quitan antes los de número más bajo.</summary>
-    private readonly List<(int Keep, List<TextBlock> Labels)> names = [];
-    private readonly StackPanel strip = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel fabricTabs = new() { Orientation = Orientation.Horizontal };
+    private readonly Dictionary<string, ToggleButton> tabButtons = [];
+    private readonly Dictionary<string, TabView> tabs = [];
+    private readonly StackPanel fabrics = new() { Orientation = Orientation.Horizontal };
+    private readonly List<TextBlock> fabricStates = [];
+    private readonly StackPanel strip = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid frame = new() { ClipToBounds = true };
-    private IReadOnlyList<MarkerTab> shown = [];
+    private IReadOnlyList<FabricTab> shown = [];
+    private string current = "", selected = "";
+
+    /// <summary>Un grupo en sus dos formas: con botones grandes y, si la tiene, en filas. Y sus nombres, por columnas.</summary>
+    private sealed record GroupView(FrameworkElement Full, FrameworkElement? Rows, List<List<TextBlock>> Names);
+
+    private sealed record TabView(StackPanel Row, List<GroupView> Groups);
 
     public MarkerBar(Func<string, bool> isChecked, Action<string> execute, Action<UIElement> openFile, Action<string> showFabric, UIElement step, UIElement leave, UIElement tilt)
     {
-        (this.isChecked, this.execute, this.showFabric) = (isChecked, execute, showFabric);
+        (this.isChecked, this.execute, this.showFabric, this.step, this.leave, this.tilt) = (isChecked, execute, showFabric, step, leave, tilt);
         var file = new ToggleButton { Content = "Archivo", Style = Find("RibbonFileTab"), Focusable = false };
         file.Click += (_, _) =>
         {
             file.IsChecked = false;
             openFile(file);
         };
-        TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file, fabricTabs } };
-
-        // Los números dicen qué nombres se quedan más tiempo al estrechar la ventana: los que peor se adivinan por el dibujo.
-        Group("Colocar", Column(9, "mkAuto", "mkGarment", "mkAllDown"), Column(6, "mkCompact", "mkCopy", "mkRepeat"), Picks());
-        Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas", step, Units.Symbol)), AlignPad());
-        var turns = Names(2);
-        Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
-            new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
-        var pieces = Names(5);
-        Group("Piezas", Column(6, "mkGroup", "mkUngroup", "mkFold"), Rows(Menu("Partir", "IconSplitPiece", "Parte una pieza en dos para aprovechar un hueco, o la vuelve a juntar", pieces, "mkSplit", "mkJoin"), Tool("mkRetouch", pieces), Tool("mkSides", pieces)));
-        Group("Tela", Column(7, "mkFabric", "mkFlaw", "mkOverride"));
-        var whole = Names(8);
-        var look = Names(3);
-        Group("Marcada", Rows(Tool("mkModels", whole), Menu("Línea de guía", "IconGuideAcross", "Pone una línea en la que paran las piezas al arrimarlas", whole, "mkGuideAcross", "mkGuideAlong", "mkGuideFree"),
-                Menu("Dar la vuelta", "IconMirrorEnds", "Da la vuelta a la marcada entera", whole, "mkMirrorSides", "mkMirrorEnds", "mkMirrorBoth")),
-            Rows(Tool("mkMeasure", look), Menu("Rótulos", "IconAnnotation", "Qué se lee en cada pieza en la pantalla", look, "mkLabelsBasic", "mkLabelsPaper", "mkLabelsNone")));
-        Group("Sacar y costo", Column(1, "printScale", "productionOrder", "costs"));
-
+        TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file } };
+        foreach (var tab in MarkerLayout.Tabs)
+        {
+            var button = new ToggleButton { Content = tab.Name, Style = Find("RibbonTab"), Focusable = false };
+            button.Click += (_, _) => SelectedTab = tab.Name;
+            tabButtons[tab.Name] = button;
+            TabsBar.Children.Add(button);
+            tabs[tab.Name] = Build(tab);
+        }
         frame.Children.Add(strip);
         frame.SizeChanged += (_, _) => Fit();
         Body = new Border { Background = Res("ChromeBackBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 1), Child = frame };
+        SelectedTab = MarkerLayout.Tabs[0].Name;
     }
 
     public StackPanel TabsBar { get; }
@@ -71,36 +75,100 @@ internal sealed class MarkerBar
 
     // ---------- Pestañas ----------
 
-    /// <summary>Pone una pestaña por tejido y marca la que se ve.</summary>
-    public void ShowTabs(IReadOnlyList<MarkerTab> tabs, string current)
+    public string SelectedTab
     {
-        if (!tabs.SequenceEqual(shown))
+        get => selected;
+        set
         {
-            shown = tabs;
-            fabricTabs.Children.Clear();
-            foreach (var tab in tabs)
-            {
-                var button = new ToggleButton
-                {
-                    Style = Find("RibbonTab"), Focusable = false, Tag = tab.Fabric, ToolTip = $"Marcada de {tab.Fabric}: {tab.State}",
-                    Content = new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        Children =
-                        {
-                            new TextBlock { Text = tab.Fabric, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis },
-                            new TextBlock { Text = tab.State, FontSize = 11, FontWeight = FontWeights.Normal, Foreground = Res("MutedTextBrush"), Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center },
-                        },
-                    },
-                };
-                button.Click += (_, _) => showFabric(tab.Fabric);
-                fabricTabs.Children.Add(button);
-            }
+            if (!tabs.TryGetValue(value, out var tab)) return;
+            selected = value;
+            foreach (var (name, button) in tabButtons) button.IsChecked = name == value;
+            strip.Children.Clear();
+            strip.Children.Add(fabrics);
+            strip.Children.Add(tab.Row);
+            Fit();
         }
-        foreach (var button in fabricTabs.Children.OfType<ToggleButton>()) button.IsChecked = (string)button.Tag == current;
     }
 
-    /// <summary>Tejidos con pestaña (para la prueba de humo).</summary>
+    /// <summary>Pone las telas del modelo, cada una con cómo va su marcada, y señala la que se ve.</summary>
+    public void ShowTabs(IReadOnlyList<FabricTab> now, string fabric)
+    {
+        if (now.SequenceEqual(shown) && fabric == current) return;
+        (shown, current) = (now, fabric);
+        fabrics.Children.Clear();
+        fabricStates.Clear();
+        // Con una sola tela no hay nada que elegir: su nombre está en el panel.
+        if (shown.Count > 1) fabrics.Children.Add(Framed(shown.Count <= MostFabrics ? FabricRows() : FabricList(), "Telas"));
+        if (shown.Count > 1) fabrics.Children.Add(Divider());
+        Fit();
+    }
+
+    private StackPanel FabricRows()
+    {
+        // Los nombres y las medidas, en dos columnas.
+        var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetIsSharedSizeScope(rows, true);
+        foreach (var tab in shown)
+        {
+            var on = tab.Fabric == current;
+            var state = new TextBlock { Text = tab.State, FontSize = 11, FontWeight = FontWeights.Normal, Opacity = 0.75, Margin = new Thickness(12, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            fabricStates.Add(state);
+            Grid.SetColumn(state, 1);
+            var button = new Button
+            {
+                Style = Find("RibbonSmallButton"), Height = RowHeight, Tag = on ? "on" : null, ToolTip = $"Marcada de {tab.Fabric}: {tab.State}",
+                Content = new Grid
+                {
+                    ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "tela" }, new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "estado" } },
+                    Children =
+                    {
+                        new TextBlock { Text = tab.Fabric, FontSize = 12.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, MaxWidth = 120, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+                        state,
+                    },
+                },
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, $"Marcada de {tab.Fabric}");
+            button.Click += (_, _) => showFabric(tab.Fabric);
+            rows.Children.Add(button);
+        }
+        return rows;
+    }
+
+    /// <summary>Con muchas telas: la que se ve, y las demás al abrirla.</summary>
+    private Button FabricList()
+    {
+        var now = shown.FirstOrDefault(t => t.Fabric == current) ?? shown[0];
+        var state = new TextBlock { Text = now.State, FontSize = 11.5, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 1, 0, 3) };
+        var button = new Button
+        {
+            Style = Find("RibbonSmallButton"), Height = RowHeight * RowCount, ToolTip = "Pasar a la marcada de otra tela",
+            Content = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new TextBlock { Text = now.Fabric, FontSize = 13, FontWeight = FontWeights.SemiBold, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis },
+                    state,
+                    new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = $"{shown.Count} telas", FontSize = 11.5 }, Arrow() } },
+                },
+            },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, "Telas");
+        button.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+            foreach (var tab in shown)
+            {
+                var entry = new MenuItem { Header = tab.Fabric, InputGestureText = tab.State, IsChecked = tab.Fabric == current };
+                entry.Click += (_, _) => showFabric(tab.Fabric);
+                menu.Items.Add(entry);
+            }
+            menu.IsOpen = true;
+        };
+        return button;
+    }
+
+    /// <summary>Telas que se pueden elegir (para la prueba de humo).</summary>
     public IReadOnlyList<string> Fabrics => [.. shown.Select(t => t.Fabric)];
 
     public void Refresh()
@@ -108,85 +176,178 @@ internal sealed class MarkerBar
         foreach (var (id, button) in buttons) button.Tag = isChecked(id) ? "on" : null;
     }
 
+    // ---------- Grupos ----------
+
+    private TabView Build(MarkerTab tab)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var views = new List<GroupView>();
+        foreach (var group in tab.Groups)
+        {
+            if (views.Count > 0) row.Children.Add(Divider());
+            var names = new List<List<TextBlock>>();
+            var full = Framed(Items(group, big: true, names), group.Name);
+            row.Children.Add(full);
+            FrameworkElement? rows = null;
+            // Un solo botón grande ocupa lo mismo en una fila: no merece la pena cambiarlo.
+            if (group.Items.Count(i => i.Kind == MarkerItemKind.Big) > 1)
+            {
+                rows = Framed(Items(group, big: false, names), group.Name);
+                rows.Visibility = Visibility.Collapsed;
+                row.Children.Add(rows);
+            }
+            views.Add(new GroupView(full, rows, names));
+        }
+        return new TabView(row, views);
+    }
+
+    private static Rectangle Divider() => new() { Width = 1, Margin = new Thickness(6, 8, 6, 8), Fill = Res("CardBorderBrush") };
+
+    private static StackPanel Framed(UIElement content, string name) => new()
+    {
+        Margin = new Thickness(0, 5, 0, 3),
+        Children =
+        {
+            new Grid { Height = RowHeight * RowCount, Children = { content } },
+            new TextBlock { Text = name, FontSize = 11, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) },
+        },
+    };
+
+    /// <summary>Lo de un grupo, de izquierda a derecha: los botones grandes, uno al lado de otro, y lo demás en columnas.</summary>
+    private StackPanel Items(MarkerGroup group, bool big, List<List<TextBlock>> names)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        var pending = new List<MarkerItem>();
+        void Flush()
+        {
+            // Cuatro, de dos en dos; si no, de tres en tres.
+            var most = pending.Count == 4 ? 2 : RowCount;
+            for (var i = 0; i < pending.Count; i += most)
+            {
+                var labels = new List<TextBlock>();
+                var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                foreach (var item in pending.Skip(i).Take(most))
+                {
+                    var element = Row(item, labels);
+                    if (most == 2 || pending.Count == 2) element.Margin = new Thickness(0, 3, 0, 3);
+                    column.Children.Add(element);
+                }
+                line.Children.Add(column);
+                names.Add(labels);
+            }
+            pending.Clear();
+        }
+        foreach (var item in group.Items)
+        {
+            if (item.Kind == MarkerItemKind.Slides || (big && item.Kind == MarkerItemKind.Big))
+            {
+                Flush();
+                line.Children.Add(item.Kind == MarkerItemKind.Slides ? Pad() : BigTool(item.Ids[0]));
+            }
+            else pending.Add(item);
+        }
+        Flush();
+        return line;
+    }
+
+    private FrameworkElement Row(MarkerItem item, List<TextBlock> labels) => item.Kind switch
+    {
+        MarkerItemKind.Menu => Menu(item, labels),
+        MarkerItemKind.Leave => Boxed("Dejar hueco", leave, Units.Symbol, labels),
+        MarkerItemKind.Step => Boxed("Cada flecha", step, Units.Symbol, labels),
+        MarkerItemKind.Tilt => Tilting(item, labels),
+        _ => Tool(item.Ids[0], labels),
+    };
+
     // ---------- Botones ----------
 
-    private void Group(string name, params UIElement[] parts)
-    {
-        if (strip.Children.Count > 0) strip.Children.Add(new Rectangle { Width = 1, Margin = new Thickness(2, 6, 2, 6), Fill = Res("CardBorderBrush") });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = RowHeight * 3 };
-        foreach (var part in parts) row.Children.Add(part);
-        strip.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(3, 3, 3, 1),
-            Children = { row, new TextBlock { Text = name, FontSize = 10, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center } },
-        });
-    }
+    private static UiCommand Command(string id) => MarkerCatalog.Find(id) ?? CommandCatalog.Find(id)!;
 
-    private static StackPanel Rows(params UIElement[] items)
+    private Button Ready(Button button, string id)
     {
-        var column = new StackPanel();
-        foreach (var i in items) column.Children.Add(i);
-        return column;
-    }
-
-    private List<TextBlock> Names(int keep)
-    {
-        var labels = new List<TextBlock>();
-        names.Add((keep, labels));
-        return labels;
-    }
-
-    private StackPanel Column(int keep, params string[] ids)
-    {
-        var labels = Names(keep);
-        return Rows([.. ids.Select(id => Tool(id, labels))]);
-    }
-
-    /// <summary>Botón con su dibujo y su nombre; sin lista de nombres, solo el dibujo.</summary>
-    private Button Tool(string id, List<TextBlock>? labels)
-    {
-        var command = MarkerCatalog.Find(id) ?? CommandCatalog.Find(id)!;
-        var icon = Ribbon.Icon(command, 15);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon } };
-        if (labels is not null)
-        {
-            var name = new TextBlock { Text = command.Name.TrimEnd('…'), FontSize = 12, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            content.Children.Add(name);
-            labels.Add(name);
-        }
-        var button = new Button { Style = Find("RibbonSmallButton"), Content = content, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Ribbon.CommandTip(command) };
-        System.Windows.Automation.AutomationProperties.SetName(button, command.Name);
+        System.Windows.Automation.AutomationProperties.SetName(button, Command(id).Name);
+        button.ToolTip = Ribbon.CommandTip(Command(id));
         button.Click += (_, _) => execute(id);
         buttons.Add((id, button));
         return button;
     }
 
-    /// <summary>Quitar de la tela y elegir varias de una vez.</summary>
-    private StackPanel Picks()
+    /// <summary>El dibujo arriba y el nombre debajo, en dos líneas si hace falta.</summary>
+    private Button BigTool(string id)
     {
-        var labels = Names(5);
-        return Rows(Tool("mkTray", labels), Tool("mkClear", labels), Menu("Elegir", "IconMarkAll", "Elige varias piezas de una vez", labels, "mkAll", "mkRightOf"));
+        var command = Command(id);
+        var icon = Ribbon.Icon(command, 24);
+        icon.Margin = new Thickness(0, 3, 0, 0);
+        return Ready(new Button
+        {
+            Style = Find("RibbonButton"), Height = RowHeight * RowCount, MinWidth = 68, Margin = new Thickness(1, 0, 1, 0),
+            Content = new StackPanel
+            {
+                // Con el nombre en una línea o en dos, los dibujos quedan a la misma altura.
+                Height = 62,
+                Children =
+                {
+                    icon,
+                    new TextBlock { Text = command.Name.TrimEnd('…'), FontSize = 12, Margin = new Thickness(0, 4, 0, 0), MaxWidth = 74, LineHeight = 14.5, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+                },
+            },
+        }, id);
     }
 
-    /// <summary>Botón que abre unas cuantas órdenes parecidas.</summary>
-    private Button Menu(string text, string icon, string tip, List<TextBlock> labels, params string[] ids)
+    private static TextBlock Label(string text, List<TextBlock> labels)
     {
-        var name = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = text, FontSize = 12.5, Margin = new Thickness(7, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
         labels.Add(name);
-        var arrow = new Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.2, Margin = new Thickness(4, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        return name;
+    }
+
+    /// <summary>Botón de una fila; sin lista de nombres, solo el dibujo.</summary>
+    private Button Tool(string id, List<TextBlock>? labels)
+    {
+        var command = Command(id);
+        var icon = Ribbon.Icon(command, 16);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        if (Turn(id) is not 0 and var turn)
+        {
+            icon.RenderTransformOrigin = new Point(0.5, 0.5);
+            icon.RenderTransform = new RotateTransform(turn);
+        }
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon } };
+        // Alinear ya lo dice el título del grupo: en el botón basta con hacia dónde.
+        if (labels is not null) content.Children.Add(Label(ShortName(command), labels));
+        return Ready(new Button { Style = Find("RibbonSmallButton"), Height = RowHeight, Content = content, HorizontalAlignment = HorizontalAlignment.Left }, id);
+    }
+
+    private static string ShortName(UiCommand command) => command.Id switch
+    {
+        "mkAlignTop" => "Por arriba",
+        "mkAlignBottom" => "Por abajo",
+        "mkAlignLeft" => "Por la izquierda",
+        "mkAlignRight" => "Por la derecha",
+        _ => command.Name.TrimEnd('…'),
+    };
+
+    /// <summary>Lo que hay que girar el dibujo de alinear, que está hecho para la izquierda.</summary>
+    private static double Turn(string id) => id switch { "mkAlignTop" => 90, "mkAlignBottom" => -90, "mkAlignRight" => 180, _ => 0 };
+
+    private static Path Arrow() =>
+        new() { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.3, Margin = new Thickness(5, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>Botón que abre unas cuantas órdenes parecidas.</summary>
+    private Button Menu(MarkerItem item, List<TextBlock> labels)
+    {
         var button = new Button
         {
-            Style = Find("RibbonSmallButton"), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = tip,
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { PlotWindow.Glyph(icon, 15), name, arrow } },
+            Style = Find("RibbonSmallButton"), Height = RowHeight, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = item.Tip,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { PlotWindow.Glyph(item.Icon, 16), Label(item.Name, labels), Arrow() } },
         };
-        System.Windows.Automation.AutomationProperties.SetName(button, text);
+        System.Windows.Automation.AutomationProperties.SetName(button, item.Name);
         button.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-            foreach (var id in ids)
+            foreach (var id in item.Ids)
             {
-                var command = MarkerCatalog.Find(id)!;
+                var command = Command(id);
                 var entry = new MenuItem { Header = command.Name, Icon = PlotWindow.Glyph(command.Icon, 16), IsChecked = isChecked(id), ToolTip = command.Description, InputGestureText = command.Key ?? "" };
                 entry.Click += (_, _) => execute(id);
                 menu.Items.Add(entry);
@@ -196,82 +357,107 @@ internal sealed class MarkerBar
         return button;
     }
 
+    private static TextBlock Muted(string text, Thickness margin) => new() { Text = text, FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = margin, VerticalAlignment = VerticalAlignment.Center };
+
     /// <summary>Un texto, una casilla y su unidad, en la altura de una fila.</summary>
-    private static StackPanel Labelled(string text, UIElement box, string unit)
+    private static DockPanel Boxed(string text, UIElement box, string unit, List<TextBlock> labels)
     {
-        TextBlock Small(string s, Thickness margin) => new() { Text = s, FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = margin, VerticalAlignment = VerticalAlignment.Center };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = RowHeight };
-        if (text.Length > 0) row.Children.Add(Small(text, new Thickness(7, 0, 5, 0)));
-        row.Children.Add(box);
-        row.Children.Add(Small(unit, new Thickness(3, 0, 6, 0)));
-        return row;
+        // Las casillas de una columna quedan una debajo de otra.
+        var side = new StackPanel { Orientation = Orientation.Horizontal, Children = { box, Muted(unit, new Thickness(4, 0, 6, 0)) } };
+        DockPanel.SetDock(side, Dock.Right);
+        var name = Label(text, labels);
+        name.Margin = new Thickness(7, 0, 8, 0);
+        return new DockPanel { Height = RowHeight, LastChildFill = true, Children = { side, name } };
     }
+
+    /// <summary>Inclinar a un lado y a otro, con los grados en medio.</summary>
+    private StackPanel Tilting(MarkerItem item, List<TextBlock> labels) => new()
+    {
+        Orientation = Orientation.Horizontal, Height = RowHeight,
+        Children = { Tool(item.Ids[0], null), tilt, Muted("°", new Thickness(2, 0, 2, 0)), Tool(item.Ids[1], null) },
+    };
 
     /// <summary>Las nueve teclas de arrimar, como en el teclado numérico; la del medio centra.</summary>
     private Border Pad()
     {
-        var keys = new UniformGrid { Rows = 3, Columns = 3, Width = 84 };
+        var keys = new UniformGrid { Rows = 3, Columns = 3, Width = 96 };
         foreach (var (id, _, dx, dy) in MarkerCatalog.Slides)
         {
-            var command = MarkerCatalog.Find(id)!;
-            var icon = Ribbon.Icon(command, dx != 0 && dy != 0 ? 11 : 13);
+            var icon = Ribbon.Icon(Command(id), dx != 0 && dy != 0 ? 12 : 14);
             icon.RenderTransformOrigin = new Point(0.5, 0.5);
             // El dibujo apunta a la izquierda; en pantalla se gira como las agujas del reloj.
             if (dx != 0 || dy != 0) icon.RenderTransform = new RotateTransform(Math.Atan2(dy, -dx) * 180 / Math.PI);
-            var key = new Button { Style = Find("RibbonSmallButton"), Height = double.NaN, Content = icon, ToolTip = Ribbon.CommandTip(command), HorizontalContentAlignment = HorizontalAlignment.Center };
-            System.Windows.Automation.AutomationProperties.SetName(key, command.Name);
-            key.Click += (_, _) => execute(id);
-            buttons.Add((id, key));
-            keys.Children.Add(key);
+            // Sin el margen de los lados, el dibujo queda en el centro de su tecla.
+            keys.Children.Add(Ready(new Button { Style = Find("RibbonSmallButton"), Height = double.NaN, Padding = new Thickness(0), Content = new Border { Width = 18, Child = icon } }, id));
         }
-        return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(2, 0, 6, 0), Child = keys };
+        return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 8, 0), Child = keys };
     }
 
-    /// <summary>Alinear por cada lado: arriba, abajo, izquierda y derecha.</summary>
-    private Border AlignPad()
+    // ---------- Que quepa ----------
+
+    private static void Again(UIElement? from, UIElement until)
     {
-        var keys = new UniformGrid { Rows = 2, Columns = 2, Width = 56 };
-        foreach (var (id, turn) in new[] { ("mkAlignTop", 90), ("mkAlignBottom", -90), ("mkAlignLeft", 0), ("mkAlignRight", 180) })
-        {
-            var command = MarkerCatalog.Find(id)!;
-            var icon = Ribbon.Icon(command, 14);
-            icon.RenderTransformOrigin = new Point(0.5, 0.5);
-            icon.RenderTransform = new RotateTransform(turn);
-            var key = new Button { Style = Find("RibbonSmallButton"), Height = double.NaN, Content = icon, ToolTip = Ribbon.CommandTip(command) };
-            System.Windows.Automation.AutomationProperties.SetName(key, command.Name);
-            key.Click += (_, _) => execute(id);
-            buttons.Add((id, key));
-            keys.Children.Add(key);
-        }
-        return new Border { Background = Res("SegmentBackBrush"), CornerRadius = new CornerRadius(6), Margin = new Thickness(4, 6, 2, 6), Child = keys };
+        // Dentro del mismo cálculo de la ventana, ocultar algo no avisa a lo que lo contiene: hay que decirlo.
+        for (DependencyObject? up = from; up is not null && up != until; up = VisualTreeHelper.GetParent(up) ?? LogicalTreeHelper.GetParent(up)) (up as UIElement)?.InvalidateMeasure();
     }
 
-    /// <summary>Con la ventana estrecha, unas columnas se quedan solo con los dibujos, para que todo quepa.</summary>
+    /// <summary>
+    /// Si no cabe, se va encogiendo por la derecha: primero los botones grandes pasan a filas, luego se quita lo que mide la marcada de cada tela y, si aún
+    /// falta sitio, los nombres de una columna.
+    /// </summary>
     private void Fit()
     {
-        if (frame.ActualWidth <= 0) return;
+        if (frame.ActualWidth <= 0 || !tabs.TryGetValue(selected, out var tab)) return;
+        FitTo(frame.ActualWidth, tab);
+    }
+
+    private void FitTo(double room, TabView tab)
+    {
         double Width()
         {
-            // Dentro del mismo cálculo de la ventana, ocultar un nombre no avisa a lo que lo contiene: hay que decirlo.
-            foreach (var label in names.SelectMany(n => n.Labels))
-                for (DependencyObject? up = label; up is not null && up != frame; up = VisualTreeHelper.GetParent(up) ?? LogicalTreeHelper.GetParent(up)) (up as UIElement)?.InvalidateMeasure();
+            strip.InvalidateMeasure();
             strip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return strip.DesiredSize.Width;
         }
-        foreach (var label in names.SelectMany(n => n.Labels)) label.Visibility = Visibility.Visible;
-        foreach (var (_, labels) in names.OrderBy(n => n.Keep))
+        void Show(UIElement e, bool on)
         {
-            if (Width() <= frame.ActualWidth) break;
-            foreach (var label in labels) label.Visibility = Visibility.Collapsed;
+            e.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            Again(e, frame);
+        }
+        foreach (var group in tab.Groups)
+        {
+            Show(group.Full, true);
+            if (group.Rows is { } rows) Show(rows, false);
+            foreach (var label in group.Names.SelectMany(n => n)) Show(label, true);
+        }
+        foreach (var state in fabricStates) Show(state, true);
+
+        var steps = new List<Action>();
+        foreach (var group in Enumerable.Reverse(tab.Groups).Where(g => g.Rows is not null))
+            steps.Add(() =>
+            {
+                Show(group.Full, false);
+                Show(group.Rows!, true);
+            });
+        steps.Add(() => fabricStates.ForEach(s => Show(s, false)));
+        foreach (var column in Enumerable.Reverse(tab.Groups).SelectMany(g => Enumerable.Reverse(g.Names)))
+            steps.Add(() => column.ForEach(l => Show(l, false)));
+        foreach (var next in steps)
+        {
+            if (Width() <= room) return;
+            next();
         }
     }
 
     /// <summary>Lo que ocupa y lo que hay (para la prueba de humo).</summary>
-    public string Room => $"ocupa {strip.ActualWidth:0} de {frame.ActualWidth:0}";
+    public string Room => $"«{selected}» ocupa {strip.ActualWidth:0} de {frame.ActualWidth:0}";
 
     /// <summary>¿Cabe todo? (para la prueba de humo).</summary>
     public bool Fits => strip.ActualWidth <= frame.ActualWidth + 1;
 
-    /// <summary>Columnas con sus nombres a la vista (para la prueba de humo).</summary>
-    public int Named => names.Count(n => n.Labels.All(l => l.Visibility == Visibility.Visible));
+    /// <summary>¿Se leen todos los nombres de la pestaña? (para la prueba de humo).</summary>
+    public bool AllNamed => tabs[selected].Groups.SelectMany(g => g.Names).SelectMany(n => n).All(l => l.Visibility == Visibility.Visible);
+
+    /// <summary>¿Están los botones grandes en grande? (para la prueba de humo).</summary>
+    public bool Roomy => tabs[selected].Groups.All(g => g.Full.Visibility == Visibility.Visible);
 }

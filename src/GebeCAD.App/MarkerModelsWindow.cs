@@ -1,19 +1,22 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using GebeCAD.App.Drawing;
 using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Production;
 using static GebeCAD.App.DialogParts;
+using Shape = System.Windows.Shapes;
 
 namespace GebeCAD.App;
 
 /// <summary>
-/// «Otros modelos» de la marcada (0.51): qué patrones se cortan juntos. A la izquierda, cada modelo con sus piezas dibujadas; a la derecha, el elegido: su
-/// nombre, cuántas prendas de cada talla y con qué tela va cada uno de sus tejidos. Cada cambio se hace al momento y se puede deshacer.
+/// «Otros modelos» de la marcada (0.51): qué patrones se cortan juntos. Arriba, la tela con las piezas de cada modelo en su color, que cambia mientras se
+/// escribe; a la izquierda, los modelos, y a la derecha, el elegido: sus piezas, cuántas prendas de cada talla y con qué tela va cada uno de sus tejidos.
 /// </summary>
 internal sealed class MarkerModelsWindow : Window
 {
@@ -27,50 +30,54 @@ internal sealed class MarkerModelsWindow : Window
     private readonly Func<string?> pickFile;
     private readonly Func<string, PatternDocument?> open;
     private readonly Func<MarkerSet, string, string?> apply;
+    private readonly ClothStrip cloth = new() { Height = 178 };
+    private readonly TextBlock garments = new() { FontSize = 30, FontWeight = FontWeights.SemiBold, LineHeight = 34, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
+    private readonly TextBlock together = Muted("", 12.5);
+    private readonly StackPanel legend = new() { Margin = new Thickness(0, 12, 0, 0) };
+    private readonly WrapPanel fabricChips = new();
     private readonly StackPanel list = new();
-    private readonly ContentControl details = new();
+    private readonly ScrollViewer details = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly StackPanel buttons = new() { Orientation = Orientation.Horizontal };
+    private readonly ContentControl leftButton = new() { Focusable = false, Margin = new Thickness(0, 0, 14, 0) };
     private readonly TextBlock message = Message();
     private (PatternDocument Doc, string Path)? draft;
     private int chosen;
+    private string fabric;
 
     // Lo que se escribe del modelo elegido.
-    private TextBox name = null!;
+    private TextBox? name;
     private readonly List<TextBox> quantities = [];
     private readonly List<(string Theirs, ComboBox Here)> fabrics = [];
+    private readonly List<(TextBlock Text, string Fabric)> cutWith = [];
+    private readonly TextBlock sum = Muted("", 12.5);
     private ToggleButton? attach;
+    private Button? save;
+    private bool dirty, filling;
 
     public MarkerModelsWindow(Func<PatternDocument> document, Func<string?> pickFile, Func<string, PatternDocument?> open, Func<MarkerSet, string, string?> apply)
     {
         (this.document, this.pickFile, this.open, this.apply) = (document, pickFile, open, apply);
-        Setup(this, "Modelos que se cortan juntos", 940);
+        Setup(this, "Modelos que se cortan juntos", 1000);
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
-        (MinWidth, MinHeight) = (780, 440);
-        Height = Math.Min(640, SystemParameters.WorkArea.Height - 40);
+        (MinWidth, MinHeight) = (860, 560);
+        Height = Math.Min(780, SystemParameters.WorkArea.Height - 40);
         FontSize = 13;
         Foreground = Res("TextBrush");
+        fabric = document().Marker.Fabric;
+        cloth.Picked += model => Choose(model);
 
-        var add = Btn("Añadir otro patrón…", Browse, "Elige el archivo de otro patrón. Se guarda una copia dentro de este: el otro no cambia");
-        add.HorizontalAlignment = HorizontalAlignment.Stretch;
-        add.Margin = new Thickness(0, 10, 0, 0);
-        DockPanel.SetDock(add, Dock.Bottom);
+        var top = Band();
+        DockPanel.SetDock(top, Dock.Top);
+        var foot = Foot();
+        DockPanel.SetDock(foot, Dock.Bottom);
         var side = new Border
         {
-            Width = 292, Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(16, 16, 12, 14),
-            Child = new DockPanel { Children = { add, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list } } },
+            Width = 296, BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(18, 16, 10, 8),
+            Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list },
         };
         DockPanel.SetDock(side, Dock.Left);
-        var close = Btn("Cerrar", Close);
-        close.IsCancel = true;
-        close.Margin = new Thickness(0);
-        var foot = new DockPanel { Margin = new Thickness(20, 8, 20, 14) };
-        DockPanel.SetDock(close, Dock.Right);
-        foot.Children.Add(close);
-        message.Margin = new Thickness(0, 0, 12, 0);
-        message.VerticalAlignment = VerticalAlignment.Center;
-        foot.Children.Add(message);
-        DockPanel.SetDock(foot, Dock.Bottom);
-        Content = new DockPanel { Children = { side, foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(20, 16, 20, 4), Child = details } } } };
+        Content = new DockPanel { Children = { top, foot, side, details } };
         chosen = document().Guests.LastOrDefault()?.Number ?? 0;
         Rebuild();
     }
@@ -78,149 +85,444 @@ internal sealed class MarkerModelsWindow : Window
     internal string Says => message.Text;
     internal int Listed => list.Children.OfType<RadioButton>().Count();
 
+    /// <summary>Piezas de un modelo que se ven en la tela de arriba (prueba de humo).</summary>
+    internal int OnCloth(int model) => cloth.CountOf(model);
+
     /// <summary>La referencia del modelo o, si no la tiene, el nombre del archivo.</summary>
     private static string TitleOf(PatternDocument model, string path) => model.Model.Reference.Trim() is { Length: > 0 } reference ? reference : Path.GetFileNameWithoutExtension(path);
 
-    // ---------- Lista ----------
+    private static TextBlock Muted(string text, double size = 12) => new() { Text = text, FontSize = size, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap };
+
+    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+
+    /// <summary>El número con el que saldrá el que se está añadiendo.</summary>
+    private int NextNumber => document().Guests.Select(g => g.Number).DefaultIfEmpty(0).Max() + 1;
+
+    private int ColorNumber(int model) => model == Draft ? NextNumber : model;
+
+    // ---------- Arriba: la tela ----------
+
+    /// <summary>Cuántas prendas, de qué modelos, y la tela con sus piezas.</summary>
+    private Border Band()
+    {
+        var words = new StackPanel { Width = 232, Margin = new Thickness(0, 0, 20, 0), Children = { Muted("Se cortan juntas", 12.5), garments, together, legend } };
+        DockPanel.SetDock(words, Dock.Left);
+        fabricChips.Margin = new Thickness(0, 0, 0, 4);
+        var picture = new StackPanel { Children = { fabricChips, cloth } };
+        foreach (var f in document().MarkerFabrics)
+        {
+            var chip = new RadioButton { Style = (Style)FindResource("PlotChip"), GroupName = "tela", Content = f, Padding = new Thickness(11, 4, 11, 4), IsChecked = f == fabric, ToolTip = $"Ver la tela de {f}" };
+            chip.Checked += (_, _) =>
+            {
+                fabric = f;
+                ShowCloth();
+            };
+            fabricChips.Children.Add(chip);
+        }
+        fabricChips.Visibility = fabricChips.Children.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        return new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(24, 16, 22, 10), Child = new DockPanel { Children = { words, picture } } };
+    }
+
+    /// <summary>Cómo quedaría con lo que hay escrito ahora mismo; si algo no vale, como está.</summary>
+    private void ShowCloth()
+    {
+        var typed = quantities.Select(q => int.TryParse(q.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0).Sum();
+        sum.Text = typed == 0 ? "ninguna todavía" : Count(typed, "prenda", "prendas") + " en total";
+        foreach (var (text, theirs) in cutWith) text.Text = fabrics.FirstOrDefault(f => f.Theirs == theirs).Here is { SelectedItem: string here } ? here == NotHere ? "no se corta" : here : theirs;
+        var doc = document();
+        try
+        {
+            if (Pending() is { } now) doc = MarkerModels.Applied(doc, now);
+        }
+        catch (ArgumentException)
+        {
+            // Lo que falta o sobra se dice al guardar: mientras se escribe, no.
+            if (chosen == Draft) return;
+        }
+        var marker = doc.MarkerOf(fabric);
+        cloth.Show(doc, fabric, ColorNumber(chosen));
+        var models = MarkerGeometry.ModelsIn(doc, marker);
+        var needed = MarkerGeometry.RequiredInstances(doc, marker).GroupBy(MarkerBook.ModelOf).ToDictionary(g => g.Key, g => g.Count());
+        var total = models.Sum(m => marker.Quantities(m.Number).Sum());
+        garments.Text = Count(total, "prenda", "prendas");
+        together.Text = $"{(models.Count == 1 ? "de un solo modelo" : $"de {models.Count} modelos")}, con {Count(needed.Values.Sum(), "pieza", "piezas")} en {fabric}";
+        legend.Children.Clear();
+        foreach (var m in models)
+            legend.Children.Add(new DockPanel
+            {
+                Margin = new Thickness(0, 0, 0, 5),
+                Children =
+                {
+                    Dot(m.Number),
+                    Right(Muted(Count(marker.Quantities(m.Number).Sum(), "prenda", "prendas"), 12.5)),
+                    new TextBlock { Text = m.Name, FontSize = 12.5, FontWeight = m.Number == ColorNumber(chosen) ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 8, 0) },
+                },
+            });
+        if (needed.Values.Sum() > marker.Placements.Count(p => doc.ForMarkers.Exists(p.Instance))) legend.Children.Add(Muted("A trazos, lo que falta por colocar.", 12));
+    }
+
+    private static UIElement Right(UIElement e)
+    {
+        DockPanel.SetDock(e, Dock.Right);
+        return e;
+    }
+
+    private static Shape.Ellipse Dot(int model, double size = 10) => new() { Width = size, Height = size, Fill = ModelColors.Brush(model), VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>Lo que cambiaría si se guardara ahora, o null si no hay nada cambiado.</summary>
+    private MarkerSet? Pending()
+    {
+        if (quantities.Count == 0) return null;
+        int[] read = [.. quantities.Select(q => int.TryParse(q.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0)];
+        var doc = document();
+        if (chosen == Draft) return MarkerModels.With(doc, draft!.Value.Doc, name!.Text, draft.Value.Path, read, ReadFabrics(), attach?.IsChecked == true);
+        return !dirty ? null : chosen == 0 ? MarkerModels.Ordered(doc, 0, read) : MarkerModels.Edited(doc, chosen, name!.Text, ReadFabrics(), SameAs(doc, read) ? null : read);
+    }
+
+    private bool SameAs(PatternDocument doc, int[] read) => read.Select((q, k) => q == doc.Marker.QuantityOf(chosen, k)).All(same => same);
+
+    // ---------- Izquierda: los modelos ----------
 
     private void Rebuild()
     {
         var doc = document();
+        if (chosen == Draft ? draft is null : chosen > 0 && doc.Guests.All(g => g.Number != chosen)) chosen = 0;
         list.Children.Clear();
         foreach (var model in doc.ForMarkers.Models) list.Children.Add(Row(model.Number, model.Name, model.Doc, model.Number == 0 ? "El patrón abierto" : null));
         if (draft is { } d) list.Children.Add(Row(Draft, TitleOf(d.Doc, d.Path), d.Doc, "Sin añadir todavía"));
-        if (chosen == Draft ? draft is null : chosen > 0 && doc.Guests.All(g => g.Number != chosen)) chosen = 0;
+        else list.Children.Add(AddCard());
         foreach (var row in list.Children.OfType<RadioButton>()) row.IsChecked = (int)row.Tag == chosen;
         ShowDetails();
     }
 
     private RadioButton Row(int number, string title, PatternDocument model, string? state)
     {
-        var picture = new PiecesPicture { Height = 66, Pad = 4 };
+        var picture = new PiecesPicture { Width = 74, Height = 58, Pad = 4 };
         picture.Show(PiecesPicture.Shapes(model), []);
-        var pieces = model.PiecesOnTable.Count();
-        var words = new StackPanel { Margin = new Thickness(2, 6, 0, 0) };
-        words.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        words.Children.Add(new TextBlock
-        {
-            Text = state ?? $"{pieces} {(pieces == 1 ? "pieza" : "piezas")}, tallas {Cutting.SizesText(model.CutSizes, model.CutSizes.Names)}", FontSize = 12,
-            Foreground = Res(number == Draft ? "WarnBrush" : "MutedTextBrush"), Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        words.Children.Add(new TextBlock { Text = state ?? "Modelo añadido", FontSize = 12, Foreground = Res(number == Draft ? "WarnBrush" : "MutedTextBrush"), Margin = new Thickness(0, 1, 0, 0) });
+        words.Children.Add(Muted($"{Count(model.PiecesOnTable.Count(), "pieza", "piezas")}, tallas {Cutting.SizesText(model.CutSizes, model.CutSizes.Names)}"));
+        // El color con el que sale en la tela, en el canto.
+        var band = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Background = ModelColors.Brush(ColorNumber(number)), Margin = new Thickness(0, 2, 8, 2) };
+        DockPanel.SetDock(band, Dock.Left);
+        DockPanel.SetDock(picture, Dock.Left);
         var row = new RadioButton
         {
-            Style = (Style)FindResource("PlotChip"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 4, 8), Tag = number,
-            Content = new StackPanel { Children = { picture, words } },
+            Style = (Style)FindResource("PlotChip"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(9, 9, 10, 9), Margin = new Thickness(0, 0, 8, 8), Tag = number, GroupName = "modelo",
+            Content = new DockPanel { Children = { band, picture, words } },
         };
-        System.Windows.Automation.AutomationProperties.SetName(row, title);
-        row.Checked += (_, _) =>
-        {
-            if (chosen == number) return;
-            chosen = number;
-            Note(message, "");
-            ShowDetails();
-        };
+        AutomationProperties.SetName(row, title);
+        row.Checked += (_, _) => Choose(number);
         return row;
     }
 
-    // ---------- El elegido ----------
+    private Button AddCard()
+    {
+        var hole = new Grid
+        {
+            Width = 74, Height = 52, Margin = new Thickness(13, 0, 12, 0),
+            Children =
+            {
+                new Shape.Rectangle { RadiusX = 6, RadiusY = 6, Stroke = Res("AccentBrush"), StrokeThickness = 1.4, StrokeDashArray = new DoubleCollection { 4, 3 } },
+                new TextBlock { Text = "+", FontSize = 24, Foreground = Res("AccentTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -4, 0, 0) },
+            },
+        };
+        DockPanel.SetDock(hole, Dock.Left);
+        var add = new Button
+        {
+            Style = (Style)FindResource("PanelRowButton"), Focusable = true, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(0),
+            ToolTip = "Elige el archivo de otro patrón. Se guarda una copia dentro de este: el otro no cambia",
+            Content = new DockPanel
+            {
+                Children =
+                {
+                    hole,
+                    new StackPanel
+                    {
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children = { new TextBlock { Text = "Añadir otro patrón", FontWeight = FontWeights.SemiBold, Foreground = Res("AccentTextBrush") }, Muted("Se corta con esta tela") },
+                    },
+                },
+            },
+        };
+        AutomationProperties.SetName(add, "Añadir otro patrón");
+        add.Click += (_, _) => Browse();
+        return add;
+    }
+
+    /// <summary>Pasa a otro modelo. Lo que se hubiera cambiado en el de antes se guarda.</summary>
+    private void Choose(int number)
+    {
+        if (chosen == number || filling) return;
+        // Al pinchar en la tela, el que se está añadiendo tiene el número que le tocará.
+        if (number > 0 && document().Guests.All(g => g.Number != number)) number = Draft;
+        if (chosen == number) return;
+        if (dirty && chosen != Draft && !Save())
+        {
+            Mark();
+            return;
+        }
+        chosen = number;
+        Mark();
+        Note(message, "");
+        ShowDetails();
+    }
+
+    private void Mark()
+    {
+        filling = true;
+        foreach (var row in list.Children.OfType<RadioButton>()) row.IsChecked = (int)row.Tag == chosen;
+        filling = false;
+    }
+
+    // ---------- Derecha: el elegido ----------
 
     private void ShowDetails()
     {
+        filling = true;
         quantities.Clear();
         fabrics.Clear();
-        attach = null;
-        details.Content = chosen == 0 ? Own() : Guest();
-    }
-
-    private StackPanel Own()
-    {
-        var doc = document();
-        var marker = doc.Marker;
-        var sizes = string.Join(", ", Enumerable.Range(0, doc.CutSizes.Count).Where(k => marker.QuantityOf(k) > 0).Select(k => $"{doc.CutSizes.Names[k]} × {marker.QuantityOf(k)}"));
-        var part = new StackPanel { Children = { Heading(doc.ForMarkers.Models.First().Name), new TextBlock { Text = "Es el patrón que tienes abierto. Sus prendas y sus piezas se cambian en el panel de la derecha de la marcada.", TextWrapping = TextWrapping.Wrap } } };
-        if (sizes.Length > 0) part.Children.Add(Hint($"La marcada de {marker.Fabric} lleva: {sizes}."));
-        if (doc.Guests.Count == 0)
-            part.Children.Add(new Border
-            {
-                Background = Res("AccentSoftBrush"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 16, 0, 0),
-                Child = new TextBlock
-                {
-                    TextWrapping = TextWrapping.Wrap,
-                    Text = "¿Cortas otro modelo con la misma tela? Por ejemplo, el pantalón de una chaqueta. Añádelo aquí y sus piezas saldrán en la bandeja con las de este, cada una con sus tallas.",
-                },
-            });
-        return part;
-    }
-
-    private StackPanel Guest()
-    {
+        cutWith.Clear();
+        (name, attach, dirty) = (null, null, false);
         var doc = document();
         var guest = doc.Guests.FirstOrDefault(g => g.Number == chosen);
-        var adding = guest is null;
-        var (model, path) = guest is null ? draft!.Value : (guest.Doc, guest.Path);
-        name = Box(guest?.Name ?? TitleOf(model, path));
-        name.TextChanged += (_, _) => Note(message, "");
-        var part = new StackPanel { Children = { Heading(adding ? "Añadir este modelo" : "Modelo añadido"), Field("Cómo se llama en la marcada", name) } };
-        var now = guest is null ? null : doc.Marker.Quantities(guest.Number);
+        var model = chosen == 0 ? doc : guest?.Doc ?? draft!.Value.Doc;
+        var part = new StackPanel { Children = { NamePart(doc, guest), Pieces(model), Garments(doc, model, guest) } };
+        if (chosen != 0) part.Children.Add(Fabrics(doc, model, guest));
+        if (chosen == Draft && model.Markers.Any(m => m.Placements.Count > 0)) part.Children.Add(Bring(doc, model));
+        details.Content = new Border { Padding = new Thickness(22, 16, 22, 6), Child = part };
+        details.ScrollToTop();
+        Buttons(guest);
+        filling = false;
+        ShowCloth();
+    }
 
-        var sizes = new WrapPanel();
-        for (var k = 0; k < model.CutSizes.Count; k++)
+    /// <summary>Al escribir: se ve en la tela, y se puede guardar.</summary>
+    private void Typed()
+    {
+        if (filling) return;
+        dirty = true;
+        if (save is not null) save.IsEnabled = true;
+        Note(message, "");
+        ShowCloth();
+    }
+
+    private UIElement NamePart(PatternDocument doc, GuestModel? guest)
+    {
+        if (chosen == 0)
+            return new StackPanel { Margin = new Thickness(0, 0, 0, 14), Children = { new TextBlock { Text = doc.ForMarkers.Models.First().Name, FontSize = 18, FontWeight = FontWeights.SemiBold }, Muted("El patrón que tienes abierto", 12.5) } };
+        var path = guest?.Path ?? draft!.Value.Path;
+        name = Box(guest?.Name ?? TitleOf(draft!.Value.Doc, path), 300);
+        (name.FontSize, name.FontWeight) = (15, FontWeights.SemiBold);
+        AutomationProperties.SetName(name, "Cómo se llama en la marcada");
+        name.TextChanged += (_, _) => Typed();
+        var file = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18, 0, 0, 2) };
+        if (path.Length > 0) file.Children.Add(new TextBlock { Text = $"Copia de {Path.GetFileName(path)}", FontSize = 12, Foreground = Res("MutedTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = path });
+        if (guest is not null)
         {
-            var box = Box((now is null ? k == model.CutSizes.BaseIndex ? 1 : 0 : k < now.Count ? now[k] : 0).ToString(Es), 48);
-            box.TextAlignment = TextAlignment.Center;
-            box.TextChanged += (_, _) => Note(message, "");
-            System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {model.CutSizes.Names[k]}");
-            quantities.Add(box);
-            sizes.Children.Add(new StackPanel
+            var again = new Button
             {
-                Margin = new Thickness(0, 0, 8, 6),
-                Children = { new TextBlock { Text = model.CutSizes.Names[k], FontSize = 12, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2), FontWeight = k == model.CutSizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal }, box },
+                Style = (Style)FindResource("PanelRowButton"), Focusable = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-10, 0, 0, -5),
+                Content = new TextBlock { Text = "Volver a leer su archivo", FontSize = 12.5, Foreground = Res("AccentTextBrush") }, ToolTip = "Trae los cambios que se hayan hecho en él. Lo que hay colocado se queda en su sitio",
+            };
+            again.Click += (_, _) => Refresh();
+            file.Children.Add(again);
+        }
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14),
+            Children = { new StackPanel { Children = { Caption("Cómo se llama en la marcada"), name } }, file },
+        };
+    }
+
+    /// <summary>Un apartado: su título, algo a la derecha y lo que lleva.</summary>
+    private static Border Section(string title, UIElement? aside, UIElement content)
+    {
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        if (aside is not null) head.Children.Add(Right(aside));
+        head.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold });
+        return Card(new StackPanel { Children = { head, content } });
+    }
+
+    /// <summary>Sus piezas, dibujadas: cuántas de cada una lleva la prenda y con qué tela se cortan.</summary>
+    private Border Pieces(PatternDocument model)
+    {
+        var tiles = new WrapPanel { Margin = new Thickness(0, 0, -8, -8) };
+        var count = 0;
+        foreach (var piece in model.PiecesOnTable)
+        {
+            var cut = model.Model.CutOf(piece.Id);
+            var many = cut?.Quantity ?? 1;
+            count += many;
+            var theirs = cut?.Fabric ?? Costing.FabricsOf(model)[0].Name;
+            var with = Muted(theirs, 11.5);
+            (with.TextAlignment, with.TextWrapping, with.TextTrimming) = (TextAlignment.Center, TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
+            cutWith.Add((with, theirs));
+            var shape = MarkerGeometry.InstanceShape(model, new Marker(1000, [], new Dictionary<int, int>(), []), new MarkerInstance(piece.Id, model.CutSizes.BaseIndex, 0));
+            tiles.Children.Add(new Border
+            {
+                Width = 118, CornerRadius = new CornerRadius(6), Background = Res("InspectorBackBrush"), Padding = new Thickness(8, 8, 8, 7), Margin = new Thickness(0, 0, 8, 8), ToolTip = $"{piece.Name}: {Count(many, "pieza", "piezas")} en cada prenda",
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        new Grid
+                        {
+                            Children =
+                            {
+                                new ModelPiecePicture(shape, ColorNumber(chosen)) { Height = 58 },
+                                new TextBlock { Text = $"×{many}", FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top },
+                            },
+                        },
+                        new TextBlock { Text = piece.Name, FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) },
+                        with,
+                    },
+                },
             });
         }
-        var garments = new StackPanel { Children = { Heading("Prendas de cada talla"), sizes } };
-        if (doc.MarkerFabrics.Count > 1) garments.Children.Add(Hint("Son las mismas en las marcadas de todos los tejidos. En una sola se cambian en su panel."));
-        part.Children.Add(Card(garments));
+        return Section("Sus piezas", Muted($"{Count(count, "pieza", "piezas")} en cada prenda", 12.5), tiles);
+    }
 
+    private Border Garments(PatternDocument doc, PatternDocument model, GuestModel? guest)
+    {
+        var sizes = new WrapPanel { Margin = new Thickness(0, 0, -14, -8) };
+        for (var k = 0; k < model.CutSizes.Count; k++)
+        {
+            var now = chosen == Draft ? k == model.CutSizes.BaseIndex ? 1 : 0 : doc.Marker.QuantityOf(chosen, k);
+            var box = Box(now.ToString(Es), 46);
+            (box.TextAlignment, box.MaxLength) = (TextAlignment.Center, 4);
+            box.TextChanged += (_, _) => Typed();
+            box.GotKeyboardFocus += (_, _) => box.SelectAll();
+            AutomationProperties.SetName(box, $"Prendas de la talla {model.CutSizes.Names[k]}");
+            quantities.Add(box);
+            RepeatButton Key(string text, int by)
+            {
+                var key = new RepeatButton { Content = text, Width = 28, Padding = new Thickness(0), Delay = 400, Interval = 90, Focusable = false, VerticalAlignment = VerticalAlignment.Stretch };
+                AutomationProperties.SetName(key, $"{(by > 0 ? "Una prenda más" : "Una prenda menos")} de la talla {box.Tag}");
+                key.Click += (_, _) => box.Text = Math.Clamp((int.TryParse(box.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0) + by, 0, Marker.MaxQuantity).ToString(Es);
+                return key;
+            }
+            box.Tag = model.CutSizes.Names[k];
+            sizes.Children.Add(new StackPanel
+            {
+                Margin = new Thickness(0, 0, 14, 8),
+                Children =
+                {
+                    new TextBlock { Text = model.CutSizes.Names[k], TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 4), FontWeight = k == model.CutSizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal, Foreground = Res(k == model.CutSizes.BaseIndex ? "TextBrush" : "MutedTextBrush") },
+                    new StackPanel { Orientation = Orientation.Horizontal, Children = { Key("−", -1), new Border { Width = 3 }, box, new Border { Width = 3 }, Key("+", 1) } },
+                },
+            });
+        }
+        garmentsPart = sizes;
+        var part = new StackPanel { Children = { sizes } };
+        if (doc.MarkerFabrics.Count > 1)
+        {
+            var hint = Hint("Valen para todas las telas. Si en una quieres otra cantidad, cámbiala en el panel de esa marcada.");
+            hint.Margin = new Thickness(0, 12, 0, 0);
+            part.Children.Add(hint);
+        }
+        return Section("Prendas de cada talla", sum.Parent is DockPanel old ? Released(old) : sum, part);
+    }
+
+    private WrapPanel? garmentsPart;
+
+    private TextBlock Released(DockPanel old)
+    {
+        old.Children.Remove(sum);
+        return sum;
+    }
+
+    /// <summary>Cada tela suya, con cuál de las nuestras se corta.</summary>
+    private Border Fabrics(PatternDocument doc, PatternDocument model, GuestModel? guest)
+    {
         var ours = doc.MarkerFabrics;
         var matched = guest?.Fabrics ?? MarkerModels.MatchFabrics(doc, model);
-        var table = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(220) } } };
-        foreach (var fabric in Costing.FabricsOf(model).Select(f => f.Name))
+        var table = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+        void Put(UIElement e, int row, int column)
         {
-            var here = new ComboBox { Margin = new Thickness(0, 0, 0, 6), VerticalAlignment = VerticalAlignment.Center };
-            foreach (var o in ours) here.Items.Add(o);
-            here.Items.Add(NotHere);
-            here.SelectedItem = matched.GetValueOrDefault(fabric) is { Length: > 0 } to && ours.Contains(to) ? to : NotHere;
-            System.Windows.Automation.AutomationProperties.SetName(here, $"Con qué tela va {fabric}");
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, column);
+            table.Children.Add(e);
+        }
+        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Put(Caption("La tela de este modelo"), 0, 0);
+        Put(Caption("Se corta con la nuestra"), 0, 2);
+        foreach (var theirs in Costing.FabricsOf(model).Select(f => f.Name))
+        {
             var row = table.RowDefinitions.Count;
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var label = new TextBlock { Text = $"Su «{fabric}» se corta con", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6), TextTrimming = TextTrimming.CharacterEllipsis };
-            Grid.SetRow(label, row);
-            Grid.SetRow(here, row);
-            Grid.SetColumn(here, 1);
-            table.Children.Add(label);
-            table.Children.Add(here);
-            fabrics.Add((fabric, here));
-        }
-        part.Children.Add(Card(new StackPanel { Children = { Heading("Con qué tela va"), table } }));
-
-        if (adding && model.Markers.Any(m => m.Placements.Count > 0))
-        {
-            var can = MarkerModels.CanAttach(doc, model, out var why);
-            attach = new ToggleButton
+            var pieces = model.PiecesOnTable.Count(p => (model.Model.CutOf(p.Id)?.Fabric ?? Costing.FabricsOf(model)[0].Name) == theirs);
+            var count = Muted(Count(pieces, "pieza", "piezas"), 12.5);
+            count.VerticalAlignment = VerticalAlignment.Center;
+            Put(new Border
             {
-                Style = (Style)FindResource("PlotChip"), IsEnabled = can, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4),
-                Content = new TextBlock { Text = "Traer también su marcada ya hecha, detrás de la nuestra", TextWrapping = TextWrapping.Wrap },
-            };
-            // Entonces las prendas las pone su marcada.
-            attach.Checked += (_, _) => sizes.IsEnabled = false;
-            attach.Unchecked += (_, _) => sizes.IsEnabled = true;
-            part.Children.Add(attach);
-            part.Children.Add(Hint(can ? "Vienen sus piezas ya colocadas, con las prendas que lleve su marcada." : why));
+                Background = Res("InspectorBackBrush"), CornerRadius = new CornerRadius(5), Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 0, 8), Height = 32,
+                Child = new DockPanel { Children = { Right(count), new TextBlock { Text = theirs, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } },
+            }, row, 0);
+            Put(new Shape.Path { Data = Geometry.Parse("M0,5 L22,5 M17.5,1 L22,5 L17.5,9"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 8) }, row, 1);
+            var here = new ComboBox { Margin = new Thickness(0, 0, 0, 8), Height = 32, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+            foreach (var o in ours) here.Items.Add(o);
+            here.Items.Add(NotHere);
+            here.SelectedItem = matched.GetValueOrDefault(theirs) is { Length: > 0 } to && ours.Contains(to) ? to : NotHere;
+            AutomationProperties.SetName(here, $"Con qué tela va {theirs}");
+            here.SelectionChanged += (_, _) => Typed();
+            fabrics.Add((theirs, here));
+            Put(here, row, 2);
         }
+        var section = Section("Con qué tela va", null, table);
+        section.Padding = new Thickness(14, 14, 14, 6);
+        return section;
+    }
 
-        var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-        if (adding)
+    /// <summary>Su marcada ya hecha, para traerla tal cual.</summary>
+    private ToggleButton Bring(PatternDocument doc, PatternDocument model)
+    {
+        var can = MarkerModels.CanAttach(doc, model, out var why);
+        var made = model.Markers.First(m => m.Placements.Count > 0);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+        words.Children.Add(new TextBlock { Text = "Traer su marcada ya hecha", FontSize = 14, FontWeight = FontWeights.SemiBold });
+        var says = Muted(can ? $"Viene colocada detrás de la nuestra, con sus {Count(made.SizeQuantities.Sum(), "prenda", "prendas")} y {(MarkerGeometry.Length(model, made) / 1000).ToString("0.00", Es)} m de largo." : why, 12.5);
+        says.Margin = new Thickness(0, 2, 0, 0);
+        words.Children.Add(says);
+        var picture = new Border { Width = 118, Height = 64, Child = new MarkerPicture(model, made) };
+        DockPanel.SetDock(picture, Dock.Left);
+        var bring = new ToggleButton
         {
+            Style = (Style)FindResource("PlotChip"), IsEnabled = can, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 11, 14, 11), Margin = new Thickness(0, 0, 0, 12),
+            Content = new DockPanel { Children = { picture, words } },
+        };
+        AutomationProperties.SetName(bring, "Traer su marcada ya hecha");
+        // Entonces las prendas las pone su marcada.
+        void Switched()
+        {
+            garmentsPart!.IsEnabled = bring.IsChecked != true;
+            garmentsPart.Opacity = garmentsPart.IsEnabled ? 1 : 0.5;
+            Typed();
+        }
+        bring.Checked += (_, _) => Switched();
+        bring.Unchecked += (_, _) => Switched();
+        return attach = bring;
+    }
+
+    // ---------- Abajo ----------
+
+    private Border Foot()
+    {
+        message.Margin = new Thickness(0, 0, 14, 0);
+        message.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(leftButton, Dock.Left);
+        DockPanel.SetDock(buttons, Dock.Right);
+        return new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(18, 10, 20, 12), Child = new DockPanel { Children = { buttons, leftButton, message } } };
+    }
+
+    private void Buttons(GuestModel? guest)
+    {
+        buttons.Children.Clear();
+        leftButton.Content = null;
+        if (chosen == Draft)
+        {
+            save = null;
             buttons.Children.Add(PrimaryBtn("Añadir a la marcada", () => Add()));
             buttons.Children.Add(Btn("No añadirlo", () =>
             {
@@ -231,12 +533,16 @@ internal sealed class MarkerModelsWindow : Window
         }
         else
         {
-            buttons.Children.Add(PrimaryBtn("Guardar cambios", () => Save()));
-            buttons.Children.Add(Btn("Volver a leer su archivo", () => Refresh(), path.Length == 0 ? null : $"Trae los cambios que se hayan hecho en {path}. Lo que hay colocado se queda en su sitio"));
-            buttons.Children.Add(Btn("Quitar", () => Remove(), "Quita este modelo y todas sus piezas de las marcadas"));
+            save = PrimaryBtn("Guardar", () => Save(), "Se puede deshacer");
+            save.IsEnabled = false;
+            buttons.Children.Add(save);
+            if (guest is not null) leftButton.Content = Btn("Quitar de la marcada", () => Remove(), "Quita este modelo y todas sus piezas de las marcadas. Se puede deshacer");
         }
-        part.Children.Add(buttons);
-        return part;
+        var close = Btn("Cerrar", Close);
+        close.IsCancel = true;
+        close.Margin = new Thickness(0);
+        buttons.Children.Add(close);
+        leftButton.Visibility = leftButton.Content is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---------- Hacer ----------
@@ -255,6 +561,7 @@ internal sealed class MarkerModelsWindow : Window
             Note(message, $"«{Path.GetFileNameWithoutExtension(path)}» no tiene ninguna pieza.", error: true);
             return;
         }
+        if (dirty && chosen != Draft && !Save()) return;
         (draft, chosen) = ((other, path), Draft);
         Note(message, "");
         Rebuild();
@@ -267,6 +574,12 @@ internal sealed class MarkerModelsWindow : Window
     }
 
     internal bool CanBring => attach is { IsEnabled: true };
+
+    /// <summary>Elige traer su marcada (prueba de humo).</summary>
+    internal void Bring() => attach!.IsChecked = true;
+
+    /// <summary>Pasa a otro modelo (prueba de humo).</summary>
+    internal void Pick(int number) => Choose(number);
 
     private int[]? ReadQuantities()
     {
@@ -288,6 +601,7 @@ internal sealed class MarkerModelsWindow : Window
         try
         {
             if (apply(change(), what) is { } error) throw new ArgumentException(error);
+            dirty = false;
             Rebuild();
             Note(message, done);
             return true;
@@ -299,11 +613,10 @@ internal sealed class MarkerModelsWindow : Window
         }
     }
 
-    internal bool Add(bool bring = false)
+    internal bool Add()
     {
         if (draft is not { } d || ReadQuantities() is not { } read) return false;
-        var (title, own, doc) = (name.Text.Trim(), ReadFabrics(), document());
-        var joined = bring || attach?.IsChecked == true;
+        var (title, own, doc, joined) = (name!.Text.Trim(), ReadFabrics(), document(), attach?.IsChecked == true);
         MarkerSet now;
         try
         {
@@ -322,16 +635,20 @@ internal sealed class MarkerModelsWindow : Window
     {
         if (ReadQuantities() is not { } read) return false;
         var doc = document();
-        var guest = doc.Guests.First(g => g.Number == chosen);
-        var (title, own) = (name.Text.Trim(), ReadFabrics());
         // Si no se han tocado las prendas, cada marcada se queda con las suyas.
-        return Do(() => MarkerModels.Edited(doc, guest.Number, title, own, read.SequenceEqual(doc.Marker.Quantities(guest.Number)) ? null : read), "Cambiar modelo", "Guardado.");
+        if (chosen == 0 && SameAs(doc, read))
+        {
+            dirty = false;
+            return true;
+        }
+        if (chosen == 0) return Do(() => MarkerModels.Ordered(doc, 0, read), "Prendas de la marcada", "Guardado.");
+        var (number, title, own) = (chosen, name!.Text.Trim(), ReadFabrics());
+        return Do(() => MarkerModels.Edited(doc, number, title, own, SameAs(doc, read) ? null : read), "Cambiar modelo", "Guardado.");
     }
 
     internal bool Refresh()
     {
-        var guest = document().Guests.First(g => g.Number == chosen);
-        var path = guest.Path;
+        var path = document().Guests.First(g => g.Number == chosen).Path;
         if (path.Length == 0 || !File.Exists(path))
         {
             Note(message, path.Length == 0 ? "Este modelo no recuerda de qué archivo salió. Búscalo." : $"No encuentro {Path.GetFileName(path)} donde estaba. Búscalo.", error: true);

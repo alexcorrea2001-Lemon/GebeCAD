@@ -77,6 +77,12 @@ public partial class MainWindow
 
     private void BuildMarkerBar()
     {
+        markerBar = NewMarkerBar();
+        CommandStateChanged += () => markerBar.Refresh();
+    }
+
+    private MarkerBar NewMarkerBar()
+    {
         var step = BarBox("Lo que mueve cada flecha", () => Units.Format(MarkerArea.StepMm), text =>
         {
             if (!Units.TryParse(text, out var mm) || mm <= 0 || mm > 5000) return false;
@@ -96,8 +102,7 @@ public partial class MainWindow
             MarkerArea.TiltDeg = degrees;
             return true;
         });
-        markerBar = new MarkerBar(IsChecked, Execute, target => filePanel.Show(target), ShowMarkerOf, step, leave, tilt);
-        CommandStateChanged += () => markerBar.Refresh();
+        return new MarkerBar(IsChecked, Execute, target => filePanel.Show(target), ShowMarkerOf, step, leave, tilt);
     }
 
     /// <summary>Arriba, el menú de dibujar o la barra de la marcada, según lo que se esté haciendo.</summary>
@@ -111,13 +116,15 @@ public partial class MainWindow
         FitTabs();
     }
 
-    private void RefreshMarkerTabs()
+    private void RefreshMarkerTabs() => ShowFabricsIn(markerBar);
+
+    private void ShowFabricsIn(MarkerBar bar)
     {
         var doc = editor.Document;
-        markerBar.ShowTabs([.. doc.MarkerFabrics.Select(f =>
+        bar.ShowTabs([.. doc.MarkerFabrics.Select(f =>
         {
             var m = doc.MarkerOf(f);
-            return new MarkerTab(f, m.Placements.Count == 0 ? "sin hacer" : MetresText(MarkerGeometry.Length(doc, m)));
+            return new Chrome.FabricTab(f, m.Placements.Count == 0 ? "sin hacer" : MetresText(MarkerGeometry.Length(doc, m)));
         })], doc.Marker.Fabric);
     }
 
