@@ -76,19 +76,21 @@ public partial class MainWindow
         if (shot("pieza-con-corte.png") is { } p1) SaveScreenshot(p1);
 
         // Orden: 3 de la 38 y 5 de la 40, a la marcada.
-        var order = new OrderWindow(() => editor.Document, c => editor.TryExecute(c), _ => { }) { Owner = this, ShowActivated = false };
+        var order = NewOrderWindow();
+        order.ShowActivated = false;
         order.Show();
         order.UpdateLayout();
         order.NumberBox.Text = "OP-1";
-        order.Quantities["40"].Text = "5";
-        order.Quantities["38"].Text = "3";
-        order.ToMarker();
-        if (shot("orden.png") is { } o1) SaveWindowImage(order, o1);
+        order.Type(0, 0, "40", "5");
+        order.Type(0, 0, "38", "3");
+        order.Limits("150", "", "", "");
+        if (!order.MakeMarkers()) Fail("Orden: no hizo las marcadas. " + order.Says);
+        if (shot("orden-sencilla.png") is { } o1) SaveWindowImage(order, o1);
         order.Close();
         var doc = editor.Document;
         if (doc.Order?.Number != "OP-1" || doc.Order.QuantityOf("38") != 3) Fail("Orden: no se guardó.");
         if (doc.Marker.QuantityOf(1) != 3 || doc.Marker.QuantityOf(2) != 5) Fail("Orden: la marcada no tomó las cantidades.");
-        if (doc.Marker.CopiesOf(front) != 2) Fail($"Orden: la marcada no tomó «cortar 2» del delantero ({doc.Marker.CopiesOf(front)}).");
+        if (GebeCAD.Core.Markers.MarkerGeometry.CopiesOf(doc, doc.Marker, front) != 2) Fail("Orden: la marcada no tomó «cortar 2» del delantero.");
         var html = GebeCAD.Core.Production.OrderSheet.Html(doc, doc.Order!, DateTime.Now);
         if (!html.Contains("Orden OP-1", StringComparison.Ordinal)) Fail("Hoja de orden: falta el número.");
 

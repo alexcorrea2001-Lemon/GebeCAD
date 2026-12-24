@@ -171,6 +171,12 @@ public sealed record MarkerSettings(
     }
 }
 
+/// <summary>Qué marcada es: la de un tejido y, si tiene varias (0.52), cuál de ellas, desde 1.</summary>
+public readonly record struct MarkerKey(string Fabric, int Number = 1)
+{
+    public static implicit operator MarkerKey(string fabric) => new(fabric);
+}
+
 /// <summary>
 /// Marcada de un tejido (0.42): ancho de tela, orden (cantidad por talla y piezas por prenda), piezas colocadas, zonas malas y ajustes.
 /// Inmutable: cada cambio crea una marcada nueva (así se deshace fácilmente).
@@ -187,6 +193,19 @@ public sealed record Marker(
 
     /// <summary>Tejido del que es la marcada.</summary>
     public string Fabric { get; init; } = "";
+
+    /// <summary>Cuál es de las de su tejido (0.52), desde 1. Al repartir una orden grande salen varias.</summary>
+    public int Number { get; init; } = 1;
+
+    public MarkerKey Key => new(Fabric, Number);
+
+    /// <summary>
+    /// Cuántas veces se corta en cada color, según el reparto de la orden (0.52). Sin colores, el nombre va en blanco. Vacío: no lo ha puesto ninguna orden.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> Times { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Cuántas veces se corta en total; 0 si no lo dice.</summary>
+    public int Repeats => Times.Values.Sum();
 
     public IReadOnlyList<FabricFlaw> Flaws { get; init; } = [];
 
@@ -205,6 +224,9 @@ public sealed record Marker(
     /// <summary>Lo que mide de ancho la tela tendida: la mitad si va doblada a lo largo.</summary>
     public double LayWidthMm => Options.Spread == FabricSpread.Folded ? FabricWidthMm / 2 : FabricWidthMm;
 
+    /// <summary>Marcadas de un mismo tejido, como mucho.</summary>
+    public const int MaxNumber = 200;
+    public const int MaxTimes = 100_000;
     public const int MaxFlaws = 200;
     public const int MaxGuides = 100;
     public const double DefaultWidthMm = 1500;
@@ -236,6 +258,8 @@ public sealed record Marker(
         if (SizeQuantities.Concat(GuestQuantities.Values.SelectMany(q => q)).Any(q => q < 0 || q > MaxQuantity)) return $"Las cantidades por talla deben estar entre 0 y {MaxQuantity}.";
         if (PieceCopies.Values.Any(c => c < 0 || c > MaxCopies)) return $"Las piezas por prenda deben estar entre 0 y {MaxCopies}.";
         if (Fabric.Length > 60) return "El nombre del tejido es demasiado largo.";
+        if (Number is < 1 or > MaxNumber) return $"Un tejido puede tener {MaxNumber} marcadas como mucho.";
+        if (Times.Values.Any(t => t is < 1 or > MaxTimes)) return "Las veces que se corta la marcada no son válidas.";
         if (Placements.Any(p => !double.IsFinite(p.TiltDeg) || Math.Abs(p.TiltDeg) > 90 || p.Group < 0)) return "Hay piezas giradas o unidas de una forma no válida.";
         if (Flaws.Count > MaxFlaws) return "Hay demasiadas zonas malas.";
         if (Flaws.Any(f => !f.Min.IsWithinLimits || !f.Max.IsWithinLimits || f.Max.X - f.Min.X < 1 || f.Max.Y - f.Min.Y < 1)) return "Una zona mala necesita al menos 1 mm de largo y de ancho.";
@@ -253,7 +277,8 @@ public sealed record Marker(
     public bool Equals(Marker? o) =>
         o is not null && FabricWidthMm == o.FabricWidthMm && SizeQuantities.SequenceEqual(o.SizeQuantities)
         && PieceCopies.Count == o.PieceCopies.Count && PieceCopies.All(kv => o.PieceCopies.TryGetValue(kv.Key, out var v) && v == kv.Value)
-        && Placements.SequenceEqual(o.Placements) && Options == o.Options && Fabric == o.Fabric && Flaws.SequenceEqual(o.Flaws) && Guides.SequenceEqual(o.Guides)
+        && Placements.SequenceEqual(o.Placements) && Options == o.Options && Fabric == o.Fabric && Number == o.Number
+        && Times.Count == o.Times.Count && Times.All(kv => o.Times.TryGetValue(kv.Key, out var v) && v == kv.Value) && Flaws.SequenceEqual(o.Flaws) && Guides.SequenceEqual(o.Guides)
         && Limits.Count == o.Limits.Count && Limits.All(kv => o.Limits.TryGetValue(kv.Key, out var v) && v == kv.Value)
         && GuestQuantities.Count == o.GuestQuantities.Count && GuestQuantities.All(kv => o.GuestQuantities.TryGetValue(kv.Key, out var v) && v.SequenceEqual(kv.Value))
         && Splits.Count == o.Splits.Count && Splits.All(kv => o.Splits.TryGetValue(kv.Key, out var v) && v == kv.Value);

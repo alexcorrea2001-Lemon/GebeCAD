@@ -8,23 +8,39 @@ public sealed class SetModelCommand(GarmentModel model) : ICommand
 {
     private GarmentModel? before;
     private GebeCAD.Core.Markers.MarkerSet markers;
+    private ProductionOrder? order;
 
     public string Description => "Modelo";
 
     public void Do(PatternDocument doc)
     {
-        var clean = Cutting.Pruned(doc, model);
+        var clean = Cutting.Pruned(doc, Renamed(doc.Model, model));
         if (clean.Validate(doc) is { } error) throw new ArgumentException(error);
-        (before, markers) = (doc.Model, doc.MarkerState);
+        (before, markers, order) = (doc.Model, doc.MarkerState, doc.Order);
         var names = Costing.FabricsOf(doc).Select(f => f.Name).ToArray();
         doc.SetModel(clean);
         doc.MoveMarkers(names, before.Fabrics.Count > 0);
+        if (before.Variants.SequenceEqual(clean.Variants)) return;
+        doc.MarkerState = GebeCAD.Core.Markers.MarkerModels.AfterVariants(doc);
+        if (order is not null) doc.SetOrder(Cutting.Pruned(doc, order));
+    }
+
+    /// <summary>Si un tejido cambia de nombre, las variantes que lo usan van detrás.</summary>
+    private static GarmentModel Renamed(GarmentModel old, GarmentModel now)
+    {
+        if (now.Variants.Count == 0 || old.Fabrics.Count != now.Fabrics.Count) return now;
+        var to = old.Fabrics.Zip(now.Fabrics).Where(f => now.FabricNamed(f.First.Name) is null && old.FabricNamed(f.Second.Name) is null).ToDictionary(f => f.First.Name, f => f.Second.Name);
+        return to.Count == 0 ? now : now with
+        {
+            Variants = [.. now.Variants.Select(v => v with { Changes = v.Changes.ToDictionary(c => c.Key, c => c.Value is { } cut && to.TryGetValue(cut.Fabric, out var name) ? cut with { Fabric = name } : c.Value) })],
+        };
     }
 
     public void Undo(PatternDocument doc)
     {
         doc.SetModel(before!);
         doc.MarkerState = markers;
+        doc.SetOrder(order);
     }
 }
 
@@ -51,25 +67,6 @@ public sealed class SetOrderCommand(ProductionOrder? order) : ICommand
         doc.SetOrder(before);
         doc.MarkerState = markers;
     }
-}
-
-/// <summary>Lleva la orden a la marcada: ancho, cantidad por talla y piezas por prenda del tejido de la orden.</summary>
-public sealed class OrderToMarkerCommand : ICommand
-{
-    private GebeCAD.Core.Markers.MarkerSet before;
-
-    public string Description => "Orden a la marcada";
-
-    public void Do(PatternDocument doc)
-    {
-        if (doc.Order is not { } order) throw new ArgumentException("Primero rellena la orden de producción.");
-        var marker = Cutting.ToMarker(doc, order);
-        if (marker.Validate() is { } error) throw new ArgumentException(error);
-        before = doc.MarkerState;
-        doc.SetMarker(marker);
-    }
-
-    public void Undo(PatternDocument doc) => doc.MarkerState = before;
 }
 
 /// <summary>Envía piezas al menú (las guarda aparte, fuera de la mesa) o las vuelve a sacar.</summary>

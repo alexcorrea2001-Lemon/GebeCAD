@@ -56,6 +56,14 @@ public static class CostPage
               .Append("<tr class=\"tot\"><td>Total</td><td class=\"n\">").Append(Money(sheet.AllPerGarment)).Append("</td><td class=\"n\">").Append(Money(sheet.AllTotal)).Append("</td></tr></table>");
         }
 
+        if (sheet.Variants.Count > 1)
+        {
+            sb.Append("<h2>Cada variante</h2><table><tr><th>Variante</th><th class=\"n\">Prendas</th><th class=\"n\">Cada una</th></tr>");
+            foreach (var v in sheet.Variants)
+                sb.Append("<tr><td>").Append(E(v.Name)).Append("</td><td class=\"n\">").Append(v.Garments.ToString("#,0", Es)).Append("</td><td class=\"n\">").Append(Money(v.PerGarment is null && sheet.Expenses.Count == 0 ? null : (v.PerGarment ?? 0) + sheet.ExpensesPerGarment)).Append("</td></tr>");
+            sb.Append("</table>");
+        }
+
         sb.Append("<h2>Tela de una prenda, por talla</h2><table><tr><th>Tejido</th>");
         foreach (var n in doc.CutSizes.Names) sb.Append("<th class=\"n\">").Append(E(n)).Append("</th>");
         sb.Append("</tr><tr><td>Prendas</td>");

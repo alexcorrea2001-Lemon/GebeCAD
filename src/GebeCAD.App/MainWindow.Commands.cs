@@ -86,10 +86,11 @@ public partial class MainWindow
             case "exportPlt": OpenPlot(sheets: false); break;
             case "printScale": OpenPlot(sheets: true); break;
             case "model":
-                new ModelWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this }.ShowDialog();
+                new ModelWindow(() => editor.Document, c => editor.TryExecute(c), () => NewVariantsWindow().ShowDialog()) { Owner = this }.ShowDialog();
                 break;
+            case "variants": NewVariantsWindow().ShowDialog(); break;
             case "productionOrder":
-                new OrderWindow(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell) { Owner = this }.ShowDialog();
+                NewOrderWindow().ShowDialog();
                 break;
             case "costs":
                 NewCostWindow().ShowDialog();
@@ -136,6 +137,16 @@ public partial class MainWindow
     }
 
     /// <summary>Ventana del costo (0.40), con la moneda que se usó la última vez o la de Windows.</summary>
+    private VariantsWindow NewVariantsWindow() => new(() => editor.Document, c => editor.TryExecute(c)) { Owner = this };
+
+    /// <summary>La orden (0.52). Al hacer las marcadas pasa a Marcada, a la primera.</summary>
+    private OrderWindow NewOrderWindow() => new(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell, new OrderLinks(
+        () => NewVariantsWindow().ShowDialog(), () => NewModelsWindow().ShowDialog(), () => settings.Fabrics, () =>
+        {
+            if (!markerMode) MarkerModeButton.IsChecked = true;
+            ShowMarkerOf(editor.Document.Marker.Key);
+        })) { Owner = this };
+
     private CostWindow NewCostWindow() => new(() => editor.Document, c => editor.TryExecute(c), OrderWindow.OpenWithShell,
         settings.Currency ?? System.Globalization.CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol, currency =>
         {

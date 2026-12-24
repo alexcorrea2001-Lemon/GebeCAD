@@ -2,11 +2,12 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using GebeCAD.Core.IO;
+using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 
 namespace GebeCAD.App;
 
-/// <summary>Categoría de tendido: capas y largo máximos para un tipo de tejido.</summary>
+/// <summary>Categoría de tendido de antes de la 0.52: capas y largo máximos para un tipo de tejido. Ahora son telas guardadas, con todo lo suyo.</summary>
 internal sealed class MarkerCategory
 {
     public string Name { get; set; } = "";
@@ -100,8 +101,11 @@ internal sealed class UiSettings
     /// <summary>Minutos entre copias de recuperación; 0 = desactivado.</summary>
     public int AutosaveMinutes { get; set; } = 5;
 
-    /// <summary>Categorías de tendido de la marcada (0.21): nombre, capas máximas y largo máximo (mm). Las pone el taller.</summary>
-    public MarkerCategory[] MarkerCategories { get; set; } = [];
+    /// <summary>Telas guardadas (0.52): cómo se tiende cada una, lo que deja y sus límites.</summary>
+    public StoredFabric[] Fabrics { get; set; } = [];
+
+    /// <summary>Las de antes (0.21), que solo llevaban capas y largo: al abrir pasan a <see cref="Fabrics"/>.</summary>
+    public MarkerCategory[]? MarkerCategories { get; set; }
 
     // Actualizaciones (desactivado por defecto: nunca se conecta sin que el usuario lo pida)
     public bool CheckUpdatesOnStart { get; set; }
@@ -118,7 +122,7 @@ internal sealed class UiSettings
         try
         {
             var info = new FileInfo(FilePath);
-            if (!info.Exists || info.Length > 64 * 1024) return new UiSettings().Normalized();
+            if (!info.Exists || info.Length > 1024 * 1024) return new UiSettings().Normalized();
             return (JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings()).Normalized();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -131,7 +135,11 @@ internal sealed class UiSettings
     public UiSettings Normalized()
     {
         if (Unit is not ("cm" or "mm")) Unit = "cm";
-        MarkerCategories = (MarkerCategories ?? []).Where(c => c is not null && c.Name.Length > 0).ToArray();
+        Fabrics = StoredFabrics.Clean([.. Fabrics ?? [], .. (MarkerCategories ?? []).Where(c => c?.Name is { Length: > 0 }).Select(c => new StoredFabric
+        {
+            Name = c.Name, OnlyLimits = true, Settings = MarkerSettings.Default with { MaxPlies = c.MaxPlies, MaxSpreadMm = c.MaxSpreadMm },
+        })]);
+        MarkerCategories = null;
         if (PieceEntity.ValidateSeam(DefaultSeamMm) is not null) DefaultSeamMm = PieceEntity.DefaultSeamMm;
         if (DefaultSizes is null || SizeTable.Validate(DefaultSizes, DefaultBaseIndex) is not null)
         {

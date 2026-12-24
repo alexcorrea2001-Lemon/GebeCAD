@@ -17,7 +17,8 @@ internal static class ModelColors
         Color.FromRgb(0x2E, 0x72, 0xC9), Color.FromRgb(0xD9, 0x7B, 0x2B), Color.FromRgb(0x16, 0x91, 0x7F), Color.FromRgb(0x8F, 0x5F, 0xD6), Color.FromRgb(0xC2, 0x3B, 0x6B), Color.FromRgb(0x7A, 0x8F, 0x1F),
     ];
 
-    public static Color Of(int model) => colors[model % colors.Length];
+    /// <summary>Los modelos añadidos llevan su número; las otras variantes del nuestro (0.52), desde el final de la lista para no confundirse con ellos.</summary>
+    public static Color Of(int model) => model <= GuestModel.MaxCount ? colors[model % colors.Length] : colors[^(1 + (model - GuestModel.MaxCount - 2) % (colors.Length - 1))];
 
     public static Brush Brush(int model, double alpha = 1)
     {
@@ -62,7 +63,7 @@ internal sealed class ModelsCloth : FrameworkElement
 
     public event Action<int>? Picked;
 
-    public void Show(PatternDocument doc, string fabric, int model)
+    public void Show(PatternDocument doc, MarkerKey fabric, int model)
     {
         var (laid, placed) = MarkerModels.AsLaid(doc, fabric);
         pieces = [.. laid.Placements.Select((p, i) => new Piece(MarkerBook.ModelOf(p.Instance), [.. MarkerGeometry.PlacedShape(doc, laid, p)], i < placed))];
@@ -89,7 +90,7 @@ internal sealed class ModelsCloth : FrameworkElement
         return Outline(shape, v => new Point(area.X + area.Width / 2 + (v.X - (min.X + max.X) / 2) * k, area.Y + area.Height / 2 - (v.Y - (min.Y + max.Y) / 2) * k));
     }
 
-    private static StreamGeometry Outline(IReadOnlyList<Vec2> shape, Func<Vec2, Point> to)
+    internal static StreamGeometry Outline(IReadOnlyList<Vec2> shape, Func<Vec2, Point> to)
     {
         var g = new StreamGeometry();
         using (var ctx = g.Open())
@@ -182,5 +183,28 @@ internal sealed class ModelsCloth : FrameworkElement
     {
         base.OnMouseLeftButtonDown(e);
         if (ModelAt(e.GetPosition(this)) is { } model) Picked?.Invoke(model);
+    }
+}
+
+/// <summary>Varias piezas colocadas como en el patrón, llenas de un color (0.52): una prenda, o una de sus piezas.</summary>
+internal sealed class GarmentPicture : FrameworkElement
+{
+    private IReadOnlyList<Vec2[]> outlines = [];
+    private Brush fill = Brushes.Transparent, line = Brushes.Gray;
+
+    public void Show(IReadOnlyList<Vec2[]> shapes, Brush inside, Brush edge)
+    {
+        (outlines, fill, line) = ([.. shapes.Where(s => s.Length > 2)], inside, edge);
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (outlines.Count == 0 || ActualWidth < 10 || ActualHeight < 10) return;
+        var all = outlines.SelectMany(o => o).ToArray();
+        var (min, max) = (new Vec2(all.Min(v => v.X), all.Min(v => v.Y)), new Vec2(all.Max(v => v.X), all.Max(v => v.Y)));
+        var k = Math.Min((ActualWidth - 6) / Math.Max(max.X - min.X, 1), (ActualHeight - 6) / Math.Max(max.Y - min.Y, 1));
+        var pen = new Pen(line, 1.2) { LineJoin = PenLineJoin.Round };
+        foreach (var o in outlines) dc.DrawGeometry(fill, pen, ModelsCloth.Outline(o, v => new Point(ActualWidth / 2 + (v.X - (min.X + max.X) / 2) * k, ActualHeight / 2 - (v.Y - (min.Y + max.Y) / 2) * k)));
     }
 }

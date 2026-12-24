@@ -199,9 +199,10 @@ public class MarkerFabricTests
         Model("Algodón", "Forro");
         PlaceAll();
         stack.Execute(new SetOrderCommand(ProductionOrder.CreateDefault(doc) with { Fabric = "Forro", WidthMm = 900, Quantities = new Dictionary<string, int> { ["40"] = 3 } }));
-        stack.Execute(new OrderToMarkerCommand());
-        Assert.Equal(("Forro", 900.0), (doc.Marker.Fabric, doc.Marker.FabricWidthMm));
-        Assert.Equal(3, MarkerGeometry.RequiredInstances(doc, doc.Marker).Count);
+        stack.Execute(new SetGuestsCommand(OrderPlan.Applied(doc, OrderPlan.All(doc, doc.Order!)), "Marcadas de la orden"));
+        var lining = doc.MarkerOf("Forro");
+        // Tres iguales: una marcada de una prenda, cortada tres veces.
+        Assert.Equal((900.0, 3), (lining.FabricWidthMm, lining.Repeats * MarkerGeometry.RequiredInstances(doc, lining).Count));
         Assert.Equal(2, doc.MarkerOf("Algodón").Placements.Count);
     }
 

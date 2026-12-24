@@ -50,10 +50,6 @@ public sealed class SetSpecialSizesCommand(IReadOnlyList<Alteration> alterations
         if (old.SequenceEqual(now.Names)) return;
         var to = old.Select(n => GarmentModel.IndexOf(now, nameNow(n))).ToArray();
         doc.MoveMarkerSizes(i => i < to.Length ? to[i] : -1, now.Count);
-        if (doc.Order is not { } order) return;
-        var quantities = new Dictionary<string, int>();
-        foreach (var (name, q) in order.Quantities)
-            if (GarmentModel.IndexOf(now, nameNow(name)) is >= 0 and var k) quantities[now.Names[k]] = quantities.GetValueOrDefault(now.Names[k]) + q;
-        doc.SetOrder(order with { Quantities = quantities });
+        if (doc.Order is { } order) doc.SetOrder(order.WithSizes(n => GarmentModel.IndexOf(now, nameNow(n)) is >= 0 and var k ? now.Names[k] : null));
     }
 }

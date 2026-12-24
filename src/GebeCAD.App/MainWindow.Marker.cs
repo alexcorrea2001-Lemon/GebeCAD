@@ -121,19 +121,19 @@ public partial class MainWindow
     private void ShowFabricsIn(MarkerBar bar)
     {
         var doc = editor.Document;
-        bar.ShowTabs([.. doc.MarkerFabrics.Select(f =>
+        bar.ShowTabs([.. doc.MarkerKeys.Select(k =>
         {
-            var m = doc.MarkerOf(f);
-            return new Chrome.FabricTab(f, m.Placements.Count == 0 ? "sin hacer" : MetresText(MarkerGeometry.Length(doc, m)));
-        })], doc.Marker.Fabric);
+            var m = doc.MarkerOf(k);
+            return new Chrome.FabricTab(k, doc.NameOf(k), m.Placements.Count == 0 ? "sin hacer" : MetresText(MarkerGeometry.Length(doc, m)));
+        })], doc.Marker.Key);
     }
 
     private static string MetresText(double mm) => (mm / 1000).ToString("0.00", Spanish) + " m";
 
-    /// <summary>Pasa a la marcada de ese tejido.</summary>
-    internal void ShowMarkerOf(string fabric)
+    /// <summary>Pasa a esa marcada.</summary>
+    internal void ShowMarkerOf(MarkerKey which)
     {
-        if (editor.Document.Marker.Fabric != fabric) editor.Document.ShowMarker(fabric);
+        if (editor.Document.Marker.Key != which) editor.Document.ShowMarker(which);
         MarkerArea.ResetSelection();
         MarkerArea.FitToFabric();
         MarkerArea.Focus();
@@ -404,7 +404,7 @@ public partial class MainWindow
         var placed = MarkerGeometry.ValidPlacements(doc, marker).Count;
         var required = MarkerGeometry.RequiredInstances(doc, marker).Count;
         var card = new StackPanel();
-        card.Children.Add(CardHeading($"Marcada de {marker.Fabric}"));
+        card.Children.Add(CardHeading(doc.MarkersOf(marker.Fabric).Count is > 1 and var all ? $"Marcada {marker.Number} de {all} de {marker.Fabric}" : $"Marcada de {marker.Fabric}"));
         var big = new DockPanel();
         var count = Muted($"{placed} de {required} piezas");
         count.VerticalAlignment = VerticalAlignment.Bottom;
@@ -423,7 +423,7 @@ public partial class MainWindow
         string M(double mm) => (mm / 1000).ToString("0.000", Spanish) + " m";
         card.Children.Add(Muted($"Ancho: {CmText(marker.FabricWidthMm)}" + (MarkerGeometry.SpreadName(marker.Options.Spread) is { } spread ? $" (tela {spread})" : "")
             + (stats.Garments > 0 ? $"\nPrendas: {stats.Garments}, a {M(stats.PerGarmentMm)} cada una" : "")
-            + (stats.Plies is int plies ? $"\nCapas para la orden: {plies}\nTela en total: {M(stats.TotalFabricMm!.Value)}" : "")
+            + (stats.Plies is int plies ? $"\nPara la orden: {(MarkerGeometry.PliesText(marker) is { Length: > 0 } each ? each : plies == 1 ? "1 capa" : $"{plies} capas")}\nTela en total: {M(stats.TotalFabricMm!.Value)}" : "")
             + (marker.Options.Code.Length > 0 ? $"\nCódigo: {marker.Options.Code}" : ""), 8));
         foreach (var w in stats.Warnings) card.Children.Add(Strong(w, "WarnBrush"));
         if (issues.Count > 0)
@@ -459,7 +459,7 @@ public partial class MainWindow
         foreach (var g in groups.Take(60))
         {
             var first = g.First();
-            if (doc.Guests.Count > 0 && MarkerBook.ModelOf(first) is var model && model != shown)
+            if (models.Count > 1 && MarkerBook.ModelOf(first) is var model && model != shown)
             {
                 shown = model;
                 tiles.Children.Add(new TextBlock { Text = models[model], Width = 240, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, tiles.Children.Count > 0 ? 6 : 0, 0, 3), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -503,7 +503,7 @@ public partial class MainWindow
         var index = chosen[0];
         var p = marker.Placements[index];
         card.Children.Add(CardHeading($"{doc.ForMarkers.PieceOf(p.Instance.PieceId).Name}, talla {doc.ForMarkers.SizeName(p.Instance)}"));
-        if (doc.Guests.Count > 0) card.Children.Add(Muted("De " + doc.ForMarkers.Models.First(x => x.Number == MarkerBook.ModelOf(p.Instance)).Name));
+        if (doc.ForMarkers.Models.Count() > 1) card.Children.Add(Muted("De " + doc.ForMarkers.Models.First(x => x.Number == MarkerBook.ModelOf(p.Instance)).Name));
         string[] how = [.. new[] { p.Folded ? "media, en el doblez" : p.Instance.Part is { } part ? $"parte {(part.Second ? 2 : 1)} de 2" : "", p.Rotated180 ? "media vuelta" : "", p.Flipped ? "volteada" : "", p.TiltDeg != 0 ? $"inclinada {MarkerGeometry.Degrees(Math.Abs(p.TiltDeg))} a la {(p.TiltDeg > 0 ? "izquierda" : "derecha")}" : "" }.Where(x => x.Length > 0)];
         if (how.Length > 0) card.Children.Add(Strong(char.ToUpper(how[0][0], Spanish) + string.Join(", ", how)[1..], "TealBrush", 0));
         if (p.Retouch is { } retouch)
@@ -653,12 +653,13 @@ public partial class MainWindow
         var top = TwoColumnGrid();
         AddRow(top, $"Ancho de la tela ({Units.Symbol})", widthBox);
         order.Children.Add(top);
+        if (marker.Times.Count > 0) order.Children.Add(Muted("Las prendas y las capas salen de la orden de producción."));
 
         // Las de este patrón y, si lleva otros modelos, las de cada uno.
         var sizeBoxes = new List<(int Model, List<TextBox> Boxes)>();
         foreach (var model in doc.ForMarkers.Models)
         {
-            order.Children.Add(Field(doc.Guests.Count == 0 ? "Prendas de cada talla" : $"Prendas de {model.Name}", sizeBoxes.Count > 0 ? 4 : 0));
+            order.Children.Add(Field(doc.ForMarkers.Models.Count() == 1 ? "Prendas de cada talla" : $"Prendas de {model.Name}", sizeBoxes.Count > 0 ? 4 : 0));
             var boxes = new List<TextBox>();
             var sizes = new WrapPanel { Margin = new Thickness(0, 0, -6, 0) };
             var names = model.Doc.CutSizes;
@@ -728,13 +729,17 @@ public partial class MainWindow
         return card;
     }
 
-    private MarkerFabricWindow NewFabricWindow() => new(editor.Document, settings.MarkerCategories, category =>
+    private MarkerFabricWindow NewFabricWindow() => new(editor.Document, () => settings.Fabrics, fabric =>
     {
-        settings.MarkerCategories = [.. settings.MarkerCategories.Where(c => c.Name != category.Name), category];
+        settings.Fabrics = StoredFabrics.With(settings.Fabrics, fabric);
+        if (!smokeTest) settings.Save();
+    }, name =>
+    {
+        settings.Fabrics = StoredFabrics.Without(settings.Fabrics, name);
         if (!smokeTest) settings.Save();
     }, marker =>
     {
-        if (editor.TryExecute(new SetMarkerCommand(marker, "Tela y permisos")) is { } error) return error;
+        if (editor.TryExecute(new GebeCAD.Core.Commands.SetGuestsCommand(StoredFabrics.ForFabric(editor.Document, marker), "Tela y permisos")) is { } error) return error;
         MarkerArea.ResetSelection();
         MarkerArea.FitToFabric();
         return null;
@@ -799,7 +804,8 @@ public partial class MainWindow
         var required = MarkerGeometry.RequiredInstances(editor.Document, draft).ToHashSet();
         draft = draft with { Placements = draft.Placements.Where(p => required.Contains(p.Instance)).ToArray() };
         MarkerArea.Focus();
-        Run(new SetMarkerCommand(draft, "Orden de marcada"));
+        // La tela es la misma en todas las marcadas de ese tejido: su ancho, también.
+        Run(editor.Document.MarkersOf(draft.Fabric).Count > 1 ? new GebeCAD.Core.Commands.SetGuestsCommand(StoredFabrics.ForFabric(editor.Document, draft), "Orden de marcada") : new SetMarkerCommand(draft, "Orden de marcada"));
         MarkerArea.FitToFabric();
         BuildMarkerPanel();
     }

@@ -42,7 +42,12 @@ internal sealed class MarkerModelsWindow : Window
     private readonly TextBlock message = Message();
     private (PatternDocument Doc, string Path)? draft;
     private int chosen;
-    private string fabric;
+    private readonly MarkerKey[] cloths;
+    private MarkerKey fabric;
+
+    /// <summary>En cuál de sus variantes viene el elegido (0.52).</summary>
+    private int variant;
+    private readonly ContentControl piecesPart = new() { Focusable = false };
 
     // Lo que se escribe del modelo elegido.
     private TextBox? name;
@@ -64,7 +69,9 @@ internal sealed class MarkerModelsWindow : Window
         Height = Math.Min(850, SystemParameters.WorkArea.Height - 40);
         FontSize = 13;
         Foreground = Res("TextBrush");
-        fabric = document().Marker.Fabric;
+        // Si las marcadas salen de repartir una orden, lo que se cambia aquí es de la que se ve: las demás llevan lo suyo.
+        fabric = document().Marker.Key;
+        cloths = document().IsPlanned ? [fabric] : [.. document().MarkerKeys];
         cloth.Picked += model => Choose(model);
 
         var top = Band();
@@ -109,9 +116,9 @@ internal sealed class MarkerModelsWindow : Window
         DockPanel.SetDock(words, Dock.Left);
         fabricChips.Margin = new Thickness(0, 0, 0, 4);
         var picture = new StackPanel { Children = { fabricChips, cloth } };
-        foreach (var f in document().MarkerFabrics)
+        foreach (var f in cloths)
         {
-            var chip = new RadioButton { Style = (Style)FindResource("PlotChip"), GroupName = "tela", Content = f, Padding = new Thickness(11, 4, 11, 4), IsChecked = f == fabric, ToolTip = $"Ver la tela de {f}" };
+            var chip = new RadioButton { Style = (Style)FindResource("PlotChip"), GroupName = "tela", Content = document().NameOf(f), Padding = new Thickness(11, 4, 11, 4), IsChecked = f == fabric, ToolTip = $"Ver la tela de {document().NameOf(f)}" };
             chip.Checked += (_, _) =>
             {
                 fabric = f;
@@ -149,7 +156,7 @@ internal sealed class MarkerModelsWindow : Window
         var needed = MarkerGeometry.RequiredInstances(doc, marker).GroupBy(MarkerBook.ModelOf).ToDictionary(g => g.Key, g => g.Count());
         var total = models.Sum(m => marker.Quantities(m.Number).Sum());
         garments.Text = Count(total, "prenda", "prendas");
-        together.Text = $"{(models.Count == 1 ? "de un solo modelo" : $"de {models.Count} modelos")}, con {Count(needed.Values.Sum(), "pieza", "piezas")} en {fabric}";
+        together.Text = $"{(models.Count == 1 ? "de un solo modelo" : $"de {models.Count} modelos")}, con {Count(needed.Values.Sum(), "pieza", "piezas")} en {doc.NameOf(fabric)}";
         legend.Children.Clear();
         foreach (var m in models)
             legend.Children.Add(new DockPanel
@@ -179,9 +186,12 @@ internal sealed class MarkerModelsWindow : Window
         if (quantities.Count == 0) return null;
         int[] read = [.. quantities.Select(q => int.TryParse(q.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0)];
         var doc = document();
-        if (chosen == Draft) return MarkerModels.With(doc, draft!.Value.Doc, name!.Text, draft.Value.Path, read, ReadFabrics(), attach?.IsChecked == true);
-        return !dirty ? null : chosen == 0 ? MarkerModels.Ordered(doc, 0, read) : MarkerModels.Edited(doc, chosen, name!.Text, ReadFabrics(), SameAs(doc, read) ? null : read);
+        if (chosen == Draft) return MarkerModels.With(doc, draft!.Value.Doc, name!.Text, draft.Value.Path, read, ReadFabrics(), attach?.IsChecked == true, variant);
+        return !dirty ? null : Ours ? MarkerModels.Ordered(doc, chosen, read) : MarkerModels.Edited(doc, chosen, name!.Text, ReadFabrics(), SameAs(doc, read) ? null : read, variant);
     }
+
+    /// <summary>¿Es de nuestro patrón el elegido: el de siempre o una de sus variantes?</summary>
+    private bool Ours => MarkerBook.IsOurLine(chosen);
 
     private bool SameAs(PatternDocument doc, int[] read) => read.Select((q, k) => q == doc.Marker.QuantityOf(chosen, k)).All(same => same);
 
@@ -190,23 +200,23 @@ internal sealed class MarkerModelsWindow : Window
     private void Rebuild()
     {
         var doc = document();
-        if (chosen == Draft ? draft is null : chosen > 0 && doc.Guests.All(g => g.Number != chosen)) chosen = 0;
+        if (chosen == Draft ? draft is null : doc.ForMarkers.Models.All(m => m.Number != chosen)) chosen = 0;
         list.Children.Clear();
-        foreach (var model in doc.ForMarkers.Models) list.Children.Add(Row(model.Number, model.Name, model.Doc, model.Number == 0 ? "El patrón abierto" : null));
-        if (draft is { } d) list.Children.Add(Row(Draft, TitleOf(d.Doc, d.Path), d.Doc, "Sin añadir todavía"));
+        foreach (var model in doc.ForMarkers.Models) list.Children.Add(Row(model.Number, model.Name, model.Doc, model.Number == 0 ? "El patrón abierto" : model.IsOurs ? "Otra variante" : null, model.Variant));
+        if (draft is { } d) list.Children.Add(Row(Draft, TitleOf(d.Doc, d.Path), d.Doc, "Sin añadir todavía", variant));
         else list.Children.Add(AddCard());
         foreach (var row in list.Children.OfType<RadioButton>()) row.IsChecked = (int)row.Tag == chosen;
         ShowDetails();
     }
 
-    private RadioButton Row(int number, string title, PatternDocument model, string? state)
+    private RadioButton Row(int number, string title, PatternDocument model, string? state, int version)
     {
         var picture = new PiecesPicture { Width = 74, Height = 58, Pad = 4 };
-        picture.Show(PiecesPicture.Shapes(model), []);
+        picture.Show([.. PiecesPicture.Shapes(model).Where(s => model.Model.Carries(s.Id, version))], []);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
         words.Children.Add(new TextBlock { Text = state ?? "Modelo añadido", FontSize = 12, Foreground = Res(number == Draft ? "WarnBrush" : "MutedTextBrush"), Margin = new Thickness(0, 1, 0, 0) });
-        words.Children.Add(Muted($"{Count(model.PiecesOnTable.Count(), "pieza", "piezas")}, tallas {Cutting.SizesText(model.CutSizes, model.CutSizes.Names)}"));
+        words.Children.Add(Muted($"{Count(model.PiecesOnTable.Count(p => model.Model.Carries(p.Id, version)), "pieza", "piezas")}, tallas {Cutting.SizesText(model.CutSizes, model.CutSizes.Names)}"));
         // El color con el que sale en la tela, en el canto.
         var band = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Background = ModelColors.Brush(ColorNumber(number)), Margin = new Thickness(0, 2, 8, 2) };
         DockPanel.SetDock(band, Dock.Left);
@@ -260,7 +270,7 @@ internal sealed class MarkerModelsWindow : Window
     {
         if (chosen == number || filling) return;
         // Al pinchar en la tela, el que se está añadiendo tiene el número que le tocará.
-        if (number > 0 && document().Guests.All(g => g.Number != number)) number = Draft;
+        if (number > 0 && document().ForMarkers.Models.All(m => m.Number != number)) number = Draft;
         if (chosen == number) return;
         if (dirty && chosen != Draft && !Save())
         {
@@ -291,12 +301,17 @@ internal sealed class MarkerModelsWindow : Window
         (name, attach, dirty) = (null, null, false);
         var doc = document();
         var guest = doc.Guests.FirstOrDefault(g => g.Number == chosen);
-        var model = chosen == 0 ? doc : guest?.Doc ?? draft!.Value.Doc;
+        var model = Ours ? doc : guest?.Doc ?? draft!.Value.Doc;
+        if (Ours) variant = doc.ForMarkers.Models.First(m => m.Number == chosen).Variant;
+        else if (guest is not null) variant = guest.Variant;
+        else if (model.Model.VariantOf(variant) is null) variant = 0;
         // Lo que más se cambia, las prendas, lo primero.
         var part = new StackPanel { Children = { NamePart(doc, guest), Garments(doc, model) } };
         if (chosen == Draft && model.Markers.Any(m => m.Placements.Count > 0)) part.Children.Add(Bring(doc, model));
-        part.Children.Add(Pieces(model));
-        if (chosen != 0) part.Children.Add(Fabrics(doc, model, guest));
+        piecesPart.Content = Pieces(model);
+        (piecesPart.Parent as Panel)?.Children.Remove(piecesPart);
+        part.Children.Add(piecesPart);
+        if (!Ours) part.Children.Add(Fabrics(doc, model, guest));
         details.Content = new Border { Padding = new Thickness(22, 16, 22, 6), Child = part };
         details.ScrollToTop();
         Buttons(guest);
@@ -316,8 +331,8 @@ internal sealed class MarkerModelsWindow : Window
 
     private UIElement NamePart(PatternDocument doc, GuestModel? guest)
     {
-        if (chosen == 0)
-            return new StackPanel { Margin = new Thickness(0, 0, 0, 14), Children = { new TextBlock { Text = doc.ForMarkers.Models.First().Name, FontSize = 18, FontWeight = FontWeights.SemiBold }, Muted("El patrón que tienes abierto", 12.5) } };
+        if (Ours)
+            return new StackPanel { Margin = new Thickness(0, 0, 0, 14), Children = { new TextBlock { Text = doc.ForMarkers.Models.First(m => m.Number == chosen).Name, FontSize = 18, FontWeight = FontWeights.SemiBold }, Muted("El patrón que tienes abierto", 12.5) } };
         var path = guest?.Path ?? draft!.Value.Path;
         name = Box(guest?.Name ?? TitleOf(draft!.Value.Doc, path), 300);
         (name.FontSize, name.FontWeight) = (15, FontWeights.SemiBold);
@@ -335,11 +350,26 @@ internal sealed class MarkerModelsWindow : Window
             again.Click += (_, _) => Refresh();
             file.Children.Add(again);
         }
-        return new StackPanel
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14), Children = { new StackPanel { Children = { Caption("Cómo se llama en la marcada"), name } } } };
+        var model = guest?.Doc ?? draft!.Value.Doc;
+        if (model.Model.Variants.Count > 1)
         {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14),
-            Children = { new StackPanel { Children = { Caption("Cómo se llama en la marcada"), name } }, file },
-        };
+            var which = new ComboBox { Width = 170, Height = 32, VerticalContentAlignment = VerticalAlignment.Center };
+            foreach (var v in model.Model.Variants) which.Items.Add(v.Name);
+            which.SelectedItem = model.Model.VariantOf(variant)?.Name ?? model.Model.Variants[0].Name;
+            AutomationProperties.SetName(which, "Variante");
+            which.SelectionChanged += (_, _) =>
+            {
+                if (filling || model.Model.Variants.FirstOrDefault(v => v.Name == which.SelectedItem as string) is not { } picked) return;
+                variant = picked.Number;
+                cutWith.Clear();
+                piecesPart.Content = Pieces(model);
+                Typed();
+            };
+            row.Children.Add(new StackPanel { Margin = new Thickness(14, 0, 0, 0), Children = { Caption("Variante"), which } });
+        }
+        row.Children.Add(file);
+        return row;
     }
 
     /// <summary>Un apartado: su título, algo a la derecha y lo que lleva.</summary>
@@ -356,9 +386,9 @@ internal sealed class MarkerModelsWindow : Window
     {
         var tiles = new WrapPanel { Margin = new Thickness(0, 0, -8, -8) };
         var count = 0;
-        foreach (var piece in model.PiecesOnTable)
+        foreach (var piece in model.PiecesOnTable.Where(p => model.Model.Carries(p.Id, variant)))
         {
-            var cut = model.Model.CutOf(piece.Id);
+            var cut = model.Model.CutOf(piece.Id, variant);
             var many = cut?.Quantity ?? 1;
             count += many;
             var theirs = cut?.Fabric ?? Costing.FabricsOf(model)[0].Name;
@@ -415,9 +445,9 @@ internal sealed class MarkerModelsWindow : Window
         }
         garmentsPart = sizes;
         var part = new StackPanel { Children = { sizes } };
-        if (doc.MarkerFabrics.Count > 1)
+        if (doc.IsPlanned || doc.MarkerFabrics.Count > 1)
         {
-            var hint = Hint("Valen para todas las telas. Si en una quieres otra cantidad, cámbiala en el panel de esa marcada.");
+            var hint = Hint(doc.IsPlanned ? $"Las marcadas salen de la orden: lo que cambies aquí vale solo para {doc.NameOf(doc.Marker.Key)}." : "Valen para todas las telas. Si en una quieres otra cantidad, cámbiala en el panel de esa marcada.");
             hint.Margin = new Thickness(0, 12, 0, 0);
             part.Children.Add(hint);
         }
@@ -451,7 +481,7 @@ internal sealed class MarkerModelsWindow : Window
         {
             var row = table.RowDefinitions.Count;
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var pieces = model.PiecesOnTable.Count(p => (model.Model.CutOf(p.Id)?.Fabric ?? Costing.FabricsOf(model)[0].Name) == theirs);
+            var pieces = model.PiecesOnTable.Count(p => (model.Model.CutOf(p.Id, variant)?.Fabric ?? Costing.FabricsOf(model)[0].Name) == theirs && model.Model.Carries(p.Id, variant));
             var count = Muted(Count(pieces, "pieza", "piezas"), 12.5);
             count.VerticalAlignment = VerticalAlignment.Center;
             Put(new Border
@@ -561,7 +591,7 @@ internal sealed class MarkerModelsWindow : Window
             return;
         }
         if (dirty && chosen != Draft && !Save()) return;
-        (draft, chosen) = ((other, path), Draft);
+        (draft, chosen, variant) = ((other, path), Draft, 0);
         Note(message, "");
         Rebuild();
     }
@@ -626,7 +656,7 @@ internal sealed class MarkerModelsWindow : Window
         MarkerSet now;
         try
         {
-            now = MarkerModels.With(doc, d.Doc, title, d.Path, read, own, joined);
+            now = MarkerModels.With(doc, d.Doc, title, d.Path, read, own, joined, variant);
         }
         catch (ArgumentException e)
         {
@@ -642,14 +672,14 @@ internal sealed class MarkerModelsWindow : Window
         if (ReadQuantities() is not { } read) return false;
         var doc = document();
         // Si no se han tocado las prendas, cada marcada se queda con las suyas.
-        if (chosen == 0 && SameAs(doc, read))
+        if (Ours && SameAs(doc, read))
         {
             dirty = false;
             return true;
         }
-        if (chosen == 0) return Do(() => MarkerModels.Ordered(doc, 0, read), "Prendas de la marcada", "Guardado.");
+        if (Ours) return Do(() => MarkerModels.Ordered(doc, chosen, read), "Prendas de la marcada", "Guardado.");
         var (number, title, own) = (chosen, name!.Text.Trim(), ReadFabrics());
-        return Do(() => MarkerModels.Edited(doc, number, title, own, SameAs(doc, read) ? null : read), "Cambiar modelo", "Guardado.");
+        return Do(() => MarkerModels.Edited(doc, number, title, own, SameAs(doc, read) ? null : read, variant), "Cambiar modelo", "Guardado.");
     }
 
     internal bool Refresh()

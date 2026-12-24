@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 30;
+    public const int FormatVersion = 31;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -304,6 +304,7 @@ public static class GbcSerializer
         foreach (var m in doc.Markers) WriteMarker(w, m);
         w.WriteEndArray();
         w.WriteString("markerShown", doc.Marker.Fabric);
+        if (doc.Marker.Number > 1) w.WriteNumber("markerShownNumber", doc.Marker.Number);
         // Desde v30: los modelos de otros proyectos que van en las marcadas, cada uno con su patrón.
         if (doc.Guests.Count > 0)
         {
@@ -314,6 +315,7 @@ public static class GbcSerializer
                 w.WriteNumber("number", g.Number);
                 w.WriteString("name", g.Name);
                 w.WriteString("path", g.Path);
+                if (g.Variant != 0) w.WriteNumber("variant", g.Variant);
                 w.WriteStartArray("order");
                 foreach (var q in g.Quantities) w.WriteNumberValue(q);
                 w.WriteEndArray();
@@ -681,6 +683,7 @@ public static class GbcSerializer
             }
         }
         if (version >= 11) ReadProduction(doc, root);
+        if (version is >= 11 and < 23) ReadOrder(doc, root);
         if (version >= 12)
         {
             var stored = Items(root, "storedPieces").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && doc.FindPiece(id) is not null
@@ -690,10 +693,11 @@ public static class GbcSerializer
         if (version >= 23)
         {
             var all = Items(root, "markers").Select(m => ReadMarker(doc, m)).ToArray();
-            if (all.Any(m => m.Fabric.Length == 0) || all.Select(m => m.Fabric).Distinct().Count() != all.Length) throw Bad("marcadas sin tejido o con el mismo");
-            doc.MarkerState = new(all, Str(root, "markerShown"), version >= 30 && root.TryGetProperty("models", out _) ? ReadGuests(root) : []);
+            if (all.Any(m => m.Fabric.Length == 0) || all.Select(m => m.Key).Distinct().Count() != all.Length) throw Bad("marcadas sin tejido o repetidas");
+            doc.MarkerState = new(all, new GebeCAD.Core.Markers.MarkerKey(Str(root, "markerShown"), root.TryGetProperty("markerShownNumber", out _) ? Int(root, "markerShownNumber") : 1), version >= 30 && root.TryGetProperty("models", out _) ? ReadGuests(root) : []);
         }
         else if (version >= 5 && root.TryGetProperty("marker", out var old)) ReadOldMarker(doc, ReadMarker(doc, old));
+        if (version >= 23) ReadOrder(doc, root);
 
         var maxId = doc.Points.Select(p => p.Id).Concat(doc.Lines.Select(l => l.Id)).Concat(doc.Pieces.Select(p => p.Id)).DefaultIfEmpty(0).Max();
         var nextId = Int(root, "nextId");
@@ -733,8 +737,7 @@ public static class GbcSerializer
             w.WriteEndObject();
         }
         w.WriteEndArray();
-        w.WriteStartArray("cuts");
-        foreach (var (piece, cut) in m.Cuts.OrderBy(kv => kv.Key))
+        void WriteCut(int piece, GebeCAD.Core.Production.PieceCut cut)
         {
             w.WriteStartObject();
             w.WriteNumber("piece", piece);
@@ -749,7 +752,28 @@ public static class GbcSerializer
             }
             w.WriteEndObject();
         }
+        w.WriteStartArray("cuts");
+        foreach (var (piece, cut) in m.Cuts.OrderBy(kv => kv.Key)) WriteCut(piece, cut);
         w.WriteEndArray();
+        // Desde v31: variantes, con las piezas que no llevan y las que se cortan de otra manera.
+        if (m.Variants.Count > 0)
+        {
+            w.WriteStartArray("variants");
+            foreach (var v in m.Variants)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("number", v.Number);
+                w.WriteString("name", v.Name);
+                w.WriteStartArray("without");
+                foreach (var piece in v.Changes.Where(c => c.Value is null).Select(c => c.Key).Order()) w.WriteNumberValue(piece);
+                w.WriteEndArray();
+                w.WriteStartArray("cuts");
+                foreach (var (piece, cut) in v.Changes.OrderBy(c => c.Key)) if (cut is not null) WriteCut(piece, cut);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         w.WriteStartArray("seamsBySize");
         foreach (var e in m.SeamExceptions)
         {
@@ -792,11 +816,49 @@ public static class GbcSerializer
         {
             w.WriteStartObject();
             w.WriteString("size", n);
-            w.WriteNumber("quantity", o.QuantityOf(n));
+            w.WriteNumber("quantity", o.Quantities[n]);
             w.WriteEndObject();
         }
         w.WriteEndArray();
         w.WriteString("notes", o.Notes);
+        // Desde v31: colores, variantes, otros modelos y los límites de cada tejido.
+        if (o.MaxGarments is { } mg) w.WriteNumber("maxGarments", mg);
+        if (o.AnyColor) w.WriteBoolean("anyColor", true);
+        if (o.ExtraPct != 0) w.WriteNumber("extra", o.ExtraPct);
+        w.WriteStartArray("colors");
+        foreach (var c in o.Colors) w.WriteStringValue(c);
+        w.WriteEndArray();
+        w.WriteStartArray("rows");
+        foreach (var r in o.Rows)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("model", r.Model);
+            w.WriteNumber("color", r.Color);
+            w.WriteStartArray("quantities");
+            foreach (var (size, q) in r.Quantities)
+            {
+                w.WriteStartObject();
+                w.WriteString("size", size);
+                w.WriteNumber("quantity", q);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("fabrics");
+        foreach (var f in o.Fabrics)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", f.Name);
+            w.WriteNumber("width", f.WidthMm);
+            if (f.MaxPlies is { } most) w.WriteNumber("maxPlies", most);
+            if (f.MaxSpreadMm is { } table) w.WriteNumber("maxSpread", table);
+            if (f.MaxGarments is { } many) w.WriteNumber("maxGarments", many);
+            if (f.AnyColor) w.WriteBoolean("anyColor", true);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
         w.WriteEndObject();
     }
 
@@ -896,38 +958,71 @@ public static class GbcSerializer
         {
             var fabrics = Items(me, "fabrics").Select(f => new GebeCAD.Core.Production.Fabric(Str(f, "name"), Num(f, "width"),
                 Maybe(f, "price"), Maybe(f, "efficiency"), Maybe(f, "extra"))).ToArray();
-            var cuts = new Dictionary<int, GebeCAD.Core.Production.PieceCut>();
-            foreach (var c in Items(me, "cuts"))
+            static Dictionary<int, GebeCAD.Core.Production.PieceCut?> ReadCuts(JsonElement from)
             {
-                IReadOnlyList<string>? sizes = c.TryGetProperty("sizes", out _)
-                    ? Items(c, "sizes").Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()! : throw Bad("talla de corte no válida")).ToArray()
-                    : null;
-                if (!cuts.TryAdd(Int(c, "piece"), new GebeCAD.Core.Production.PieceCut(Str(c, "fabric"), Int(c, "quantity"), Bool(c, "pairs"), sizes)))
-                    throw Bad("corte de pieza repetido");
+                var cuts = new Dictionary<int, GebeCAD.Core.Production.PieceCut?>();
+                foreach (var c in Items(from, "cuts"))
+                {
+                    IReadOnlyList<string>? sizes = c.TryGetProperty("sizes", out _)
+                        ? Items(c, "sizes").Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()! : throw Bad("talla de corte no válida")).ToArray()
+                        : null;
+                    if (!cuts.TryAdd(Int(c, "piece"), new GebeCAD.Core.Production.PieceCut(Str(c, "fabric"), Int(c, "quantity"), Bool(c, "pairs"), sizes)))
+                        throw Bad("corte de pieza repetido");
+                }
+                return cuts;
+            }
+            GebeCAD.Core.Production.GarmentVariant ReadVariant(JsonElement v)
+            {
+                var changes = ReadCuts(v);
+                foreach (var p in Items(v, "without"))
+                    if (p.ValueKind != JsonValueKind.Number || !p.TryGetInt32(out var piece) || !changes.TryAdd(piece, null)) throw Bad("pieza de una variante no válida");
+                return new(Int(v, "number"), Str(v, "name"), changes);
             }
             var seams = Items(me, "seamsBySize").Select(e => new GebeCAD.Core.Production.SeamException(
                 Int(e, "piece"), Int(e, "edge"), Str(e, "from"), Str(e, "to"), Num(e, "seam"))).ToArray();
-            var model = new GebeCAD.Core.Production.GarmentModel(Str(me, "reference"), Str(me, "description"), fabrics, cuts, seams)
+            var model = new GebeCAD.Core.Production.GarmentModel(Str(me, "reference"), Str(me, "description"), fabrics, ReadCuts(me).ToDictionary(c => c.Key, c => c.Value!), seams)
             {
                 Expenses = me.TryGetProperty("expenses", out _) ? [.. Items(me, "expenses").Select(e => new GebeCAD.Core.Production.Expense(Str(e, "name"), Num(e, "amount")))] : [],
+                Variants = me.TryGetProperty("variants", out _) ? [.. Items(me, "variants").Select(ReadVariant)] : [],
             };
             if (model.Validate(doc) is { } error) throw Bad("modelo no válido (" + error.TrimEnd('.') + ")");
             doc.SetModel(model);
         }
+    }
+
+    /// <summary>La orden. Desde v31 puede pedir prendas de los modelos añadidos, así que se lee después de ellos.</summary>
+    private static void ReadOrder(PatternDocument doc, JsonElement root)
+    {
         if (root.TryGetProperty("order", out var oe))
         {
             double? Opt(string name) => oe.TryGetProperty(name, out _) ? Num(oe, name) : null;
-            var quantities = new Dictionary<string, int>();
-            foreach (var q in Items(oe, "quantities"))
-                if (!quantities.TryAdd(Str(q, "size"), Int(q, "quantity"))) throw Bad("cantidad de talla repetida");
+            static Dictionary<string, int> Many(JsonElement e)
+            {
+                var quantities = new Dictionary<string, int>();
+                foreach (var q in Items(e, "quantities"))
+                    if (!quantities.TryAdd(Str(q, "size"), Int(q, "quantity"))) throw Bad("cantidad de talla repetida");
+                return quantities;
+            }
+            static int? Whole(JsonElement e, string name) => e.TryGetProperty(name, out _) ? Int(e, name) : null;
             var order = new GebeCAD.Core.Production.ProductionOrder(
                 Str(oe, "number"), Str(oe, "fabric"), Num(oe, "width"), Opt("length"), Opt("maxSpread"),
                 oe.TryGetProperty("maxPlies", out _) ? Int(oe, "maxPlies") : null, Opt("minEfficiency"), Num(oe, "gap"),
                 Str(oe, "direction") switch { "oneWay" => GebeCAD.Core.Production.FabricDirection.OneWay, "bothWays" => GebeCAD.Core.Production.FabricDirection.BothWays, _ => throw Bad("dirección del tejido no válida") },
                 Str(oe, "match") switch { "none" => GebeCAD.Core.Production.MatchKind.None, "stripes" => GebeCAD.Core.Production.MatchKind.Stripes, "plaid" => GebeCAD.Core.Production.MatchKind.Plaid, _ => throw Bad("casado no válido") },
                 Items(oe, "matchLines").Select(m => new GebeCAD.Core.Production.MatchLine(Int(m, "piece"), Int(m, "line"), m.TryGetProperty("number", out _) ? Int(m, "number") : 0)).ToArray(),
-                quantities, Str(oe, "notes"));
-            if (order.Validate(doc) is { } error) throw Bad("orden no válida (" + error.TrimEnd('.') + ")");
+                Many(oe), Str(oe, "notes"))
+            {
+                MaxGarments = Whole(oe, "maxGarments"),
+                AnyColor = oe.TryGetProperty("anyColor", out _) && Bool(oe, "anyColor"),
+                ExtraPct = Opt("extra") ?? 0,
+                Colors = oe.TryGetProperty("colors", out _) ? [.. Items(oe, "colors").Select(c => c.ValueKind == JsonValueKind.String ? c.GetString()! : throw Bad("color de la orden no válido"))] : [],
+                Rows = oe.TryGetProperty("rows", out _) ? [.. Items(oe, "rows").Select(r => new GebeCAD.Core.Production.OrderRow(Int(r, "model"), Int(r, "color"), Many(r)))] : [],
+                Fabrics = oe.TryGetProperty("fabrics", out _) ? [.. Items(oe, "fabrics").Select(f => new GebeCAD.Core.Production.OrderFabric(Str(f, "name"), Num(f, "width"))
+                {
+                    MaxPlies = Whole(f, "maxPlies"), MaxSpreadMm = Maybe(f, "maxSpread"), MaxGarments = Whole(f, "maxGarments"), AnyColor = f.TryGetProperty("anyColor", out _) && Bool(f, "anyColor"),
+                })] : [],
+            };
+            if (order.Problem(doc) is { } error) throw Bad("orden no válida (" + error.TrimEnd('.') + ")");
             doc.SetOrder(order);
         }
     }
@@ -936,6 +1031,20 @@ public static class GbcSerializer
     {
         w.WriteStartObject();
         w.WriteString("fabric", m.Fabric);
+        // Desde v31: varias por tejido, y cuántas veces se corta cada una en cada color.
+        if (m.Number > 1) w.WriteNumber("number", m.Number);
+        if (m.Times.Count > 0)
+        {
+            w.WriteStartArray("times");
+            foreach (var (color, times) in m.Times)
+            {
+                w.WriteStartObject();
+                w.WriteString("color", color);
+                w.WriteNumber("count", times);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         w.WriteNumber("width", m.FabricWidthMm);
         w.WriteStartArray("order");
         foreach (var q in m.SizeQuantities) w.WriteNumberValue(q);
@@ -1122,7 +1231,7 @@ public static class GbcSerializer
             var fabrics = new Dictionary<string, string>();
             foreach (var f in Items(e, "fabrics"))
                 if (!fabrics.TryAdd(Str(f, "name"), Str(f, "here"))) throw Bad("tejido repetido en un modelo añadido");
-            var guest = new GebeCAD.Core.Markers.GuestModel(Int(e, "number"), Str(e, "name"), Str(e, "path"), Read(Prop(e, "pattern")), Quantities(e), fabrics);
+            var guest = new GebeCAD.Core.Markers.GuestModel(Int(e, "number"), Str(e, "name"), Str(e, "path"), Read(Prop(e, "pattern")), Quantities(e), fabrics) { Variant = e.TryGetProperty("variant", out _) ? Int(e, "variant") : 0 };
             if (guest.Number is < 1 or > GebeCAD.Core.Markers.GuestModel.MaxCount || list.Any(g => g.Number == guest.Number) || guest.Name.Length is 0 or > MaxNameLength || guest.Doc.Guests.Count > 0)
                 throw Bad("modelo añadido no válido");
             list.Add(guest);
@@ -1140,6 +1249,10 @@ public static class GbcSerializer
         if (e.TryGetProperty("modelOrders", out _))
             foreach (var o in Items(e, "modelOrders"))
                 if (!others.TryAdd(Int(o, "model"), Quantities(o))) throw Bad("prendas de un modelo repetidas");
+        var times = new Dictionary<string, int>();
+        if (e.TryGetProperty("times", out _))
+            foreach (var t in Items(e, "times"))
+                if (!times.TryAdd(Str(t, "color"), Int(t, "count"))) throw Bad("color repetido en una marcada");
         var copies = new Dictionary<int, int>();
         foreach (var c in Items(e, "copies"))
             if (!copies.TryAdd(Int(c, "piece"), Int(c, "count"))) throw Bad("piezas por prenda repetidas");
@@ -1197,6 +1310,8 @@ public static class GbcSerializer
         var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings)
         {
             Fabric = e.TryGetProperty("fabric", out _) ? Str(e, "fabric") : "",
+            Number = e.TryGetProperty("number", out _) ? Int(e, "number") : 1,
+            Times = times,
             GuestQuantities = others,
             Splits = splits,
             Limits = limits,

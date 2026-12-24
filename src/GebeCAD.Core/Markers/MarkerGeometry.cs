@@ -1,5 +1,6 @@
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
+using GebeCAD.Core.Production;
 
 namespace GebeCAD.Core.Markers;
 
@@ -18,7 +19,8 @@ public static partial class MarkerGeometry
     public static int CopiesOf(PatternDocument doc, Marker m, int pieceId)
     {
         if (m.PieceCopies.TryGetValue(pieceId, out var written)) return written;
-        if (pieceId < GuestModel.Step && doc.Model.Fabrics.Count == 0) return 1;
+        if (!doc.ForMarkers.Carries(pieceId)) return 0;
+        if (MarkerBook.IsOurs(pieceId) && doc.Model.Fabrics.Count == 0) return 1;
         return m.Fabric.Length == 0 || doc.ForMarkers.FabricOf(pieceId) == m.Fabric ? doc.ForMarkers.CutOf(pieceId)?.Quantity ?? 1 : 0;
     }
 
@@ -36,7 +38,7 @@ public static partial class MarkerGeometry
             var copies = CopiesOf(doc, m, id);
             if (copies == 0) continue;
             for (var k = 0; k < model.Doc.CutSizes.Count; k++)
-                if (GebeCAD.Core.Production.Cutting.CutsInSize(model.Doc, piece.Id, k))
+                if (GebeCAD.Core.Production.Cutting.CutsInSize(model.Doc, piece.Id, k, model.Variant))
                     foreach (var c in CopiesToPlace(doc, m, id, m.QuantityOf(model.Number, k) * copies, placed is null ? [] : [.. placed[(id, k)]]))
                     {
                         var instance = new MarkerInstance(id, k, c);
@@ -263,20 +265,21 @@ public static partial class MarkerGeometry
         var warnings = new List<string>();
         int? plies = null;
         double? total = null;
-        if (doc.Order is { } order && order.TotalGarments(doc.CutSizes) > 0)
+        if (doc.Order is { } order && order.TotalGarments(doc) > 0)
         {
-            var need = 0;
-            for (var k = 0; k < doc.CutSizes.Count; k++)
-            {
-                var wanted = order.QuantityOf(doc.CutSizes.Names[k]);
-                if (wanted == 0) continue;
-                if (m.QuantityOf(k) == 0)
-                {
-                    warnings.Add($"La orden pide la talla {doc.CutSizes.Names[k]} y la marcada no la lleva.");
-                    continue;
-                }
-                need = Math.Max(need, (wanted + m.QuantityOf(k) - 1) / m.QuantityOf(k));
-            }
+            // Si sale del reparto de la orden (0.52), ya dice cuántas veces se corta. Si no, las que hagan falta para que salga todo.
+            var need = m.Repeats;
+            if (need > 0) warnings.AddRange(OrderPlan.Problems(doc, order, m.Fabric));
+            else
+                foreach (var model in ModelsIn(doc, m))
+                    for (var k = 0; k < model.Doc.CutSizes.Count; k++)
+                    {
+                        var (name, many) = (model.Doc.CutSizes.Names[k], m.QuantityOf(model.Number, k));
+                        var wanted = order.QuantityOf(model.Number, name);
+                        if (wanted == 0) continue;
+                        if (many == 0) warnings.Add($"La orden pide la talla {name}{(model.Number > 0 ? $" de {model.Name}" : "")} y la marcada no la lleva.");
+                        else need = Math.Max(need, (wanted + many - 1) / many);
+                    }
             if (need > 0)
             {
                 // Enfrentada, cada marcada se corta en parejas de hojas.
@@ -287,7 +290,7 @@ public static partial class MarkerGeometry
                 warnings.Add($"El aprovechamiento no llega al mínimo de la orden ({min:0.#} %).");
         }
         var o = m.Options;
-        if (plies is int pl && o.MaxPlies is int max && pl > max) warnings.Add($"Hacen falta {pl} capas y el máximo es {max}: parte el tendido.");
+        if (plies is int pl && o.MaxPlies is int max && pl > max && m.Repeats == 0) warnings.Add($"Hacen falta {pl} capas y el máximo es {max}: reparte la orden en varias marcadas o tiende varias veces.");
         if (o.MaxSpreadMm is double ml && length > ml) warnings.Add($"La marcada mide más que el largo máximo de tendido ({Cm(ml)}).");
         if (Wasted(doc, m).ToArray() is { Length: > 0 } wasted)
             warnings.Add($"{string.Join(", ", wasted)}: con la tela en dos hojas, de cada una que coloques sale otra del revés, que no vale.");
@@ -297,6 +300,16 @@ public static partial class MarkerGeometry
     /// <summary>Hojas de tela que se tienden para cortar la marcada una vez.</summary>
     internal static int PliesPerLay(MarkerSettings o) => o.Spread == FabricSpread.FaceToFace && o.PerPlacement == 2 ? 2 : 1;
 
+    /// <summary>Las capas que pide la orden: «15 capas (Azul 10, Rojo 5)». En blanco, si la marcada no sale de repartir una.</summary>
+    public static string PliesText(Marker m)
+    {
+        var (es, each) = (System.Globalization.CultureInfo.GetCultureInfo("es-ES"), PliesPerLay(m.Options));
+        if (m.Repeats == 0) return "";
+        var colors = m.Times.Where(t => t.Key.Length > 0).Select(t => $"{t.Key} {(t.Value * each).ToString("#,0", es)}").ToArray();
+        var plies = m.Repeats * each;
+        return $"{plies.ToString("#,0", es)} {(plies == 1 ? "capa" : "capas")}" + (colors.Length == 1 && m.Times.Count == 1 ? $" en {m.Times.First().Key}" : colors.Length > 0 ? $" ({string.Join(", ", colors)})" : "");
+    }
+
     /// <summary>
     /// Código sugerido: referencia del modelo, tejido de la orden, ancho (cm), tallas con su cantidad y fecha (aammdd).
     /// Ej.: «CH-12 Principal 150 38x3 40x5 261217».
@@ -305,7 +318,7 @@ public static partial class MarkerGeometry
     {
         var parts = new List<string>();
         if (doc.Model.Reference.Length > 0) parts.Add(doc.Model.Reference);
-        if (doc.Model.Fabrics.Count > 1 && m.Fabric.Length > 0) parts.Add(m.Fabric);
+        if ((doc.Model.Fabrics.Count > 1 || m.Number > 1) && m.Fabric.Length > 0) parts.Add(doc.NameOf(m.Key));
         else if (doc.Order is { } order && order.Fabric.Length > 0) parts.Add(order.Fabric);
         parts.Add((m.FabricWidthMm / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
         foreach (var model in ModelsIn(doc, m))

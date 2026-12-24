@@ -19,16 +19,25 @@ public sealed record GuestModel(int Number, string Name, string Path, PatternDoc
     public const int MaxCount = 99;
     public const int MaxNameLength = 80;
 
+    /// <summary>En cuál de sus variantes viene (0.52); 0, la de siempre.</summary>
+    public int Variant { get; init; }
+
     /// <summary>Número en la marcada de una pieza suya.</summary>
     public int IdOf(int pieceId) => Number * Step + pieceId;
 }
 
 /// <summary>Las marcadas, la que se ve y los modelos añadidos: lo que cambia de una vez y se deshace de una vez.</summary>
-public readonly record struct MarkerSet(IReadOnlyList<Marker> All, string? Shown, IReadOnlyList<GuestModel> Guests);
+public readonly record struct MarkerSet(IReadOnlyList<Marker> All, MarkerKey? Shown, IReadOnlyList<GuestModel> Guests);
 
-/// <summary>Un modelo de los que lleva la marcada: el nuestro (número 0) o uno añadido.</summary>
+/// <summary>Un modelo de los que lleva la marcada: el nuestro (número 0), otra variante del nuestro (0.52) o uno añadido.</summary>
 public readonly record struct MarkerModel(int Number, string Name, PatternDocument Doc)
 {
+    /// <summary>Variante de su modelo.</summary>
+    public int Variant { get; init; }
+
+    /// <summary>¿Es de nuestro patrón?</summary>
+    public bool IsOurs => MarkerBook.IsOurLine(Number);
+
     public int IdOf(int pieceId) => Number * GuestModel.Step + pieceId;
 }
 
@@ -36,6 +45,17 @@ public readonly record struct MarkerModel(int Number, string Name, PatternDocume
 public readonly struct MarkerBook(PatternDocument doc)
 {
     public static int ModelOf(int pieceId) => pieceId / GuestModel.Step;
+
+    /// <summary>Con qué número van en la marcada las variantes de nuestro modelo: la 0, con el 0; las demás, detrás de los modelos añadidos.</summary>
+    public static int LineOfVariant(int variant) => variant == 0 ? 0 : GuestModel.MaxCount + 1 + variant;
+
+    /// <summary>¿Es de nuestro patrón lo que va con ese número de modelo?</summary>
+    public static bool IsOurLine(int number) => number is 0 or > GuestModel.MaxCount;
+
+    /// <summary>¿Es de nuestro patrón la pieza?</summary>
+    public static bool IsOurs(int pieceId) => IsOurLine(ModelOf(pieceId));
+
+    private static int VariantOfLine(int number) => number == 0 ? 0 : number - GuestModel.MaxCount - 1;
 
     public static int ModelOf(MarkerInstance instance) => ModelOf(instance.PieceId);
 
@@ -47,8 +67,25 @@ public readonly struct MarkerBook(PatternDocument doc)
         get
         {
             var own = doc;
-            return doc.Guests.Select(g => new MarkerModel(g.Number, g.Name, g.Doc)).Prepend(new MarkerModel(0, NameOf(own, "Este patrón"), own));
+            var reference = own.Model.Reference.Trim();
+            var ours = own.Model.Variants.Count == 0 ? [new MarkerModel(0, NameOf(own, "Este patrón"), own)]
+                : own.Model.Variants.Select(v => new MarkerModel(LineOfVariant(v.Number), reference.Length > 0 ? $"{reference}, {v.Name}" : v.Name, own) { Variant = v.Number });
+            return ours.Concat(own.Guests.Select(g => new MarkerModel(g.Number, g.Name, g.Doc) { Variant = g.Variant }));
         }
+    }
+
+    /// <summary>Variante de su modelo con la que va la pieza.</summary>
+    public int VariantOf(int pieceId)
+    {
+        var number = ModelOf(pieceId);
+        return IsOurLine(number) ? VariantOfLine(number) : doc.Guests.FirstOrDefault(g => g.Number == number)?.Variant ?? 0;
+    }
+
+    /// <summary>¿La lleva su variante?</summary>
+    public bool Carries(int pieceId)
+    {
+        var (own, id) = Of(pieceId);
+        return own.Model.Carries(id, VariantOf(pieceId));
     }
 
     internal static string NameOf(PatternDocument d, string otherwise) => d.Model.Reference.Trim() is { Length: > 0 } reference ? reference : otherwise;
@@ -58,6 +95,7 @@ public readonly struct MarkerBook(PatternDocument doc)
     {
         if (pieceId < GuestModel.Step) return (doc, pieceId);
         var number = ModelOf(pieceId);
+        if (IsOurLine(number)) return (doc, doc.Model.VariantOf(VariantOfLine(number)) is null ? 0 : pieceId % GuestModel.Step);
         foreach (var g in doc.Guests)
             if (g.Number == number) return (g.Doc, pieceId % GuestModel.Step);
         return (doc, 0);
@@ -74,7 +112,7 @@ public readonly struct MarkerBook(PatternDocument doc)
     public PieceCut? CutOf(int pieceId)
     {
         var (own, id) = Of(pieceId);
-        return own.Model.CutOf(id);
+        return own.Model.CutOf(id, VariantOf(pieceId));
     }
 
     public PieceInfo InfoOf(int pieceId)
@@ -105,7 +143,8 @@ public readonly struct MarkerBook(PatternDocument doc)
     public string FabricOf(int pieceId)
     {
         var (own, id) = Of(pieceId);
-        var theirs = own.Model.CutOf(id)?.Fabric ?? Costing.FabricsOf(own)[0].Name;
+        if (!own.Model.Carries(id, VariantOf(pieceId))) return "";
+        var theirs = own.Model.CutOf(id, VariantOf(pieceId))?.Fabric ?? Costing.FabricsOf(own)[0].Name;
         if (ReferenceEquals(own, doc)) return theirs;
         var guest = doc.Guests.First(g => g.Number == ModelOf(pieceId));
         var here = guest.Fabrics.GetValueOrDefault(theirs) ?? "";

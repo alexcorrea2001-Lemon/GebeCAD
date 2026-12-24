@@ -138,15 +138,20 @@ public sealed partial class PatternDocument
     internal void MoveMarkerSizes(Func<int, int> now, int count)
     {
         // Las de los modelos añadidos llevan sus propias tallas: no cambian.
-        MarkerInstance? To(MarkerInstance i) => i.PieceId >= GuestModel.Step ? i : now(i.SizeIndex) is >= 0 and var k ? i with { SizeIndex = k } : null;
+        MarkerInstance? To(MarkerInstance i) => !MarkerBook.IsOurs(i.PieceId) ? i : now(i.SizeIndex) is >= 0 and var k ? i with { SizeIndex = k } : null;
         markers = [.. markers.Select(m =>
         {
-            var quantities = new int[count];
-            for (var i = 0; i < m.SizeQuantities.Count; i++)
-                if (m.SizeQuantities[i] > 0 && now(i) is >= 0 and var k) quantities[k] += m.SizeQuantities[i];
+            int[] Moved(IReadOnlyList<int> old)
+            {
+                var quantities = new int[count];
+                for (var i = 0; i < old.Count; i++)
+                    if (old[i] > 0 && now(i) is >= 0 and var k) quantities[k] += old[i];
+                return quantities;
+            }
             return m with
             {
-                SizeQuantities = quantities,
+                SizeQuantities = Moved(m.SizeQuantities),
+                GuestQuantities = m.GuestQuantities.ToDictionary(q => q.Key, q => MarkerBook.IsOurLine(q.Key) ? Moved(q.Value) : q.Value),
                 Placements = [.. m.Placements.Where(p => To(p.Instance) is not null).Select(p => p with { Instance = To(p.Instance)!.Value })],
                 Splits = m.Splits.Where(s => To(s.Key) is not null).ToDictionary(s => To(s.Key)!.Value, s => s.Value),
             };

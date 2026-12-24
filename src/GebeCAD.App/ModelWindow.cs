@@ -30,7 +30,7 @@ internal sealed class ModelWindow : Window
     internal readonly List<(int PieceId, ComboBox Fabric, TextBox Quantity, CheckBox Pairs, TextBox Sizes)> Pieces = [];
     private List<SeamException> seams = [];
 
-    public ModelWindow(Func<PatternDocument> document, Func<ICommand, string?> run)
+    public ModelWindow(Func<PatternDocument> document, Func<ICommand, string?> run, Action? openVariants = null)
     {
         this.document = document;
         this.run = run;
@@ -95,6 +95,11 @@ internal sealed class ModelWindow : Window
         DockPanel.SetDock(save, Dock.Right);
         bar.Children.Add(close);
         bar.Children.Add(save);
+        if (openVariants is not null)
+            bar.Children.Add(Btn("Variantes…", () =>
+            {
+                if (Apply()) openVariants();
+            }, "La misma prenda con otras piezas o con alguna de otra tela: manga larga o corta, por ejemplo"));
         panel.Children.Add(bar);
         Content = new ScrollViewer
         {
@@ -243,7 +248,7 @@ internal sealed class ModelWindow : Window
             }
             cuts[pieceId] = new PieceCut(fabric, qty, pairsBox.IsChecked == true, sizes);
         }
-        var model = new GarmentModel(reference.Text.Trim(), description.Text.Trim(), fabrics, cuts, seams) { Expenses = doc.Model.Expenses };
+        var model = new GarmentModel(reference.Text.Trim(), description.Text.Trim(), fabrics, cuts, seams) { Expenses = doc.Model.Expenses, Variants = doc.Model.Variants };
         if (run(new SetModelCommand(model)) is { } error)
         {
             Note(message, error, error: true);

@@ -42,7 +42,7 @@ public static class MenuLayout
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
     private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
     private static readonly MenuGroup AutoRules = G("Reglas automáticas", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade");
-    private static readonly MenuGroup Order = G("Modelo y orden", "model", "productionOrder", "costs", "matchLine");
+    private static readonly MenuGroup Order = G("Modelo y orden", "model", "variants", "productionOrder", "costs", "matchLine");
 
     private static readonly IReadOnlyList<MenuTab> TabsLayout =
     [

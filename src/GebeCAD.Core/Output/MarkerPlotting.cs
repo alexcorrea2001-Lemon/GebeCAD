@@ -179,7 +179,7 @@ public static class MarkerPlotting
             if (data.HasFlag(what) && text.Trim().Length > 0) lines.Add((text.Trim(), height));
         }
         var model = MarkerBook.ModelOf(id);
-        Add(MarkerData.Model, 7, model == 0 ? doc.Model.Reference : doc.Guests.FirstOrDefault(g => g.Number == model)?.Name ?? "");
+        Add(MarkerData.Model, 7, model == 0 && doc.Model.Variants.Count == 0 ? doc.Model.Reference : book.Models.FirstOrDefault(x => x.Number == model).Name ?? "");
         Add(MarkerData.Name, 10, book.PieceOf(id).Name + MarkerGeometry.PartName(p));
         Add(MarkerData.Size, 8, "Talla " + book.SizeName(p.Instance));
         if (data.HasFlag(MarkerData.Garment))
@@ -225,11 +225,12 @@ public static class MarkerPlotting
         static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         string Cm(double mm) => (mm / 10).ToString("0.#", Es) + " cm";
         var order = doc.Order is { Number.Length: > 0 } o ? "Orden " + o.Number : null;
-        var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Model.Fabrics.Count > 0 ? m.Fabric : doc.Order?.Fabric);
+        var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Model.Fabrics.Count > 0 ? m.Fabric : doc.Order?.Fabric)
+            + (doc.MarkersOf(m.Fabric).Count is > 1 and var all ? $", marcada {m.Number} de {all}" : "");
         if (first.Length > 0) yield return first;
         var sizes = MarkerGeometry.ModelsIn(doc, m).Select(x => (x.Number, x.Name, Sizes: string.Join(", ", Enumerable.Range(0, x.Doc.CutSizes.Count).Where(k => m.QuantityOf(x.Number, k) > 0)
             .Select(k => $"{x.Doc.CutSizes.Names[k]} × {m.QuantityOf(x.Number, k)}")))).Where(x => x.Sizes.Length > 0).ToArray();
-        yield return Join(string.Join(" · ", sizes.Select(x => (x.Number > 0 ? x.Name + ": tallas " : "Tallas ") + x.Sizes)), pieces + (pieces == 1 ? " pieza" : " piezas"));
+        yield return Join(string.Join(" · ", sizes.Select(x => (x.Number > 0 ? x.Name + ": tallas " : "Tallas ") + x.Sizes)), pieces + (pieces == 1 ? " pieza" : " piezas"), MarkerGeometry.PliesText(m));
         yield return Join("Ancho " + Cm(m.FabricWidthMm), MarkerGeometry.SpreadName(m.Options.Spread) is { } spread ? "Tela " + spread : null, "Largo " + Cm(lengthMm), $"Aprovechamiento {MarkerGeometry.EfficiencyPercent(doc, m).ToString("0.#", Es)} %", when.ToString("dd/MM/yyyy", Es));
     }
 }

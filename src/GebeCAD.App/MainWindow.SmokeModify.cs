@@ -255,6 +255,7 @@ public partial class MainWindow
         RunOutputSmokeTest(name => Shot(name));
         RunMarkerPlacingSmokeTest(name => Shot(name));
         RunMarkerModelsSmokeTest(name => Shot(name));
+        RunOrderSmokeTest(name => Shot(name));
         RunSewingSmokeTest(name => Shot(name));
         RunVerifySmokeTest(name => Shot(name));
         RunGradingSmokeTest(name => Shot(name));

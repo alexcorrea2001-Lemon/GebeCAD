@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -24,25 +25,29 @@ internal sealed class MarkerFabricWindow : Window
     internal sealed record PieceRow(int PieceId, string Name, ComboBox HalfTurn, ComboBox Flip, TextBox Tilt, TextBox Gap);
 
     private readonly PatternDocument doc;
-    private readonly Marker marker;
+    private Marker marker;
     private readonly Func<Marker, string?> apply;
+    private readonly Func<IReadOnlyList<StoredFabric>> known;
+    private readonly Action<StoredFabric> remember;
+    private readonly Action<string> forget;
     private readonly TextBlock message = Message();
     private readonly FabricPicture picture = new() { Height = 150 };
     private readonly List<PieceRow> rows = [];
     private readonly ToggleButton doubled, halfTurn, flip;
-    private readonly TextBox gap, selvedge, tilt, shrinkLength, shrinkWidth, stripe, stripeAt, plaid, plaidAt, code, plies, longest;
-    private readonly ComboBox category = new() { IsEditable = true };
+    private readonly TextBox width, gap, selvedge, tilt, shrinkLength, shrinkWidth, stripe, stripeAt, plaid, plaidAt, code, plies, longest, perMarker;
+    private readonly ComboBox category = new() { IsEditable = true, Width = 210 };
+    private readonly Button forgetIt;
     private readonly TextBlock count = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap };
     private bool ready;
     private FabricSpread spread;
     private Bundling bundling;
 
-    public MarkerFabricWindow(PatternDocument doc, IReadOnlyList<MarkerCategory> categories, Action<MarkerCategory> saveCategory, Func<Marker, string?> apply)
+    public MarkerFabricWindow(PatternDocument doc, Func<IReadOnlyList<StoredFabric>> known, Action<StoredFabric> remember, Action<string> forget, Func<Marker, string?> apply)
     {
-        (this.doc, marker, this.apply) = (doc, doc.Marker, apply);
+        (this.doc, marker, this.known, this.remember, this.forget, this.apply) = (doc, doc.Marker, known, remember, forget, apply);
         var o = marker.Options;
         (spread, bundling) = (o.Spread, o.Bundling);
-        Setup(this, $"Tela y permisos: marcada de {marker.Fabric}", Math.Min(1060, SystemParameters.WorkArea.Width - 30));
+        Setup(this, doc.MarkersOf(marker.Fabric).Count > 1 ? $"Tela y permisos: las {doc.MarkersOf(marker.Fabric).Count} marcadas de {marker.Fabric}" : $"Tela y permisos: marcada de {marker.Fabric}", Math.Min(1060, SystemParameters.WorkArea.Width - 30));
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
         (MinWidth, MinHeight) = (860, 480);
@@ -71,11 +76,14 @@ internal sealed class MarkerFabricWindow : Window
         (shrinkLength, shrinkWidth) = (Percent(o.ShrinkLengthPct, "a lo largo"), Percent(o.ShrinkWidthPct, "a lo ancho"));
         (stripe, stripeAt) = (Length(o.Pattern.StripeMm, "Cada cuánto se repite la raya que va a lo largo de la tela. Vacío si no hay"), Length(o.Pattern.StripeOffsetMm, "Desde el borde de abajo hasta la primera raya"));
         (plaid, plaidAt) = (Length(o.Pattern.PlaidMm, "Cada cuánto se repite la raya que va de orillo a orillo. Vacío si no hay"), Length(o.Pattern.PlaidOffsetMm, "Desde el principio de la tela hasta la primera raya"));
+        width = Length(marker.FabricWidthMm, "De orillo a orillo, sin contar los orillos");
         code = Box(o.Code);
+        perMarker = Box(known().FirstOrDefault(f => f.Name == o.Category)?.MaxGarments?.ToString(Es) ?? "", 70);
+        perMarker.ToolTip = "Al repartir una orden, prendas en cada marcada como mucho. Se guarda con la tela";
         plies = Box(o.MaxPlies?.ToString(Es) ?? "", 70);
         longest = Box(o.MaxSpreadMm is { } most ? Units.Format(most) : "", 70);
 
-        var left = new StackPanel { Children = { SpreadPart(), BundlingPart(), AllowPart(), LimitsPart(categories, saveCategory) } };
+        var left = new StackPanel { Children = { SpreadPart(), BundlingPart(), AllowPart(), LimitsPart() } };
         var right = new StackPanel { Children = { Card(new StackPanel { Children = { picture, count } }), PatternPart(), PiecesPart() } };
         var columns = new Grid { Margin = new Thickness(20, 16, 14, 0), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(16) }, new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) } } };
         Grid.SetColumn(right, 2);
@@ -97,7 +105,10 @@ internal sealed class MarkerFabricWindow : Window
         message.VerticalAlignment = VerticalAlignment.Center;
         foot.Children.Add(message);
         DockPanel.SetDock(foot, Dock.Bottom);
-        Content = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = columns } } };
+        forgetIt = Btn("Olvidarla", Forget, "La quita de la lista de este ordenador. Las marcadas que la usan no cambian");
+        var top = StoredBand();
+        DockPanel.SetDock(top, Dock.Top);
+        Content = new DockPanel { Children = { top, foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = columns } } };
         ready = true;
         Refresh();
     }
@@ -146,7 +157,7 @@ internal sealed class MarkerFabricWindow : Window
             };
             spreadChoice.Children.Add(choice);
         }
-        return Card(new StackPanel { Children = { Heading("Cómo se tiende la tela"), spreadChoice, doubled } });
+        return Card(new StackPanel { Children = { Heading("Cómo se tiende la tela"), Field($"Ancho de la tela ({Units.Symbol})", width, 150), spreadChoice, doubled } });
     }
 
     private Border BundlingPart()
@@ -200,36 +211,117 @@ internal sealed class MarkerFabricWindow : Window
             : $"Un trozo de {Units.Format(500)} × {Units.Format(500)} {Units.Symbol} se corta de {Units.Format(500 * length)} de largo por {Units.Format(500 * width)} de ancho, y después se queda en su medida.";
     }
 
-    private Border LimitsPart(IReadOnlyList<MarkerCategory> categories, Action<MarkerCategory> saveCategory)
+    /// <summary>
+    /// Las telas guardadas (0.52): elegir una pone todo lo suyo, y lo que hay en la ventana se puede guardar con su nombre para usarlo en cualquier patrón.
+    /// </summary>
+    private Border StoredBand()
+    {
+        FillStored(marker.Options.Category);
+        category.SelectionChanged += (_, _) =>
+        {
+            if (ready && category.SelectedItem is string n && known().FirstOrDefault(c => c.Name == n) is { } f) Load(StoredFabrics.On(doc, Read().Marker ?? marker, f), f.MaxGarments);
+        };
+        AutomationProperties.SetName(category, "Tela guardada");
+        category.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => CanForget()));
+        var save = Btn("Guardar esta tela", Remember, "Guarda con ese nombre todo lo de esta ventana, para usarlo en cualquier patrón. Queda en este ordenador");
+        (save.Margin, forgetIt.Margin) = (new Thickness(8, 0, 6, 0), new Thickness(0));
+        var says = Hint("Elige una tela que ya tengas guardada, o escribe un nombre y guarda esta.");
+        (says.Margin, says.VerticalAlignment) = (new Thickness(16, 0, 0, 0), VerticalAlignment.Center);
+        var name = new TextBlock { Text = "Tela", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        CanForget();
+        return new Border
+        {
+            Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(24, 12, 24, 12),
+            Child = new DockPanel { Children = { name, category, save, forgetIt, says } },
+        };
+    }
+
+    private void FillStored(string name)
+    {
+        var was = ready;
+        ready = false;
+        category.Items.Clear();
+        foreach (var f in known()) category.Items.Add(f.Name);
+        category.Text = name;
+        ready = was;
+    }
+
+    private void CanForget() => forgetIt.Visibility = known().Any(f => f.Name == category.Text.Trim()) ? Visibility.Visible : Visibility.Collapsed;
+
+    internal void Remember()
+    {
+        var (made, error) = Read();
+        int? most = null;
+        if (perMarker.Text.Trim().Length > 0)
+        {
+            if (int.TryParse(perMarker.Text.Trim(), NumberStyles.None, Es, out var n) && n is >= 1 and <= Marker.MaxQuantity) most = n;
+            else error ??= "Las prendas de cada marcada tienen que ser un número entero, por ejemplo 6.";
+        }
+        var stored = made is null ? null : StoredFabrics.From(doc, made, category.Text, most);
+        if (stored is not null) error ??= StoredFabrics.Problem(stored);
+        if (error is null)
+        {
+            remember(stored!);
+            FillStored(stored!.Name);
+            CanForget();
+        }
+        Note(message, error ?? $"«{stored!.Name}» guardada. Está en la lista de cualquier patrón que abras en este ordenador.", error is not null);
+    }
+
+    private void Forget()
+    {
+        var name = category.Text.Trim();
+        forget(name);
+        FillStored(name);
+        CanForget();
+        Note(message, $"«{name}» ya no está en la lista.");
+    }
+
+    /// <summary>Pone en la ventana lo de esa marcada.</summary>
+    private void Load(Marker now, int? most)
+    {
+        ready = false;
+        var o = now.Options;
+        marker = now;
+        ((RadioButton)spreadChoice.Children[(int)o.Spread]).IsChecked = true;
+        ((RadioButton)bundlingChoice.Children[(int)o.Bundling]).IsChecked = true;
+        (spread, bundling) = (o.Spread, o.Bundling);
+        (doubled.IsChecked, halfTurn.IsChecked, flip.IsChecked) = (o.Doubled, o.Rotate180Allowed, o.FlipAllowed);
+        static string Mm(double mm) => mm == 0 ? "" : Units.Format(mm);
+        static string Pct(double pct) => pct == 0 ? "" : pct.ToString("0.##", Es);
+        (width.Text, gap.Text, selvedge.Text, tilt.Text) = (Mm(now.FabricWidthMm), Mm(o.GapMm), Mm(o.SelvedgeMm), Pct(o.MaxTiltDeg));
+        (shrinkLength.Text, shrinkWidth.Text) = (Pct(o.ShrinkLengthPct), Pct(o.ShrinkWidthPct));
+        (stripe.Text, stripeAt.Text, plaid.Text, plaidAt.Text) = (Mm(o.Pattern.StripeMm), Mm(o.Pattern.StripeOffsetMm), Mm(o.Pattern.PlaidMm), Mm(o.Pattern.PlaidOffsetMm));
+        (plies.Text, longest.Text, perMarker.Text) = (o.MaxPlies?.ToString(Es) ?? "", o.MaxSpreadMm is { } l ? Units.Format(l) : "", most?.ToString(Es) ?? "");
+        foreach (var r in rows)
+        {
+            var own = now.Limits.GetValueOrDefault(r.PieceId) ?? new PieceLimits();
+            static int Three(bool? v) => v is null ? 0 : v.Value ? 1 : 2;
+            (r.HalfTurn.SelectedIndex, r.Flip.SelectedIndex) = (Three(own.HalfTurn), Three(own.Flip));
+            (r.Tilt.Text, r.Gap.Text) = (own.MaxTiltDeg?.ToString("0.##", Es) ?? "", Mm(own.ExtraGapMm));
+        }
+        ready = true;
+        CanForget();
+        Refresh();
+    }
+
+    /// <summary>Elige una tela guardada (prueba de humo).</summary>
+    internal void Pick(string name) => category.SelectedItem = name;
+
+    /// <summary>Escribe el nombre de la tela (prueba de humo).</summary>
+    internal void CallIt(string name) => category.Text = name;
+
+    private Border LimitsPart()
     {
         var suggest = Btn("Sugerir", () => code.Text = MarkerGeometry.SuggestCode(doc, marker, DateTime.Now), "Referencia, tejido, ancho, tallas y fecha");
         suggest.Margin = new Thickness(6, 0, 0, 0);
         DockPanel.SetDock(suggest, Dock.Right);
-        foreach (var c in categories) category.Items.Add(c.Name);
-        category.Text = marker.Options.Category;
-        category.SelectionChanged += (_, _) =>
-        {
-            if (category.SelectedItem is not string n || categories.FirstOrDefault(c => c.Name == n) is not { } known) return;
-            plies.Text = known.MaxPlies?.ToString(Es) ?? "";
-            longest.Text = known.MaxSpreadMm is { } l ? Units.Format(l) : "";
-        };
-        var save = Btn("Recordar para esta tela", () =>
-        {
-            var (made, error) = Read();
-            if (made is not null && made.Options.Category.Length == 0) error = "Escribe qué tela es, por ejemplo «Punto fino» o «Vaquero».";
-            if (error is null) saveCategory(new MarkerCategory { Name = made!.Options.Category, MaxPlies = made.Options.MaxPlies, MaxSpreadMm = made.Options.MaxSpreadMm });
-            Note(message, error ?? $"«{made!.Options.Category}» guardada en este ordenador.", error is not null);
-        }, "Guarda estas capas y este largo con ese nombre, en este ordenador");
-        save.HorizontalAlignment = HorizontalAlignment.Left;
-        save.VerticalAlignment = VerticalAlignment.Bottom;
-        save.Margin = new Thickness(0, 0, 0, 8);
         return Card(new StackPanel
         {
             Children =
             {
                 Heading("Tendido y código"),
-                new StackPanel { Orientation = Orientation.Horizontal, Children = { Field("Tipo de tela", category, 128), Field("Hojas como mucho", plies, 118), Field($"Largo máximo ({Units.Symbol})", longest, 118) } },
-                save,
+                new StackPanel { Orientation = Orientation.Horizontal, Children = { Field("Capas como mucho", plies, 124), Field($"Largo de la mesa ({Units.Symbol})", longest, 142), Field("Prendas por marcada", perMarker, 134) } },
                 Caption("Código de la marcada"),
                 new DockPanel { Children = { suggest, code } },
             },
@@ -283,14 +375,14 @@ internal sealed class MarkerFabricWindow : Window
             ComboBox Three(bool? value, string what)
             {
                 var box = new ComboBox { ItemsSource = AsFabric, SelectedIndex = value is null ? 0 : value.Value ? 1 : 2, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                System.Windows.Automation.AutomationProperties.SetName(box, $"{piece.Name}: {what}");
+                AutomationProperties.SetName(box, $"{piece.Name}: {what}");
                 return box;
             }
             TextBox Number(string text, string what, string tip)
             {
                 var box = Box(text);
                 (box.Margin, box.VerticalAlignment, box.ToolTip) = (new Thickness(4, 0, 0, 0), VerticalAlignment.Center, tip);
-                System.Windows.Automation.AutomationProperties.SetName(box, $"{piece.Name}: {what}");
+                AutomationProperties.SetName(box, $"{piece.Name}: {what}");
                 return box;
             }
             var row = new PieceRow(id, piece.Name, Three(own.HalfTurn, "media vuelta"), Three(own.Flip, "voltear"),
@@ -352,7 +444,7 @@ internal sealed class MarkerFabricWindow : Window
         if (plies.Text.Trim().Length > 0)
         {
             if (int.TryParse(plies.Text.Trim(), NumberStyles.Integer, Es, out var n)) most = n;
-            else error ??= "Las hojas como mucho tienen que ser un número entero.";
+            else error ??= "Las capas como mucho tienen que ser un número entero.";
         }
         var settings = new MarkerSettings(code.Text.Trim(), Length(gap, "Entre piezas"), Length(selvedge, "Junto al orillo"), spread, halfTurn.IsChecked == true, flip.IsChecked == true, category.Text.Trim(), most,
             longest.Text.Trim().Length == 0 ? null : Length(longest, "Largo máximo"))
@@ -371,7 +463,8 @@ internal sealed class MarkerFabricWindow : Window
             if (!own.IsDefault) limits[r.PieceId] = own;
         }
         if (error is not null) return (null, error);
-        var made = marker with { Settings = settings, Limits = limits };
+        var made = marker with { FabricWidthMm = Length(width, "Ancho de la tela"), Settings = settings, Limits = limits };
+        if (error is not null) return (null, error);
         return made.Validate() is { } why ? (null, why) : (made, null);
     }
 
@@ -389,17 +482,11 @@ internal sealed class MarkerFabricWindow : Window
             + $"{(pieces == 1 ? "Se coloca 1 pieza" : $"Se colocan {pieces} piezas")}" + (made.Options.PerPlacement == 2 ? ", y de cada una salen dos." : ".");
     }
 
-    /// <summary>Guarda. Las piezas que con esta tela ya no hacen falta se quitan, y las dobladas se abren si ya no hay doblez.</summary>
+    /// <summary>Guarda, en todas las marcadas de ese tejido. Las piezas que con esta tela ya no hacen falta se quitan.</summary>
     internal bool Apply()
     {
         var (made, error) = Read();
-        if (made is not null)
-        {
-            made = made with { Placements = [.. made.Placements.Select(p => p.Folded && !MarkerGeometry.CanFold(doc, made, p.Instance) ? p with { Folded = false } : p)] };
-            var needed = MarkerGeometry.RequiredInstances(doc, made).ToHashSet();
-            made = made with { Placements = [.. made.Placements.Where(p => needed.Contains(p.Instance))] };
-            error = apply(made);
-        }
+        if (made is not null) error = apply(made);
         Note(message, error ?? "", error: true);
         return error is null;
     }

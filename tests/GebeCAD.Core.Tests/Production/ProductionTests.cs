@@ -47,6 +47,8 @@ public class ProductionTests
         new("OP-7", "Principal", 1500, null, null, null, null, 0, FabricDirection.OneWay, MatchKind.None, [],
             q.ToDictionary(t => t.Size, t => t.Qty), "");
 
+    private void ToMarkers() => stack.Execute(new SetGuestsCommand(OrderPlan.Applied(doc, OrderPlan.All(doc, doc.Order!)), "Marcadas de la orden"));
+
     [Fact]
     public void Etiqueta_de_corte_sale_de_los_datos_del_modelo()
     {
@@ -104,13 +106,14 @@ public class ProductionTests
         Assert.Equal(2, row.PerGarment);
         Assert.Equal(16, row.Total);
 
-        stack.Execute(new OrderToMarkerCommand());
+        ToMarkers();
         Assert.Equal(1500, doc.Marker.FabricWidthMm);
         Assert.Equal([0, 3, 5, 0, 0], doc.Marker.SizeQuantities);
-        Assert.Equal(0, doc.Marker.CopiesOf(lining));
+        Assert.Equal(0, MarkerGeometry.CopiesOf(doc, doc.Marker, lining));
         Assert.Equal(16, MarkerGeometry.RequiredInstances(doc, doc.Marker).Count);
+        Assert.Equal(["Principal", "Forro"], doc.Markers.Select(m => m.Fabric));
         stack.Undo();
-        Assert.Equal(1, doc.Marker.CopiesOf(lining));
+        Assert.Empty(doc.Markers);
     }
 
     [Fact]
@@ -118,7 +121,7 @@ public class ProductionTests
     {
         stack.Execute(new SetModelCommand(Model(new PieceCut("Principal", 1, false, ["44"]), new PieceCut("Principal", 1, false, null))));
         stack.Execute(new SetOrderCommand(Order(("40", 2), ("44", 1))));
-        stack.Execute(new OrderToMarkerCommand());
+        ToMarkers();
         var required = MarkerGeometry.RequiredInstances(doc, doc.Marker);
         Assert.Equal(1, required.Count(i => i.PieceId == front));
         Assert.Equal(3, required.Count(i => i.PieceId == lining));

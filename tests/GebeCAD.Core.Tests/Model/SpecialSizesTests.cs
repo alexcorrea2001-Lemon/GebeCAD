@@ -91,7 +91,7 @@ public class SpecialSizesTests
         Assert.Equal(6, Cutting.PiecesToCut(doc, doc.Order!)[0].Total);
         Assert.True(Cutting.CutsInSize(doc, leg, 5)); // se corta en la 40, y la 40 L es una 40
         Assert.False(Cutting.CutsInSize(doc, leg, 6));
-        var m = Cutting.ToMarker(doc, doc.Order!);
+        var m = OrderPlan.Applied(doc, OrderPlan.All(doc, doc.Order!)).All[0];
         Assert.Equal(6, MarkerGeometry.RequiredInstances(doc, m).Count);
         stack.Execute(new SetMarkerCommand(MarkerGeometry.LaidOut(doc, m, MarkerGeometry.Unplaced(doc, m)), "M"));
         Assert.Empty(MarkerGeometry.Issues(doc, doc.Marker));

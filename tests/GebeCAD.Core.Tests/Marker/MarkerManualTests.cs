@@ -134,11 +134,11 @@ public class MarkerManualTests
         Assert.Equal(settings, back.Marker.Options);
 
         var order = ProductionOrder.CreateDefault(doc) with { GapMm = 7, MaxPlies = 30, MaxSpreadMm = 5000, Direction = FabricDirection.BothWays };
-        var marker = Cutting.ToMarker(doc, order);
-        Assert.Equal(7, marker.Options.GapMm);
+        var marker = OrderPlan.Applied(doc, OrderPlan.All(doc, order)).All[0];
+        Assert.Equal(5, marker.Options.GapMm); // lo que deja la tela se pone en «Tela y permisos»
         Assert.Equal(30, marker.Options.MaxPlies);
         Assert.Equal(5000, marker.Options.MaxSpreadMm);
-        Assert.True(marker.Options.Rotate180Allowed);
+        Assert.False(marker.Options.Rotate180Allowed);
         Assert.Equal("M-1", marker.Options.Code); // lo demás de la marcada se queda
     }
 

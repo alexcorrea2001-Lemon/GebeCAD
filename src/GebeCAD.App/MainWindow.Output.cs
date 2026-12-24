@@ -173,7 +173,7 @@ public partial class MainWindow
         var doc = editor.Document;
         var stacked = doc.PiecesOnTable.Select(p => (p.Id, At: Surface.StackPointOf(p.Id))).Where(x => x.At is not null).ToDictionary(x => x.Id, x => x.At!.Value);
         var name = doc.Model.Reference.Length > 0 ? doc.Model.Reference : filePath is not null ? Path.GetFileNameWithoutExtension(filePath) : markerMode ? "Marcada" : "Patrón";
-        if (markerMode && doc.MarkerFabrics.Count > 1) name += " " + doc.Marker.Fabric;
+        if (markerMode && doc.MarkerKeys.Count > 1) name += " " + doc.NameOf(doc.Marker.Key);
         return new PlotWindow(doc, markerMode, sheets, settings.PiecePlot ?? PiecePlot.Default, settings.MarkerPlot ?? MarkerPlot.Default, settings.PlotPaper ?? PlotPaper.Default, stacked, SafeName(name),
             (pieces, marker, paper) =>
             {

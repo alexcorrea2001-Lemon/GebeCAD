@@ -39,6 +39,7 @@
     <Geometry x:Key="IconCopyPiece">M8,8 L20,8 L20,20 L8,20 Z M4,16 L4,4 L16,4</Geometry>
     <Geometry x:Key="IconPastePiece">M7,4 L17,4 L17,8 L7,8 Z M5,6 L3,6 L3,21 L21,21 L21,6 L19,6 M9,13 L15,13 M12,10 L12,16</Geometry>
     <Geometry x:Key="IconModel">M3,12 L11,4 L20,4 L20,13 L12,21 Z M14.5,9.5 A1.5,1.5 0 1 0 17.5,9.5 A1.5,1.5 0 1 0 14.5,9.5 M8,13 L11,16 M10,11 L13,14</Geometry>
+    <Geometry x:Key="IconVariants">M2,6.5 L5,3.5 Q7,5 9,3.5 L12,6.5 L10.5,8.5 L9.5,7.8 L9.5,13 L4.5,13 L4.5,7.8 L3.5,8.5 Z M14.5,11.5 Q16.5,13 18.5,11.5 L21,13.5 L22,19.5 L20,20 L19.3,16.5 L19.3,21 L13.7,21 L13.7,16.5 L13,20 L11,19.5 L12,13.5 Z</Geometry>
     <Geometry x:Key="IconOrder">M6,4 L18,4 L18,21 L6,21 Z M9,2 L15,2 L15,6 L9,6 Z M9,10 L15,10 M9,14 L15,14 M9,18 L13,18</Geometry>
     <Geometry x:Key="IconMatchLine">M3,3 L3,21 M8,3 L8,21 M13,3 L13,21 M18,3 L18,21 M2,12 L22,12</Geometry>
     <Geometry x:Key="IconGradeRules">M5,3 L19,3 L19,21 L5,21 Z M8,8 L16,8 M8,12 L16,12 M8,16 L13,16</Geometry>

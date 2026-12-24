@@ -346,7 +346,7 @@ internal sealed class CostWindow : Window
         missing.Text = sheet.WithoutPrice.Count == 0 ? "" : $"Falta el precio por metro de {string.Join(" y de ", sheet.WithoutPrice)}. Mientras, no cuenta.";
         missing.Visibility = missing.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowParts(sheet, Money);
-        ShowSizes(sheet);
+        ShowSizes(sheet, Money);
     }
 
     /// <summary>De qué se compone el precio: las telas en el color de acento y los otros gastos en verde azulado, cada uno con su tono.</summary>
@@ -385,7 +385,7 @@ internal sealed class CostWindow : Window
         return brush;
     }
 
-    private void ShowSizes(CostSheet sheet)
+    private void ShowSizes(CostSheet sheet, Func<double?, string> money)
     {
         perSize.Children.Clear();
         // Una columna por talla; con muchas, la tabla se desplaza. Las tallas que no se piden, en gris.
@@ -407,6 +407,19 @@ internal sealed class CostWindow : Window
         Add(Line("Talla", Doc.CutSizes.Names, head: true));
         foreach (var f in sheet.Fabrics.Where(f => f.Pieces > 0)) Add(Line(f.Fabric, [.. f.PerSizeMm.Select(Costing.Metres)]));
         Add(Line("Prendas", [.. sheet.Quantities.Select(q => q == 0 ? "—" : q.ToString("#,0", Es))]));
+        if (sheet.Variants.Count > 1)
+        {
+            // Lo que cuesta cada variante (0.52): la tela suya y los otros gastos, que son los mismos.
+            var each = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+            foreach (var v in sheet.Variants)
+            {
+                var cost = new TextBlock { Text = money(v.PerGarment is null && sheet.Expenses.Count == 0 ? null : (v.PerGarment ?? 0) + sheet.ExpensesPerGarment), FontWeight = FontWeights.SemiBold };
+                DockPanel.SetDock(cost, Dock.Right);
+                each.Children.Add(new Border { BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, each.Children.Count == 0 ? 0 : 1, 0, 0), Padding = new Thickness(0, 6, 0, 6), Child = new DockPanel { Children = { cost, new TextBlock { Text = v.Name + (v.Garments > 0 ? $", {v.Garments.ToString("#,0", Es)} {(v.Garments == 1 ? "prenda" : "prendas")}" : ""), TextTrimming = TextTrimming.CharacterEllipsis } } } });
+            }
+            perSize.Children.Add(Muted("Lo que cuesta cada variante"));
+            perSize.Children.Add(each);
+        }
         perSize.Children.Add(new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
     }
 

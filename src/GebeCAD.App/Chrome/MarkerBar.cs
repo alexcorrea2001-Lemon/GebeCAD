@@ -4,13 +4,14 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using GebeCAD.Core.Markers;
 using GebeCAD.Core.Ui;
 using static GebeCAD.App.DialogParts;
 
 namespace GebeCAD.App.Chrome;
 
-/// <summary>La marcada de un tejido, para elegirla en la barra: cómo se llama y cómo va («1,24 m» o «sin hacer»).</summary>
-internal sealed record FabricTab(string Fabric, string State);
+/// <summary>Una marcada, para elegirla en la barra: cómo se llama («Principal», o «Principal 2» si hay varias) y cómo va («1,24 m» o «sin hacer»).</summary>
+internal sealed record FabricTab(MarkerKey Key, string Name, string State);
 
 /// <summary>
 /// Barra de la marcada (0.42). Ocupa el sitio del menú de dibujar mientras se marca. Desde la 0.51 va en pestañas, como el de dibujar: a la izquierda, las
@@ -30,7 +31,7 @@ internal sealed class MarkerBar
 
     private readonly Func<string, bool> isChecked;
     private readonly Action<string> execute;
-    private readonly Action<string> showFabric;
+    private readonly Action<MarkerKey> showFabric;
     private readonly UIElement step, leave, tilt;
     private readonly List<(string Id, Button Button)> buttons = [];
     private readonly Dictionary<string, ToggleButton> tabButtons = [];
@@ -40,14 +41,15 @@ internal sealed class MarkerBar
     private readonly StackPanel strip = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid frame = new() { ClipToBounds = true };
     private IReadOnlyList<FabricTab> shown = [];
-    private string current = "", selected = "";
+    private MarkerKey current;
+    private string selected = "";
 
     /// <summary>Un grupo en sus dos formas: con botones grandes y, si la tiene, en filas. Y sus nombres, por columnas.</summary>
     private sealed record GroupView(FrameworkElement Full, FrameworkElement? Rows, List<List<TextBlock>> Names);
 
     private sealed record TabView(StackPanel Row, List<GroupView> Groups);
 
-    public MarkerBar(Func<string, bool> isChecked, Action<string> execute, Action<UIElement> openFile, Action<string> showFabric, UIElement step, UIElement leave, UIElement tilt)
+    public MarkerBar(Func<string, bool> isChecked, Action<string> execute, Action<UIElement> openFile, Action<MarkerKey> showFabric, UIElement step, UIElement leave, UIElement tilt)
     {
         (this.isChecked, this.execute, this.showFabric, this.step, this.leave, this.tilt) = (isChecked, execute, showFabric, step, leave, tilt);
         var file = new ToggleButton { Content = "Archivo", Style = Find("RibbonFileTab"), Focusable = false };
@@ -94,14 +96,14 @@ internal sealed class MarkerBar
     }
 
     /// <summary>Pone las telas del modelo, cada una con cómo va su marcada, y señala la que se ve.</summary>
-    public void ShowTabs(IReadOnlyList<FabricTab> now, string fabric)
+    public void ShowTabs(IReadOnlyList<FabricTab> now, MarkerKey fabric)
     {
         if (now.SequenceEqual(shown) && fabric == current) return;
         (shown, current) = (now, fabric);
         fabrics.Children.Clear();
         fabricStates.Clear();
         // Con una sola tela no hay nada que elegir: su nombre está en el panel.
-        if (shown.Count > 1) fabrics.Children.Add(Framed(shown.Count <= MostFabrics ? FabricRows() : FabricList(), "Telas"));
+        if (shown.Count > 1) fabrics.Children.Add(Framed(shown.Count <= MostFabrics ? FabricRows() : FabricList(), shown.Any(t => t.Key.Number > 1) ? "Marcadas" : "Telas"));
         if (shown.Count > 1) fabrics.Children.Add(Divider());
         Fit();
     }
@@ -113,25 +115,25 @@ internal sealed class MarkerBar
         Grid.SetIsSharedSizeScope(rows, true);
         foreach (var tab in shown)
         {
-            var on = tab.Fabric == current;
+            var on = tab.Key == current;
             var state = new TextBlock { Text = tab.State, FontSize = 11, FontWeight = FontWeights.Normal, Opacity = 0.75, Margin = new Thickness(12, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             fabricStates.Add(state);
             Grid.SetColumn(state, 1);
             var button = new Button
             {
-                Style = Find("RibbonSmallButton"), Height = RowHeight, Tag = on ? "on" : null, ToolTip = $"Marcada de {tab.Fabric}: {tab.State}",
+                Style = Find("RibbonSmallButton"), Height = RowHeight, Tag = on ? "on" : null, ToolTip = $"Marcada de {tab.Name}: {tab.State}",
                 Content = new Grid
                 {
                     ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "tela" }, new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "estado" } },
                     Children =
                     {
-                        new TextBlock { Text = tab.Fabric, FontSize = 12.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, MaxWidth = 120, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = tab.Name, FontSize = 12.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, MaxWidth = 120, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
                         state,
                     },
                 },
             };
-            System.Windows.Automation.AutomationProperties.SetName(button, $"Marcada de {tab.Fabric}");
-            button.Click += (_, _) => showFabric(tab.Fabric);
+            System.Windows.Automation.AutomationProperties.SetName(button, $"Marcada de {tab.Name}");
+            button.Click += (_, _) => showFabric(tab.Key);
             rows.Children.Add(button);
         }
         return rows;
@@ -140,30 +142,30 @@ internal sealed class MarkerBar
     /// <summary>Con muchas telas: la que se ve, y las demás al abrirla.</summary>
     private Button FabricList()
     {
-        var now = shown.FirstOrDefault(t => t.Fabric == current) ?? shown[0];
+        var now = shown.FirstOrDefault(t => t.Key == current) ?? shown[0];
         var state = new TextBlock { Text = now.State, FontSize = 11.5, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 1, 0, 3) };
         var button = new Button
         {
-            Style = Find("RibbonSmallButton"), Height = RowHeight * RowCount, ToolTip = "Pasar a la marcada de otra tela",
+            Style = Find("RibbonSmallButton"), Height = RowHeight * RowCount, ToolTip = "Pasar a otra marcada",
             Content = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
-                    new TextBlock { Text = now.Fabric, FontSize = 13, FontWeight = FontWeights.SemiBold, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = now.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis },
                     state,
-                    new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = $"{shown.Count} telas", FontSize = 11.5 }, Arrow() } },
+                    new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = $"{shown.Count} marcadas", FontSize = 11.5 }, Arrow() } },
                 },
             },
         };
-        System.Windows.Automation.AutomationProperties.SetName(button, "Telas");
+        System.Windows.Automation.AutomationProperties.SetName(button, "Marcadas");
         button.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
             foreach (var tab in shown)
             {
-                var entry = new MenuItem { Header = tab.Fabric, InputGestureText = tab.State, IsChecked = tab.Fabric == current };
-                entry.Click += (_, _) => showFabric(tab.Fabric);
+                var entry = new MenuItem { Header = tab.Name, InputGestureText = tab.State, IsChecked = tab.Key == current };
+                entry.Click += (_, _) => showFabric(tab.Key);
                 menu.Items.Add(entry);
             }
             menu.IsOpen = true;
@@ -172,7 +174,7 @@ internal sealed class MarkerBar
     }
 
     /// <summary>Telas que se pueden elegir (para la prueba de humo).</summary>
-    public IReadOnlyList<string> Fabrics => [.. shown.Select(t => t.Fabric)];
+    public IReadOnlyList<string> Fabrics => [.. shown.Select(t => t.Name)];
 
     public void Refresh()
     {

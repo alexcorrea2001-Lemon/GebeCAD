@@ -52,6 +52,25 @@ public sealed record PieceCut(string Fabric, int Quantity, bool Pairs, IReadOnly
 public readonly record struct SeamException(int PieceId, int EdgeIndex, string FromSize, string ToSize, double SeamMm);
 
 /// <summary>
+/// Variante del modelo (0.52), como las «model options» de AccuMark: la misma prenda con otras piezas o con alguna de otra tela, sin hacer otro patrón. Se
+/// elige al pedir las prendas.
+/// </summary>
+/// <param name="Number">Su número: el 0 es la de siempre, que va la primera.</param>
+/// <param name="Changes">Lo que cambia en ella: las piezas que no lleva (null) y las que se cortan de otra manera. Las demás van como en el modelo.</param>
+public sealed record GarmentVariant(int Number, string Name, IReadOnlyDictionary<int, PieceCut?> Changes)
+{
+    public const int MaxCount = 99;
+    public const int MaxNameLength = 60;
+
+    public bool Carries(int pieceId) => !Changes.TryGetValue(pieceId, out var c) || c is not null;
+
+    public bool Equals(GarmentVariant? o) =>
+        o is not null && Number == o.Number && Name == o.Name && Changes.Count == o.Changes.Count && Changes.All(kv => o.Changes.TryGetValue(kv.Key, out var v) && Equals(v, kv.Value));
+
+    public override int GetHashCode() => HashCode.Combine(Number, Name, Changes.Count);
+}
+
+/// <summary>
 /// Modelo: la «ficha» de la prenda. Referencia, descripción, tejidos, cómo se corta cada pieza y las excepciones de
 /// costura por talla. Inmutable: cada cambio crea un modelo nuevo.
 /// </summary>
@@ -68,9 +87,20 @@ public sealed record GarmentModel(
     /// <summary>Otros gastos de cada prenda (0.40).</summary>
     public IReadOnlyList<Expense> Expenses { get; init; } = [];
 
+    /// <summary>Variantes (0.52): vacío si la prenda es siempre igual. Si las hay, la primera es la número 0.</summary>
+    public IReadOnlyList<GarmentVariant> Variants { get; init; } = [];
+
+    public GarmentVariant? VariantOf(int number) => Variants.FirstOrDefault(v => v.Number == number);
+
+    /// <summary>¿Lleva esa variante la pieza?</summary>
+    public bool Carries(int pieceId, int variant) => VariantOf(variant)?.Carries(pieceId) ?? true;
+
+    /// <summary>Cómo se corta la pieza en esa variante. Null: no tiene datos, o no la lleva (ver <see cref="Carries"/>).</summary>
+    public PieceCut? CutOf(int pieceId, int variant) => VariantOf(variant) is { } v && v.Changes.TryGetValue(pieceId, out var c) ? c : CutOf(pieceId);
+
     public static readonly GarmentModel Empty = new("", "", [], new Dictionary<int, PieceCut>(), []);
 
-    public bool IsEmpty => Reference.Length == 0 && Description.Length == 0 && Fabrics.Count == 0 && Cuts.Count == 0 && SeamExceptions.Count == 0 && Expenses.Count == 0;
+    public bool IsEmpty => Reference.Length == 0 && Description.Length == 0 && Fabrics.Count == 0 && Cuts.Count == 0 && SeamExceptions.Count == 0 && Expenses.Count == 0 && Variants.Count == 0;
 
     public PieceCut? CutOf(int pieceId) => Cuts.TryGetValue(pieceId, out var c) ? c : null;
 
@@ -87,7 +117,7 @@ public sealed record GarmentModel(
     public bool Equals(GarmentModel? o) =>
         o is not null && Reference == o.Reference && Description == o.Description && Fabrics.SequenceEqual(o.Fabrics)
         && Cuts.Count == o.Cuts.Count && Cuts.All(kv => o.Cuts.TryGetValue(kv.Key, out var v) && v.Equals(kv.Value))
-        && SeamExceptions.SequenceEqual(o.SeamExceptions) && Expenses.SequenceEqual(o.Expenses);
+        && SeamExceptions.SequenceEqual(o.SeamExceptions) && Expenses.SequenceEqual(o.Expenses) && Variants.SequenceEqual(o.Variants);
 
     public override int GetHashCode() => HashCode.Combine(Reference, Fabrics.Count, Cuts.Count, SeamExceptions.Count);
 
@@ -136,17 +166,17 @@ public sealed record GarmentModel(
         }
         if (Fabrics.Select(f => f.Name.Trim().ToLowerInvariant()).Distinct().Count() != Fabrics.Count) return "Hay dos tejidos con el mismo nombre.";
         foreach (var (pieceId, cut) in Cuts)
+            if (Wrong(doc, pieceId, cut) is { } wrong) return wrong;
+        if (Variants.Count > 0 && (Variants[0].Number != 0 || Variants.Select(v => v.Number).Distinct().Count() != Variants.Count)) return "Las variantes no son válidas.";
+        if (Variants.Count > GarmentVariant.MaxCount) return $"Un modelo puede tener {GarmentVariant.MaxCount} variantes como mucho.";
+        foreach (var v in Variants)
         {
-            var name = doc.FindPiece(pieceId)?.Name ?? $"la pieza {pieceId}";
-            if (doc.FindPiece(pieceId) is null) return "Hay un corte de una pieza que ya no existe.";
-            if (FabricNamed(cut.Fabric) is null) return $"El tejido de {name} («{cut.Fabric}») no está en la lista de tejidos.";
-            if (cut.Quantity < 1 || cut.Quantity > PieceCut.MaxQuantity) return $"{name}: cortar entre 1 y {PieceCut.MaxQuantity}.";
-            if (cut.Pairs && cut.Quantity % 2 != 0) return $"{name}: en pares la cantidad tiene que ser par (2, 4…).";
-            if (cut.Sizes is { } s)
-            {
-                if (s.Count == 0) return $"{name}: elige al menos una talla.";
-                if (s.Any(n => IndexOf(doc.Sizes, n) < 0)) return $"{name}: hay una talla que no está en la tabla de tallas.";
-            }
+            if (v.Name.Trim().Length == 0) return "Cada variante necesita un nombre.";
+            if (v.Name.Length > GarmentVariant.MaxNameLength || v.Name.Any(char.IsControl)) return $"El nombre de una variante tiene como mucho {GarmentVariant.MaxNameLength} letras.";
+            if (Variants.Any(o => o.Number != v.Number && Ui.CommandSearch.Normalize(o.Name).Trim() == Ui.CommandSearch.Normalize(v.Name).Trim())) return $"Hay dos variantes que se llaman igual: «{v.Name}».";
+            foreach (var (pieceId, cut) in v.Changes)
+                if (cut is not null && Wrong(doc, pieceId, cut) is { } wrong) return $"{v.Name}. {wrong}";
+            if (doc.PiecesOnTable.Any() && doc.PiecesOnTable.All(p => !v.Carries(p.Id))) return $"«{v.Name}» no lleva ninguna pieza.";
         }
         foreach (var e in SeamExceptions)
         {
@@ -157,6 +187,21 @@ public sealed record GarmentModel(
             if (a < 0 || b < 0) return "La costura por talla usa una talla que no está en la tabla.";
             if (doc.Sizes.BaseIndex >= Math.Min(a, b) && doc.Sizes.BaseIndex <= Math.Max(a, b))
                 return $"La talla base ({doc.Sizes.BaseName}) usa el margen general: cámbialo con «Margen» sin tallas.";
+        }
+        return null;
+    }
+
+    /// <summary>Por qué no vale lo que se dice de una pieza, o null.</summary>
+    private string? Wrong(PatternDocument doc, int pieceId, PieceCut cut)
+    {
+        if (doc.FindPiece(pieceId) is not { } piece) return "Hay un corte de una pieza que ya no existe.";
+        if (FabricNamed(cut.Fabric) is null) return $"El tejido de {piece.Name} («{cut.Fabric}») no está en la lista de tejidos.";
+        if (cut.Quantity < 1 || cut.Quantity > PieceCut.MaxQuantity) return $"{piece.Name}: cortar entre 1 y {PieceCut.MaxQuantity}.";
+        if (cut.Pairs && cut.Quantity % 2 != 0) return $"{piece.Name}: en pares la cantidad tiene que ser par (2, 4…).";
+        if (cut.Sizes is { } s)
+        {
+            if (s.Count == 0) return $"{piece.Name}: elige al menos una talla.";
+            if (s.Any(n => IndexOf(doc.Sizes, n) < 0)) return $"{piece.Name}: hay una talla que no está en la tabla de tallas.";
         }
         return null;
     }

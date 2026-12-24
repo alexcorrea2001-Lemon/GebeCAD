@@ -23,7 +23,7 @@ internal sealed class CopyMarkerWindow : Window
     {
         (this.pickFile, this.open) = (pickFile, open);
         Setup(this, "Copiar otra marcada", 520);
-        foreach (var m in doc.Markers.Where(m => m.Fabric != doc.Marker.Fabric && m.Placements.Count > 0)) Add(new Source(doc, m, "De este patrón"));
+        foreach (var m in doc.Markers.Where(m => m.Key != doc.Marker.Key && m.Placements.Count > 0)) Add(new Source(doc, m, "De este patrón"));
         var buttons = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         var ok = PrimaryBtn("Copiar", Accept);
         var cancel = Btn("Cancelar", Close);
@@ -34,7 +34,7 @@ internal sealed class CopyMarkerWindow : Window
         buttons.Children.Add(right);
         buttons.Children.Add(Btn("Abrir otro patrón…", Browse));
         ((Button)buttons.Children[1]).HorizontalAlignment = HorizontalAlignment.Left;
-        var intro = Hint($"Las piezas de la marcada de {doc.Marker.Fabric} se colocan como en la que elijas: cada una donde estaba la que se llama igual o es de la misma categoría. Vale aunque sean otras tallas; si alguna queda encima de otra sale en rojo, y se arrima.");
+        var intro = Hint($"Las piezas de la marcada de {doc.NameOf(doc.Marker.Key)} se colocan como en la que elijas: cada una donde estaba la que se llama igual o es de la misma categoría. Vale aunque sean otras tallas; si alguna queda encima de otra sale en rojo, y se arrima.");
         intro.Margin = new Thickness(0, 0, 0, 12);
         Content = new Border { Padding = new Thickness(20, 16, 20, 16), Child = new StackPanel { Children = { intro, new ScrollViewer { MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list }, message, buttons } } };
         if (list.Children.Count == 0) Note(message, "En este patrón no hay otra marcada hecha. Abre otro patrón que la tenga.");
@@ -64,7 +64,7 @@ internal sealed class CopyMarkerWindow : Window
         var sizes = string.Join("; ", MarkerGeometry.ModelsIn(doc, m).Select(x => (x.Number > 0 ? x.Name + " " : "")
             + string.Join(", ", Enumerable.Range(0, x.Doc.CutSizes.Count).Where(k => m.QuantityOf(x.Number, k) > 0).Select(k => $"{x.Doc.CutSizes.Names[k]} × {m.QuantityOf(x.Number, k)}"))));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-        words.Children.Add(new TextBlock { Text = m.Options.Code.Length > 0 ? $"{m.Fabric} · {m.Options.Code}" : m.Fabric, FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+        words.Children.Add(new TextBlock { Text = m.Options.Code.Length > 0 ? $"{doc.NameOf(m.Key)} · {m.Options.Code}" : doc.NameOf(m.Key), FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
         foreach (var line in new[] { source.From, $"Tallas {sizes}", $"{Units.Format(MarkerGeometry.Length(doc, m))} {Units.Symbol} de largo, {m.Placements.Count} piezas" })
             words.Children.Add(new TextBlock { Text = line, FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         var row = new RadioButton
