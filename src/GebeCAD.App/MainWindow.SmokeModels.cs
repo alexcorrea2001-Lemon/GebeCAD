@@ -126,7 +126,7 @@ public partial class MainWindow
         window.UpdateLayout();
         if (shot("modelos.png") is { } both) SaveWindowImage(window, both);
         window.ToEnd();
-        if (shot("modelos-final.png") is { } low) SaveWindowImage(window, low);
+        if (shot("modelos-final.png") is { } bottom) SaveWindowImage(window, bottom);
         // Al pasar a otro modelo, lo cambiado se guarda; y las prendas del nuestro se cambian igual.
         window.Type(2, 1, 0);
         window.Pick(0);
