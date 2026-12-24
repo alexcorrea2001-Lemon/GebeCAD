@@ -104,7 +104,7 @@ public static class MarkerModels
     public static MarkerSet Without(PatternDocument doc, int number)
     {
         Found(doc, number);
-        return new MarkerSet([.. doc.Markers.Select(m => Keeping(m, number, _ => null) with { GuestQuantities = m.GuestQuantities.Where(q => q.Key != number).ToDictionary(q => q.Key, q => q.Value) })],
+        return new MarkerSet([.. doc.Markers.Select(m => Forgetting(Keeping(m, number, _ => null), number, _ => true) with { GuestQuantities = m.GuestQuantities.Where(q => q.Key != number).ToDictionary(q => q.Key, q => q.Value) })],
             doc.MarkerState.Shown, [.. doc.Guests.Where(g => g.Number != number)]);
     }
 
@@ -130,7 +130,7 @@ public static class MarkerModels
             Doc = source.OnlyPattern(), Quantities = Moved(old.Quantities),
             Fabrics = matched.ToDictionary(f => f.Key, f => old.Fabrics.GetValueOrDefault(f.Key) ?? f.Value),
         };
-        return new MarkerSet([.. doc.Markers.Select(m => Keeping(m, number, i => Now(i.SizeIndex) is >= 0 and var k && source.FindPiece(i.PieceId % GuestModel.Step) is not null ? i with { SizeIndex = k } : null)
+        return new MarkerSet([.. doc.Markers.Select(m => Forgetting(Keeping(m, number, i => Now(i.SizeIndex) is >= 0 and var k && source.FindPiece(i.PieceId % GuestModel.Step) is not null ? i with { SizeIndex = k } : null), number, id => source.FindPiece(id) is null)
             .WithQuantities(number, Moved(m.Quantities(number))))], doc.MarkerState.Shown, [.. doc.Guests.Select(g => g.Number == number ? guest : g)]);
     }
 
@@ -165,6 +165,13 @@ public static class MarkerModels
         var apart = doc.CloneApart();
         apart.MarkerState = now;
         return Ordered(apart, number, quantities);
+    }
+
+    /// <summary>Sin los permisos ni las cantidades escritas de esas piezas del modelo: si no, los heredaría otra con el mismo número.</summary>
+    private static Marker Forgetting(Marker m, int number, Func<int, bool> gone)
+    {
+        bool Stays(int id) => MarkerBook.ModelOf(id) != number || !gone(id % GuestModel.Step);
+        return m with { Limits = m.Limits.Where(l => Stays(l.Key)).ToDictionary(l => l.Key, l => l.Value), PieceCopies = m.PieceCopies.Where(c => Stays(c.Key)).ToDictionary(c => c.Key, c => c.Value) };
     }
 
     private static Marker Keeping(Marker m, int number, Func<MarkerInstance, MarkerInstance?> now)

@@ -149,6 +149,10 @@ public partial class MainWindow
         MarkerArea.Drag(Screen(at + 100, 300));
         MarkerArea.Release();
         Expect(Math.Abs(Now().Guides[0].From.X - at - 100) < 1, $"al arrastrar la línea pasa de {at:0} a {Now().Guides[0].From.X:0}.");
+        MarkerArea.FitToFabric();
+        Picture("modelos-guia-elegida.png");
+        Execute("mkGuideAlong");
+        Picture("modelos-guia-nueva.png");
         MarkerArea.AddGuide(new MarkerGuide(GuideKind.Along, new Vec2(0, 20), default, ""));
         Expect(Pending() > 0, "las piezas que cruza la línea no van a la bandeja.");
         MarkerArea.ReturnSelectedToTray();

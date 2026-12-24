@@ -238,7 +238,7 @@ internal sealed class PlotPreview : FrameworkElement
         foreach (var size in new[] { 11.5, 10, 9, 8 })
         {
             var text = Text(written, size, LabelInk, Strong);
-            if (text.Width + 12 > (piece.Max.X - piece.Min.X) * view.PixelsPerMm || text.Height + 6 > (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) continue;
+            if (text.Width + 12 > (piece.Max.X - piece.Min.X) * view.PixelsPerMm || text.Height > 0.8 * (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) continue;
             var at = P(Polygon.Centroid(piece.Cuts[0].Outline));
             var width = text.Width;
             text.TextAlignment = TextAlignment.Center;

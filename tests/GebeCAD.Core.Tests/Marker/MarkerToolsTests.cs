@@ -117,6 +117,19 @@ public class MarkerToolsTests
         });
     }
 
+    [Theory]
+    [InlineData(380)]
+    [InlineData(60)]  // por debajo no cabe ninguna
+    [InlineData(950)] // por encima, tampoco
+    public void Al_bajar_piezas_no_se_ponen_encima_de_las_lineas(double along)
+    {
+        var m = M() with { Guides = [new MarkerGuide(GuideKind.Across, new(400, 0), default, ""), new MarkerGuide(GuideKind.Along, new(0, along), default, "")] };
+        var laid = MarkerGeometry.LaidOut(doc, m, MarkerGeometry.Unplaced(doc, m));
+        Assert.Equal(18, laid.Placements.Count);
+        Assert.Empty(MarkerGeometry.Issues(doc, laid));
+        Assert.All(m.Guides, g => Assert.Equal(0, MarkerGeometry.WithGuide(doc, laid with { Guides = [] }, g).Gone));
+    }
+
     [Fact]
     public void Por_donde_se_propone_la_linea()
     {

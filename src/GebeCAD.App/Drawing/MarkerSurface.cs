@@ -694,14 +694,15 @@ internal sealed partial class MarkerSurface : FrameworkElement
     {
         if (Labels == MarkerLabels.None) return;
         var (name, size) = (doc.ForMarkers.PieceOf(p.Instance.PieceId).Name + MarkerGeometry.PartName(p), doc.ForMarkers.SizeName(p.Instance));
-        IEnumerable<string> ways = [$"{name} {size}", $"{name}\n{size}", size];
-        if (Labels == MarkerLabels.AsPaper) ways = ways.Prepend(OnPaper(doc, p));
+        List<(string Text, double Font)> ways = [($"{name} {size}", 11), ($"{name}\n{size}", 11), (size, 11)];
+        if (Labels == MarkerLabels.AsPaper) ways.InsertRange(0, new[] { 11.0, 9.5, 8 }.Select(font => (OnPaper(doc, p), font)));
         var (w, h) = ((shape.Max(v => v.X) - shape.Min(v => v.X)) * View.PixelsPerMm - 8, (shape.Max(v => v.Y) - shape.Min(v => v.Y)) * View.PixelsPerMm - 4);
-        foreach (var text in ways)
+        foreach (var (text, font) in ways)
         {
             if (text.Length == 0) return; // en el papel no se escribe nada en ella
-            var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, LabelBrush, dpi) { TextAlignment = TextAlignment.Center };
-            if (ft.Width > w || ft.Height > h) continue;
+            var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, font, LabelBrush, dpi) { TextAlignment = TextAlignment.Center };
+            // Varias líneas no llenan la pieza: tiene que verse lo que lleva dentro.
+            if (ft.Width > w || ft.Height > (text.Contains('\n') ? 0.85 * h : h)) continue;
             var c = View.WorldToScreen(Polygon.Centroid(shape));
             dc.DrawRoundedRectangle(LabelBack, null, new Rect(c.X - ft.Width / 2 - 4, c.Y - ft.Height / 2 - 1, ft.Width + 8, ft.Height + 2), 4, 4);
             dc.DrawText(ft, new Point(c.X, c.Y - ft.Height / 2));

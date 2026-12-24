@@ -129,6 +129,18 @@ public class MarkerModelsTests
     }
 
     [Fact]
+    public void Un_modelo_nuevo_no_hereda_lo_del_que_se_quito()
+    {
+        var guest = Add(0, 1, 0);
+        stack.Execute(new SetMarkerCommand(doc.Marker with { Limits = new Dictionary<int, PieceLimits> { [guest.IdOf(leg)] = new() { Flip = false }, [front] = new() { HalfTurn = false } },
+            PieceCopies = new Dictionary<int, int> { [guest.IdOf(leg)] = 5 } }, "Permisos"));
+        stack.Execute(new SetGuestsCommand(MarkerModels.Without(doc, guest.Number), "Quitar modelo"));
+        Assert.Equal([front], doc.Marker.Limits.Keys);
+        Assert.Empty(doc.Marker.PieceCopies);
+        Assert.Empty(doc.Marker.GuestQuantities);
+    }
+
+    [Fact]
     public void Se_guarda_y_se_abre_con_el_proyecto()
     {
         var guest = Add(1, 0, 1);
