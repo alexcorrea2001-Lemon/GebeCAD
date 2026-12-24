@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Production;
@@ -275,6 +276,15 @@ public static class PiecePlotting
                     var name = sizes.Count == 1 ? doc.CutSizes.Names[k] : Names(doc, sizes);
                     var angle = a.AngleDeg + (turned ? 90 : 0);
                     texts.Add(new PlotText(place.Apply(a.Position), sized.AnnotationText(graded, a, name), a.HeightMm * Math.Min(plot.ScaleXPct, plot.ScaleYPct) / 100, PieceEntity.NormalizeAngle(angle)));
+                }
+            if (plot.Notes)
+                foreach (var t in LineTexts.Of(graded))
+                {
+                    var written = sized.AnnotationText(graded, new Annotation(default, t.Text, t.HeightMm, 0), sizes.Count == 1 ? doc.CutSizes.Names[k] : Names(doc, sizes));
+                    var height = t.HeightMm * Math.Min(plot.ScaleXPct, plot.ScaleYPct) / 100;
+                    var letters = LineTexts.Place(sized, graded, t, [.. written.Select(_ => t.HeightMm * PlotText.LetterWidth)]);
+                    for (var i = 0; i < letters.Count; i++)
+                        if (written[i] != ' ') texts.Add(new PlotText(place.Apply(letters[i].At), written[i].ToString(), height, PieceEntity.NormalizeAngle(letters[i].AngleDeg + (turned ? 90 : 0))));
                 }
             foreach (var id in PointsOf(sized, graded))
             {

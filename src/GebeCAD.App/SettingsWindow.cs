@@ -21,6 +21,7 @@ internal sealed class SettingsWindow : Window
     private readonly CheckBox rulersBox = Check("Regla en los bordes del dibujo");
     private readonly CheckBox namesBox = Check("Mostrar los nombres de los puntos");
     private readonly CheckBox snapBox = Check("Imán a los puntos (al hacer clic cerca de un punto, se usa ese punto)");
+    private readonly ComboBox snapPxBox = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox seamBox = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock seamLabel = Label("");
     private readonly TextBox sizesBox = new();
@@ -31,6 +32,9 @@ internal sealed class SettingsWindow : Window
     private readonly Button resetQuickBar = new() { Content = "Restablecer barra rápida", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock errorText = new() { Foreground = DialogParts.Res("ErrorBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8) };
     private LengthUnit seamUnit;
+
+    /// <summary>A qué distancia atrae el imán (0.54), en píxeles: no depende de lo cerca que se vea el patrón.</summary>
+    private static readonly (string Text, int Px)[] SnapChoices = [("Muy cerca (5 píxeles)", 5), ("Normal (8 píxeles)", 8), ("Lejos (14 píxeles)", 14), ("Muy lejos (22 píxeles)", 22)];
 
     private static readonly int[] AutosaveChoices = [0, 1, 2, 5, 10, 15, 30];
 
@@ -47,6 +51,8 @@ internal sealed class SettingsWindow : Window
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         Background = DialogParts.Res("InspectorBackBrush");
 
+        foreach (var (text, px) in SnapChoices) snapPxBox.Items.Add(new ComboBoxItem { Content = text, Tag = px });
+        snapPxBox.SelectedIndex = Array.IndexOf(SnapChoices, SnapChoices.MinBy(c => Math.Abs(c.Px - working.SnapPx)));
         unitBox.Items.Add(new ComboBoxItem { Content = "Centímetros (cm)", Tag = "cm" });
         unitBox.Items.Add(new ComboBoxItem { Content = "Milímetros (mm)", Tag = "mm" });
         unitBox.SelectedIndex = working.Unit == "mm" ? 1 : 0;
@@ -106,7 +112,7 @@ internal sealed class SettingsWindow : Window
         panel.Children.Add(Card("Apariencia", Label("Modo de color"), themeBox, Spacer(), Label("Color de acento (herramienta elegida, botones principales)"), accentBox,
             Hint("«Como Windows» sigue el modo claro u oscuro y el color de acento que tengas en Windows. Se ve al momento; «Cancelar» lo deja como estaba.")));
         panel.Children.Add(Card("Medidas", Label("Unidad para escribir y ver las medidas"), unitBox));
-        panel.Children.Add(Card("Dibujo", gridBox, gridStepLabel, gridStepBox, Spacer(), snapGridBox, rulersBox, namesBox, snapBox));
+        panel.Children.Add(Card("Dibujo", gridBox, gridStepLabel, gridStepBox, Spacer(), snapGridBox, rulersBox, namesBox, snapBox, Label("A qué distancia atrae el imán"), snapPxBox));
         panel.Children.Add(Card("Proyectos nuevos", seamLabel, seamBox, Spacer(),
             Label("Tallas, de menor a mayor, separadas por comas"), sizesBox, Spacer(), Label("Talla base"), baseBox));
         panel.Children.Add(Card("Seguridad del trabajo", Label("Copia de recuperación automática"), autosaveBox,
@@ -205,6 +211,7 @@ internal sealed class SettingsWindow : Window
         rulersBox.IsChecked = d.ShowRulers;
         namesBox.IsChecked = d.ShowPointNames;
         snapBox.IsChecked = d.SnapToPoints;
+        snapPxBox.SelectedIndex = Array.FindIndex(SnapChoices, c => c.Px == d.SnapPx);
         seamBox.Text = seamUnit.Format(d.DefaultSeamMm);
         sizesBox.Text = string.Join(", ", d.DefaultSizes);
         RefreshBase(d.DefaultSizes[d.DefaultBaseIndex]);
@@ -246,6 +253,7 @@ internal sealed class SettingsWindow : Window
         working.ShowRulers = rulersBox.IsChecked == true;
         working.ShowPointNames = namesBox.IsChecked == true;
         working.SnapToPoints = snapBox.IsChecked == true;
+        working.SnapPx = SnapChoices[Math.Max(0, snapPxBox.SelectedIndex)].Px;
         working.DefaultSeamMm = seamMm;
         working.DefaultSizes = sizes;
         working.DefaultBaseIndex = baseIndex;

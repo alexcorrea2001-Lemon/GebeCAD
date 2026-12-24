@@ -232,14 +232,14 @@ public class TrackingTests : LinesFixture
         var back = GbcSerializer.Deserialize(GbcSerializer.Serialize(Doc));
         Assert.Equal(new PointInfo(7, "Z"), back.InfoOfPoint(At(0, 0)));
         Assert.Equal("H", back.LineOf(inner).Label);
-        Assert.Equal(new PieceInfo("CUERPO", "d"), back.InfoOfPiece(piece));
+        Assert.Equal(new PieceInfo("CUERPO", "d"), back.InfoOfPiece(piece) with { Touched = null });
         Assert.Equal(new PointInfo(7, "Z"), Doc.ForSize(0).InfoOfPoint(At(0, 0)));
 
         // Copiar y pegar la pieza se lleva sus datos.
         Stack.Execute(PieceClipboard.Paste(Doc, PieceClipboard.Copy(Doc, [piece]), new Vec2(500, 0)));
         var copy = Doc.Pieces[^1];
         Assert.NotEqual(piece, copy.Id);
-        Assert.Equal(new PieceInfo("CUERPO", "d"), Doc.InfoOfPiece(copy.Id));
+        Assert.Equal(new PieceInfo("CUERPO", "d"), Doc.InfoOfPiece(copy.Id) with { Touched = null });
         Assert.Equal(new PointInfo(7, "Z"), Doc.InfoOfPoint(At(500, 0)));
         Assert.Equal("H", Doc.LineOf(copy.Internals[0].LineId).Label);
 

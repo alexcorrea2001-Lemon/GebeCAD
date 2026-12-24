@@ -70,7 +70,7 @@ public sealed partial class PatternDocument
     public IReadOnlyList<string> AlteredSizes(int pointId)
     {
         if (RuleOf(PointOf(pointId)) is not { } rule || rule.Steps.Count != Sizes.StepCount) return [];
-        var mine = Grading.ToTotals(PointOf(pointId).Grade!, Sizes);
+        var mine = Grading.ToTotals(GradeNumbersOf(pointId)!, Sizes);
         var theirs = Grading.ToTotals(rule.Steps, Sizes);
         return Enumerable.Range(0, Sizes.Count).Where(k => !mine[k].NearlyEquals(theirs[k], 1e-6)).Select(k => Sizes.Names[k]).ToArray();
     }

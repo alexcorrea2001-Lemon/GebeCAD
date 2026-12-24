@@ -169,15 +169,23 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
 }
 
 /// <summary>Anotación: texto dentro de la pieza ({pieza} y {talla} se rellenan solos).</summary>
-internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Action<string> report) : PieceMarkTool(editor, view, report), ITool
+internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Action<string> report, Func<IReadOnlyList<string>> phrases) : PieceMarkTool(editor, view, report), ITool
 {
     public const string DefaultText = "{pieza} · {talla}";
 
     public override ToolInputs Inputs { get; } = new("Anotación",
         ("Texto ({pieza} = nombre, {talla} = talla base)", DefaultText),
         ("Alto del texto (cm)", "1"),
-        ("Ángulo desde la horizontal (°, vacío = horizontal)", ""))
-    { TextFields = [0], Map = [null, null, (DataField.Ang, "ángulo")] };
+        ("Ángulo desde la horizontal (°, vacío = horizontal)", ""),
+        ("Frase", "0"))
+    {
+        TextFields = [0], Map = [null, null, (DataField.Ang, "ángulo"), null],
+        // Una frase hecha (0.54) hace las veces del texto escrito.
+        Choices = [(3, () => ["Escribirlo aquí", .. phrases()])],
+        ShowIf = [(0, x => x.Choice(3) == 0)],
+    };
+
+    private string Words => Inputs.Choice(3) is > 0 and var k && k <= phrases().Count ? phrases()[k - 1] : Inputs.Values[0];
 
     protected override string Noun => "Anotación";
 
@@ -210,7 +218,7 @@ internal sealed class AnnotationTool(Editor editor, Func<ViewTransform> view, Ac
     protected override ICommand Add(PieceEntity piece, Vec2 at)
     {
         var angle = Inputs.IsEmpty(2) ? 0 : EditRun.Number(Inputs, 2);
-        return new AddAnnotationCommand(piece.Id, at, Inputs.Values[0], EditRun.Mm(Inputs, 1), angle);
+        return new AddAnnotationCommand(piece.Id, at, Words, EditRun.Mm(Inputs, 1), angle);
     }
 
     protected override ICommand Move(int pieceId, int index, Vec2 to) => new MoveAnnotationCommand(pieceId, index, to);

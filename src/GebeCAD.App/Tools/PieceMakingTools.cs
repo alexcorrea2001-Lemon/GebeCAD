@@ -462,8 +462,8 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
             TextFields = [Name],
             Choices =
             [
-                (Grading, () => ["Talla a talla: la unión casa en todas", "El que traía, girado con ella", "Los mismos números, con el hilo de la otra"]),
-                (Rule, () => ["El de la pieza quieta", "El de la que se mueve", "La media de los dos", "Ninguno: ahí no crece"]),
+                (Grading, () => ["Talla a talla (casa en todas)", "El suyo, con su hilo", "Con el hilo de la otra"]),
+                (Rule, () => ["El de la pieza quieta", "El de la que se mueve", "La media de los dos", "Ninguno (ahí no crece)"]),
             ],
             OptionTexts = ["Conservar las originales (la nueva sale al lado)", "Dejar la línea de unión por dentro", ModelOption, "Casar los dos sitios donde haga clic"],
         };

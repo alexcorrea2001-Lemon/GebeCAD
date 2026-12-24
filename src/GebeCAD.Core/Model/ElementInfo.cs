@@ -8,6 +8,12 @@ public sealed record PointInfo(int? Number, string Attributes)
 {
     public const int MaxNumber = 99999;
 
+    /// <summary>Línea de hilo de más con la que escala (0.54); null = en horizontal y en vertical.</summary>
+    public int? GrainLineId { get; init; }
+
+    /// <summary>Los mismos datos en una copia: si su línea de hilo también se ha copiado, la copia.</summary>
+    internal PointInfo Copied(IReadOnlyDictionary<int, int> lines) => GrainLineId is int id && lines.TryGetValue(id, out var copy) ? this with { GrainLineId = copy } : this;
+
     public static PointInfo None { get; } = new(null, "");
 
     /// <summary>Atributos que existen: letra, nombre y para qué sirve.</summary>
@@ -47,6 +53,12 @@ public sealed record PieceInfo(string Category, string Description)
 
     public static PieceInfo None { get; } = new("", "");
 
+    /// <summary>Su color para verla rellena (0.54), «#RRGGBB»; null = el que le toque.</summary>
+    public string? Color { get; init; }
+
+    /// <summary>Cuándo se tocó por última vez (0.54); null si no se sabe.</summary>
+    public DateTime? Touched { get; init; }
+
     public static string? Validate(string category, string description) =>
         category.Trim().Length > MaxCategory ? $"La categoría tiene como mucho {MaxCategory} letras."
         : description.Trim().Length > MaxDescription ? $"La descripción tiene como mucho {MaxDescription} letras."
@@ -61,10 +73,13 @@ public static class LineLabels
     /// <summary>Borde de un hueco: lo de dentro se quita (0.54).</summary>
     public const string Hole = "H";
 
+    /// <summary>Línea de hilo de más, para escalar con ella (0.54).</summary>
+    public const string Grain = "G";
+
     public static IReadOnlyList<(char Letter, string Use)> Known { get; } =
     [
         ('I', "línea de dentro"), ('A', "texto en dos puntos"), ('B', "texto en tres puntos"), ('C', "parada de la máquina"), ('D', "taladro"),
-        ('G', "hilo"), ('H', "hueco de dentro"), ('M', "espejo (lomo)"), ('P', "corte para añadir"), ('S', "costura"), ('T', "guía de piezas grandes"),
+        ('G', "hilo de más, para escalar con él"), ('H', "hueco de dentro"), ('M', "espejo (lomo)"), ('P', "corte para añadir"), ('S', "costura"), ('T', "guía de piezas grandes"),
     ];
 
     public static string Clean(string? label)

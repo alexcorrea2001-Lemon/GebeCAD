@@ -26,7 +26,8 @@ public sealed class SaveGradeRuleCommand(GradeRule rule) : ICommand
             {
                 if (number != rule.Number || doc.FindPoint(id) is not { Grade: { } g } p || g.Count != rule.Steps.Count) continue;
                 gradesBefore[id] = g;
-                p.Grade = g.Select((v, i) => v + rule.Steps[i] - old.Steps[i]).ToArray();
+                var axis = doc.GradeAxisOf(id);
+                p.Grade = g.Select((v, i) => v + axis.Linear(rule.Steps[i] - old.Steps[i])).ToArray();
             }
         doc.SetGradeRules([.. doc.GradeRules.Where(r => r.Number != rule.Number), rule with { Steps = rule.Steps.ToArray() }]);
     }
@@ -79,7 +80,7 @@ public sealed class AssignGradeRuleCommand(IReadOnlyList<int> pointIds, int numb
         before = ids.Select(id => (id, doc.PointOf(id).Grade, doc.PointRules.TryGetValue(id, out var r) ? r : (int?)null)).ToArray();
         foreach (var id in ids)
         {
-            doc.PointOf(id).Grade = rule.Steps.ToArray();
+            doc.PointOf(id).Grade = rule.Steps.Select(doc.GradeAxisOf(id).Linear).ToArray();
             doc.SetPointRule(id, number);
         }
     }

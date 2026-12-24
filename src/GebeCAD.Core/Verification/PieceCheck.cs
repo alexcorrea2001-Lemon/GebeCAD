@@ -230,6 +230,7 @@ public static class PieceClipboard
             lineMap[id] = batch.NewId(d);
             batch.AddedLines.Add(new LineEntity(lineMap[id], l.PointIds.Select(x => pointMap[x]).ToArray(), l.Kind, l.Corners, l.Name, l.Label));
         }
+        foreach (var id in pointMap.Values) batch.PointInfos[id] = batch.PointInfos[id].Copied(lineMap);
         var map = lineMap;
         int L(int id) => map[id];
         foreach (var p in pieces)

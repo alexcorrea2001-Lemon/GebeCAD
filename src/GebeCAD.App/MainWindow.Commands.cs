@@ -97,6 +97,8 @@ public partial class MainWindow
                 break;
             case "notchTable": EditNotchTable(); break;
             case "seamTable": EditSeamTable(); break;
+            case "colors": EditColors(); break;
+            case "phrases": EditPhrases(); break;
             case "sizes": Sizes_Click(this, new RoutedEventArgs()); break;
             case "fit": Fit_Click(this, new RoutedEventArgs()); break;
             case "zoomIn": ZoomActive(1.25); break;

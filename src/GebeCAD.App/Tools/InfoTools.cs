@@ -402,7 +402,8 @@ internal sealed class PieceInfoTool(Editor editor, Func<ViewTransform> view, Act
             new("note", "", InfoFieldKind.Note, (Cutting.Label(Doc, Doc.FindPiece(id)!) is { } cut ? cut + "\n" : "")
                 + $"Tallas {Doc.Sizes.Names[0]} a {Doc.Sizes.Names[^1]}, base {Doc.Sizes.BaseName}\n"
                 + $"Puntos: {Tracking.PointCount(Doc, id)} · escalados: {points.Count(t => t.PointId is int p && Doc.FindPoint(p)!.Grade is not null)}"
-                + (rules.Length > 0 ? $"\nReglas que usa: {string.Join(", ", rules)}" : "")),
+                + (rules.Length > 0 ? $"\nReglas que usa: {string.Join(", ", rules)}" : "")
+                + (Doc.InfoOfPiece(id).Touched is { } touched ? $"\nTocada por última vez: {touched:d/M/yyyy, H:mm}" : "")),
         ];
     }
 

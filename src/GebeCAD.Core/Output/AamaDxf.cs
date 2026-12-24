@@ -211,6 +211,9 @@ public static partial class AamaDxf
         w.Line("7", piece.GrainStart, piece.GrainEnd);
         foreach (var d in piece.Drills) w.Dot("13", d.Position);
         foreach (var a in piece.Annotations) w.Text("15", a.Position, Math.Max(a.HeightMm, 3), Ascii(doc.AnnotationText(piece, a)));
+        // Los que siguen una línea: enteros, en su centro y con su giro.
+        foreach (var t in LineTexts.Of(piece))
+            if (LineTexts.Place(sized, piece, t, [1]) is [var middle]) w.Text("15", middle.At, Math.Max(t.HeightMm, 3), Ascii(doc.AnnotationText(piece, new Annotation(default, t.Text, t.HeightMm, 0))));
         book?.WriteNumbers(w, drawn);
 
         // Texto de la pieza.

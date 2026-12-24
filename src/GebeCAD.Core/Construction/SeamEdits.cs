@@ -155,7 +155,7 @@ public static class SeamEdits
                 sew.Add(new InternalLine(line.Id, false));
             }
             batch.ReplacedPieces.Add(p.WithSeams(p.SeamMm.Select(_ => 0.0).ToArray()).WithInternals([.. p.Internals, .. sew])
-                .WithStyle(SeamStyle.None with { MirrorLineId = p.MirrorLineId, OneSide = p.Style.OneSide, HoleSeams = p.Style.HoleSeams }));
+                .WithStyle(SeamStyle.None with { MirrorLineId = p.MirrorLineId, OneSide = p.Style.OneSide, HoleSeams = p.Style.HoleSeams, LineTexts = p.Style.LineTexts }));
             return batch;
         });
     }

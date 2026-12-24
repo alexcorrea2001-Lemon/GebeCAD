@@ -203,7 +203,7 @@ public sealed class PatternLibraryTests : IDisposable
         stack.Execute(PieceClipboard.Paste(doc, PatternLibrary.Take(source, [source.Pieces[0].Id], "313"), Vec2.Zero));
         var piece = Assert.Single(doc.Pieces);
         Assert.Equal("313 Delantero", piece.Name);
-        Assert.Equal(new PieceInfo("CUERPO", "Con tapeta"), doc.InfoOfPiece(piece.Id));
+        Assert.Equal(new PieceInfo("CUERPO", "Con tapeta"), doc.InfoOfPiece(piece.Id) with { Touched = null });
         Assert.Equal(clean, GbcSerializer.Serialize(source));
         stack.Undo();
         stack.Execute(PieceClipboard.Paste(doc, PatternLibrary.Take(source, [.. source.Pieces.Select(p => p.Id)], null), Vec2.Zero));

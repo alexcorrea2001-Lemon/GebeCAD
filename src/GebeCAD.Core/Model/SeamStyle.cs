@@ -85,6 +85,12 @@ public readonly record struct SeamTaper(int LineId, double StartMm, double EndMm
 /// <summary>Margen de una línea del borde de un hueco (0.54).</summary>
 public readonly record struct HoleSeam(int LineId, double SeamMm);
 
+/// <summary>
+/// Texto que sigue una línea (0.54). <c>At</c>: dónde va su centro, de 0 (principio de la línea) a 1 (final). <c>OtherSide</c>: por el lado contrario al de
+/// costumbre. Admite los mismos comodines que una anotación.
+/// </summary>
+public readonly record struct LineText(int LineId, string Text, double HeightMm, double At, bool OtherSide = false);
+
 /// <summary>Lo especial del borde de una pieza: esquinas, cuñas, si se quitan de la vista y, si es simétrica (0.49), por dónde va el lomo.</summary>
 public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<SeamTaper> Tapers, bool CornersOff = false, bool Hidden = false)
 {
@@ -99,6 +105,9 @@ public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<
     /// <summary>Margen de los huecos de dentro (0.54): una entrada por cada línea que lo lleva.</summary>
     public IReadOnlyList<HoleSeam> HoleSeams { get; init; } = [];
 
+    /// <summary>Textos que siguen una línea de la pieza (0.54).</summary>
+    public IReadOnlyList<LineText> LineTexts { get; init; } = [];
+
     public double HoleSeamOf(int lineId)
     {
         foreach (var s in HoleSeams) if (s.LineId == lineId) return s.SeamMm;
@@ -106,9 +115,9 @@ public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<
     }
 
     public bool Equals(SeamStyle? o) => o is not null && CornersOff == o.CornersOff && Hidden == o.Hidden && Corners.SequenceEqual(o.Corners) && Tapers.SequenceEqual(o.Tapers)
-        && MirrorLineId == o.MirrorLineId && OneSide.SequenceEqual(o.OneSide) && HoleSeams.SequenceEqual(o.HoleSeams);
+        && MirrorLineId == o.MirrorLineId && OneSide.SequenceEqual(o.OneSide) && HoleSeams.SequenceEqual(o.HoleSeams) && LineTexts.SequenceEqual(o.LineTexts);
 
-    public override int GetHashCode() => HashCode.Combine(Corners.Count, Tapers.Count, CornersOff, Hidden, MirrorLineId, OneSide.Count, HoleSeams.Count);
+    public override int GetHashCode() => HashCode.Combine(Corners.Count, Tapers.Count, CornersOff, Hidden, MirrorLineId, OneSide.Count, HoleSeams.Count + 31 * LineTexts.Count);
 
     /// <summary>Pone esa esquina en lugar de la que hubiera en su punto; una normal y sin piquete es no tener ninguna.</summary>
     public SeamStyle With(SeamCorner corner)
@@ -133,12 +142,14 @@ public sealed record SeamStyle(IReadOnlyList<SeamCorner> Corners, IReadOnlyList<
         MirrorLineId = MirrorLineId == 0 ? 0 : line(MirrorLineId),
         OneSide = OneSide.Select(line).ToArray(),
         HoleSeams = HoleSeams.Select(s => s with { LineId = line(s.LineId) }).ToArray(),
+        LineTexts = LineTexts.Select(t => t with { LineId = line(t.LineId) }).ToArray(),
     };
 
     /// <summary>Junta lo de dos piezas (o de dos mitades).</summary>
     public SeamStyle Merged(SeamStyle other) => this with { Corners = [.. Corners, .. other.Corners], Tapers = [.. Tapers, .. other.Tapers],
         MirrorLineId = MirrorLineId != 0 ? MirrorLineId : other.MirrorLineId, OneSide = [.. OneSide, .. other.OneSide],
-        HoleSeams = [.. HoleSeams, .. other.HoleSeams.Where(s => HoleSeams.All(x => x.LineId != s.LineId))] };
+        HoleSeams = [.. HoleSeams, .. other.HoleSeams.Where(s => HoleSeams.All(x => x.LineId != s.LineId))],
+        LineTexts = [.. LineTexts, .. other.LineTexts] };
 }
 
 /// <summary>Fila de la tabla de costuras: las líneas que se llaman así llevan ese margen.</summary>

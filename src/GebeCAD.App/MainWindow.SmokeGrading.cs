@@ -112,6 +112,35 @@ public partial class MainWindow
         Click(200, 150);
         Expect(Is(In(At(200, 150), b0 + 1), 210, 150), "Hasta el contorno: la línea de dentro no llega.");
 
+        // Mover una talla (0.54): solo se mueve la que se coge.
+        Use("moveSize");
+        Click(210, -5);
+        Surface.SimulateMove(S(216, -16));
+        Picture("mover-una-talla.png");
+        Click(216, -16);
+        Expect(Is(In(At(200, 0), b0 + 1), 216, -16) && Is(In(At(200, 0), b0 + 2), 220, -10), $"Mover una talla: {In(At(200, 0), b0 + 1)} y {In(At(200, 0), b0 + 2)}.");
+        editor.Undo.Undo();
+        Use("moveSize", (0, $"{b0 + 2}"), (1, "0,3"));
+        Click(200, 0);
+        tools["moveSize"].Submit();
+        Expect(Is(In(At(200, 0), b0 + 1), 213, -5), "Mover una talla con la medida escrita: no fue a su sitio.");
+        editor.Undo.Undo();
+        Use("moveSize");
+
+        // Otra línea de hilo, y un punto que escala con ella.
+        Use("grain", (0, "1"));
+        Click(40, 40);
+        Click(40, 140);
+        Expect(Doc().GradeLinesOf(Doc().FindPiece(ids[0])!) is [_], "Otra línea de hilo: no se puso.");
+        Must(GradeLines.Use(Doc(), [At(200, 0).Id], Doc().GradeLinesOf(Doc().FindPiece(ids[0])!)[0].Id));
+        Expect(Is(In(At(200, 0), b0 + 1), 205, 10), "Escalar con otro hilo: no crece hacia donde va la línea.");
+        Execute("select");
+        editor.SelectPoint(At(200, 0).Id);
+        Picture("otro-hilo.png");
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+        Use("grain");
+
         // Mantener ángulo y paralela.
         Use("keepAngle");
         Click(0, 0);

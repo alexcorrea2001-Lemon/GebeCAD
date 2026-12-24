@@ -18,7 +18,7 @@ internal sealed class HoleTool(Editor editor, Func<ViewTransform> view, Action<s
     public override ToolInputs Inputs { get; } = new("Hueco", ("Qué se hace", "0"), ("Margen del hueco (cm)", "1"))
     {
         Map = [null, (DataField.Dist, "margen, hacia dentro del hueco")],
-        Choices = [(What, () => ["Hacer el hueco o cambiar su margen", "Quitar el hueco (sus líneas se quedan)"])],
+        Choices = [(What, () => ["Hacerlo o cambiarlo", "Quitarlo"])],
         ShowIf = [(Seam, x => x.Choice(What) == 0)],
     };
 

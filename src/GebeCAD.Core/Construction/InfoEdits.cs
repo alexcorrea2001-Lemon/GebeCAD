@@ -62,7 +62,7 @@ public static class InfoEdits
             if (form.Corner is bool byHand && now.Corner is bool before && byHand != before) letters = letters.Replace(byHand ? "S" : "N", "");
             else if (now.Corner is bool shape && letters.Contains('N') && !now.Attributes.Contains('N') && !shape) form = form with { Corner = true };
             else if (now.Corner is bool shaped && letters.Contains('S') && !now.Attributes.Contains('S') && shaped) form = form with { Corner = false };
-            var info = new PointInfo(form.Number, letters);
+            var info = doc.InfoOfPoint(id) with { Number = form.Number, Attributes = letters };
             if (info != doc.InfoOfPoint(id))
             {
                 CheckNumber(doc, id, form.Number);
@@ -212,6 +212,19 @@ public static class InfoEdits
 
     // ---------- Pieza ----------
 
+    /// <summary>Pone el color de una pieza (null = el que le toque).</summary>
+    public static ICommand Color(PatternDocument doc, int pieceId, string? hex)
+    {
+        doc.PieceOf(pieceId);
+        var color = hex is null ? null : Ui.PieceColors.Clean(hex) ?? throw new ArgumentException("Ese color no vale.");
+        return new ApplyEditCommand("Color de la pieza", d =>
+        {
+            var batch = new EditBatch();
+            batch.PieceInfos[pieceId] = d.InfoOfPiece(pieceId) with { Color = color };
+            return batch;
+        });
+    }
+
     public static PieceForm ReadPiece(PatternDocument doc, int pieceId) =>
         new(doc.PieceOf(pieceId).Name, doc.InfoOfPiece(pieceId).Category, doc.InfoOfPiece(pieceId).Description);
 
@@ -220,7 +233,7 @@ public static class InfoEdits
         if ((PieceEntity.ValidateName(form.Name) ?? PieceInfo.Validate(form.Category, form.Description)) is { } error) throw new ArgumentException(error);
         var steps = new List<Func<PatternDocument, ICommand>>();
         if (form.Name.Trim() != doc.PieceOf(pieceId).Name) steps.Add(_ => new RenamePieceCommand(pieceId, form.Name));
-        var info = new PieceInfo(form.Category.Trim(), form.Description.Trim());
+        var info = doc.InfoOfPiece(pieceId) with { Category = form.Category.Trim(), Description = form.Description.Trim() };
         if (info != doc.InfoOfPiece(pieceId))
             steps.Add(_ => new ApplyEditCommand("Datos de la pieza", _ =>
             {

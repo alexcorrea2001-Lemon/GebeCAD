@@ -11,6 +11,25 @@ public static class PieceLabel
     /// <summary>Hueco mínimo (px) entre el nombre y la línea de hilo (las puntas de flecha miden 4,5 px a cada lado).</summary>
     public const double Clearance = 10;
 
+    /// <summary>El sitio de la pieza más lejos de su borde y de sus huecos (0.54).</summary>
+    public static Vec2 Roomiest(IReadOnlyList<Vec2> sew, IReadOnlyList<IReadOnlyList<Vec2>> holes)
+    {
+        const int cells = 16;
+        IReadOnlyList<Vec2>[] rings = [.. holes.Prepend(sew).Select(r => (IReadOnlyList<Vec2>)[.. r, r[0]])];
+        var (min, max) = (new Vec2(sew.Min(p => p.X), sew.Min(p => p.Y)), new Vec2(sew.Max(p => p.X), sew.Max(p => p.Y)));
+        var (best, room) = (Polygon.Centroid(sew), -1.0);
+        for (var i = 1; i < cells; i++)
+            for (var j = 1; j < cells; j++)
+            {
+                var at = min + new Vec2((max.X - min.X) * i / cells, (max.Y - min.Y) * j / cells);
+                if (!Polygon.Contains(sew, at) || holes.Any(h => Polygon.Contains(h, at))) continue;
+                // A igualdad, más arriba: el nombre se busca primero ahí.
+                var free = rings.Min(r => Polyline.Closest(r, at).Distance) + (at.Y - min.Y) * 1e-6;
+                if (free > room) (best, room) = (at, free);
+            }
+        return best;
+    }
+
     /// <summary>Lado del hilo donde va su rótulo «HILO» (vector unitario en pantalla).</summary>
     public static Vec2 GrainTextSide(Vec2 a, Vec2 b)
     {

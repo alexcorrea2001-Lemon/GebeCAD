@@ -82,7 +82,8 @@ public partial class MainWindow : Window
             ["grain"] = new GrainTool(editor, () => Surface.View, ShowMessage),
             ["biasGrain"] = new BiasGrainTool(editor, ShowMessage),
             ["drill"] = new DrillTool(editor, () => Surface.View, ShowMessage),
-            ["annotation"] = new AnnotationTool(editor, () => Surface.View, ShowMessage),
+            ["annotation"] = new AnnotationTool(editor, () => Surface.View, ShowMessage, () => settings.TextPhrases),
+            ["textOnLine"] = new TextOnLineTool(editor, () => Surface.View, ShowMessage, ShowResult, () => settings.TextPhrases),
             ["dart"] = new DartTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["transferDart"] = new TransferDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["spreadDart"] = new SpreadDartTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -111,6 +112,7 @@ public partial class MainWindow : Window
             ["alterPoints"] = new AlterationTool(editor, () => Surface.View, ShowMessage, ShowResult, () => BuildToolInputs(tools![currentTool].Inputs)),
             ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["moveSize"] = new MoveSizeTool(editor, () => Surface.View, ShowMessage, ShowResult, () => GradingToggle.IsChecked = true, () => Surface.SizesShown(), id => Surface.StackPointOf(id)),
             ["turnGrade"] = new TurnGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["addGradePoint"] = new AddGradePointTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["saveRules"] = new SaveRulesTool(editor, () => Surface.View, ShowMessage, ShowResult),
@@ -307,7 +309,8 @@ public partial class MainWindow : Window
         Surface.ShowRulers = s.ShowRulers;
         editor.SnapGridMm = s.SnapToGrid ? s.GridStepMm : null;
         Surface.ShowPointNames = s.ShowPointNames;
-        editor.SnapRadiusPx = s.SnapToPoints ? 8 : 3;
+        editor.SnapRadiusPx = s.SnapToPoints ? s.SnapPx : 3;
+        ShowColors(s);
         if (!quickBar.Ids.SequenceEqual(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar))) quickBar.SetCommands(GebeCAD.Core.Ui.QuickBar.Normalize(s.QuickBar));
         SetRailCollapsed(s.RailCollapsed);
         if (ribbon.Style != s.MenuStyle) ShowRibbon(s.MenuStyle);
@@ -836,8 +839,10 @@ public partial class MainWindow : Window
         }
 
         // La regla que se muestra: la común a todos, o ninguna si son distintas.
-        var first = points[0].Grade;
-        var same = points.All(p => SameGrade(p.Grade, first));
+        // Los números van contados con la línea de hilo de cada punto (0.54).
+        var first = editor.Document.GradeNumbersOf(points[0].Id);
+        var gradeLine = editor.Document.GradeLineOf(points[0].Id);
+        var same = points.All(p => SameGrade(editor.Document.GradeNumbersOf(p.Id), first) && editor.Document.GradeLineOf(p.Id)?.Id == gradeLine?.Id);
         var shown = same ? first : null;
         var anyGrade = points.Any(p => p.Grade is not null);
         string info;
@@ -856,6 +861,23 @@ public partial class MainWindow : Window
             Text = Units.Text(info),
             Style = (Style)FindResource("FieldLabel"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
+
+        // Con qué línea de hilo escala, si la pieza tiene más de una (0.54).
+        var grainLines = editor.Document.PiecesInUse.Where(p => p.Edges.Select(e => e.LineId).Concat(p.Internals.Select(i => i.LineId)).Any(id => editor.Document.FindLine(id)?.Uses(points[0].Id) == true))
+            .SelectMany(editor.Document.GradeLinesOf).DistinctBy(l => l.Id).ToArray();
+        if (grainLines.Length > 0)
+        {
+            var axis = new ComboBox { ItemsSource = new[] { "En horizontal y en vertical" }.Concat(grainLines.Select((_, i) => $"Con el hilo {i + 1}")).ToArray(), Margin = new Thickness(0, 0, 0, 8),
+                SelectedIndex = points.All(p => editor.Document.GradeLineOf(p.Id)?.Id == gradeLine?.Id) ? gradeLine is null ? 0 : Array.FindIndex(grainLines, l => l.Id == gradeLine.Id) + 1 : -1 };
+            axis.SelectionChanged += (_, _) =>
+            {
+                if (axis.SelectedIndex < 0) return;
+                Run(GebeCAD.Core.Construction.GradeLines.Use(editor.Document, gradeTargets, axis.SelectedIndex == 0 ? null : grainLines[axis.SelectedIndex - 1].Id));
+                RefreshGradePanels(force: true);
+            };
+            panel.Children.Add(new TextBlock { Text = "Crece", Style = (Style)FindResource("FieldLabel") });
+            panel.Children.Add(axis);
+        }
 
         // Regla con número de la biblioteca (0.18 #7): la que llevan, y poner otra por su número.
         var doc = editor.Document;
@@ -941,8 +963,8 @@ public partial class MainWindow : Window
         }
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Cell(new TextBlock { Text = totalsView ? "Talla" : "Salto", Style = (Style)FindResource("FieldLabel") }, 0, 0);
-        Cell(new TextBlock { Text = "ΔX", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
-        Cell(new TextBlock { Text = "ΔY", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
+        Cell(new TextBlock { Text = gradeLine is null ? "ΔX" : "A lo largo", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 1);
+        Cell(new TextBlock { Text = gradeLine is null ? "ΔY" : "De través", Style = (Style)FindResource("FieldLabel"), Margin = new Thickness(6, 0, 0, 3) }, 0, 2);
         var blank = many && anyGrade && !same;
         gradeTotalsView = totalsView;
         var totals = shown is not null && shown.Count == sizes.StepCount ? Grading.ToTotals(shown, sizes) : new Vec2[sizes.Count];
@@ -973,7 +995,7 @@ public partial class MainWindow : Window
         {
             // El primer salto, repetido en todos (vale igual viendo saltos o totales).
             if (gradeTargets.Length == 0 || ReadGradeSteps() is not { Length: > 0 } st) return;
-            Run(new SetGradesCommand(gradeTargets, Enumerable.Repeat(st[0], st.Length).ToArray()));
+            Run(GebeCAD.Core.Construction.GradeLines.Set(editor.Document, gradeTargets, Enumerable.Repeat(st[0], st.Length).ToArray()));
             Surface.Focus();
             RefreshGradePanels(force: true);
         };
@@ -992,7 +1014,7 @@ public partial class MainWindow : Window
         {
             if (ReadGradeSteps() is not { } current) return;
             var all = Grading.ToTotals(current, sizes);
-            Run(new SetGradesCommand(gradeTargets, Grading.Distribute(all[0], all[^1], sizes)));
+            Run(GebeCAD.Core.Construction.GradeLines.Set(editor.Document, gradeTargets, Grading.Distribute(all[0], all[^1], sizes)));
             RefreshGradePanels(force: true);
         };
         buttons.Children.Add(spread);
@@ -1001,7 +1023,7 @@ public partial class MainWindow : Window
         if (anyGrade)
         {
             var remove = new Button { Content = many ? "Quitar regla a todos" : "Quitar regla", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 6) };
-            remove.Click += (_, _) => Run(new SetGradesCommand(gradeTargets, null));
+            remove.Click += (_, _) => Run(GebeCAD.Core.Construction.GradeLines.Set(editor.Document, gradeTargets, null));
             buttons.Children.Add(remove);
         }
         panel.Children.Add(buttons);
@@ -1041,7 +1063,7 @@ public partial class MainWindow : Window
     {
         if (gradeTargets.Length == 0) return;
         if (ReadGradeSteps() is not { } steps) return;
-        Run(new SetGradesCommand(gradeTargets, steps));
+        Run(GebeCAD.Core.Construction.GradeLines.Set(editor.Document, gradeTargets, steps));
         Surface.Focus();
         RefreshGradePanels(force: true);
     }
@@ -1307,6 +1329,8 @@ public partial class MainWindow : Window
     /// <summary>Prueba de humo: dibuja un patrón con todo tipo de elementos y activa cada herramienta.</summary>
     internal void RunSmokeTest()
     {
+        // La hora de cada pieza (0.54), fija: así se puede comparar lo que sale de una forma y de otra.
+        StampPieces.Now = () => new DateTime(2026, 1, 2, 10, 30, 0);
         void Must(GebeCAD.Core.Commands.ICommand c)
         {
             if (editor.TryExecute(c) is { } error) throw new InvalidOperationException(error);

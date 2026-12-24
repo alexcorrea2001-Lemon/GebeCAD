@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using GebeCAD.Core.Geometry;
@@ -9,6 +10,9 @@ namespace GebeCAD.Core.IO;
 public static class GbcSerializer
 {
     public const int FormatVersion = 32;
+
+    /// <summary>Cómo se escribe el día y la hora en que se tocó una pieza.</summary>
+    private const string TouchedFormat = "yyyy-MM-dd HH:mm";
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -210,6 +214,8 @@ public static class GbcSerializer
                 w.WriteNumber("id", p.Id);
                 if (info.Number is int number) w.WriteNumber("number", number);
                 if (info.Attributes.Length > 0) w.WriteString("attributes", info.Attributes);
+                // Desde v32: la línea de hilo con la que escala.
+                if (info.GrainLineId is int grain && doc.FindLine(grain) is not null) w.WriteNumber("grainLine", grain);
                 w.WriteEndObject();
             }
         w.WriteEndArray();
@@ -221,6 +227,9 @@ public static class GbcSerializer
                 w.WriteNumber("id", p.Id);
                 w.WriteString("category", info.Category);
                 w.WriteString("description", info.Description);
+                // Desde v32: su color y cuándo se tocó.
+                if (info.Color is { } color) w.WriteString("color", color);
+                if (info.Touched is { } touched) w.WriteString("touched", touched.ToString(TouchedFormat, CultureInfo.InvariantCulture));
                 w.WriteEndObject();
             }
         w.WriteEndArray();
@@ -871,7 +880,10 @@ public static class GbcSerializer
                 if (doc.FindPoint(Int(e, "id")) is not { } p || number is < 1 or > PointInfo.MaxNumber) throw Bad("datos de punto no válidos");
                 try
                 {
-                    doc.SetInfo(p.Id, new PointInfo(number, e.TryGetProperty("attributes", out _) ? PointInfo.Clean(Str(e, "attributes")) : ""));
+                    doc.SetInfo(p.Id, new PointInfo(number, e.TryGetProperty("attributes", out _) ? PointInfo.Clean(Str(e, "attributes")) : "")
+                    {
+                        GrainLineId = e.TryGetProperty("grainLine", out _) && doc.FindLine(Int(e, "grainLine")) is { } grain ? grain.Id : null,
+                    });
                 }
                 catch (ArgumentException)
                 {
@@ -883,7 +895,11 @@ public static class GbcSerializer
             {
                 var (category, description) = (Str(e, "category"), Str(e, "description"));
                 if (doc.FindPiece(Int(e, "id")) is not { } p || PieceInfo.Validate(category, description) is not null) throw Bad("datos de pieza no válidos");
-                doc.SetInfo(p.Id, new PieceInfo(category, description));
+                doc.SetInfo(p.Id, new PieceInfo(category, description)
+                {
+                    Color = e.TryGetProperty("color", out _) ? GebeCAD.Core.Ui.PieceColors.Clean(Str(e, "color")) : null,
+                    Touched = e.TryGetProperty("touched", out _) && DateTime.TryParseExact(Str(e, "touched"), TouchedFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var touched) ? touched : null,
+                });
             }
         (int Id, Affine2 Pose) ReadPose(JsonElement e)
         {
@@ -1439,6 +1455,22 @@ public static class GbcSerializer
             }
             w.WriteEndArray();
         }
+        // Desde v32: textos que siguen una línea.
+        if (s.LineTexts.Where(t => piece.UsesLine(t.LineId) || piece.UsesInternal(t.LineId)).ToArray() is { Length: > 0 } lineTexts)
+        {
+            w.WriteStartArray("lineTexts");
+            foreach (var t in lineTexts)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", t.LineId);
+                w.WriteString("text", t.Text);
+                w.WriteNumber("height", t.HeightMm);
+                w.WriteNumber("at", t.At);
+                if (t.OtherSide) w.WriteBoolean("otherSide", true);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         if (corners.Length > 0)
         {
             w.WriteStartArray("corners");
@@ -1493,10 +1525,15 @@ public static class GbcSerializer
         HoleSeam[] holeSeams = e.TryGetProperty("holeSeams", out _)
             ? [.. Items(e, "holeSeams").Select(x => new HoleSeam(Int(x, "line"), Num(x, "seam"))).Where(h => piece.UsesInternal(h.LineId))] : [];
         if (holeSeams.Any(h => PieceEntity.ValidateSeam(h.SeamMm) is not null)) throw Bad("margen de un hueco no válido");
+        LineText[] lineTexts = e.TryGetProperty("lineTexts", out _)
+            ? [.. Items(e, "lineTexts").Select(x => new LineText(Int(x, "line"), Str(x, "text"), Num(x, "height"), Num(x, "at"), x.TryGetProperty("otherSide", out _) && Bool(x, "otherSide")))
+                .Where(t => piece.UsesLine(t.LineId) || piece.UsesInternal(t.LineId))] : [];
+        if (lineTexts.Any(t => PieceEntity.ValidateAnnotation(t.Text, t.HeightMm) is not null || !(t.At is >= 0 and <= 1))) throw Bad("texto de una línea no válido");
         var style = new SeamStyle(corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray(), tapers.Where(t => piece.UsesLine(t.LineId)).ToArray(), Flag("cornersOff"), Flag("seamHidden"))
         {
             MirrorLineId = Match(e, "mirror"),
             HoleSeams = holeSeams,
+            LineTexts = lineTexts,
             OneSide = e.TryGetProperty("oneSide", out _) ? [.. Items(e, "oneSide").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw Bad("número no válido")).Where(piece.UsesInternal)] : [],
         };
         if (style.MirrorLineId != 0 && !piece.UsesLine(style.MirrorLineId)) throw Bad("el lomo de una pieza simétrica no es de su contorno");

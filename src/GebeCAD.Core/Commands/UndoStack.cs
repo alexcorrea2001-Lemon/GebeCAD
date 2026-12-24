@@ -30,7 +30,7 @@ public sealed class UndoStack(PatternDocument document)
     {
         // Los piquetes se quedan en su sitio y el hilo no se queda fuera de su pieza al cambiar el contorno.
         var mirror = new KeepMirror(KeepNotches.Around(command));
-        command = new KeepGrainInside(mirror);
+        command = new StampPieces(new KeepGradeAxis(new KeepGrainInside(mirror)));
         command.Do(Document);
         if (savedAt > done.Count) savedAt = -1;
         done.Add(command);

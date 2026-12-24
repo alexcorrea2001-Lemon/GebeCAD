@@ -44,7 +44,6 @@ internal sealed class DrawingSurface : FrameworkElement
     private Pen PointPen = null!, SelectedPen = null!, HoverPen = null!, HoverRingPen = null!;
     private Brush PointFill = null!, SelectedPointFill = null!, LabelBrush = null!, LabelStrongBrush = null!, LabelBackBrush = null!;
     private static readonly Typeface LabelFont = new("Segoe UI");
-    private Brush? PieceFill, PieceFillSelected;
     private Pen CutPen = null!, CutPenSelected = null!, SewPen = null!, NotchPen = null!, GrainPen = null!;
     private Brush PieceLabelBrush = null!, GrainBrush = null!;
     private Color BaseSizeColor;
@@ -109,9 +108,6 @@ internal sealed class DrawingSurface : FrameworkElement
         LabelBrush = B(c.Label);
         LabelStrongBrush = B(c.LabelStrong);
         LabelBackBrush = B(c.LabelBack);
-        // Sin relleno de pieza (como en la imagen); la elegida, apenas marcada.
-        PieceFill = null;
-        PieceFillSelected = null;
         CutPen = P(c.Cut, 2);
         CutPenSelected = P(c.Cut, 2.6);
         SewPen = P(c.Sew, 1.1, [6, 4]);
@@ -232,17 +228,15 @@ internal sealed class DrawingSurface : FrameworkElement
 
     public Func<int, int?> StackPointOf { get; set; } = _ => null;
 
-    private static readonly Color[] SizeColors =
-    [
-        Color.FromRgb(0xE0, 0x6C, 0x3C), Color.FromRgb(0x3C, 0x8D, 0xD9), Color.FromRgb(0x8E, 0x5C, 0xD6),
-        Color.FromRgb(0xD9, 0xA4, 0x1E), Color.FromRgb(0xC8, 0x3E, 0x8C), Color.FromRgb(0x4B, 0xA8, 0x4F),
-    ];
-
-    private static readonly Pen[] SizePens = SizeColors.Select(c => FrozenPen(c, 1.1)).ToArray();
-    private static readonly Brush[] SizeBrushes = SizeColors.Select(c => Frozen(new SolidColorBrush(c))).ToArray();
-
     /// <summary>El color con que se dibuja una talla (la base no tiene: va con el de las líneas).</summary>
-    internal static Brush SizeBrush(int size, int baseIndex) => SizeBrushes[(size < baseIndex ? size : size - 1) % SizeBrushes.Length];
+    internal static Brush SizeBrush(int size, int baseIndex) => Inks.SizeBrush(size, baseIndex);
+
+    /// <summary>Con qué se rellenan las piezas (0.54).</summary>
+    public GebeCAD.Core.Ui.PieceFillMode FillMode { get; set; }
+
+    /// <summary>El relleno de esa pieza, en claro para que se lean las líneas; la elegida, algo más.</summary>
+    private Brush? FillOf(PatternDocument doc, PieceEntity piece, bool selected) => GebeCAD.Core.Ui.PieceColors.FillOf(doc, piece, FillMode) is { } hex
+        ? Inks.BrushOf(Inks.Parse(hex) with { A = (byte)(selected ? 0x58 : 0x38) }) : null;
 
     public event Action<Vec2>? CursorMoved;
     public event Action? ViewChanged;
@@ -612,14 +606,14 @@ internal sealed class DrawingSurface : FrameworkElement
                 for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(cut[i]), true, false);
             }
             g.Freeze();
-            dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
+            dc.DrawGeometry(FillOf(doc, piece, selected), SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
             for (var i = 0; i < piece.Edges.Count; i++)
                 if (!fold.Contains(i) && doc.FindLine(piece.Edges[i].LineId) is { } edge) Preview.Polyline(dc, View, doc.LinePolyline(edge), CutPen);
             var pleats = piece.Pleats.SelectMany(p => p.LineIds).ToHashSet();
             foreach (var inner in piece.Internals.Where(i => !piece.Style.OneSide.Contains(i.LineId)))
                 if (doc.FindLine(inner.LineId) is { } line) Preview.Polyline(dc, View, doc.LinePolyline(line), pleats.Contains(line.Id) ? PleatPen : LinePen);
             foreach (var notch in piece.Notches)
-                foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, NotchPen);
+                foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, Inks.NotchPen(notch.Type, NotchPen));
             foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
         }
         catch (ArgumentException)
@@ -690,12 +684,12 @@ internal sealed class DrawingSurface : FrameworkElement
             for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
         }
         g.Freeze();
-        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
+        dc.DrawGeometry(FillOf(doc, piece, selected), SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
         if (selected && !piece.Style.Hidden) DrawSeamCallout(dc, piece, sew, dpi);
 
         foreach (var notch in piece.Notches)
         {
-            foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, NotchPen);
+            foreach (var line in doc.NotchLines(piece, notch)) Preview.Polyline(dc, View, line, Inks.NotchPen(notch.Type, NotchPen));
         }
 
         if (!piece.Style.Hidden)
@@ -703,6 +697,9 @@ internal sealed class DrawingSurface : FrameworkElement
                 foreach (var line in notch.Lines) Preview.Polyline(dc, View, line, NotchPen);
 
         DrawGrain(dc, View.WorldToScreen(piece.GrainStart), View.WorldToScreen(piece.GrainEnd), dpi);
+        var grains = doc.GradeLinesOf(piece);
+        for (var i = 0; i < grains.Count; i++)
+            DrawGrain(dc, View.WorldToScreen(doc.FindPoint(grains[i].StartPointId)!.Position), View.WorldToScreen(doc.FindPoint(grains[i].EndPointId)!.Position), dpi, $"HILO {i + 1}");
 
         foreach (var drill in piece.Drills) DrawDrill(dc, View, drill.Position, drill.DiameterMm, NotchPen);
         // Pliegues: sus líneas de raya corta. Fruncidos: el tramo, marcado.
@@ -741,11 +738,14 @@ internal sealed class DrawingSurface : FrameworkElement
                     TextShapes.Draw(dc, number, new Point(middle.X + 6, middle.Y - number.Height - 2));
                 }
         foreach (var note in piece.Annotations) DrawAnnotation(dc, View, doc.AnnotationText(piece, note), note, PieceLabelBrush, dpi);
+        foreach (var text in GebeCAD.Core.Construction.LineTexts.Of(piece)) TextOnLineTool.Draw(dc, View, doc, piece, text, PieceLabelBrush, dpi);
 
         // Con textos propios, el nombre automático sobra (y se montaría encima). La nota de un fruncido no cuenta.
         if (doc.IsAnchored(piece.Id)) DrawAnchor(dc, View.WorldToScreen(Polygon.Centroid(sew)));
         if (!piece.ShowsAutoName) return;
-        var c = View.WorldToScreen(Polygon.Centroid(sew));
+        // Con huecos dentro, el nombre va donde más tela hay.
+        var holes = doc.WholeHolesOf(piece);
+        var c = View.WorldToScreen(holes.Count == 0 ? Polygon.Centroid(sew) : GebeCAD.Core.View.PieceLabel.Roomiest(sew, [.. holes.Select(h => h.Sew)]));
         var label = texts.Get(piece.Name, 13, PieceLabelBrush, dpi);
         // Con modelo, debajo del nombre: «Cortar 2 (par) · Principal» (0.19).
         var cutText = GebeCAD.Core.Production.Cutting.Label(doc, piece);
@@ -773,19 +773,18 @@ internal sealed class DrawingSurface : FrameworkElement
     private void DrawGradingNest(DrawingContext dc, GebeCAD.Core.Model.PatternDocument doc, double dpi)
     {
         var sizes = doc.Sizes;
-        var colorIndex = 0;
+        Inks.SizeNames = sizes.Names;
         var visible = SizesShown().Visible(doc).Append(sizes.BaseIndex).ToHashSet();
         // Abajo a la izquierda: arriba la tapaba la ayuda de la herramienta.
         var legendY = Math.Max(12.0, ActualHeight - 12 - 20 * visible.Count);
         for (var k = 0; k < sizes.Count; k++)
         {
             var isBase = k == sizes.BaseIndex;
-            var slot = isBase ? -1 : colorIndex++ % SizeColors.Length;
-            var swatch = isBase ? BaseSizeBrush : SizeBrushes[slot];
+            var swatch = isBase ? BaseSizeBrush : Inks.SizeBrush(k, sizes.BaseIndex);
             if (!visible.Contains(k)) continue;
             if (!isBase)
             {
-                var pen = SizePens[slot];
+                var pen = Inks.SizePen(k, sizes.BaseIndex);
                 var sized = doc.ForSize(k);
                 var sizedHidden = sized.UntouchableGeometry().Lines;
                 // Piezas apiladas en un punto: sus líneas y su corte, desplazados para que ese punto coincida.
@@ -874,7 +873,7 @@ internal sealed class DrawingSurface : FrameworkElement
             dc.DrawLine(DartPressPen, P(tip), P(tip - n * 8 + u * (5 * side)));
     }
 
-    private void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b, double dpi)
+    private void DrawGrain(DrawingContext dc, Vec2 a, Vec2 b, double dpi, string text = "HILO")
     {
         var d = b - a;
         var len = d.Length;
@@ -891,7 +890,7 @@ internal sealed class DrawingSurface : FrameworkElement
         }
         // «HILO» a lo largo de la línea, al lado, leyéndose de abajo arriba.
         if (len < 50) return;
-        var label = texts.Get("HILO", 11, GrainBrush, dpi);
+        var label = texts.Get(text, 11, GrainBrush, dpi);
         var angle = Math.Atan2(d.Y, d.X) * 180 / Math.PI;
         if (angle > 90) angle -= 180;
         else if (angle < -90) angle += 180;

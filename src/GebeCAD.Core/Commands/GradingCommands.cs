@@ -231,7 +231,7 @@ public sealed class SetRuleTableCommand(IReadOnlyList<GradeRule> rules) : IComma
         foreach (var (id, _, number) in points)
         {
             var rule = rules.FirstOrDefault(r => r.Number == number);
-            doc.PointOf(id).Grade = rule?.Steps.ToArray() ?? new Vec2[doc.Sizes.StepCount];
+            doc.PointOf(id).Grade = rule?.Steps.Select(doc.GradeAxisOf(id).Linear).ToArray() ?? new Vec2[doc.Sizes.StepCount];
             if (rule is null) doc.SetPointRule(id, null);
         }
     }

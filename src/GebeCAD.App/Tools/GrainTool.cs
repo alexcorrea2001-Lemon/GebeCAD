@@ -9,6 +9,15 @@ namespace GebeCAD.App.Tools;
 /// <summary>Línea de hilo: clic dentro de la pieza y después dos clics (inicio y fin del hilo).</summary>
 internal sealed class GrainTool(Editor editor, Func<ViewTransform> view, Action<string> report) : ITool
 {
+    private const int Which = 0;
+
+    /// <summary>El hilo de la pieza, o uno más para escalar con él (0.54).</summary>
+    public ToolInputs Inputs { get; } = new("Línea de hilo", ("Qué línea", "0")) { Choices = [(Which, () => ["El hilo de la pieza", "Otra, para escalar puntos con ella"])] };
+
+    public bool HasPopup => false;
+
+    private bool Another => Inputs.Choice(Which) == 1;
+
     private int? pieceId;
     private Vec2? start;
     private Vec2 cursor;
@@ -19,7 +28,10 @@ internal sealed class GrainTool(Editor editor, Func<ViewTransform> view, Action<
 
     public Vec2? Anchor => start;
 
-    public string Hint => start is null
+    public string Hint => Another
+        ? start is null ? "Otra línea de hilo: haz clic dentro de la pieza, donde empieza; después elige en cada punto con cuál crece"
+            : "Otra línea de hilo: haz clic donde acaba (Mayús: horizontal o vertical · Esc cancela)"
+        : start is null
         ? "Línea de hilo: haz clic dentro de la pieza, en el inicio del hilo (o arrástralo)"
         : "Línea de hilo: haz clic en el final del hilo (Mayús: horizontal o vertical · Esc cancela)";
 
@@ -41,7 +53,16 @@ internal sealed class GrainTool(Editor editor, Func<ViewTransform> view, Action<
             return;
         }
         var end = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? Editor.ConstrainAngle(start.Value, p) : p;
-        if (editor.TryExecute(new SetGrainCommand(Piece.Id, start.Value, end)) is { } error) report(error);
+        GebeCAD.Core.Commands.ICommand? command = null;
+        try
+        {
+            command = Another ? GebeCAD.Core.Construction.GradeLines.Add(editor.Document, Piece.Id, start.Value, end) : new SetGrainCommand(Piece.Id, start.Value, end);
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+        }
+        if (command is not null && editor.TryExecute(command) is { } error) report(error);
         Cancel();
     }
 

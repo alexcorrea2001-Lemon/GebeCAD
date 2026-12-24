@@ -94,7 +94,7 @@ public partial class MainWindow
         infoPanel.Set("description", "Delantero recto");
         Picture("datos-pieza.png");
         infoPanel.Go(1);
-        Expect(Doc().InfoOfPiece(ids[0]) == new PieceInfo("CUERPO", "Delantero recto") && editor.SelectedPiece?.Id == ids[1], "Datos de la pieza: no se guardaron o no pasó a la siguiente.");
+        Expect(Doc().InfoOfPiece(ids[0]) with { Touched = null } == new PieceInfo("CUERPO", "Delantero recto") && editor.SelectedPiece?.Id == ids[1], "Datos de la pieza: no se guardaron o no pasó a la siguiente.");
 
         // Copiar números de una pieza a otra, y verlos en el dibujo.
         Execute("copyPointNumbers");
@@ -109,6 +109,30 @@ public partial class MainWindow
         BuildToolInputs(show);
         Picture("datos-dibujo.png");
         for (var i = 0; i < show.Options.Length; i++) show.Options[i] = false;
+
+        // Texto por una línea y colores (0.54).
+        Execute("textOnLine");
+        var words = tools["textOnLine"].Inputs!;
+        (words.Values[2], words.Values[3]) = ("{pieza} · COSTURA", "1");
+        Click(200, 150);
+        words.Values[1] = "4";
+        Surface.SimulateMove(S(100, 0));
+        Picture("texto-linea-antes.png");
+        Click(100, 0);
+        Expect(Doc().FindPiece(ids[0])!.Style.LineTexts is [{ Text: "{pieza} · COSTURA", HeightMm: 10 }, { Text: "DOBLEZ" }], $"Texto por una línea: no se puso. {MessageText.Text}");
+        settings.PieceFill = GebeCAD.Core.Ui.PieceFillMode.Piece;
+        settings.NotchColors = new() { [2] = "#D9534F" };
+        ShowColors(settings);
+        SaveDialogScreenshot(new ColorsWindow(settings, Doc, c => Run(c), () => ShowColors(settings)) { Owner = this }, shot("ventana-colores.png"));
+        editor.SelectPiece(ids[1]);
+        Picture("piezas-de-color.png");
+        (settings.PieceFill, settings.NotchColors) = (GebeCAD.Core.Ui.PieceFillMode.None, []);
+        ShowColors(settings);
+        words.Values[0] = "1";
+        Click(100, 0);
+        Expect(Doc().FindPiece(ids[0])!.Style.LineTexts.Count == 1, "Quitar el texto de una línea: sigue.");
+        (words.Values[0], words.Values[1], words.Values[2], words.Values[3]) = ("0", "0", "COSTURA", "0,8");
+        SaveDialogScreenshot(new PhrasesWindow(settings.TextPhrases) { Owner = this }, shot("ventana-frases.png"));
 
         Execute("select");
         Expect(infoPanel is null, "Datos: el panel no se cerró al cambiar de herramienta.");

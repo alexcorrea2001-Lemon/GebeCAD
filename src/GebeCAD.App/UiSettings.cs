@@ -80,6 +80,20 @@ internal sealed class UiSettings
     public bool ShowPointNames { get; set; }
     public bool SnapToPoints { get; set; } = true;
 
+    /// <summary>Con qué se rellenan las piezas, y los colores elegidos (0.54): de cada talla por su nombre y de cada número de piquete.</summary>
+    public GebeCAD.Core.Ui.PieceFillMode PieceFill { get; set; }
+    public Dictionary<string, string> SizeColors { get; set; } = [];
+    public Dictionary<int, string> NotchColors { get; set; } = [];
+
+    /// <summary>A cuántos píxeles atrae el imán a los puntos (0.54).</summary>
+    public int SnapPx { get; set; } = 8;
+
+    /// <summary>Frases hechas para los textos (0.54); null = las de serie.</summary>
+    public string[]? Phrases { get; set; }
+
+    [JsonIgnore]
+    public IReadOnlyList<string> TextPhrases => Phrases ?? PhrasesWindow.Usual;
+
     // Proyectos nuevos
     public double DefaultSeamMm { get; set; } = PieceEntity.DefaultSeamMm;
     public string[] DefaultSizes { get; set; } = [.. SizeTable.Default.Names];
@@ -148,6 +162,11 @@ internal sealed class UiSettings
         }
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         if (!(GridStepMm is >= 1 and <= 1000)) GridStepMm = 10;
+        if (!Enum.IsDefined(PieceFill)) PieceFill = GebeCAD.Core.Ui.PieceFillMode.None;
+        SizeColors = (SizeColors ?? []).Where(x => GebeCAD.Core.Ui.PieceColors.Clean(x.Value) is not null).ToDictionary(x => x.Key, x => x.Value);
+        NotchColors = (NotchColors ?? []).Where(x => GebeCAD.Core.Ui.PieceColors.Clean(x.Value) is not null).ToDictionary(x => x.Key, x => x.Value);
+        SnapPx = Math.Clamp(SnapPx, 3, 40);
+        Phrases = Phrases?.Where(p => p is { Length: > 0 and <= PieceEntity.MaxTextLength }).Take(PhrasesWindow.Max).ToArray();
         if (!Enum.IsDefined(Theme)) Theme = GebeCAD.Core.Ui.AppTheme.System;
         if (Accent is null || !GebeCAD.Core.Ui.ThemePalette.AccentNames.Contains(Accent)) Accent = GebeCAD.Core.Ui.ThemePalette.DefaultAccent;
         CollapsedSections ??= [];

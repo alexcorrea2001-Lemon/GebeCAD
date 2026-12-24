@@ -109,7 +109,7 @@ public static partial class PieceEdits
             BastingLineIds = g.BastingLineIds.Select(mirror.Line).ToArray(),
         })).ToArray();
         var own = p.Style with { MirrorLineId = 0, OneSide = [] };
-        var half = own.Mapped(mirror.Point, mirror.Line);
+        var half = own.Mapped(mirror.Point, mirror.Line) with { LineTexts = [] }; // los textos se quedan donde estaban
         batch.ReplacedPieces.Add(new PieceEntity(p.Id, p.Name, edges, seams, notches, p.GrainStart, p.GrainEnd, internals, drills, p.Annotations, darts, pleats, gathers,
             own.Merged(half with { Corners = half.Corners.Where(c => own.Corners.All(x => x.PointId != c.PointId)).ToArray(), Tapers = half.Tapers.Where(t => own.TaperOf(t.LineId) is null).ToArray() })));
     }

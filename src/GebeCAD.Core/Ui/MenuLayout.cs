@@ -36,11 +36,11 @@ public static class MenuLayout
     private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup", "snapshotPiece", "comparePiece");
     private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut", "zoomPiece", "zoomReal");
     private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
-    private static readonly MenuGroup Show = G("Mostrar", "showGrid", "snapGrid", "showRulers", "showPhoto", "showPointNames", "hideLines", "showLines");
+    private static readonly MenuGroup Show = G("Mostrar", "colors", "showGrid", "snapGrid", "showRulers", "showPhoto", "showPointNames", "hideLines", "showLines");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
-    private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
+    private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "moveSize", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
     private static readonly MenuGroup AutoRules = G("Reglas automáticas", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade");
     private static readonly MenuGroup Order = G("Modelo y orden", "model", "variants", "productionOrder", "costs", "matchLine");
 
@@ -51,14 +51,14 @@ public static class MenuLayout
             G("Punto", "point", "pointOnLine", "intersection"),
             G("Línea", "line", "curve", "curve2", "arc", "circle", "tangent", "parallel", "offsetUneven", "perpendicular", "copyLine", "mirrorLine", "offsetLine", "blend"),
             G("Pieza", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"),
-            G("Marcas", "notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"),
+            G("Marcas", "notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation", "textOnLine"),
         ]),
         new("Modificar",
         [
             Edit,
             G("Puntos", "move", "movePoints", "alignPoints", "addPoint", "removePoint", "reducePoints", "toggleCorner"),
             G("Líneas", "moveLine", "moveParallel", "rotateLine", "makeParallel", "changeLength", "splitLine", "joinLines", "setRotate", "clipLine"),
-            G("Forma y nombres", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames"),
+            G("Forma y nombres", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames", "phrases"),
         ]),
         new("Pieza", [Change, Place, Grain, G("Margen de costura", "seam", "seamSpan", "seamTable", "seamCorner", "seamSwap", "seamView"), Folds]),
         new("Confección", [NewDarts, ChangeDarts, Pleats, Several, Sewn]),
@@ -83,7 +83,7 @@ public static class MenuLayout
             G("Contorno y forma", "replaceLine", "clipLine", "roundCorner", "smoothLine", "flattenLine"),
             G("Nombres", "lineName", "copyLineNames"),
         ]),
-        new("Pieza", [G("Crear", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"), G("Cambiar", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece"), Folds, Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
+        new("Pieza", [G("Crear", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"), G("Cambiar", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece"), Folds, Place, G("Hilo y texto", "grain", "biasGrain", "annotation", "textOnLine", "phrases")]),
         new("Costura", [G("Margen", "seam", "seamSpan", "seamTable", "hole"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView"), Several, Sewn]),
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),

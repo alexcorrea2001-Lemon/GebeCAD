@@ -116,12 +116,14 @@ public partial class MainWindow
         Expect(Has(0, 170, -20) && Has(0, 170, 0), "Espejo recortado: no se quedó en 1 cm.");
         editor.Undo.Undo();
         Must(LineEdits.Split(Doc(), lines[0], true, 80));
-        Named("Escalón inclinado", "4", "3");
+        Named("Escalón inclinado", "4");
+        corner.Values[5] = "3";
         Click(80, 0);
         Surface.SimulateMove(S(120, 0));
         Picture("esquina-escalon-inclinado.png");
         Click(120, 0);
         Expect(Has(0, 80, -20) && Has(0, 110, -40), "Escalón inclinado: no sube en 3 cm.");
+        corner.Values[5] = "";
         editor.Undo.Undo();
         editor.Undo.Undo();
 

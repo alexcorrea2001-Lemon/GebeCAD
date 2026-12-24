@@ -16,7 +16,7 @@ public class CommandCatalogTests
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
         "dartCap", "removeDart", "diamondDart", "dartSeries",
         "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
-        "seamCorner", "seamView", "seamSwap", "hole",
+        "seamCorner", "seamView", "seamSwap", "hole", "moveSize", "textOnLine",
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",
@@ -34,7 +34,7 @@ public class CommandCatalogTests
     public void Marcas_tiene_piquetes_taladros_puntos_y_texto()
     {
         Assert.Equal(["Piquetes", "Taladros", "Puntos", "Texto"], CommandCatalog.GroupsOf("Marcas"));
-        Assert.Equal(["notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation"],
+        Assert.Equal(["notch", "notchCross", "notchTable", "drill", "drillRow", "markPoint", "spreadPoints", "annotation", "textOnLine", "phrases"],
             CommandCatalog.All.Where(c => c.Tab == "Marcas").Select(c => c.Id));
     }
 

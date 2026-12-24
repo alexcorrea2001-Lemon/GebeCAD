@@ -23,6 +23,33 @@ public partial class MainWindow
 /// <summary>Tabla de costuras (0.31).</summary>
 public partial class MainWindow
 {
+    /// <summary>Los colores elegidos (0.54), al dibujo.</summary>
+    private void ShowColors(UiSettings s)
+    {
+        Drawing.Inks.Use(s.SizeColors, s.NotchColors);
+        Surface.FillMode = s.PieceFill;
+        Surface.InvalidateVisual();
+    }
+
+    /// <summary>Colores de piezas, tallas y piquetes (0.54). La ventana se queda abierta mientras se trabaja.</summary>
+    private ColorsWindow EditColors()
+    {
+        var window = OwnedWindows.OfType<ColorsWindow>().FirstOrDefault() ?? new ColorsWindow(settings, () => editor.Document, c => Run(c), () => ShowColors(settings)) { Owner = this };
+        window.Show();
+        window.Activate();
+        return window;
+    }
+
+    /// <summary>Frases hechas para los textos (0.54).</summary>
+    private void EditPhrases()
+    {
+        var window = new PhrasesWindow(settings.TextPhrases) { Owner = this };
+        if (window.ShowDialog() != true) return;
+        settings.Phrases = window.Phrases;
+        settings.Save();
+        BuildToolInputs(tools[currentTool].Inputs);
+    }
+
     private void EditSeamTable()
     {
         var doc = editor.Document;

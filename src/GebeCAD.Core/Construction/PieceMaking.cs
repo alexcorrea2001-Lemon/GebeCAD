@@ -594,6 +594,7 @@ public static partial class PieceMaking
             steps.Add(d => CutTo(d, lb, true, toB, id => lb = id));
             steps.Add(d => CutTo(d, lb, false, fromB, id => lb = id));
             if (how.Grading != JoinGrading.Turned) steps.Add(_ => Edit("Juntar piezas", d => how.Grading == JoinGrading.SizeBySize ? BySizes(d) : ByOtherGrain(d)));
+            else steps.Add(_ => Edit("Juntar piezas", KeepOwnGrain));
             steps.Add(_ => Edit("Juntar piezas", d =>
             {
                 var (mine, theirs) = (d.LineOf(la), d.LineOf(lb));
@@ -656,6 +657,18 @@ public static partial class PieceMaking
                     return turn.Then(Affine2.Translation(Polyline.AtDistance(pb, Polyline.Length(pb) * at).Point - from));
                 }).ToArray();
                 return Regrade(d, (p, k) => maps[k].Apply(d.GradedPosition(p, k)), (v, total, k) => maps[k].Apply(v + total) - v);
+            }
+
+            // Sigue escalando desde el hilo que traía («Alternate Grade Ref Line»): se queda dibujado y sus puntos cuentan con él.
+            EditBatch KeepOwnGrain(PatternDocument d)
+            {
+                var (piece, batch) = (d.PieceOf(a), new EditBatch());
+                int[] graded = [.. piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).SelectMany(l => d.LineOf(l).PointIds).Distinct()
+                    .Where(p => d.PointOf(p).Grade is { } g && g.Any(s => s.Length > 1e-9) && d.GradeLineOf(p) is null)];
+                if (graded.Length == 0 || (piece.GrainEnd - piece.GrainStart).Length < 1) return batch;
+                var line = GradeLines.AddTo(d, batch, piece, piece.GrainStart, piece.GrainEnd);
+                foreach (var p in graded) batch.PointInfos[p] = d.InfoOfPoint(p) with { GrainLineId = line };
+                return batch;
             }
 
             // Los mismos números, contados ahora desde el hilo de la segunda.

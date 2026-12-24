@@ -107,9 +107,10 @@ public static class GradeEdits
         var steps = new List<Func<PatternDocument, ICommand>>();
         foreach (var point in graded)
         {
-            if (rules.FirstOrDefault(r => Same(r.Steps, point.Grade!)) is not { } rule)
+            var numbers = doc.GradeNumbersOf(point.Id)!;
+            if (rules.FirstOrDefault(r => Same(r.Steps, numbers)) is not { } rule)
             {
-                var made = new GradeRule(rules.Count == 0 ? 1 : rules.Max(r => r.Number) + 1, "", point.Grade!.ToArray());
+                var made = new GradeRule(rules.Count == 0 ? 1 : rules.Max(r => r.Number) + 1, "", numbers.ToArray());
                 rules.Add(made);
                 steps.Add(_ => new SaveGradeRuleCommand(made));
                 rule = made;
