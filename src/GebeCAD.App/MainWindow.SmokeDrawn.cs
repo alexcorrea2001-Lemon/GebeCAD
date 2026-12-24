@@ -206,7 +206,7 @@ public partial class MainWindow
                 // Las que hacen una pieza nueva la dejan a un lado, a la derecha de todo; las de un punto solo enseñan su marca.
                 var aside = id is "strip" or "facing" or "fusible";
                 var dots = id is "point" or "markPoint";
-                for (var seed = 1; seed <= 12; seed++)
+                for (var seed = 1; seed <= 16; seed++)
                 {
                     var random = new Random(seed * 977 + id.Length * 31 + id[0]);
                     Vec2 Somewhere()
@@ -216,8 +216,18 @@ public partial class MainWindow
                         if (what < 8) return Polyline.AtDistance(model.LinePolyline(model.Lines[random.Next(model.Lines.Count)]) is var poly ? poly : [], Polyline.Length(poly) * random.NextDouble()).Point;
                         return new Vec2(random.Next(20, 580), random.Next(20, 400));
                     }
-                    var clicks = Enumerable.Range(0, 1 + random.Next(3)).Select(_ => Somewhere()).ToArray();
-                    var mouse = new Vec2(random.Next(-40, 640), random.Next(-220, 460));
+                    // En un borde de una pieza o en una pata de la pinza: ahí empieza casi todo lo que no es dibujar.
+                    Vec2 OnPiece()
+                    {
+                        var piece = model.Pieces[random.Next(model.Pieces.Count)];
+                        var edges = piece.Edges.Select(e => e.LineId).Concat(piece.Darts.SelectMany(d => new[] { d.LegALineId, d.LegBLineId })).ToArray();
+                        var edge = model.LinePolyline(model.FindLine(edges[random.Next(edges.Length)])!);
+                        return Polyline.AtDistance(edge, Polyline.Length(edge) * (0.1 + 0.8 * random.NextDouble())).Point;
+                    }
+                    var onPiece = seed % 2 == 0;
+                    var clicks = Enumerable.Range(0, random.Next(4)).Select(_ => onPiece ? OnPiece() : Somewhere()).ToArray();
+                    var mouse = seed % 4 is 0 or 1 ? OnPiece() : new Vec2(random.Next(-40, 640), random.Next(-220, 460));
+                    var finish = seed % 3 == 0;
                     var (pick, way, text) = (random.Next(100), random.Next(100), random.Next(3) switch { 0 => "2", 1 => "3,5", _ => "12" });
                     var did = "";
                     bool Prepare(bool type = true, bool draw = false)
@@ -232,6 +242,11 @@ public partial class MainWindow
                         var version = Doc().Version;
                         foreach (var at in clicks) ClickAt(at);
                         did += string.Join(" ", clicks.Select(at => $"clic {at.X:0},{at.Y:0}")) + $" ratón {mouse.X:0},{mouse.Y:0} ";
+                        if (finish && tools[id].UsesFinish)
+                        {
+                            tools[id].Finish();
+                            did += "Intro ";
+                        }
                         if (Doc().Version != version || currentTool != id) return false;
                         Move(mouse);
                         if (draw) Render();
