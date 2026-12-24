@@ -92,6 +92,7 @@ internal sealed partial class OrderWindow
     {
         cutting.Children.Clear();
         cutting.Children.Add(LimitsPart());
+        (again.Parent as Panel)?.Children.Remove(again);
         var head = new DockPanel { Margin = new Thickness(2, 0, 0, 8), Children = { Docked(again, Dock.Right), new TextBlock { Text = stage.MarkerFabrics.Count > 1 ? $"Marcadas de {fabric}" : "Marcadas", FontSize = 14, FontWeight = FontWeights.SemiBold } } };
         cutting.Children.Add(head);
         how.Margin = new Thickness(2, 0, 0, 10);

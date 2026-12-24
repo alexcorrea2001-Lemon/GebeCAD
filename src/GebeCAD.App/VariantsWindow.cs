@@ -31,8 +31,9 @@ internal sealed class VariantsWindow : Window
         public int Number { get; } = number;
         public string Name { get; set; } = name;
         public Dictionary<int, PieceCut?> Changes { get; } = changes.ToDictionary(c => c.Key, c => c.Value);
-        public GarmentPicture Picture { get; } = new() { Height = 84 };
-        public TextBlock Count { get; } = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 5, 0, 0) };
+        // Se hacen otra vez con cada tabla: no pueden estar en dos sitios.
+        public GarmentPicture Picture { get; set; } = new();
+        public TextBlock Count { get; set; } = new();
         public GarmentVariant Made => new(Number, Name.Trim(), Changes);
     }
 
@@ -132,6 +133,8 @@ internal sealed class VariantsWindow : Window
             c.Name = name.Text;
             Changed();
         };
+        c.Picture = new GarmentPicture { Height = 84 };
+        c.Count = new TextBlock { FontSize = 12, Foreground = Res("MutedTextBrush"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 5, 0, 0) };
         var content = new StackPanel { Children = { c.Picture, new Border { Height = 8 }, name, c.Count } };
         var grid = new Grid { Children = { content } };
         if (c.Number != 0)
