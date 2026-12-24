@@ -157,7 +157,9 @@ internal sealed class MarkerFabricWindow : Window
             };
             spreadChoice.Children.Add(choice);
         }
-        return Card(new StackPanel { Children = { Heading("Cómo se tiende la tela"), Field($"Ancho de la tela ({Units.Symbol})", width, 150), spreadChoice, doubled } });
+        var wide = Field($"Ancho de la tela ({Units.Symbol})", width, 150);
+        wide.HorizontalAlignment = HorizontalAlignment.Left;
+        return Card(new StackPanel { Children = { Heading("Cómo se tiende la tela"), wide, spreadChoice, doubled } });
     }
 
     private Border BundlingPart()

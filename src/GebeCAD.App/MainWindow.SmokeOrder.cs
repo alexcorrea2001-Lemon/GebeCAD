@@ -34,6 +34,28 @@ public partial class MainWindow
             window.UpdateLayout();
             if (shot(name) is { } path) SaveWindowImage(window, path);
         }
+        // Como se ve en una pantalla más grande que la de las pruebas.
+        void CaptureAt(System.Windows.Window window, double width, double height, string name)
+        {
+            if (shot(name) is not { } path) return;
+            var content = (System.Windows.UIElement)window.Content;
+            window.Content = null;
+            var holder = new System.Windows.Controls.Border { Child = content, Background = window.Background, Width = width, Height = height };
+            System.Windows.Documents.TextElement.SetFontFamily(holder, window.FontFamily);
+            System.Windows.Documents.TextElement.SetFontSize(holder, window.FontSize);
+            System.Windows.Documents.TextElement.SetForeground(holder, window.Foreground);
+            for (var i = 0; i < 3; i++)
+            {
+                holder.Measure(new System.Windows.Size(width, height));
+                holder.Arrange(new System.Windows.Rect(0, 0, width, height));
+                holder.UpdateLayout();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            }
+            SaveElementImage(holder, path);
+            holder.Child = null;
+            window.Content = content;
+            window.UpdateLayout();
+        }
         PatternDocument Doc() => editor.Document;
 
         var (saved, savedFabrics) = (Doc(), settings.Fabrics);
@@ -108,6 +130,9 @@ public partial class MainWindow
         Expect(window.Covered.StartsWith("Sale justo", StringComparison.Ordinal) && window.CanMake, "no dice que sale justo. " + window.Covered + window.Says);
         Expect(window.PlanOf("Forro") is { Garments: 30 }, "el cuello de la corta no va a la marcada de Forro.");
         Capture(window, "orden.png");
+        window.ToEnd();
+        Capture(window, "orden-abajo.png");
+        CaptureAt(window, 1164, 842, "orden-grande.png");
         window.Type(0, 0, "40", "cuatro");
         Expect(!window.CanMake && window.Says.Contains("número entero", StringComparison.Ordinal), "deja pasar una cantidad que no es un número.");
         window.Type(0, 0, "40", "40");

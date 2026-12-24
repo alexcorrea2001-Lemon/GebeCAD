@@ -177,7 +177,7 @@ internal sealed class VariantsWindow : Window
         return new DockPanel { Children = { picture, new TextBlock { Text = piece.Name, ToolTip = piece.Name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 12, 0) } } };
     }
 
-    private static string Words(PieceCut cut) => $"×{cut.Quantity.ToString(Es)}{(cut.Pairs ? " par" : "")} en {cut.Fabric}";
+    private static string Words(PieceCut cut) => $"×{cut.Quantity.ToString(Es)} en {cut.Fabric}";
 
     /// <summary>Una pieza en una variante: encendida, la lleva; en los puntos, con qué tela y cuántas si no van como en el modelo.</summary>
     private Grid Cell(Column c, PieceEntity piece)
@@ -192,7 +192,7 @@ internal sealed class VariantsWindow : Window
             text.Text = now is null ? "No la lleva" : Words(now);
             // Lo que no va como en el modelo se ve a la primera.
             text.FontWeight = c.Changes.TryGetValue(id, out x) && x is not null ? FontWeights.SemiBold : FontWeights.Normal;
-            chip.ToolTip = now is null ? $"{c.Name} no lleva {piece.Name}" : $"{c.Name} lleva {piece.Name}: {Words(now)}";
+            chip.ToolTip = now is null ? $"{c.Name} no lleva {piece.Name}" : $"{c.Name} lleva {piece.Name}: {Words(now)}{(now.Pairs ? ", en par: izquierda y derecha" : "")}";
             AutomationProperties.SetName(chip, $"{piece.Name} en {c.Name}");
         }
         Say();

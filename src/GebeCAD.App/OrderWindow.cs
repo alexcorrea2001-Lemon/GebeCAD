@@ -255,7 +255,7 @@ internal sealed partial class OrderWindow : Window
             list.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 6), Children = { dot, box, remove } });
         }
         var add = LinkButton("+ Añadir color", () => AddColor(), "Si se corta en varios colores, cada uno lleva sus cantidades");
-        add.Margin = new Thickness(order.Colors.Count == 0 ? -10 : 0, 0, 0, 6);
+        add.Margin = new Thickness(-10, 0, 0, 6);
         list.Children.Add(add);
         var content = new StackPanel();
         if (order.Colors.Count == 0) content.Children.Add(Muted("Todo en un solo color. Si se corta en varios, añádelos: se tienden juntos los que llevan las mismas tallas.", 12.5));

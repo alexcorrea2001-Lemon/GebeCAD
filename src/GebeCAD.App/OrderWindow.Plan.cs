@@ -108,7 +108,7 @@ internal sealed partial class OrderWindow
         var now = order.FabricOf(stage, fabric);
         TextBox Number(string text, string what, Func<OrderFabric, double?, OrderFabric> set, bool length, double most)
         {
-            var box = Box(text, 88);
+            var box = Box(text, 78);
             AutomationProperties.SetName(box, what);
             box.TextChanged += (_, _) =>
             {
@@ -126,16 +126,19 @@ internal sealed partial class OrderWindow
         {
             Children =
             {
-                Field($"Ancho ({Units.Symbol})", Number(Units.Format(now.WidthMm), "Ancho de la tela", (f, v) => f with { WidthMm = v ?? f.WidthMm }, true, Fabric.MaxWidthMm), 98),
-                Field("Capas como mucho", Number(now.MaxPlies?.ToString(Es) ?? "", "Capas como mucho", (f, v) => f with { MaxPlies = (int?)v }, false, ProductionOrder.MaxPliesLimit), 118),
-                Field("Prendas por marcada", Number(now.MaxGarments?.ToString(Es) ?? "", "Prendas en cada marcada", (f, v) => f with { MaxGarments = (int?)v }, false, Marker.MaxQuantity), 128),
-                Field($"Largo de la mesa ({Units.Symbol})", Number(now.MaxSpreadMm is { } l ? Units.Format(l) : "", "Largo de la mesa", (f, v) => f with { MaxSpreadMm = v }, true, 1_000_000), 142),
+                Field($"Ancho ({Units.Symbol})", Number(Units.Format(now.WidthMm), "Ancho de la tela", (f, v) => f with { WidthMm = v ?? f.WidthMm }, true, Fabric.MaxWidthMm), 84),
+                Field("Capas como mucho", Number(now.MaxPlies?.ToString(Es) ?? "", "Capas como mucho", (f, v) => f with { MaxPlies = (int?)v }, false, ProductionOrder.MaxPliesLimit), 110),
+                Field("Prendas por marcada", Number(now.MaxGarments?.ToString(Es) ?? "", "Prendas en cada marcada", (f, v) => f with { MaxGarments = (int?)v }, false, Marker.MaxQuantity), 122),
+                Field($"Largo de la mesa ({Units.Symbol})", Number(now.MaxSpreadMm is { } l ? Units.Format(l) : "", "Largo de la mesa", (f, v) => f with { MaxSpreadMm = v }, true, 1_000_000), 130),
             },
         };
-        var content = new StackPanel { Children = { fields } };
+        var below = new WrapPanel();
+        var empty = Muted("Vacío, sin límite.", 12.5);
+        (empty.VerticalAlignment, empty.Margin) = (VerticalAlignment.Center, new Thickness(0, 2, 14, 2));
+        below.Children.Add(empty);
         if (order.Colors.Count > 1)
         {
-            var any = new System.Windows.Controls.Primitives.ToggleButton { Style = (Style)FindResource("PlotChip"), IsChecked = now.AnyColor, HorizontalAlignment = HorizontalAlignment.Left, Content = "Aquí el color da igual", ToolTip = "Para un forro o una entretela que valen para todos los colores: se corta todo junto" };
+            var any = new System.Windows.Controls.Primitives.ToggleButton { Style = (Style)FindResource("PlotChip"), IsChecked = now.AnyColor, Margin = new Thickness(0), Content = "Aquí el color da igual", ToolTip = "Para un forro o una entretela que valen para todos los colores: se corta todo junto" };
             void Set(bool on)
             {
                 Change(o => o.WithFabric(o.FabricOf(stage, fabric) with { AnyColor = on }));
@@ -143,10 +146,9 @@ internal sealed partial class OrderWindow
             }
             any.Checked += (_, _) => Set(true);
             any.Unchecked += (_, _) => Set(false);
-            content.Children.Add(any);
+            below.Children.Add(any);
         }
-        content.Children.Add(Muted("Vacío, sin límite. La orden se reparte sola en las marcadas que hagan falta; debajo las puedes cambiar."));
-        return Section(stage.MarkerFabrics.Count > 1 ? $"Cómo se corta {fabric}" : "Cómo se corta", StoredPicker(), content);
+        return Section(stage.MarkerFabrics.Count > 1 ? $"Cómo se corta {fabric}" : "Cómo se corta", StoredPicker(), new StackPanel { Children = { fields, below } });
     }
 
     /// <summary>Elegir una tela guardada: pone su ancho, sus límites y lo demás que se le permita.</summary>
@@ -360,6 +362,13 @@ internal sealed partial class OrderWindow
     }
 
     internal void See(string name) => ShowFabric(name);
+
+    /// <summary>Baja hasta el final de las dos columnas.</summary>
+    internal void ToEnd()
+    {
+        foreach (var view in new[] { asked, cutting }.Select(p => ((Border)p.Parent).Parent).OfType<ScrollViewer>()) view.ScrollToEnd();
+        UpdateLayout();
+    }
 
     /// <summary>Escribe en una marcada las prendas de su columna <paramref name="item"/>.</summary>
     internal void TypeGarments(int marker, int item, string text) => Boxes(cards[marker]).ElementAt(item).Text = text;

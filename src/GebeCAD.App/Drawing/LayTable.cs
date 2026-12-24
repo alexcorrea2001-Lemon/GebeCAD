@@ -100,7 +100,7 @@ internal sealed class LayTable : FrameworkElement
         var room = ActualWidth - gap * (piles.Count + 1);
         var least = Math.Min(64, room / piles.Count);
         var total = piles.Sum(p => Math.Max(p.LengthMm, 1));
-        double[] widths = [.. piles.Select(p => Math.Max(least, Math.Min(room * Math.Max(p.LengthMm, 1) / total, 420)))];
+        double[] widths = [.. piles.Select(p => Math.Max(least, Math.Min(room * Math.Max(p.LengthMm, 1) / total, 560)))];
         if (widths.Sum() > room) widths = [.. widths.Select(w => w * room / widths.Sum())];
         var tallest = most ?? piles.Max(High);
         var k = (table - Head - 14) / Math.Max(tallest, 1);
