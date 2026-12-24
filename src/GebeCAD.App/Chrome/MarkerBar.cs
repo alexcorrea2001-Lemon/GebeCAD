@@ -437,7 +437,11 @@ internal sealed class MarkerBar
         Rectangle[] dividers = [.. tab.Row.Children.OfType<Rectangle>(), .. fabrics.Children.OfType<Rectangle>()];
         void Space(double gap)
         {
-            foreach (var d in dividers) d.Margin = new Thickness(gap, 8, gap, 8);
+            foreach (var d in dividers)
+            {
+                d.Margin = new Thickness(gap, 8, gap, 8);
+                Again(d, frame);
+            }
         }
         Space(Gap);
 
