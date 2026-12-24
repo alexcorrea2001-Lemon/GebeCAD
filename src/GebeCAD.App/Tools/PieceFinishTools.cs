@@ -103,6 +103,7 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
         ("Crece por talla en horizontal (cm; vacío = nada)", ""), ("Crece por talla en vertical (cm; vacío = nada)", ""))
     {
         Map = [(DataField.Dist, "diámetro"), null, null], TextFields = [GrowX, GrowY],
+        OptionTexts = ["Solo en esta mitad (piezas simétricas)"],
         More = [GrowX, GrowY],
     };
 
@@ -121,6 +122,7 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
         string Text(Func<Vec2, double> way) => steps is null || steps.All(s => way(s) == 0) ? ""
             : steps.All(s => way(s) == way(steps[0])) ? Units.Format(way(steps[0])) : string.Join("; ", steps.Select(s => Units.Format(way(s))));
         (Inputs.Values[GrowX], Inputs.Values[GrowY]) = (Text(s => s.X), Text(s => s.Y));
+        Inputs.Options[0] = Editor.Document.FindPiece(pieceId)!.Drills[index].OneSide;
     }
 
     /// <summary>Lo escrito: un crecimiento para todos los saltos o uno por salto separados con «;». Null si no crece.</summary>
@@ -148,7 +150,7 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
 
     protected override ICommand Add(PieceEntity piece, Vec2 at)
     {
-        var add = new AddDrillCommand(piece.Id, at, EditRun.Mm(Inputs, 0));
+        var add = new AddDrillCommand(piece.Id, at, EditRun.Mm(Inputs, 0), Inputs.Option);
         return Growth() is { } steps ? new SequenceCommand(add.Description, _ => add, d => new GradeDrillCommand(piece.Id, d.FindPiece(piece.Id)!.Drills.Count - 1, steps)) : add;
     }
 
@@ -156,10 +158,16 @@ internal sealed class DrillTool(Editor editor, Func<ViewTransform> view, Action<
     {
         var drill = Editor.Document.FindPiece(pieceId)!.Drills[index];
         var steps = Growth();
-        var move = new MoveDrillCommand(pieceId, index, to);
+        ICommand move = new MoveDrillCommand(pieceId, index, to);
+        var side = Inputs.Option;
+        if (drill.OneSide != side)
+        {
+            var moved = move;
+            move = drill.Position == to ? new SetDrillSideCommand(pieceId, index, side) : new SequenceCommand(moved.Description, _ => moved, _ => new SetDrillSideCommand(pieceId, index, side));
+        }
         if (steps is null ? drill.Grade is null : drill.Grade is not null && steps.SequenceEqual(drill.Grade)) return move;
         var grade = new GradeDrillCommand(pieceId, index, steps);
-        return drill.Position == to ? grade : new SequenceCommand(move.Description, _ => move, _ => grade);
+        return drill.Position == to && drill.OneSide == side ? grade : new SequenceCommand(move.Description, _ => move, _ => grade);
     }
 
     protected override ICommand Remove(int pieceId, int index) => new RemoveDrillCommand(pieceId, index);

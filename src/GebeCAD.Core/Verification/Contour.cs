@@ -6,21 +6,62 @@ namespace GebeCAD.Core.Verification;
 /// <summary>Resultado de casar dos costuras: largo de cada una, diferencia y dónde caen sus piquetes (desde el primer punto).</summary>
 public sealed record SeamComparison(double LengthA, double LengthB, double Difference, IReadOnlyList<double> NotchesA, IReadOnlyList<double> NotchesB);
 
+/// <summary>Trozos de una costura que no se andan (0.54): cuánto se ha andado en cada sitio, y al revés.</summary>
+public sealed class WalkSkips
+{
+    public WalkSkips(IEnumerable<(double A, double B)> ranges)
+    {
+        // Los que se pisan se juntan: si no, contarían dos veces.
+        var list = new List<(double From, double To)>();
+        foreach (var (from, to) in ranges.Select(r => (From: Math.Min(r.A, r.B), To: Math.Max(r.A, r.B))).Where(r => r.To - r.From > 0.01).OrderBy(r => r.From))
+            if (list.Count > 0 && from <= list[^1].To) list[^1] = (list[^1].From, Math.Max(list[^1].To, to));
+            else list.Add((from, to));
+        Ranges = list;
+    }
+
+    public IReadOnlyList<(double From, double To)> Ranges { get; }
+
+    /// <summary>Lo andado hasta un sitio de la costura. Dentro de un trozo saltado, lo que se llevaba al llegar a él.</summary>
+    public double Walked(double along) => along - Ranges.Sum(r => Math.Clamp(along, r.From, r.To) - r.From);
+
+    /// <summary>En qué sitio de la costura se está después de andar eso.</summary>
+    public double Along(double walked)
+    {
+        foreach (var r in Ranges)
+            if (walked > r.From + 1e-9) walked += r.To - r.From;
+        return walked;
+    }
+
+    /// <summary>Los piquetes que no están dentro de un trozo saltado, medidos por lo andado.</summary>
+    public IReadOnlyList<double> Kept(IEnumerable<double> at) => [.. at.Where(x => !Ranges.Any(r => x > r.From + 0.01 && x < r.To - 0.01)).Select(Walked)];
+}
+
 /// <summary>
 /// Caminar una pieza por otra: las dos líneas de costura desde su punto de salida (la quieta hacia delante, la que camina
 /// al revés, como quedan al coserlas) y, para cada distancia recorrida, dónde se pone la que camina.
 /// </summary>
 public sealed class WalkPath
 {
-    internal WalkPath(Vec2[] a, Vec2[] b, IReadOnlyList<double> notchesA, IReadOnlyList<double> notchesB)
+    private readonly WalkSkips skipA, skipB;
+
+    internal WalkPath(Vec2[] a, Vec2[] b, IReadOnlyList<double> notchesA, IReadOnlyList<double> notchesB, IEnumerable<(double, double)> skippedA, IEnumerable<(double, double)> skippedB)
     {
         PathA = a;
         PathB = b;
-        LengthA = Polyline.Length(a);
-        LengthB = Polyline.Length(b);
-        NotchesA = notchesA;
-        NotchesB = notchesB;
+        (skipA, skipB) = (new WalkSkips(skippedA), new WalkSkips(skippedB));
+        LengthA = skipA.Walked(Polyline.Length(a));
+        LengthB = skipB.Walked(Polyline.Length(b));
+        if (LengthA < 1 || LengthB < 1) throw new ArgumentException("No se puede saltar todo el contorno.");
+        NotchesA = skipA.Kept(notchesA);
+        NotchesB = skipB.Kept(notchesB);
     }
+
+    /// <summary>Trozos que se saltan de cada pieza (0.54), para dibujarlos: por dónde van.</summary>
+    public IReadOnlyList<IReadOnlyList<Vec2>> SkippedA => [.. skipA.Ranges.Select(r => Polyline.Between(PathA, r.From, r.To))];
+    public IReadOnlyList<IReadOnlyList<Vec2>> SkippedB => [.. skipB.Ranges.Select(r => Polyline.Between(PathB, r.From, r.To))];
+
+    /// <summary>Lo recorrido en el sitio de la quieta más cercano a un punto.</summary>
+    public double ClosestA(Vec2 at) => skipA.Walked(Polyline.Closest(PathA, at).Along);
 
     /// <summary>Costura de la pieza quieta desde la salida (cerrada, vuelve al principio).</summary>
     public IReadOnlyList<Vec2> PathA { get; }
@@ -35,15 +76,17 @@ public sealed class WalkPath
     public IReadOnlyList<double> NotchesA { get; }
     public IReadOnlyList<double> NotchesB { get; }
 
-    public Vec2 PointA(double s) => Polyline.AtDistance(PathA, Wrap(s, LengthA)).Point;
+    public Vec2 PointA(double s) => Polyline.AtDistance(PathA, skipA.Along(Wrap(s, LengthA))).Point;
 
-    public Vec2 PointB(double s) => Polyline.AtDistance(PathB, Wrap(s, LengthB)).Point;
+    public Vec2 TangentA(double s) => Polyline.AtDistance(PathA, skipA.Along(Wrap(s, LengthA))).Tangent;
+
+    public Vec2 PointB(double s) => Polyline.AtDistance(PathB, skipB.Along(Wrap(s, LengthB))).Point;
 
     /// <summary>Cómo mover la pieza que camina para que su punto a <paramref name="s"/> caiga sobre el de la quieta, con la costura encarada.</summary>
     public Affine2 At(double s)
     {
-        var (pa, ta) = Polyline.AtDistance(PathA, Wrap(s, LengthA));
-        var (pb, tb) = Polyline.AtDistance(PathB, Wrap(s, LengthB));
+        var (pa, ta) = Polyline.AtDistance(PathA, skipA.Along(Wrap(s, LengthA)));
+        var (pb, tb) = Polyline.AtDistance(PathB, skipB.Along(Wrap(s, LengthB)));
         var angle = Math.Atan2(ta.Y, ta.X) - Math.Atan2(tb.Y, tb.X);
         var r = Affine2.Rotation(pb, angle);
         return r with { T = r.T + (pa - pb) };
@@ -155,14 +198,18 @@ public static class Contour
     /// <summary>
     /// Caminar: la pieza B rueda por el contorno de A desde sus dos puntos de salida. Por defecto B se recorre al revés
     /// (así quedan las dos piezas una al lado de la otra, como al coserlas); con <paramref name="reverseB"/> en false, igual.
+    /// Los trozos de <paramref name="skipA"/> y <paramref name="skipB"/> no cuentan: se pasa de un sitio al otro sin andar (0.54).
     /// </summary>
-    public static WalkPath Walk(PatternDocument doc, PieceEntity pieceA, Vec2 startA, PieceEntity pieceB, Vec2 startB, bool reverseB = true)
+    public static WalkPath Walk(PatternDocument doc, PieceEntity pieceA, Vec2 startA, PieceEntity pieceB, Vec2 startB, bool reverseB = true,
+        IReadOnlyList<(Vec2 From, Vec2 To)>? skipA = null, IReadOnlyList<(Vec2 From, Vec2 To)>? skipB = null)
     {
         var a = FromPoint(Sew(doc, pieceA), startA, reverse: false);
         var b = FromPoint(Sew(doc, pieceB), startB, reverseB);
         var na = NotchAlong(doc, pieceA).Select(n => Polyline.Closest(a, Polyline.AtDistance(Sew(doc, pieceA), n.Along).Point).Along).Order().ToArray();
         var nb = NotchAlong(doc, pieceB).Select(n => Polyline.Closest(b, Polyline.AtDistance(Sew(doc, pieceB), n.Along).Point).Along).Order().ToArray();
-        return new WalkPath(a, b, na, nb);
+        static IEnumerable<(double, double)> Ranges(Vec2[] path, IReadOnlyList<(Vec2 From, Vec2 To)>? skips) =>
+            (skips ?? []).Select(x => (Polyline.Closest(path, x.From).Along, Polyline.Closest(path, x.To).Along));
+        return new WalkPath(a, b, na, nb, Ranges(a, skipA), Ranges(b, skipB));
     }
 
     /// <summary>El contorno cerrado empezando (y acabando) en el sitio más cercano a <paramref name="start"/>.</summary>

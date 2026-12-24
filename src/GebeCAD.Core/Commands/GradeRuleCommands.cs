@@ -95,6 +95,33 @@ public sealed class AssignGradeRuleCommand(IReadOnlyList<int> pointIds, int numb
     }
 }
 
+/// <summary>Cambia el número de una regla (0.54); los puntos que la llevan siguen con ella.</summary>
+public sealed class RenumberGradeRuleCommand(int from, int to) : ICommand
+{
+    private IReadOnlyList<GradeRule>? before;
+    private int[] points = [];
+
+    public string Description => $"Regla {from}: ahora es la {to}";
+
+    public void Do(PatternDocument doc)
+    {
+        var rule = doc.GradeRules.FirstOrDefault(r => r.Number == from) ?? throw new ArgumentException($"No hay ninguna regla con el número {from}.");
+        if (from == to) throw new ArgumentException("Escribe el número nuevo.");
+        GradeRules.Validate(doc, rule with { Number = to });
+        if (doc.GradeRules.Any(r => r.Number == to)) throw new ArgumentException($"El número {to} ya lo tiene otra regla.");
+        before = doc.GradeRules;
+        points = [.. doc.PointRules.Where(x => x.Value == from).Select(x => x.Key)];
+        doc.SetGradeRules([.. doc.GradeRules.Select(r => r.Number == from ? r with { Number = to } : r)]);
+        foreach (var id in points) doc.SetPointRule(id, to);
+    }
+
+    public void Undo(PatternDocument doc)
+    {
+        doc.SetGradeRules(before!);
+        foreach (var id in points) doc.SetPointRule(id, from);
+    }
+}
+
 /// <summary>El punto se queda con su escalado, pero ya sin número de regla (0.37).</summary>
 public sealed class UnlinkGradeRuleCommand(int pointId) : ICommand
 {
@@ -118,6 +145,22 @@ public static class GradeRules
     /// <summary>El salto de la regla si es el mismo en todas las tallas (para resumirla en una línea); si no, null.</summary>
     public static Vec2? UniformStep(GradeRule rule) =>
         rule.Steps.Count > 0 && rule.Steps.All(s => s.NearlyEquals(rule.Steps[0], 1e-9)) ? rule.Steps[0] : null;
+
+    /// <summary>Piezas que usan una regla y en cuántos puntos (0.54). Los puntos sueltos, al final, sin pieza.</summary>
+    public static IReadOnlyList<(PieceEntity? Piece, int Points)> UsersOf(PatternDocument doc, int number)
+    {
+        var points = doc.Points.Where(p => doc.RuleNumberOf(p.Id) == number).Select(p => p.Id).ToHashSet();
+        var list = new List<(PieceEntity?, int)>();
+        var seen = new HashSet<int>();
+        foreach (var piece in doc.Pieces)
+        {
+            var own = piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).SelectMany(id => doc.FindLine(id)?.PointIds ?? []).Distinct().Where(points.Contains).ToArray();
+            if (own.Length > 0) list.Add((piece, own.Length));
+            seen.UnionWith(own);
+        }
+        if (points.Count > seen.Count) list.Add((null, points.Count - seen.Count));
+        return list;
+    }
 
     public static void Validate(PatternDocument doc, GradeRule rule)
     {

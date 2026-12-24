@@ -88,6 +88,9 @@ public sealed record PiecePlot
     /// <summary>Con las tallas una encima de otra, une cada punto con el mismo de las demás.</summary>
     public bool JoinGrades { get; init; }
 
+    /// <summary>La talla, escrita por dentro del borde en cada lado (0.54): con varias juntas, se sabe de cuál es cada contorno.</summary>
+    public bool SizeOnEdge { get; init; }
+
     public PlotData Data { get; init; } = PlotData.Name | PlotData.Size | PlotData.Cut;
     public PlotTextAt TextAt { get; init; } = PlotTextAt.Center;
 
@@ -269,6 +272,7 @@ public static class PiecePlotting
                 inner = sized.PieceSewLine(graded).Select(place.Apply).ToArray();
                 grain = (place.Apply(graded.GrainStart), place.Apply(graded.GrainEnd));
             }
+            if (plot.SizeOnEdge) SizeLabels(sized, graded, place, k, sizes.ToList().IndexOf(k), sizes.Count);
             if (k != main) continue;
             if (plot.Notes)
                 foreach (var a in graded.Annotations)
@@ -299,6 +303,30 @@ public static class PiecePlotting
                 var track = sizes.Select(k => map.Apply((stack is int point ? SizeView.StackMap(doc, piece, point, k) : Affine2.Identity).Apply(doc.ForSize(k).Whole.PointOf(id).Position))).ToArray();
                 if (track.Any(p => !p.NearlyEquals(track[0], 1e-6))) paths.Add(new PlotPath(PlotKind.Guide, track, false));
             }
+        // En cada lado, las tallas una detrás de otra para que no se pisen.
+        void SizeLabels(PatternDocument sized, PieceEntity graded, Affine2 place, int size, int order, int count)
+        {
+            const double height = 3.5, air = 1.2;
+            var name = doc.CutSizes.Names[size];
+            double[] widths = [.. name.Select(_ => height * PlotText.LetterWidth)];
+            var step = widths.Sum() + 6;
+            var inward = Polygon.SignedArea(sized.PieceSewLine(graded)) >= 0 ? 1 : -1;
+            var fold = sized.MirrorEdges(graded);
+            for (var i = 0; i < graded.Edges.Count; i++)
+            {
+                if (fold.Contains(i)) continue;
+                var edge = sized.LinePolyline(sized.FindLine(graded.Edges[i].LineId)!);
+                var length = Polyline.Length(edge);
+                if (length < step * count + 10) continue;
+                // Dentro del margen, si cabe; si no, por dentro de la costura.
+                var seam = graded.SeamMm[i];
+                var side = inward * (graded.Edges[i].Reversed ? -1 : 1);
+                var inMargin = seam >= height + 2 * air;
+                var letters = TextOnLine.Place(edge, widths, height, 0.5 + (order - (count - 1) / 2.0) * step / length, inMargin ? (seam - height) / 2 : air, inMargin ? -side : side);
+                for (var c = 0; c < letters.Count; c++)
+                    texts.Add(new PlotText(place.Apply(letters[c].At), name[c].ToString(), height, PieceEntity.NormalizeAngle(letters[c].AngleDeg + (turned ? 90 : 0))));
+            }
+        }
         var lines = Lines(doc, piece, sizes, plot, when);
         texts.AddRange(PlotDrawing.Label(inner!, lines, plot.TextAt == PlotTextAt.Grain ? grain : null, plot.Grain ? grain : null));
         var sheet = new PlotSheet(paths, texts);

@@ -76,6 +76,7 @@ public static class MarkerCatalog
         new("mkLabelsBasic", "Nombre y talla", Tab, "Marcada", null, "IconAnnotation", "rotulos letras textos ver piezas", "Escribe en cada pieza su nombre y su talla", S),
         new("mkLabelsPaper", "Lo mismo que en el papel", Tab, "Marcada", null, "IconAnnotation", "rotulos letras textos ver piezas prenda numero", "Escribe en cada pieza lo que has elegido en «Imprimir y plotter»: la prenda, si es derecha o izquierda…", S),
         new("mkLabelsNone", "Nada", Tab, "Marcada", null, "IconAnnotation", "rotulos quitar letras textos", "Quita los rótulos de las piezas en la pantalla", S),
+        new("mkOnlyMarks", "Solo el casado", Tab, "Marcada", null, "IconMatchOnly", "casar casado cuadros rayas lineas ver solo fallo comprobar", "Enseña solo las líneas de casado, con las piezas en un contorno fino, para encontrar la que no casa", S),
         new("mkSlideOnDrop", "Arrimar al soltar", Tab, "Arrimar", null, "IconSlideOnDrop", "automatico izquierda dejar", "Al soltar una pieza, se arrima sola hacia la izquierda", S),
         new("mkOverride", "Saltar los límites", Tab, "Tela", null, "IconUnlock", "permitir girar voltear inclinar aunque", "Deja girar, voltear o inclinar aunque los ajustes de la marcada digan que no. La pieza sale en rojo, para que se vea", S),
     ];

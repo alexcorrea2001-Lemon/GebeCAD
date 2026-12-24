@@ -101,6 +101,20 @@ internal static class Preview
         dc.DrawEllipse(null, Highlight, P(s), 5, 5);
     }
 
+    /// <summary>Trozo que se salta al caminar (0.54): rayitas cruzadas a lo largo.</summary>
+    public static void Skipped(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> path)
+    {
+        var length = GebeCAD.Core.Geometry.Polyline.Length(path);
+        var gap = 7 / view.PixelsPerMm;
+        for (var at = gap / 2; at < length; at += gap)
+        {
+            var (p, t) = GebeCAD.Core.Geometry.Polyline.AtDistance(path, at);
+            var s = view.WorldToScreen(p);
+            var across = new Vec2(t.X + t.Y, t.X - t.Y) * 4;
+            dc.DrawLine(ArrowPen, P(s - across), P(s + across));
+        }
+    }
+
     /// <summary>Chincheta: marca llena en el principio o el final de un tramo.</summary>
     public static void Pin(DrawingContext dc, ViewTransform view, Vec2 world)
     {

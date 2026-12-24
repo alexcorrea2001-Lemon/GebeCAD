@@ -231,7 +231,7 @@ internal sealed class SlashTool(Editor editor, Func<ViewTransform> view, Action<
 }
 
 /// <summary>
-/// Holgura en línea (0.33: «Fullness» y «1 Point Fullness»): clic en la línea que cambia, en la de enfrente y en la que no se mueve. Lo que
+/// Holgura en línea (0.33: «Fullness» y «1 Point Fullness»): clic en la línea que cambia, en la de enfrente (o en una de dentro, 0.54) y en la que no se mueve. Lo que
 /// se añade se reparte por igual a lo largo de la línea.
 /// </summary>
 internal sealed class FullnessTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note) : StepTool(editor, view, report, note)
@@ -257,12 +257,20 @@ internal sealed class FullnessTool(Editor editor, Func<ViewTransform> view, Acti
     public override string Hint => line is null
         ? OnePoint ? "Holgura en línea: haz clic en la línea, en el punto desde el que cambia" : "Holgura en línea: haz clic en la línea del contorno que se alarga o se acorta"
         : toward is null
-            ? OnePoint ? "Holgura en línea: haz clic en la línea de enfrente, en el punto hasta donde se cortaría" : "Holgura en línea: haz clic en la línea de enfrente (no cambia de largo)"
+            ? OnePoint ? "Holgura en línea: haz clic en la línea de enfrente, o en una de dentro, en el punto hasta donde se cortaría" : "Holgura en línea: haz clic en la línea de enfrente, o en una de dentro: de ella para allá no cambia nada"
             : "Holgura en línea: haz clic en el lado que no se mueve (Esc cancela)";
 
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (pieceId is int id && Doc.FindPiece(id) is null) Cancel();
+        if (line is not null && toward is null && pieceId is int own && InnerUnder(screenPx, own) is { } inner)
+        {
+            LinePlace? spot = null;
+            if (!Try(() => spot = PlaceOn(inner, screenPx, worldMm, Ini, Fin))) return;
+            toward = spot;
+            if (OnePoint) Inputs.Values[Ini] = Inputs.Values[Fin] = "";
+            return;
+        }
         if (Editor.HitPieceEdge(screenPx, worldMm, View) is not { } edge || (pieceId is int only && edge.Piece.Id != only))
         {
             Say(pieceId is null ? "Haz clic en el borde de una pieza." : "Haz clic en el borde de la misma pieza.");
@@ -294,6 +302,9 @@ internal sealed class FullnessTool(Editor editor, Func<ViewTransform> view, Acti
         Cancel();
     }
 
+    /// <summary>La línea de dentro de la pieza que hay bajo el ratón (0.54).</summary>
+    private LineEntity? InnerUnder(Vec2 screenPx, int piece) => Editor.HitLine(screenPx, View) is { } l && Doc.FindPiece(piece)?.UsesInternal(l.Id) == true ? l : null;
+
     private ICommand Make(PatternDocument doc, int holdLine) =>
         Fullness.Along(doc, pieceId!.Value, line!.Value.LineId, toward!.Value.LineId, holdLine, EditRun.Mm(Inputs, Amount),
             OnePoint ? line.Value.At : null, OnePoint ? toward.Value.At : null);
@@ -314,6 +325,7 @@ internal sealed class FullnessTool(Editor editor, Func<ViewTransform> view, Acti
             if (toward is { } t) Preview.Marker(dc, v, t.At);
             if (toward is null && Editor.HitPieceEdge(MouseScreen, Mouse, v) is not null) MarkPlace(dc, v, Ini, Fin);
         }
+        if (line is not null && toward is null) Glow(dc, v, InnerUnder(MouseScreen, pieceId!.Value)?.Id);
         if (line is null || toward is null || Inputs.IsEmpty(Amount)) return;
         if (Editor.HitPieceEdge(MouseScreen, Mouse, v) is { } side && side.Piece.Id == pieceId && side.Line.Id != line.Value.LineId && side.Line.Id != toward.Value.LineId)
             Ghost(dc, v, $"{line}|{toward}|{side.Line.Id}", d => Make(d, side.Line.Id));

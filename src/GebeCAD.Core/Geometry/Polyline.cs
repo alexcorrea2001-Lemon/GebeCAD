@@ -60,6 +60,14 @@ public static class Polyline
         _ => pts.ToArray(),
     };
 
+    /// <summary>El trozo entre dos distancias.</summary>
+    public static IReadOnlyList<Vec2> Between(IReadOnlyList<Vec2> pts, double from, double to)
+    {
+        var length = Length(pts);
+        if (to < length - 1e-6) pts = Split(pts, to).First;
+        return from > 1e-6 ? Split(pts, from).Second : pts;
+    }
+
     /// <summary>Punto de la polilínea más cercano a <paramref name="p"/>: distancia a lo largo, punto y separación.</summary>
     public static (double Along, Vec2 Point, double Distance) Closest(IReadOnlyList<Vec2> pts, Vec2 p) => Closest(AsSpan(pts), p);
 

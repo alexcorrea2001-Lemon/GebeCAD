@@ -18,7 +18,7 @@ internal static class PieceMarks
     }
 }
 
-public sealed class AddDrillCommand(int pieceId, Vec2 position, double diameterMm) : PieceEditCommand(pieceId)
+public sealed class AddDrillCommand(int pieceId, Vec2 position, double diameterMm, bool oneSide = false) : PieceEditCommand(pieceId)
 {
     public override string Description => "Taladro";
 
@@ -27,7 +27,19 @@ public sealed class AddDrillCommand(int pieceId, Vec2 position, double diameterM
         if (PieceEntity.ValidateDrill(diameterMm) is { } error) throw new ArgumentException(error);
         PieceMarks.Inside(doc, piece, position, "El taladro");
         if (piece.Drills.Any(d => d.Position.DistanceTo(position) < 0.5)) throw new ArgumentException("Ya hay un taladro en ese sitio.");
-        return piece.WithDrills([.. piece.Drills, new Drill(position, diameterMm)]);
+        return piece.WithDrills([.. piece.Drills, new Drill(position, diameterMm) { OneSide = oneSide }]);
+    }
+}
+
+/// <summary>En una pieza simétrica (0.54), que ese taladro vaya solo en la mitad dibujada, o en las dos.</summary>
+public sealed class SetDrillSideCommand(int pieceId, int index, bool oneSide) : PieceEditCommand(pieceId)
+{
+    public override string Description => "Taladro en un lado";
+
+    protected override PieceEntity Apply(PatternDocument doc, PieceEntity piece)
+    {
+        PieceMarks.Index(index, piece.Drills.Count, "taladro");
+        return piece.WithDrills([.. piece.Drills.Select((d, i) => i == index ? d with { OneSide = oneSide } : d)]);
     }
 }
 

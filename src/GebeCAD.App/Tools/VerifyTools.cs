@@ -207,7 +207,11 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
 {
     private const int Dist = 0, Ini = 1, Fin = 2, OnClick = 3;
     private const int SameWay = 0, OtherSide = 1;
-    private const int MarkFixed = 1, MarkWalker = 2, MarkBoth = 3;
+    private const int MarkFixed = 1, MarkWalker = 2, MarkBoth = 3, SkipBit = 4;
+
+    /// <summary>Trozos saltados a mano (0.54) de la quieta y de la que camina, y dónde se ha hecho el primer clic del que se está marcando.</summary>
+    private readonly List<(Vec2 From, Vec2 To)> skipFixed = [], skipWalker = [];
+    private (int Piece, Vec2 At)? skipFrom;
 
     private (int Piece, Vec2 At)? fixedStart;
     private (int Piece, Vec2 At)? walkerStart;
@@ -225,16 +229,21 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
         ("Al hacer clic", "0"))
     {
         Map = [(DataField.Dist, "recorrido"), (DataField.Ini, "en la línea de la quieta"), (DataField.Fin, "en la línea de la quieta"), null],
-        Choices = [(OnClick, () => ["Terminar", "Piquete en la pieza quieta", "Piquete en la que camina", "Piquete en las dos"])],
+        Choices = [(OnClick, () => ["Terminar", "Piquete en la pieza quieta", "Piquete en la que camina", "Piquete en las dos", "Saltarse un trozo (dos clics)"])],
         OptionTexts = ["Recorrer la otra pieza en el mismo sentido", "Por el otro lado (la que camina, volteada)"],
         ButtonText = "Aplicar",
     };
 
-    private bool Marks => Inputs.Choice(OnClick) != 0;
+    private bool Marks => Inputs.Choice(OnClick) is MarkFixed or MarkWalker or MarkBoth;
+
+    private bool Skips => Inputs.Choice(OnClick) == SkipBit;
 
     private bool Typed => !Inputs.IsEmpty(Dist) || !Inputs.IsEmpty(Ini) || !Inputs.IsEmpty(Fin);
 
-    public string Hint => Walk is not null
+    public string Hint => Walk is not null && Skips
+        ? skipFrom is null ? "Caminar: haz clic donde empieza el trozo que se salta, en el contorno de una de las dos piezas · Esc: terminar"
+            : "Caminar: haz clic donde acaba el trozo que se salta, en la misma pieza · Esc cancela el trozo"
+        : Walk is not null
         ? "Caminar: mueve el ratón por el contorno de la pieza quieta (o escribe el recorrido y «Aplicar»)" + (Marks ? " · clic: pone el piquete · Esc: terminar" : " · clic o Esc: terminar")
         : fixedStart is null
             ? "Caminar pieza: haz clic en el punto de salida de la pieza que se queda quieta"
@@ -248,7 +257,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
             var doc = editor.Document;
             if (fixedStart is not { } a || walkerStart is not { } b || doc.FindPiece(a.Piece) is not { } still || doc.FindPiece(b.Piece) is not { } walker) return null;
             var key = (doc.Version, Inputs.Options[SameWay]);
-            if (path is null || key != pathKey) (path, pathKey) = (Outline.Walk(doc, still, a.At, walker, b.At, reverseB: !Inputs.Options[SameWay]), key);
+            if (path is null || key != pathKey) (path, pathKey) = (Outline.Walk(doc, still, a.At, walker, b.At, reverseB: !Inputs.Options[SameWay], skipFixed, skipWalker), key);
             return path;
         }
     }
@@ -257,6 +266,11 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
     {
         if (Walk is { } walk)
         {
+            if (Skips)
+            {
+                Skip(screenPx, worldMm);
+                return;
+            }
             if (!Marks)
             {
                 Cancel();
@@ -283,7 +297,48 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
             return;
         }
         walkerStart = (hit.Piece.Id, hit.At);
+        ClearSkips();
         (s, hereLine) = (0, 0);
+    }
+
+    /// <summary>Un clic del trozo que se salta: el primero dice en qué pieza está; el segundo lo cierra.</summary>
+    private void Skip(Vec2 screenPx, Vec2 worldMm)
+    {
+        var (a, b) = (fixedStart!.Value.Piece, walkerStart!.Value.Piece);
+        if (VerifyPick.Contour(editor, screenPx, worldMm, view()) is not { } hit || (hit.Piece.Id != a && hit.Piece.Id != b))
+        {
+            report("Haz clic en el contorno de una de las dos piezas (en su sitio, no en la que se mueve con el ratón).");
+            return;
+        }
+        if (skipFrom is not { } from)
+        {
+            skipFrom = (hit.Piece.Id, hit.At);
+            return;
+        }
+        if (hit.Piece.Id != from.Piece)
+        {
+            report("El trozo tiene que acabar en la misma pieza en la que empieza.");
+            return;
+        }
+        var list = from.Piece == a ? skipFixed : skipWalker;
+        list.Add((from.At, hit.At));
+        (skipFrom, path) = (null, null);
+        try
+        {
+            _ = Walk;
+        }
+        catch (ArgumentException e)
+        {
+            list.RemoveAt(list.Count - 1);
+            report(e.Message);
+        }
+    }
+
+    private void ClearSkips()
+    {
+        skipFixed.Clear();
+        skipWalker.Clear();
+        (skipFrom, path) = (null, null);
     }
 
     public void Submit()
@@ -318,7 +373,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
         var length = Polyline.Length(line);
         var along = !Inputs.IsEmpty(Ini) ? EditRun.Mm(Inputs, Ini) : length - EditRun.Mm(Inputs, Fin);
         if (along < 0 || along > length) throw new ArgumentException($"Esa línea mide {VerifyPick.Cm(length)}.");
-        return Polyline.Closest(walk.PathA, Polyline.AtDistance(line, along).Point).Along;
+        return walk.ClosestA(Polyline.AtDistance(line, along).Point);
     }
 
     private (int LineId, double Along) EdgeHere(WalkPath walk) =>
@@ -348,7 +403,7 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
         if (!Typed)
         {
             if (mouse is not { } at) return;
-            s = Polyline.Closest(walk.PathA, at).Along;
+            s = walk.ClosestA(at);
             hereLine = EdgeHere(walk).LineId;
             return;
         }
@@ -372,7 +427,16 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
         return field == DataField.Ini ? along : Polyline.Length(editor.Document.LinePolyline(editor.Document.FindLine(line)!)) - along;
     }
 
-    public void Cancel() => (fixedStart, walkerStart, path) = (null, null, null);
+    public void Cancel()
+    {
+        if (skipFrom is not null)
+        {
+            skipFrom = null;
+            return;
+        }
+        (fixedStart, walkerStart) = (null, null);
+        ClearSkips();
+    }
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
@@ -383,12 +447,15 @@ internal sealed class WalkTool(Editor editor, Func<ViewTransform> view, Action<s
         var here = walk.PointA(s);
         if (Inputs.Options[OtherSide])
         {
-            var along = Polyline.AtDistance(walk.PathA, Math.Clamp(s, 0, walk.LengthA)).Tangent;
+            var along = walk.TangentA(s);
             t = t.Then(Affine2.Reflection(here, here + along * 10));
         }
         var sew = editor.Document.PieceSewLine(walker).Select(t.Apply).ToList();
         sew.Add(sew[0]);
         Preview.Polyline(dc, v, sew, Preview.Highlight);
+        // Lo que se salta, tachado, y el trozo que se está marcando.
+        foreach (var gap in walk.SkippedA.Concat(walk.SkippedB)) Preview.Skipped(dc, v, gap);
+        if (skipFrom is { } open) Preview.Pin(dc, v, open.At);
         // Piquetes de la que camina, ya movidos, y los de la quieta, para ver si coinciden.
         foreach (var n in walk.NotchesB) Preview.Marker(dc, v, t.Apply(walk.PointB(n)));
         Preview.Marker(dc, v, here);

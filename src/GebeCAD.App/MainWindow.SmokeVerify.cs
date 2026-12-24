@@ -52,6 +52,14 @@ public partial class MainWindow
         Click(S(400, 0));
         Surface.SimulateMove(S(250, 200));
         if (shot("caminar.png") is { } w1) SaveScreenshot(w1);
+        // Saltarse 5 cm del costado quieto (0.54).
+        tools["walk"].Inputs!.Values[3] = "4";
+        Click(S(250, 100));
+        Click(S(250, 150));
+        Surface.SimulateMove(S(250, 200));
+        if (shot("caminar-saltar.png") is { } w2) SaveScreenshot(w2);
+        if (tools["walk"].Live(GebeCAD.Core.Input.DataField.Dist) is not double walked || Math.Abs(walked - 150) > 1) Fail($"Caminar: el trozo saltado se cuenta. {MessageText.Text}");
+        tools["walk"].Inputs!.Values[3] = "0";
         tools["walk"].Cancel();
 
         // Copiar y pegar: la copia sale al lado; Terminado la ve repetida.

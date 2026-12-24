@@ -146,6 +146,21 @@ public partial class MainWindow
         tools["changeLength"].Inputs!.Options[1] = false;
         Expect(Doc().LineLength(Doc().Lines[^1]) > 140, $"no llegó al contorno: mide {Doc().LineLength(Doc().Lines[^1]):0.0}.");
 
+        // Por las dos puntas a la vez (0.54).
+        var both = Construct.Line((null, new Vec2(560, 520)), (null, new Vec2(640, 520)));
+        Must(both);
+        Execute("changeLength");
+        (tools["changeLength"].Inputs!.Options[2], tools["changeLength"].Inputs!.Values[0]) = (true, "2");
+        Picture("largo-dos-puntas.png", new Vec2(632, 520));
+        Click(new Vec2(632, 520));
+        Expect(Math.Abs(Doc().LineLength(Doc().Lines[^1]) - 120) < 0.01, $"Cambiar largo por las dos puntas: mide {Doc().LineLength(Doc().Lines[^1]):0.0}.");
+        tools["changeLength"].Inputs!.Values[0] = "";
+        Click(new Vec2(655, 520));
+        Click(new Vec2(680, 520));
+        Expect(Math.Abs(Doc().LineLength(Doc().Lines[^1]) - 160) < 0.5, $"Cambiar largo por las dos puntas con el ratón: mide {Doc().LineLength(Doc().Lines[^1]):0.0}.");
+        tools["changeLength"].Inputs!.Options[2] = false;
+        for (var i = 0; i < 3; i++) editor.Undo.Undo();
+
         // La marcada, con la pieza entera.
         var marker = new Placement(new MarkerInstance(front.Piece, Doc().Sizes.BaseIndex, 0), Vec2.Zero, false, false);
         var shape = MarkerGeometry.PlacedShape(Doc(), Doc().Marker, marker);

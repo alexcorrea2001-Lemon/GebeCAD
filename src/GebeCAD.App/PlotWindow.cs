@@ -349,6 +349,7 @@ internal sealed class PlotWindow : Window
             Chip("Líneas de dentro", piecePlot.Internals, v => piecePlot = piecePlot with { Internals = v }, "IconLine"),
             Chip("Mis textos", piecePlot.Notes, v => piecePlot = piecePlot with { Notes = v }, "IconAnnotation", "Los textos que has puesto tú en las piezas"),
             Chip("Nombres de los puntos", piecePlot.PointNames, v => piecePlot = piecePlot with { PointNames = v }, "IconLineName"),
+            Chip("Talla en el borde", piecePlot.SizeOnEdge, v => piecePlot = piecePlot with { SizeOnEdge = v }, "IconTextOnLine", "La talla, escrita en cada lado de la pieza: con varias juntas se sabe de cuál es cada línea"),
             Chip("Reglas", piecePlot.RuleNumbers, v => piecePlot = piecePlot with { RuleNumbers = v }, "IconGradeRules", "El número de la regla de escalado de cada punto: R1, R2…")));
 
         ToggleButton Data(string text, PlotData what, string? tip = null) =>

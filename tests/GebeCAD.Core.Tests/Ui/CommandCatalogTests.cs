@@ -16,7 +16,7 @@ public class CommandCatalogTests
         "dart", "transferDart", "adjustDart", "pleat", "gather", "ease", "measurePieces", "measureLines", "curve2", "matchLine", "dartFromMarks", "arc", "matchEdges", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk",
         "dartCap", "removeDart", "diamondDart", "dartSeries",
         "offsetUneven", "blend", "tangent", "circle", "setRotate", "clipLine", "replaceLine", "roundCorner", "smoothLine", "flattenLine", "lineName", "copyLineNames",
-        "seamCorner", "seamView", "seamSwap", "hole", "moveSize", "textOnLine",
+        "seamCorner", "seamView", "seamSwap", "hole", "moveSize", "textOnLine", "sizePiece",
         "dartFullness", "equalDart", "spreadDart", "combineDart", "foldDart",
         "slash", "fullness",
         "pieceSize", "facing", "extractPiece", "foldPiece", "shrinkPiece",

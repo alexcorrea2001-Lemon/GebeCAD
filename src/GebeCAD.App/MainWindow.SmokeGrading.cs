@@ -127,6 +127,16 @@ public partial class MainWindow
         editor.Undo.Undo();
         Use("moveSize");
 
+        // Sacar una talla (0.54): sale al lado, con su forma y sin crecer.
+        var pieces = Doc().Pieces.Count;
+        Use("sizePiece", (0, $"{Doc().CutSizes.Count - 1}"));
+        Click(100, 60);
+        Surface.FitToDocument();
+        Picture("sacar-talla.png");
+        Expect(Doc().Pieces.Count == pieces + 1 && Doc().Pieces[^1].Name.EndsWith(Doc().CutSizes.Names[^1], StringComparison.Ordinal), "Sacar una talla: no salió la pieza.");
+        editor.Undo.Undo();
+        Surface.FitToDocument();
+
         // Otra línea de hilo, y un punto que escala con ella.
         Use("grain", (0, "1"));
         Click(40, 40);

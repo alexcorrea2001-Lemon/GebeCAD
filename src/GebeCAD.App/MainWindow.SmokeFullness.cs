@@ -105,6 +105,29 @@ public partial class MainWindow
         Expect(editor.Document.Pieces[0].Edges.Select(e => editor.Document.LineLength(editor.Document.FindLine(e.LineId)!)).Any(l => Math.Abs(l - 400) < 1), "Holgura en línea: el bajo no mide 40.");
         editor.Undo.Undo();
 
+        // La misma, solo hasta una línea de dentro (0.54): de ella para arriba no cambia nada.
+        var hip = AddGeometryCommand.WithCorners([new(40, 120), new(260, 120)], [(LineKind.Straight, [VertexRef.New(0), VertexRef.New(1)], [])], "x");
+        Must(hip);
+        var whole = editor.Document.Pieces[0].Id;
+        Must(new ApplyEditCommand("x", d =>
+        {
+            var b = new EditBatch();
+            b.ReplacedPieces.Add(d.FindPiece(whole)!.WithInternals([new InternalLine(hip.CreatedLineIds[0], false)]));
+            return b;
+        }));
+        Execute("fullness");
+        fullness.Values[0] = "10";
+        Click(100, 0);
+        Click(100, 120);
+        Surface.SimulateMove(S(0, 60));
+        Picture("holgura-hasta-dentro.png");
+        Click(0, 60);
+        fullness.Values[0] = "";
+        Expect(Math.Abs(Area(0) - (60000 + 100 * 120 / 2)) < 1 && editor.Document.Pieces[0].Edges.Count == 5, $"Holgura hasta una línea de dentro: área {Area(0):0}.");
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+
         // Tres pliegues de una vez.
         Execute("pleat");
         var pleat = tools["pleat"].Inputs!;

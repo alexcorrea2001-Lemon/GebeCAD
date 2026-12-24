@@ -86,7 +86,18 @@ public partial class MainWindow
         rules = new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this, ShowActivated = false };
         rules.Show();
         rules.UpdateLayout();
+        rules.Close();
+        // Una pieza con esa regla en dos puntos: la ventana dice quién la usa (0.54).
+        var used = GebeCAD.Core.Construction.Construct.Rectangle(new Vec2(-900, 0), 200, 300);
+        if (editor.TryExecute(used) is { } rectError) Fail(rectError);
+        if (editor.TryExecute(new GebeCAD.Core.Commands.CreatePieceCommand(used.CreatedLineIds, "Delantero", 10)) is { } pieceError) Fail(pieceError);
+        if (editor.TryExecute(GebeCAD.Core.Commands.GradeRules.Assign(editor.Document, [.. editor.Document.FindLine(used.CreatedLineIds[1])!.PointIds], 3)) is { } useError) Fail(useError);
+        rules = new GradeRulesWindow(() => editor.Document, c => editor.TryExecute(c)) { Owner = this, ShowActivated = false };
+        rules.Show();
+        rules.Pick(3);
+        rules.UpdateLayout();
         if (shot("reglas-una.png") is { } one) SaveWindowImage(rules, one);
+        if (!rules.Renumber(12).Contains("ahora la 12", StringComparison.Ordinal) || editor.Document.GradeRules[0].Number != 12) Fail("Reglas: no cambió el número.");
         rules.Close();
         editor.Reset(saved);
     }

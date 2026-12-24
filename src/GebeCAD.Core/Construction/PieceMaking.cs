@@ -545,6 +545,48 @@ public static partial class PieceMaking
         return new SequenceCommand("Extraer pieza", [.. steps]);
     }
 
+    // ---------- Sin costura, y una talla suelta (0.54) ----------
+
+    /// <summary>Copia la pieza sin su margen: el contorno de la copia es el corte, y la costura queda por dentro como una línea más. La original no cambia.</summary>
+    public static ICommand CopyWithoutSeam(PatternDocument doc, int pieceId)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (piece.SeamMm.All(s => s <= 0)) throw new ArgumentException("Esa pieza no tiene margen de costura.");
+        var name = FreeName(doc, Suffixed(piece.Name, " sin costura"));
+        var copy = 0;
+        return new SequenceCommand("Copiar sin costura",
+        [
+            Duplicate(pieceId, (id, _) => copy = id), d => SeamEdits.DrawTheCut(d, copy), _ => new RenamePieceCommand(copy, name), .. Beside(doc, () => [copy], 1),
+        ]);
+    }
+
+    /// <summary>Saca una talla de la pieza como pieza aparte: su forma es la de esa talla y ya no escala.</summary>
+    public static ICommand SizeAsPiece(PatternDocument doc, int pieceId, int sizeIndex)
+    {
+        var piece = doc.PieceOf(pieceId);
+        if (sizeIndex < 0 || sizeIndex >= doc.CutSizes.Count) throw new ArgumentException("Esa talla no existe.");
+        var name = FreeName(doc, Suffixed(piece.Name, " " + doc.CutSizes.Names[sizeIndex]));
+        var made = 0;
+        return new SequenceCommand("Sacar una talla",
+        [
+            _ => Edit("Sacar una talla", d =>
+            {
+                var batch = new EditBatch();
+                var sized = d.ForSize(sizeIndex);
+                PieceClipboard.CopyInto(d, batch, sized, [sized.PieceOf(pieceId)], Vec2.Zero, out var _);
+                // Una talla suelta no crece: ni sus puntos, ni sus piquetes, ni sus taladros.
+                for (var i = 0; i < batch.AddedPoints.Count; i++) batch.AddedPoints[i] = batch.AddedPoints[i] with { Grade = null };
+                foreach (var id in batch.PointInfos.Keys.ToArray())
+                    batch.PointInfos[id] = batch.PointInfos[id] with { GrainLineId = null, Attributes = new string([.. batch.PointInfos[id].Attributes.Where(c => c is not ('A' or 'P' or 'X' or 'Z' or 'R'))]) };
+                var alone = batch.AddedPieces[0];
+                batch.AddedPieces[0] = alone.WithNotches([.. alone.Notches.Select(n => n with { Grade = null })]).WithDrills([.. alone.Drills.Select(x => x with { Grade = null })]);
+                made = alone.Id;
+                return batch;
+            }),
+            _ => new RenamePieceCommand(made, name), .. Beside(doc, () => [made], 1),
+        ]);
+    }
+
     // ---------- Juntar ----------
 
     /// <summary>

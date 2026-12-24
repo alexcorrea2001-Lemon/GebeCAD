@@ -198,6 +198,7 @@ public partial class MainWindow
         "showPointNames" => settings.ShowPointNames,
         "mkFlaw" => MarkerArea.DrawingFlaw,
         "mkSlideOnDrop" => MarkerArea.AutoBump,
+        "mkOnlyMarks" => MarkerArea.OnlyMarks,
         "mkOverride" => MarkerArea.Override,
         "mkMeasure" => MarkerArea.Measuring,
         "mkGuideAcross" => MarkerArea.PlacingGuide == GebeCAD.Core.Markers.GuideKind.Across,

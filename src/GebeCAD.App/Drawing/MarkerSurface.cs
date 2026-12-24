@@ -40,6 +40,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
     private static readonly Pen PiecePen = FrozenPen(Color.FromRgb(0x2B, 0x33, 0x3D), 1.2);
     private static readonly Pen SelectedPen = FrozenPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 2.6);
     private static readonly Pen PatternPen = FrozenPen(Color.FromArgb(0xA0, 0xC4, 0x7F, 0xA8), 1);
+    private static readonly Pen FaintPen = FrozenPen(Color.FromRgb(0xA9, 0xB3, 0xB8), 1);
     private static readonly Pen MatchPen = FrozenPen(Color.FromRgb(0x7A, 0x3F, 0xB5), 2.4);
     private static readonly Pen BandPen = DashedPen(Color.FromRgb(0x1F, 0xA3, 0x9A), 1.2);
     private static readonly Pen GroupPen = DashedPen(Color.FromRgb(0x7A, 0x86, 0x94), 1);
@@ -115,6 +116,9 @@ internal sealed partial class MarkerSurface : FrameworkElement
 
     /// <summary>Girar, voltear o inclinar aunque los ajustes digan que no.</summary>
     public bool Override { get; set; }
+
+    /// <summary>Solo las líneas de casado (0.54): las piezas quedan en un contorno fino, sin color, líneas ni letras, para encontrar la que no casa.</summary>
+    public bool OnlyMarks { get; set; }
 
     /// <summary>Lo que mueve cada flecha del teclado (mm).</summary>
     public double StepMm { get; set; } = 5;
@@ -622,14 +626,14 @@ internal sealed partial class MarkerSurface : FrameworkElement
         {
             if (shapes[i] is not { } shape || InHand(marker.Placements[i])) continue;
             var p = marker.Placements[i];
-            DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(MarkerBook.ColorOf(p.Instance)), selected.Contains(i) ? SelectedPen : PiecePen, MarkerGeometry.PlacedHoles(doc, marker, p));
+            DrawShape(dc, shape, OnlyMarks ? null : issues.ContainsKey(i) ? ProblemFill : SizeBrush(MarkerBook.ColorOf(p.Instance)), selected.Contains(i) ? SelectedPen : OnlyMarks ? FaintPen : PiecePen, MarkerGeometry.PlacedHoles(doc, marker, p));
         }
         foreach (var (i, space) in known!.Value.Spaces)
             if (!InHand(marker.Placements[i])) DrawShape(dc, space, null, SpacePen);
 
-        DrawInside(dc, Inside(doc));
+        if (!OnlyMarks) DrawInside(dc, Inside(doc));
         foreach (var mark in known!.Value.Marks.Where(x => !InHand(marker.Placements[x.Index])).Select(x => x.Mark)) DrawMark(dc, mark);
-        for (var i = 0; i < marker.Placements.Count; i++)
+        for (var i = 0; i < marker.Placements.Count && !OnlyMarks; i++)
             if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, doc, marker.Placements[i], shape, dpi);
         DrawGroups(dc, shapes, selected);
         DrawGuides(dc, marker, length, dpi);

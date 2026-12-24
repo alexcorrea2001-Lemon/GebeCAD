@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using ICommand = GebeCAD.Core.Commands.ICommand;
+using SequenceCommand = GebeCAD.Core.Commands.SequenceCommand;
 using GebeCAD.Core.Construction;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Input;
@@ -141,7 +142,7 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     public override ToolInputs Inputs { get; } = new("Cambiar largo", ("Cantidad (cm, vacío = con el ratón)", ""))
     {
-        OptionTexts = ["Es el largo total de la línea", "Alargarla hasta la línea que tiene delante"],
+        OptionTexts = ["Es el largo total de la línea", "Alargarla hasta la línea que tiene delante", "Por las dos puntas a la vez"],
         Map = [(DataField.Dist, "cantidad")],
         ShowIf = [(0, x => !x.Options[1])],
         ShowOptionIf = [(0, x => !x.Options[1])],
@@ -151,9 +152,15 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
     /// <summary>Con un clic, hasta la línea que tiene delante (0.49).</summary>
     private bool ToNext => Inputs.Options[1];
 
+    /// <summary>Lo mismo en las dos puntas (0.54): la cantidad, en cada una; con el largo total, la mitad a cada lado.</summary>
+    private bool Both => Inputs.Options[2];
+
     public override bool DragAsTwoClicks => pending is null;
 
-    public override string Hint => ToNext ? "Cambiar largo: haz clic en la línea cerca del extremo que se alarga; llega hasta la línea que tiene delante"
+    public override string Hint => Both && ToNext ? "Cambiar largo: haz clic en la línea; llega por las dos puntas hasta las líneas que tiene delante"
+        : Both && pending is null ? Inputs.IsEmpty(0) ? "Cambiar largo: haz clic en la línea, cerca de la punta que vas a llevar; la otra se mueve lo mismo"
+            : Inputs.Option ? "Cambiar largo: haz clic en la línea; quedará del largo indicado, la mitad por cada punta" : "Cambiar largo: haz clic en la línea; la cantidad se añade en cada punta (negativo acorta)"
+        : ToNext ? "Cambiar largo: haz clic en la línea cerca del extremo que se alarga; llega hasta la línea que tiene delante"
         : pending is not null
         ? Inputs.IsEmpty(0) ? "Cambiar largo: lleva el extremo hasta donde quieras, o hasta otra línea, y haz clic (o escribe la cantidad) · Esc cancela"
             : "Cambiar largo: pulsa Intro o «Aplicar», o haz clic · Esc cancela"
@@ -166,7 +173,9 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
     public override bool OptionIsPercent => false;
     public override string EndCaption => "Extremo que cambia";
 
-    protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx) => ToNext ? LineEdits.ExtendTo(doc, line.Id, fromStart)
+    protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx) =>
+        Both ? ToNext ? LineEdits.ExtendBoth(doc, line.Id) : LineEdits.ChangeLengthBoth(doc, line.Id, Inputs.Option ? LengthMode.Total : LengthMode.Add, EditRun.Mm(Inputs, 0))
+        : ToNext ? LineEdits.ExtendTo(doc, line.Id, fromStart)
         : LineEdits.ChangeLength(doc, line.Id, fromStart, Inputs.Option ? LengthMode.Total : LengthMode.Add, EditRun.Mm(Inputs, 0));
 
     public override void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
@@ -210,11 +219,16 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
 
     /// <summary>Lo que se hace con el extremo marcado: lo escrito o, si no, hasta el ratón o la línea que haya debajo.</summary>
     private ICommand Of(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) =>
-        ToNext || !Inputs.IsEmpty(0) ? Make(doc, doc.FindLine(p.LineId)!, p.AtStart, HoverScreen) : ToHere(doc, p, target, at);
+        ToNext || !Inputs.IsEmpty(0) ? Make(doc, doc.FindLine(p.LineId)!, p.AtStart, HoverScreen) : ToHere(doc, p, target, at, Both);
 
     private int? TargetUnder(int lineId, Vec2 screenPx) => Editor.HitLine(screenPx, View()) is { } other && other.Id != lineId ? other.Id : null;
 
-    private static ICommand ToHere(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) => target is int wall ? LineEdits.ExtendTo(doc, p.LineId, p.AtStart, wall, at)
+    private static ICommand ToHere(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at, bool both) =>
+        !both ? OneEnd(doc, p, target, at) : new SequenceCommand("Cambiar largo por las dos puntas", d => OneEnd(d, p, target, at),
+            // La otra punta, lo mismo que se ha movido la primera.
+            d => LineEdits.ChangeLength(d, p.LineId, !p.AtStart, LengthMode.Total, 2 * d.LineLength(d.FindLine(p.LineId)!) - doc.LineLength(doc.FindLine(p.LineId)!)));
+
+    private static ICommand OneEnd(PatternDocument doc, (int LineId, bool AtStart) p, int? target, Vec2 at) => target is int wall ? LineEdits.ExtendTo(doc, p.LineId, p.AtStart, wall, at)
         : LineEdits.ChangeLength(doc, p.LineId, p.AtStart, LengthMode.Total, LineEdits.LengthToward(doc, p.LineId, p.AtStart, at));
 
     public override void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
@@ -246,7 +260,7 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
         Preview.Polyline(dc, v, Editor.Document.LinePolyline(line), Preview.Highlight);
         if (ToNext || !Inputs.IsEmpty(0))
         {
-            Previews.Draw(dc, v, Editor.Document, $"escrito|{p.AtStart}|{Key(line, p.AtStart)}", d => Of(d, p, null, default));
+            Previews.Draw(dc, v, Editor.Document, $"escrito|{p.AtStart}|{Both}|{Key(line, p.AtStart)}", d => Of(d, p, null, default));
             return;
         }
         var length = LineEdits.LengthToward(Editor.Document, p.LineId, p.AtStart, cursorWorld);
@@ -254,7 +268,7 @@ internal sealed class ChangeLengthTool(Editor editor, Func<ViewTransform> view, 
         var target = TargetUnder(p.LineId, HoverScreen);
         var at = cursorWorld;
         if (target is int wall && Editor.Document.FindLine(wall) is { } other) Preview.Polyline(dc, v, Editor.Document.LinePolyline(other), Preview.Highlight);
-        Previews.Draw(dc, v, Editor.Document, $"{p.LineId}|{p.AtStart}|{length:0.##}|{target}", d => ToHere(d, p, target, at));
+        Previews.Draw(dc, v, Editor.Document, $"{p.LineId}|{p.AtStart}|{length:0.##}|{target}|{Both}", d => ToHere(d, p, target, at, Both));
         Preview.LabelAt(dc, v, cursorWorld, target is null ? $"{Units.Format(length)} {Units.Symbol}" : "Hasta esta línea");
     }
 }

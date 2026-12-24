@@ -28,10 +28,13 @@ public sealed record NotchGrade(bool FromEnd, IReadOnlyList<double> Steps)
 /// </summary>
 public readonly record struct Drill(Vec2 Position, double DiameterMm, IReadOnlyList<Vec2>? Grade = null)
 {
-    public bool Equals(Drill o) => Position == o.Position && DiameterMm == o.DiameterMm
+    /// <summary>En una pieza simétrica, solo en la mitad dibujada (0.54).</summary>
+    public bool OneSide { get; init; }
+
+    public bool Equals(Drill o) => Position == o.Position && DiameterMm == o.DiameterMm && OneSide == o.OneSide
         && (Grade is null ? o.Grade is null : o.Grade is not null && Grade.SequenceEqual(o.Grade));
 
-    public override int GetHashCode() => HashCode.Combine(Position, DiameterMm, Grade?.Count ?? -1);
+    public override int GetHashCode() => HashCode.Combine(Position, DiameterMm, Grade?.Count ?? -1, OneSide);
 
     /// <summary>El taladro movido con su pieza: la regla gira o se refleja con ella.</summary>
     public Drill Moved(Func<Vec2, Vec2> apply, Func<Vec2, Vec2> linear) =>

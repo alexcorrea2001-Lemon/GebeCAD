@@ -33,6 +33,27 @@ public static partial class LineEdits
     }
 
     /// <summary>
+    /// Lo mismo por las dos puntas a la vez (0.54): la cantidad se añade (o se quita) en cada una; con el largo total, la diferencia se reparte a medias.
+    /// </summary>
+    public static ICommand ChangeLengthBoth(PatternDocument doc, int lineId, LengthMode mode, double valueMm)
+    {
+        var length = doc.LineLength(doc.LineOf(lineId));
+        if (!double.IsFinite(valueMm)) throw new ArgumentException("El valor no es válido.");
+        var each = mode == LengthMode.Add ? valueMm : (valueMm - length) / 2;
+        if (length + 2 * each <= 0.1) throw new ArgumentException("La línea quedaría sin largo.");
+        if (Math.Abs(each) <= SameSpotMm / 2) throw new ArgumentException("La línea ya tiene ese largo.");
+        return new SequenceCommand("Cambiar largo por las dos puntas",
+            d => ChangeLength(d, lineId, true, LengthMode.Total, length + each), d => ChangeLength(d, lineId, false, LengthMode.Total, length + 2 * each));
+    }
+
+    /// <summary>Alarga la línea por las dos puntas hasta las que tenga delante (0.54).</summary>
+    public static ICommand ExtendBoth(PatternDocument doc, int lineId)
+    {
+        ExtendTo(doc, lineId, true);
+        return new SequenceCommand("Alargar hasta las líneas", d => ExtendTo(d, lineId, true), d => ExtendTo(d, lineId, false));
+    }
+
+    /// <summary>
     /// Largo que tendría la línea si el extremo elegido se lleva hasta donde apunta el ratón: la
     /// proyección del cursor sobre la línea prolongada por ese extremo.
     /// </summary>

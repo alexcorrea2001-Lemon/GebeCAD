@@ -33,6 +33,10 @@ internal sealed class GradeRulesWindow : Window
     private readonly List<(TextBox Dx, TextBox Dy)> boxes = [];
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.SemiBold };
     private readonly Button deleteButton;
+    private readonly Button renumberButton = new() { Content = "Cambiar número", Padding = new Thickness(10, 3, 10, 3), VerticalAlignment = VerticalAlignment.Bottom, ToolTip = "La regla elegida pasa a tener el número escrito; sus puntos la siguen llevando" };
+
+    /// <summary>La regla elegida en la lista, para poder cambiarle el número.</summary>
+    private int? chosen;
 
     private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
 
@@ -90,7 +94,9 @@ internal sealed class GradeRulesWindow : Window
         edit.Children.Add(editTitle);
         var head = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         head.ColumnDefinitions.Add(new ColumnDefinition());
         var numberCol = new StackPanel();
         numberCol.Children.Add(Caption("Número (1–9999)"));
@@ -98,8 +104,12 @@ internal sealed class GradeRulesWindow : Window
         var nameCol = new StackPanel();
         nameCol.Children.Add(Caption("Nombre (opcional: «Costado», «Hombro»…)"));
         nameCol.Children.Add(nameBox);
-        Grid.SetColumn(nameCol, 2);
+        Grid.SetColumn(renumberButton, 2);
+        Grid.SetColumn(nameCol, 4);
+        renumberButton.Click += (_, _) => Renumber();
+        numberBox.TextChanged += (_, _) => ShowRenumber();
         head.Children.Add(numberCol);
+        head.Children.Add(renumberButton);
         head.Children.Add(nameCol);
         edit.Children.Add(head);
         edit.Children.Add(Caption($"Cuánto se mueve el punto en cada salto de talla ({Units.Symbol})"));
@@ -156,7 +166,6 @@ internal sealed class GradeRulesWindow : Window
     /// <summary>Una regla en una línea: número, nombre, salto (si es igual en todas las tallas) y puntos que la llevan.</summary>
     private FrameworkElement RuleRow(GradeRule rule)
     {
-        var points = Doc.Points.Count(p => Doc.RuleOf(p)?.Number == rule.Number);
         var step = GradeRules.UniformStep(rule) is { } s
             ? $"ΔX {Units.Format(s.X)} · ΔY {Units.Format(s.Y)} {Units.Symbol} por salto"
             : "salto distinto según la talla";
@@ -164,9 +173,43 @@ internal sealed class GradeRulesWindow : Window
         row.Children.Add(new TextBlock { Text = rule.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold, Width = 44 });
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = rule.Name.Length > 0 ? rule.Name : "(sin nombre)", FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = $"{step} · {points} {(points == 1 ? "punto" : "puntos")}", Foreground = Res("MutedTextBrush"), FontSize = 12 });
+        text.Children.Add(new TextBlock { Text = $"{step} · {Uses(rule.Number)}", Foreground = Res("MutedTextBrush"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 520 });
         row.Children.Add(text);
         return row;
+    }
+
+    /// <summary>Qué piezas usan esa regla y en cuántos puntos (0.54).</summary>
+    private string Uses(int number)
+    {
+        var users = GradeRules.UsersOf(Doc, number);
+        static string Points(int n) => n == 1 ? "1 punto" : $"{n} puntos";
+        return users.Count == 0 ? "no la usa ningún punto" : string.Join(", ", users.Select(u => $"{u.Piece?.Name ?? "sueltos"} ({Points(u.Points)})"));
+    }
+
+    /// <summary>Elige una regla de la lista (prueba de humo).</summary>
+    internal void Pick(int number) => list.SelectedItem = list.Items.OfType<ListBoxItem>().FirstOrDefault(i => ((GradeRule)i.Tag).Number == number);
+
+    /// <summary>Escribe otro número y lo cambia (prueba de humo).</summary>
+    internal string Renumber(int number)
+    {
+        numberBox.Text = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Renumber();
+        return message.Text;
+    }
+
+    private void ShowRenumber() => renumberButton.IsEnabled = chosen is int c && int.TryParse(numberBox.Text.Trim(), out var n) && n != c;
+
+    /// <summary>Le pone a la regla elegida el número escrito.</summary>
+    private void Renumber()
+    {
+        if (chosen is not int from || !int.TryParse(numberBox.Text.Trim(), out var to)) return;
+        if (run(new RenumberGradeRuleCommand(from, to)) is { } error)
+        {
+            Note(error, error: true);
+            return;
+        }
+        Refresh(to);
+        Note($"La regla {from} es ahora la {to}. Sus puntos la siguen llevando.");
     }
 
     private void BuildSteps(GradeRule? rule)
@@ -205,19 +248,23 @@ internal sealed class GradeRulesWindow : Window
 
     private void Show(GradeRule r)
     {
+        chosen = r.Number;
         numberBox.Text = r.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ShowRenumber();
         nameBox.Text = r.Name;
         BuildSteps(r);
         editTitle.Text = $"Regla {r.Number}" + (r.Name.Length > 0 ? $" · {r.Name}" : "");
         deleteButton.IsEnabled = true;
-        Note($"Puntos con esta regla: {Doc.Points.Count(p => Doc.RuleOf(p)?.Number == r.Number)}.");
+        Note(GradeRules.UsersOf(Doc, r.Number).Count == 0 ? "No la usa ningún punto." : $"La usan: {Uses(r.Number)}.");
     }
 
     private void New()
     {
         list.SelectedItem = null;
+        chosen = null;
         var next = Doc.GradeRules.Count == 0 ? 1 : Doc.GradeRules.Max(r => r.Number) + 1;
         numberBox.Text = next.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ShowRenumber();
         nameBox.Text = "";
         BuildSteps(null);
         editTitle.Text = "Regla nueva";

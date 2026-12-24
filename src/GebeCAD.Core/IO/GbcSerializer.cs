@@ -450,6 +450,7 @@ public static class GbcSerializer
                     w.WriteNumber("x", d.Position.X);
                     w.WriteNumber("y", d.Position.Y);
                     w.WriteNumber("diameter", d.DiameterMm);
+                    if (d.OneSide) w.WriteBoolean("oneSide", true);
                     if (d.Grade is { } dg)
                     {
                         // Desde v26: cómo se mueve el taladro en las otras tallas.
@@ -1395,7 +1396,7 @@ public static class GbcSerializer
             throw Bad("línea interna de pieza no válida");
         var drills = e.TryGetProperty("drills", out _)
             ? Items(e, "drills").Select(x => new Drill(new Vec2(Num(x, "x"), Num(x, "y")), Num(x, "diameter"),
-                x.TryGetProperty("grade", out var dg) ? ReadGrade(dg) : null)).ToArray()
+                x.TryGetProperty("grade", out var dg) ? ReadGrade(dg) : null) { OneSide = x.TryGetProperty("oneSide", out _) && Bool(x, "oneSide") }).ToArray()
             : [];
         if (drills.Any(d => !d.Position.IsWithinLimits || PieceEntity.ValidateDrill(d.DiameterMm) is not null
             || PointEntity.ValidateGrade(d.Grade, doc.Sizes) is not null)) throw Bad("taladro no válido");

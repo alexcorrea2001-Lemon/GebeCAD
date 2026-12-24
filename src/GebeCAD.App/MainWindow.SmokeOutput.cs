@@ -77,7 +77,9 @@ public partial class MainWindow
         window.Use(window.Pieces with { Sizes = PlotSizes.All, Chosen = "", Nested = true, JoinGrades = true });
         Expect(window.Sheet.Paths.Any(p => p.Kind == PlotKind.Guide), "no une los puntos de las tallas.");
         Picture(window, "imprimir-apiladas.png");
-        window.Use(window.Pieces with { Sizes = PlotSizes.Chosen, Chosen = "99" });
+        window.Use(window.Pieces with { SizeOnEdge = true });
+        Picture(window, "imprimir-talla-borde.png");
+        window.Use(window.Pieces with { SizeOnEdge = false, Sizes = PlotSizes.Chosen, Chosen = "99" });
         Expect(window.Says.Contains("99"), "no avisa de una talla que no existe.");
         window.Use(PiecePlot.Default);
         window.Close();

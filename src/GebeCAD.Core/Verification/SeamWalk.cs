@@ -6,7 +6,11 @@ using GebeCAD.Core.Model;
 namespace GebeCAD.Core.Verification;
 
 /// <summary>Costuras que se recorren seguidas, de una o de varias piezas, cada una en su sentido. <c>SkipPleats</c>: lo que se mete en los pliegues no cuenta.</summary>
-public sealed record WalkSide(IReadOnlyList<CurvePart> Parts, bool SkipPleats = true);
+public sealed record WalkSide(IReadOnlyList<CurvePart> Parts, bool SkipPleats = true)
+{
+    /// <summary>Trozos que se saltan (0.54): de un sitio a otro, en la misma costura o en dos de las elegidas.</summary>
+    public IReadOnlyList<((int LineId, Vec2 At) From, (int LineId, Vec2 At) To)> Skips { get; init; } = [];
+}
 
 /// <summary>Un trozo del recorrido: de qué pieza es, por dónde va y a qué distancia del principio empieza. <c>PieceOnLeft</c>: por qué lado queda la pieza al recorrerlo.</summary>
 public sealed record WalkSpan(int? PieceId, int LineId, IReadOnlyList<Vec2> Path, double Start, bool? PieceOnLeft)
@@ -87,6 +91,8 @@ public sealed class SeamWalk
         var spans = new List<WalkSpan>();
         var (joints, notches) = (new List<double>(), new List<double>());
         var walked = 0.0;
+        var skips = SkipsOf(doc, side);
+        var passed = 0.0;
         int? before = null;
         foreach (var part in side.Parts)
         {
@@ -98,6 +104,10 @@ public sealed class SeamWalk
             var length = Polyline.Length(poly);
             // Los trozos que quedan al quitar lo que se mete en cada pliegue.
             var away = side.SkipPleats && piece is not null ? Pleated(doc, piece, poly) : [];
+            var start = passed;
+            passed += length;
+            var mine = skips.Ranges.Select(r => (From: Math.Max(r.From - start, 0), To: Math.Min(r.To - start, length))).Where(r => r.To - r.From > 0.01);
+            away = [.. new WalkSkips(away.Concat(mine)).Ranges];
             var kept = new List<(double From, double To, double Start)>();
             var from = 0.0;
             foreach (var (a, b) in away.Append((length, length)))
@@ -120,8 +130,48 @@ public sealed class SeamWalk
                 if (kept.Where(k => at >= k.From - 0.01 && at <= k.To + 0.01).Select(k => (double?)(k.Start + at - k.From)).FirstOrDefault() is double s) notches.Add(s);
             }
         }
-        if (spans.Count == 0) throw new ArgumentException("Esas costuras se meten enteras en los pliegues.");
+        if (spans.Count == 0) throw new ArgumentException("Todo lo elegido se salta o se mete en los pliegues.");
         return new WalkRoute(spans, joints, [.. notches.Order()]);
+    }
+
+    /// <summary>Por dónde van los trozos saltados a mano, para dibujarlos.</summary>
+    public static IReadOnlyList<IReadOnlyList<Vec2>> Skipped(PatternDocument doc, WalkSide side)
+    {
+        var list = new List<IReadOnlyList<Vec2>>();
+        var start = 0.0;
+        var skips = SkipsOf(doc, side).Ranges;
+        foreach (var part in side.Parts)
+        {
+            var poly = doc.LinePolyline(doc.LineOf(part.LineId));
+            if (part.Reversed) poly = [.. poly.Reverse()];
+            var length = Polyline.Length(poly);
+            foreach (var (from, to) in skips)
+                if (Math.Min(to - start, length) - Math.Max(from - start, 0) > 0.01) list.Add(Polyline.Between(poly, Math.Max(from - start, 0), Math.Min(to - start, length)));
+            start += length;
+        }
+        return list;
+    }
+
+    /// <summary>Los trozos saltados a mano, medidos desde el principio del lado.</summary>
+    private static WalkSkips SkipsOf(PatternDocument doc, WalkSide side)
+    {
+        double? Raw((int LineId, Vec2 At) spot)
+        {
+            var before = 0.0;
+            foreach (var part in side.Parts)
+            {
+                var poly = doc.LinePolyline(doc.LineOf(part.LineId));
+                var length = Polyline.Length(poly);
+                if (part.LineId == spot.LineId)
+                {
+                    var along = Polyline.Closest(poly, spot.At).Along;
+                    return before + (part.Reversed ? length - along : along);
+                }
+                before += length;
+            }
+            return null;
+        }
+        return new WalkSkips(side.Skips.Select(x => (Raw(x.From), Raw(x.To))).Where(x => x.Item1 is not null && x.Item2 is not null).Select(x => (x.Item1!.Value, x.Item2!.Value)));
     }
 
     /// <summary>Lo que se mete en cada pliegue de la pieza por ese borde: de su primera línea a la última.</summary>

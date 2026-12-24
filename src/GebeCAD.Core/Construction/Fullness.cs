@@ -5,7 +5,7 @@ using GebeCAD.Core.Model;
 namespace GebeCAD.Core.Construction;
 
 /// <summary>0.33: dar holgura a una pieza: cortarla y abrirla, o repartirla a lo largo de una línea del contorno.</summary>
-public static class Fullness
+public static partial class Fullness
 {
     /// <summary>
     /// Corta las piezas por esas líneas y las abre <paramref name="startMm"/> en el primer punto y <paramref name="endMm"/> en
@@ -108,13 +108,18 @@ public static class Fullness
     {
         var piece = doc.PieceOf(pieceId);
         if (!double.IsFinite(amountMm) || Math.Abs(amountMm) < LineEdits.SameSpotMm) throw new ArgumentException("Escribe cuánto se añade (cm; negativo para quitar).");
+        if (piece.UsesInternal(towardLineId) && piece.UsesLine(lineId) && piece.UsesLine(holdLineId) && lineId != holdLineId)
+            return !Shared(doc, piece) ? ToInner(doc, pieceId, lineId, towardLineId, holdLineId, amountMm, fromPoint, toPoint)
+                : throw new ArgumentException("Esa pieza comparte borde con otra: sepáralas antes.");
         if (!piece.UsesLine(lineId) || !piece.UsesLine(towardLineId) || !piece.UsesLine(holdLineId)) throw new ArgumentException("Elige tres líneas del contorno de la misma pieza.");
         if (new[] { lineId, towardLineId, holdLineId }.Distinct().Count() < 3)
             throw new ArgumentException("La línea que cambia, la de enfrente y la que no se mueve tienen que ser distintas.");
-        if (doc.Pieces.Any(p => p.Id != pieceId && piece.Edges.Any(e => p.UsesLine(e.LineId) || p.UsesInternal(e.LineId))))
-            throw new ArgumentException("Esa pieza comparte borde con otra: sepáralas antes.");
+        if (Shared(doc, piece)) throw new ArgumentException("Esa pieza comparte borde con otra: sepáralas antes.");
         return new ApplyEditCommand("Holgura en línea", d => AlongBatch(d, pieceId, lineId, towardLineId, holdLineId, amountMm, fromPoint, toPoint));
     }
+
+    private static bool Shared(PatternDocument doc, PieceEntity piece) =>
+        doc.Pieces.Any(p => p.Id != piece.Id && piece.Edges.Any(e => p.UsesLine(e.LineId) || p.UsesInternal(e.LineId)));
 
     /// <summary>Giros acumulados a lo largo de la línea: en cada sitio, cuánto se ha movido ya la pieza.</summary>
     private sealed class Bend

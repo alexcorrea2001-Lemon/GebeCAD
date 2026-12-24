@@ -198,6 +198,10 @@ public partial class MainWindow
                 case "mkLabelsPaper": ShowLabels(MarkerLabels.AsPaper); break;
                 case "mkLabelsNone": ShowLabels(MarkerLabels.None); break;
                 case "mkSlideOnDrop": MarkerArea.AutoBump = !MarkerArea.AutoBump; break;
+                case "mkOnlyMarks":
+                    MarkerArea.OnlyMarks = !MarkerArea.OnlyMarks;
+                    MarkerArea.InvalidateVisual();
+                    break;
                 case "mkOverride": MarkerArea.Override = !MarkerArea.Override; break;
             }
         CommandStateChanged?.Invoke();

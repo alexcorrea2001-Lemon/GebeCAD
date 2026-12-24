@@ -234,6 +234,10 @@ public partial class MainWindow
         Expect(Wrong() == 0, "arrimadas, no casan: " + string.Join("; ", MarkerGeometry.Issues(editor.Document, Now()).Values.Distinct()));
         MarkerArea.FitToFabric();
         Picture("marcada-rayas.png");
+        Execute("mkOnlyMarks");
+        Expect(MarkerArea.OnlyMarks, "no enseña solo el casado.");
+        Picture("marcada-solo-casado.png");
+        Execute("mkOnlyMarks");
 
         // 0.44: se coloca sola, con las rayas y los permisos puestos, y se compacta.
         var alone = NewAutoWindow();

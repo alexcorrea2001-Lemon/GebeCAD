@@ -38,7 +38,7 @@ public static class MenuLayout
     private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
     private static readonly MenuGroup Show = G("Mostrar", "colors", "showGrid", "snapGrid", "showRulers", "showPhoto", "showPointNames", "hideLines", "showLines");
     private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
-    private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "showGrading", "sizesView", "measureSizes");
+    private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "sizePiece", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
     private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "moveSize", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
     private static readonly MenuGroup AutoRules = G("Reglas automáticas", "matchGrade", "keepAngle", "parallelGrade", "alongGrade", "contourGrade", "offsetGrade");

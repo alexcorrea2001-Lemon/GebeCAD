@@ -216,6 +216,14 @@ public partial class MainWindow
         Click(340, 50);
         Expect(Math.Abs(Area(1) - 16000) < 1 && Math.Abs(Math.Abs(Polygon.SignedArea(Doc().PieceSewLine(Doc().Pieces[1]))) - 140 * 80) < 1, $"Costura por corte: el corte mide {Area(1):0}.");
         tools["seamSwap"].Inputs!.Values[1] = "";
+        // Copia sin costura (0.54): la pieza no cambia.
+        var had = Doc().Pieces.Count;
+        tools["seamSwap"].Inputs!.Values[0] = "2";
+        Click(340, 50);
+        tools["seamSwap"].Inputs!.Values[0] = "0";
+        Expect(Doc().Pieces.Count == had + 1 && Doc().Pieces[^1].SeamMm.All(x => x == 0), "Copia sin costura: no salió.");
+        Surface.FitToDocument();
+        Picture("copia-sin-costura.png");
         Shape(0);
         Execute("select");
         editor.Reset(saved);

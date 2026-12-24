@@ -112,6 +112,7 @@ public partial class MainWindow : Window
             ["alterPoints"] = new AlterationTool(editor, () => Surface.View, ShowMessage, ShowResult, () => BuildToolInputs(tools![currentTool].Inputs)),
             ["sizesView"] = new SizesViewTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["copyGrade"] = new CopyGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
+            ["sizePiece"] = new SizePieceTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["moveSize"] = new MoveSizeTool(editor, () => Surface.View, ShowMessage, ShowResult, () => GradingToggle.IsChecked = true, () => Surface.SizesShown(), id => Surface.StackPointOf(id)),
             ["turnGrade"] = new TurnGradeTool(editor, () => Surface.View, ShowMessage, ShowResult),
             ["addGradePoint"] = new AddGradePointTool(editor, () => Surface.View, ShowMessage, ShowResult),

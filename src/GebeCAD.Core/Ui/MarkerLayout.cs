@@ -71,7 +71,7 @@ public static class MarkerLayout
             new("Qué se corta", [Big("mkModels"), Big("mkFabric")]),
             new("Marcas en la tela", [Menu("Línea de guía", "IconGuideAcross", "Pone una línea en la que paran las piezas al arrimarlas", "mkGuideAcross", "mkGuideAlong", "mkGuideFree"), Small("mkFlaw"), Small("mkOverride")]),
             new("Cambiarla entera", [Menu("Dar la vuelta", "IconMirrorEnds", "Da la vuelta a la marcada entera", "mkMirrorSides", "mkMirrorEnds", "mkMirrorBoth"), Small("mkRepeat"), Small("mkClear"), Small("mkCopy")]),
-            new("Ver", [Small("mkMeasure"), Menu("Rótulos", "IconAnnotation", "Qué se lee en cada pieza en la pantalla", "mkLabelsBasic", "mkLabelsPaper", "mkLabelsNone")]),
+            new("Ver", [Small("mkMeasure"), Menu("Rótulos", "IconAnnotation", "Qué se lee en cada pieza en la pantalla", "mkLabelsBasic", "mkLabelsPaper", "mkLabelsNone"), Small("mkOnlyMarks")]),
             new("Sacar y costo", [Big("printScale"), Big("productionOrder"), Big("costs")]),
         ]),
     ];

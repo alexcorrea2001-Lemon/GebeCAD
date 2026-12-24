@@ -95,7 +95,7 @@ public static partial class PieceEdits
         foreach (var i in run) internals.Add(new InternalLine(p.Edges[i].LineId, true));
         // Los taladros salen también en la mitad nueva; los textos se quedan donde estaban.
         var turned = p.MarksMoved(mirror.Reflect, v => mirror.Reflect(v) - mirror.Reflect(Vec2.Zero)).Drills;
-        var drills = p.Drills.Concat(turned.Where((_, i) => !OnFold(p.Drills[i].Position))).ToArray();
+        var drills = p.Drills.Concat(turned.Where((_, i) => !p.Drills[i].OneSide && !OnFold(p.Drills[i].Position))).Select(d => d with { OneSide = false }).ToArray();
         // Las pinzas salen también en la mitad nueva. Se recorre al revés: la pata que llega al ápice es la
         // reflejada de la B, y el planchado se refleja con ella (sigue hacia la misma pata física).
         var darts = p.Darts.Concat(p.Darts.Select(dt => new Dart(mirror.Point(dt.ApexPointId), mirror.Line(dt.LegBLineId), mirror.Line(dt.LegALineId),

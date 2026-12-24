@@ -54,7 +54,11 @@ internal sealed class WalkSeveralTool : StepTool, ITool
 {
     private const int Dist = 0, OnClick = 1;
     private const int Pleats = 0;
-    private const int MarkStill = 1, MarkMoving = 2, MarkBoth = 3, FixMoving = 4, FixStill = 5;
+    private const int MarkStill = 1, MarkMoving = 2, MarkBoth = 3, FixMoving = 4, FixStill = 5, SkipBit = 6;
+
+    /// <summary>Trozos saltados a mano (0.54), de cada lado, y el primer clic del que se está marcando.</summary>
+    private readonly List<((int LineId, Vec2 At) From, (int LineId, Vec2 At) To)> skips = [];
+    private (int LineId, Vec2 At)? skipFrom;
 
     private readonly List<CurvePart> still = [], moving = [];
     private PatternDocument? from;
@@ -68,7 +72,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
     public override ToolInputs Inputs { get; } = new("Caminar contra varias", ("Recorrido (cm, vacío = con el ratón)", ""), ("Al hacer clic", "0"))
     {
         Map = [(DataField.Dist, "recorrido"), null],
-        Choices = [(OnClick, () => ["Nada: solo mirar", "Piquete en la quieta", "Piquete en la que camina", "Piquete en las dos", "Igualar: cambiar el final de la que camina", "Igualar: cambiar el final de la quieta"])],
+        Choices = [(OnClick, () => ["Nada: solo mirar", "Piquete en la quieta", "Piquete en la que camina", "Piquete en las dos", "Igualar: cambiar el final de la que camina", "Igualar: cambiar el final de la quieta", "Saltarse un trozo (dos clics)"])],
         OptionTexts = ["No contar lo que se mete en los pliegues"],
         ButtonText = "Aplicar",
     };
@@ -84,14 +88,15 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         _ => "Caminar varias (3 de 3): mueve el ratón por las costuras quietas" + (Inputs.Choice(OnClick) switch
         {
             0 => "",
+            SkipBit => skipFrom is null ? " · clic: donde empieza el trozo que se salta, en una de las costuras elegidas" : " · clic: donde acaba el trozo",
             FixMoving or FixStill => " · clic: iguala el largo de las dos costuras",
             _ => " · clic: pone el piquete",
         }) + " · Esc vuelve atrás",
     };
 
-    private WalkSide Still => new([.. Of(still)], Inputs.Options[Pleats]);
+    private WalkSide Still => new([.. Of(still)], Inputs.Options[Pleats]) { Skips = [.. skips] };
 
-    private WalkSide Moving => new([.. Of(moving)], Inputs.Options[Pleats]);
+    private WalkSide Moving => new([.. Of(moving)], Inputs.Options[Pleats]) { Skips = [.. skips] };
 
     /// <summary>Las elegidas que siguen estando. Al abrir otro patrón, ninguna.</summary>
     private List<CurvePart> Of(List<CurvePart> side)
@@ -122,7 +127,7 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         get
         {
             if (step < 2) return null;
-            var key = (Doc.Version, string.Join("|", Inputs.Options) + string.Join(",", Of(still)) + "/" + string.Join(",", Of(moving)));
+            var key = (Doc.Version, string.Join("|", Inputs.Options) + string.Join(",", Of(still)) + "/" + string.Join(",", Of(moving)) + string.Join(",", skips));
             if (known == key) return walk;
             known = key;
             try
@@ -146,7 +151,36 @@ internal sealed class WalkSeveralTool : StepTool, ITool
             else Toggle(step == 0 ? still : moving, line.Id, worldMm);
             return;
         }
-        if (Follow(worldMm)) Act();
+        if (Inputs.Choice(OnClick) == SkipBit) Skip(screenPx, worldMm);
+        else if (Follow(worldMm)) Act();
+    }
+
+    private void Skip(Vec2 screenPx, Vec2 worldMm)
+    {
+        if (LineUnder(screenPx) is not { } line) return;
+        var side = Of(still).Any(p => p.LineId == line.Id) ? still : Of(moving).Any(p => p.LineId == line.Id) ? moving : null;
+        if (side is null)
+        {
+            Say("Haz clic en una de las costuras elegidas.");
+            return;
+        }
+        var spot = (line.Id, Polyline.Closest(Doc.LinePolyline(line), worldMm).Point);
+        if (skipFrom is not { } from)
+        {
+            skipFrom = spot;
+            return;
+        }
+        if (side.All(p => p.LineId != from.LineId))
+        {
+            Say("El trozo tiene que acabar en el mismo lado en el que empieza.");
+            return;
+        }
+        skips.Add((from, spot));
+        skipFrom = null;
+        // Si no queda nada que andar, ese trozo no vale.
+        if (Walk is not null) return;
+        skips.RemoveAt(skips.Count - 1);
+        Say("No se puede saltar toda la costura.");
     }
 
     /// <summary>Hasta dónde se ha llegado: lo escrito o, si no, el sitio más cercano al ratón.</summary>
@@ -201,12 +235,19 @@ internal sealed class WalkSeveralTool : StepTool, ITool
     public override void Submit()
     {
         if (step < 2) Finish();
-        else if (Inputs.IsEmpty(Dist) && Inputs.Choice(OnClick) is not (FixMoving or FixStill)) Say("Escribe el recorrido, o mueve el ratón por las costuras quietas.");
+        else if (Inputs.IsEmpty(Dist) && Inputs.Choice(OnClick) is not (FixMoving or FixStill or SkipBit)) Say("Escribe el recorrido, o mueve el ratón por las costuras quietas.");
         else if (Try(() => _ = EditRun.OptionalMm(Inputs, Dist)) && Follow(Mouse)) Act();
     }
 
     public override void Cancel()
     {
+        if (skipFrom is not null)
+        {
+            skipFrom = null;
+            return;
+        }
+        // Al volver a elegir costuras, los trozos saltados ya no valen.
+        skips.Clear();
         if (step > 0) step--;
         else Reset();
     }
@@ -218,6 +259,8 @@ internal sealed class WalkSeveralTool : StepTool, ITool
         step = 0;
         still.Clear();
         moving.Clear();
+        skips.Clear();
+        skipFrom = null;
         (known, walk) = (null, null);
     }
 
@@ -250,6 +293,9 @@ internal sealed class WalkSeveralTool : StepTool, ITool
                 Preview.LabelAt(dc, v, Mouse, $"{(step == 0 ? "Quietas" : "La que camina")}: {Cm(chosen.Sum(p => Doc.LineLength(Doc.FindLine(p.LineId)!)))}");
             return;
         }
+        foreach (var side in new[] { Still, Moving })
+            foreach (var gap in SeamWalk.Skipped(Doc, side)) Preview.Skipped(dc, v, gap);
+        if (skipFrom is { } open) Preview.Pin(dc, v, open.At);
         var from = w.Still.At(0).Point;
         Preview.Pin(dc, v, from);
         Preview.LabelAt(dc, v, from, "Se empieza aquí");

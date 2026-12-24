@@ -322,18 +322,23 @@ internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Acti
     public override ToolInputs Inputs { get; } = new("Cambiar costura y corte", ("Qué se hace", "0"), ("Margen (cm, vacío = el que ya tiene cada línea)", ""))
     {
         Map = [null, (DataField.Dist, "margen (vacío = el que ya tiene)")],
-        Choices = [(0, () => ["Lo dibujado es el corte", "Dibujar el corte"])],
+        Choices = [(0, () => ["Lo dibujado es el corte", "Dibujar el corte", "Copia sin costura"])],
         ShowIf = [(1, x => x.Choice(0) == 0)],
     };
 
     private bool ToCut => Inputs.Choice(0) == 1;
 
-    public override string Hint => ToCut
+    private bool Copy => Inputs.Choice(0) == 2;
+
+    protected override bool ShowsCut => !Copy;
+
+    public override string Hint => Copy ? "Cambiar costura y corte: haz clic en la pieza; sale al lado una copia sin margen, con el corte como contorno, y la pieza no cambia"
+        : ToCut
         ? "Cambiar costura y corte: haz clic en la pieza; el contorno pasa a ser el corte, sin margen, y la costura queda como línea de dentro"
         : "Cambiar costura y corte: haz clic en la pieza; el corte queda donde está ahora el dibujo y la costura va por dentro";
 
     protected override ICommand Make(PatternDocument doc, PieceEntity piece) =>
-        ToCut ? SeamEdits.DrawTheCut(doc, piece.Id) : SeamEdits.DrawnIsCut(doc, piece.Id, EditRun.OptionalMm(Inputs, 1));
+        Copy ? PieceMaking.CopyWithoutSeam(doc, piece.Id) : ToCut ? SeamEdits.DrawTheCut(doc, piece.Id) : SeamEdits.DrawnIsCut(doc, piece.Id, EditRun.OptionalMm(Inputs, 1));
 }
 
 /// <summary>Ver margen (0.31): ocultarlo, dejar las esquinas normales sin perder las especiales, o quitarlo.</summary>
