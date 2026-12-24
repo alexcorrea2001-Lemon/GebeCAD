@@ -37,13 +37,15 @@ internal sealed class PerpendicularTool(Editor editor, Func<ViewTransform> view,
 
     protected override bool AtStart => foot is null && from is null && Mode == 0;
 
+    protected override bool Drawn => foot is { } on && Find(on.LineId) is not null;
+
     public override Vec2? Anchor => foot?.At ?? from?.At;
 
     public override string Hint => (Mode, foot is not null, from is not null) switch
     {
         (_, true, _) => Inputs.IsEmpty(Size)
             ? "Perpendicular: haz clic hasta donde llega (o escribe el largo a la derecha) · Esc cancela"
-            : "Perpendicular: haz clic en el lado hacia el que sale (Esc cancela)",
+            : "Perpendicular: haz clic en el lado hacia el que sale, o pulsa Intro · Esc cancela",
         (0, _, _) => "Perpendicular: haz clic en la línea, en el sitio donde nace",
         (1, _, false) => "Perpendicular: haz clic en el punto de fuera del que sale",
         (1, _, true) => "Perpendicular: haz clic en la línea a la que llega (Esc cancela)",
@@ -146,6 +148,8 @@ internal sealed class TangentTool(Editor editor, Func<ViewTransform> view, Actio
 
     protected override bool AtStart => touch is null && from is null && !Outside;
 
+    protected override bool Drawn => !Outside && touch is { } on && Find(on.LineId) is not null;
+
     public override Vec2? Anchor => touch?.At ?? from?.At;
 
     public override string Hint => (Outside, touch is not null, from is not null) switch
@@ -240,6 +244,8 @@ internal sealed class CircleTool(Editor editor, Func<ViewTransform> view, Action
     private int Mode => Inputs.Choice(Way);
 
     protected override bool AtStart => points.Count + lines.Count == 0 && Mode == ByCenter && Inputs.IsEmpty(Size);
+
+    protected override bool Drawn => points.Count + lines.Count == (Mode is ByCenter or OneLine ? 1 : 2);
 
     public override Vec2? Anchor => points.Count > 0 ? points[^1] : lines.Count > 0 ? lines[^1].At : null;
 

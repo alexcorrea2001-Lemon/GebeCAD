@@ -28,7 +28,7 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
     public override ToolInputs Inputs { get; } = new("Crear trazo", ("Las líneas que elijas son", "0"), ("Nombre (vacío = Pieza y su número)", ""), ("Margen de las líneas sueltas (cm, vacío = el de siempre)", ""))
     {
         TextFields = [Name],
-        Choices = [(What, () => ["La costura (el margen va por fuera)", "El corte (la costura va por dentro)"])],
+        Choices = [(What, () => ["La línea de costura", "El borde de corte"])],
         OptionTexts = ["Simétrica: la primera línea que elijas es el lomo", "Añadir al modelo"],
         More = [Name, Seam],
         MoreOptions = [ToModel],
@@ -186,7 +186,7 @@ internal sealed class TraceTool(Editor editor, Func<ViewTransform> view, Action<
             {
                 var (lines, center) = Shape();
                 var move = Cursor - center;
-                for (var i = 0; i < lines.Length; i++) Preview.Polyline(dc, v, [.. lines[i].Select(p => p + move)], i == 1 ? Preview.Highlight : Preview.Pen);
+                for (var i = 0; i < lines.Length; i++) Preview.Polyline(dc, v, [.. lines[i].Select(p => p + move)], i == 0 ? Preview.Highlight : Preview.Pen);
                 return;
             }
             catch (ArgumentException)

@@ -160,12 +160,14 @@ internal sealed class BlendTool(Editor editor, Func<ViewTransform> view, Action<
 
     protected override bool AtStart => pivot is null;
 
+    protected override bool Drawn => pivot is { } on && Find(on.LineId) is not null;
+
     public override Vec2? Anchor => pivot?.At;
 
     public override string Hint => pivot is null
         ? "Empalme: haz clic en la línea donde empalma, cerca del extremo que se abre"
         : Inputs.IsEmpty(Open) ? "Empalme: haz clic hasta donde se abre el extremo (o escribe cuánto) · Esc cancela"
-        : "Empalme: haz clic en el lado hacia el que se abre (Esc cancela)";
+        : "Empalme: haz clic en el lado hacia el que se abre, o pulsa Intro · Esc cancela";
 
     private double Amount(LinePlace at, Vec2 mouse)
     {
@@ -311,6 +313,8 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
     private int? corner;
 
     public override ToolInputs Inputs { get; } = new("Redondear esquina", ("Radio (cm, vacío = con el ratón)", "")) { Map = [(DataField.Dist, "radio")] };
+
+    protected override bool Drawn => Anchor is not null;
 
     public override Vec2? Anchor => corner is int id ? Doc.FindPoint(id)?.Position : null;
 

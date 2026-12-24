@@ -18,6 +18,9 @@ Lo que marcas se respeta y lo que ves es lo que sale.
 
 - **Al escribir una medida, la herramienta se olvidaba de lo que ya habías marcado** y el resultado salía en otro sitio. Pasaba en Rectángulo y en muchas más, como Línea, Mover línea, Girar pieza o Mover pinza. Ahora lo marcado se queda.
 - **Lo que se ve es lo que sale**, igual con «Aplicar» que con un clic en el lienzo. Si escribes solo X, la otra cuenta como 0, y así se ve en el dibujo.
+- **«Aplicar» e Intro ya sirven en Paralela, Mover paralelo, Empalme, Redondear esquina, Círculo, Perpendicular y Tangente.** Con la medida escrita y el dibujo a la vista, lo hacen. Antes solo repetían la ayuda y había que hacer otro clic.
+- **Mover varios puntos** enseña dónde van a quedar mientras escribes, y **Redondear esquina**, cómo va a quedar antes del clic.
+- **Punto y Marcar punto**: si escribes solo X o solo Y, el clic la respeta y el ratón pone la otra.
 - «Mover pieza» ponía el nombre de un dato en otro.
 - La ayuda de «Importar DXF» decía que solo traía la talla base. Trae todas.
 

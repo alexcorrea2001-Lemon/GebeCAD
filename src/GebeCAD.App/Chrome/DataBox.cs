@@ -85,6 +85,13 @@ internal sealed class DataBox : StackPanel
         if (Application.Current.TryFindResource("AccentButtonStyle") is Style accent) apply.Style = accent;
         buttons.Children.Add(apply);
         Children.Add(buttons);
+        // En las que solo son clics no hay nada que aplicar (0.53).
+        bool Applies() => fields.ButtonText is not null || line is not null || Enumerable.Range(0, fields.Values.Length).Any(i => fields.Needs(i) && fields.ItemsOf(i) is null);
+        parts.Add((apply, () =>
+        {
+            buttons.Columns = Applies() ? 3 : 2;
+            return Applies();
+        }));
         Sync();
     }
 
@@ -196,7 +203,7 @@ internal sealed class DataBox : StackPanel
             name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             names[field] = name;
             var box = NewBox();
-            box.Margin = new Thickness(0, 0, 0, 4);
+            box.Margin = new Thickness(0, 0, 0, 6);
             box.ToolTip = Tip(field);
             box.TextChanged += (_, _) => { if (!syncing) Typed(field, box.Text); };
             // Donde el campo escribe su texto: borde, hueco de dentro y los 2 puntos que deja siempre el cursor de escribir.

@@ -30,7 +30,7 @@ internal sealed class Curve2PointsTool(Editor editor, Func<ViewTransform> view, 
     {
         ButtonText = "Aplicar",
         Map = [(DataField.Dist, "largo"), (DataField.Ang, "ángulo"), null, (DataField.X, "por dónde pasa, desde el inicio"), (DataField.Y, ""), null],
-        Choices = [(Way, () => ["Libre: pasa por donde hagas clic", "Recta por el centro (flecha)"])],
+        Choices = [(Way, () => ["Libre, hacia cualquier lado", "Recta por el centro (flecha)"])],
         ShowIf =
         [
             (Length, x => x.Step == 0), (Angle, x => x.Step == 0),

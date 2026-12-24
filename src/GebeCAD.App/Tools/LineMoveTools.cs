@@ -24,13 +24,15 @@ internal sealed class MoveParallelTool(Editor editor, Func<ViewTransform> view, 
 
     protected override bool AtStart => picked.Count == 0 && Needed == 1;
 
+    protected override bool Drawn => Ready;
+
     private bool Ready => picked.Count == Needed && picked.All(id => Doc.FindLine(id) is not null);
 
     public override string Hint => !Ready
         ? picked.Count == 0 ? "Mover paralelo: haz clic en la línea que quieres desplazar" : "Mover paralelo: haz clic en la otra línea, que se moverá lo mismo"
         : Inputs.IsEmpty(0)
             ? "Mover paralelo: haz clic donde debe quedar la línea (o escribe la distancia a la derecha) · Esc cancela"
-            : "Mover paralelo: haz clic en el lado hacia el que se mueve (Esc cancela)";
+            : "Mover paralelo: haz clic en el lado hacia el que se mueve, o pulsa Intro · Esc cancela";
 
     private double Distance(Vec2 at) => EditRun.OptionalMm(Inputs, 0) ?? Polyline.Closest(Doc.LinePolyline(Doc.FindLine(picked[0])!), at).Distance;
 

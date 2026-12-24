@@ -26,11 +26,13 @@ internal sealed class ParallelTool(Editor editor, Func<ViewTransform> view, Acti
 
     protected override bool AtStart => Find(lineId) is null;
 
+    protected override bool Drawn => Find(lineId) is not null;
+
     public override string Hint => Find(lineId) is null
         ? "Paralela: haz clic en la línea o curva"
         : Inputs.IsEmpty(0)
             ? "Paralela: haz clic donde quieres la paralela (o escribe la distancia a la derecha) · Esc cancela"
-            : "Paralela: haz clic en el lado donde la quieres (Esc cancela)";
+            : "Paralela: haz clic en el lado donde la quieres, o pulsa Intro · Esc cancela";
 
     private double Distance(LineEntity line, Vec2 at) => EditRun.OptionalMm(Inputs, 0) ?? Polyline.Closest(Doc.LinePolyline(line), at).Distance;
 

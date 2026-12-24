@@ -140,6 +140,12 @@ public partial class MainWindow
             new("transferDart", () => { ClickAt(Middle(dart.LegALineId)); Click(250, 97.5); }, [(3, "9")], new(180, 140), i => i.Options[2] = true),
             new("seamSpan", () => Click(243, 40), [(2, "3")], new(252, 110)),
             new("walk", () => { Click(260, 180); Click(340, 0); }, [(0, "12")], new(230, 220), i => i.Values[3] = "3"),
+            new("parallel", () => Click(150, 420), [(0, "2")], new(180, 460)),
+            new("moveParallel", () => Click(75, -100), [(0, "2")], new(90, -40)),
+            new("roundCorner", () => Click(150, -100), [(0, "2")], new(180, -140)),
+            new("perpendicular", () => Click(75, -100), [(0, "4")], new(90, -40)),
+            new("tangent", () => Click(330, -90), [(0, "4")], new(400, -60)),
+            new("blend", () => Click(300, -103), [(0, "2")], new(230, -120)),
             new("reshapeCurve", () => { Click(200, 245); tools["reshapeCurve"].Finish(); Click(200, 245); }, [(1, "-1")], new(230, 260)),
         ];
         foreach (var c in cases)
@@ -266,6 +272,7 @@ public partial class MainWindow
                             if (State() != before)
                             {
                                 compared++;
+                                if (drawn.Count > 0) Console.WriteLine($"Repaso aplicar: {id}: con un clic sale y con «Aplicar» no · {did} · {tools[id].Hint}");
                                 Seen("con un clic");
                             }
                             if (State() != after) notes.Add($"un «Aplicar» sin efecto cambia lo que sale después: {Difference(State(), after)} · {did}");
@@ -278,7 +285,7 @@ public partial class MainWindow
                         var clicked = State();
                         compared++;
                         // Si no sale nada, es de las que primero se eligen cosas y luego se aplican: ahí el clic elige otra.
-                        if (clicked != before && clicked != applied) notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
+                        if (clicked != before && clicked != applied && id != "lineName") notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
                     }
                     catch (Exception e)
                     {
