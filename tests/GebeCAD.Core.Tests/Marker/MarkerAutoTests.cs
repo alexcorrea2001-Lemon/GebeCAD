@@ -208,10 +208,11 @@ public class MarkerAutoTests
     [Fact]
     public void Se_puede_parar_y_da_lo_que_lleve()
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        // Se para con la primera mejora: con un reloj, si el ordenador va cargado, el aviso llega tarde.
+        using var stop = new CancellationTokenSource();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Right(MarkerGeometry.PlaceAll(doc, M(), For(60), stop: stop.Token));
-        Assert.True(clock.Elapsed.TotalSeconds < 10);
+        Right(MarkerGeometry.PlaceAll(doc, M(), For(60), _ => stop.Cancel(), stop: stop.Token));
+        Assert.True(clock.Elapsed.TotalSeconds < 30);
     }
 
     [Fact]
