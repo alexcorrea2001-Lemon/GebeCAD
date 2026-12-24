@@ -269,6 +269,7 @@ public partial class MainWindow
         RunFoldSmokeTest(name => Shot(name));
         RunLibrarySmokeTest(name => Shot(name));
         RunSpeedSmokeTest();
+        RunResponseSmokeTest();
 
         // Avisos con el diseño de la app (0.12.1).
         const string notes = """

@@ -56,7 +56,7 @@ public static class ShortcutList
         ("Intro o doble clic", "Terminar lo que estás dibujando"),
         ("Clic derecho", "Menú: aceptar, cancelar, situar el punto (medio, cruce…) y tipo de tramo"),
         ("Izquierdo y derecho a la vez, o Tab", "Escribir valores exactos junto al cursor"),
-        ("Esc", "Cancelar"),
+        ("Esc", "Cancelar lo que esté a medias; si no hay nada, salir de la herramienta"),
         ("F2", "Saltar del dibujo a los valores de la herramienta, y volver"),
         ("F10 · Ctrl+1 · Ctrl+2", "Cambiar entre Patrón y Marcada"),
         ("Rueda", "Zoom (acercar y alejar)"),

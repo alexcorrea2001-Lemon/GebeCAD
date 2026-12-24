@@ -15,8 +15,13 @@ public class GuideTests
     [Fact]
     public void Legend_ListsOnlyWhatApplies()
     {
-        Assert.Equal("Intro: terminar · Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: true, popup: true));
-        Assert.Equal("Clic derecho: menú · Esc: cancelar", Guide.Legend(finish: false, popup: false));
-        Assert.Equal("Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar", Guide.Legend(finish: false, popup: true));
+        Assert.Equal("Intro: terminar · Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar o salir", Guide.Legend(finish: true, popup: true));
+        Assert.Equal("Clic derecho: menú · Esc: cancelar o salir", Guide.Legend(finish: false, popup: false));
+        Assert.Equal("Clic derecho: menú · Izq.+Der. o Tab: valores exactos · Esc: cancelar o salir", Guide.Legend(finish: false, popup: true));
     }
+
+    /// <summary>0.52.1: con «Seleccionar» no hay herramienta de la que salir.</summary>
+    [Fact]
+    public void Legend_ConSeleccionar_EscQuitaLoElegido() =>
+        Assert.Equal("Clic derecho: menú · Esc: no elegir nada", Guide.Legend(finish: false, popup: false, tool: false));
 }

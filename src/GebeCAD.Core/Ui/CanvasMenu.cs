@@ -51,7 +51,8 @@ public static class CanvasMenu
         }
 
         Add("Acción", "ok", "Aceptar");
-        Add("Acción", "cancel", "Cancelar");
+        // Como en AccuMark: «Cancel» sale de la herramienta sin hacer lo que estuviera a medias.
+        Add("Acción", "cancel", "Cancelar y salir");
         if (c.DrawsLine)
         {
             Add("Tramo", "line.straight", "Recta", true, !c.Curve);

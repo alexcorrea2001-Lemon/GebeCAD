@@ -129,6 +129,9 @@ internal sealed class Ribbon
     /// <summary>¿El botón del comando está activo? (para la prueba de humo).</summary>
     public bool IsButtonEnabled(string id) => buttons.Any(b => b.Id == id && b.Button.IsEnabled);
 
+    /// <summary>Pulsa el botón del comando, esté en la pestaña que esté (para la prueba de humo).</summary>
+    internal void Click(string id) => buttons.First(b => b.Id == id).Button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
     /// <summary>¿El botón del comando está marcado? (para la prueba de humo).</summary>
     public bool IsMarked(string id) => buttons.Any(b => b.Id == id && (string?)b.Button.Tag == "on");
 

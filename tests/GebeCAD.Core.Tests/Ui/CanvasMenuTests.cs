@@ -12,6 +12,10 @@ public class CanvasMenuTests
     public void Con_herramienta_lo_primero_es_Aceptar_y_Cancelar() =>
         Assert.Equal(["ok", "cancel"], Ids(new CanvasMenuContext { ToolActive = true }).Take(2));
 
+    /// <summary>0.52.1: como en AccuMark («Cancel — exits the commands and cancels any changes»), y que se lea en el menú.</summary>
+    [Fact]
+    public void Cancelar_dice_que_sale() => Assert.Equal("Cancelar y salir", Item(new CanvasMenuContext { ToolActive = true }, "cancel").Text);
+
     [Fact]
     public void Situar_un_punto_ofrece_las_siete_formas()
     {

@@ -16,13 +16,14 @@ public static class Guide
     }
 
     /// <summary>Leyenda del ratón y el teclado, solo con lo que sirve en la herramienta actual.</summary>
-    public static string Legend(bool finish, bool popup)
+    /// <param name="tool">Hay una herramienta en uso: Esc cancela lo que esté a medias y, si no hay nada, sale de ella (0.52.1).</param>
+    public static string Legend(bool finish, bool popup, bool tool = true)
     {
         var parts = new List<string>(4);
         if (finish) parts.Add("Intro: terminar");
         parts.Add("Clic derecho: menú");
         if (popup) parts.Add("Izq.+Der. o Tab: valores exactos");
-        parts.Add("Esc: cancelar");
+        parts.Add(tool ? "Esc: cancelar o salir" : "Esc: no elegir nada");
         return string.Join(" · ", parts);
     }
 }
