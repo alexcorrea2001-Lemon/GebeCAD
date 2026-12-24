@@ -171,6 +171,23 @@ public sealed record ProductionOrder(
             new Dictionary<string, int> { [doc.Sizes.BaseName] = 1 }, "");
     }
 
+    /// <summary>Prendas en cada marcada con las que empieza una orden nueva.</summary>
+    public const int UsualGarments = 6;
+
+    /// <summary>
+    /// La orden con la que se empieza a escribir (0.52): las prendas que ya lleve la marcada, de todos los modelos. Si no hay ninguna empezada, una de la talla
+    /// base.
+    /// </summary>
+    public static ProductionOrder StartFor(PatternDocument doc)
+    {
+        var start = CreateDefault(doc) with { MaxGarments = UsualGarments };
+        var m = doc.Marker;
+        if (!doc.Markers.Any(x => x.Key == m.Key) || doc.ForMarkers.Models.All(x => m.Quantities(x.Number).Sum() == 0)) return start;
+        foreach (var x in doc.ForMarkers.Models)
+            start = start.WithRow(x.Number, 0, x.Doc.CutSizes.Names.Select((n, k) => (n, m.QuantityOf(x.Number, k))).Where(q => q.Item2 > 0).ToDictionary(q => q.n, q => q.Item2));
+        return start;
+    }
+
     /// <summary>Comprueba la orden. Devuelve el motivo si no vale, o null.</summary>
     public string? Validate(PatternDocument doc) => Problem(doc) ?? (TotalGarments(doc) == 0 ? "Pon la cantidad de al menos una talla." : null);
 

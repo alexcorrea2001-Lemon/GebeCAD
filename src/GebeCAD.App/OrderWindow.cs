@@ -30,9 +30,6 @@ internal sealed partial class OrderWindow : Window
 {
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
 
-    /// <summary>Prendas en cada marcada con las que empieza una orden nueva.</summary>
-    private const int UsualGarments = 6;
-
     private readonly Func<PatternDocument> document;
     private readonly Func<ICommand, string?> run;
     private readonly Action<string> openFile;
@@ -69,7 +66,7 @@ internal sealed partial class OrderWindow : Window
         Foreground = Res("TextBrush");
         var doc = document();
         stage = doc;
-        order = doc.Order ?? ProductionOrder.CreateDefault(doc) with { MaxGarments = UsualGarments };
+        order = doc.Order ?? ProductionOrder.StartFor(doc);
         fabric = doc.MarkerFabrics.Contains(order.Fabric) ? order.Fabric : doc.MarkerFabrics[0];
         NumberBox.Text = order.Number;
         NumberBox.TextChanged += (_, _) => Change(o => o with { Number = NumberBox.Text.Trim() });

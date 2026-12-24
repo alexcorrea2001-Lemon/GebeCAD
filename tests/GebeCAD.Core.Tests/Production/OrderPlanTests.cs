@@ -273,6 +273,19 @@ public class OrderPlanTests
     }
 
     [Fact]
+    public void Una_orden_nueva_empieza_con_las_prendas_de_la_marcada()
+    {
+        Assert.Equal((1, 6), (ProductionOrder.StartFor(doc).QuantityOf("40"), ProductionOrder.StartFor(doc).MaxGarments));
+        Variants();
+        stack.Execute(new SetGuestsCommand(MarkerModels.With(doc, doc.CloneApart(), "Otra", "", [0, 0, 0, 2, 0]), "Añadir"));
+        stack.Execute(new SetMarkerCommand(doc.Marker with { SizeQuantities = [0, 1, 3, 0, 0] }, "Prendas"));
+        var order = ProductionOrder.StartFor(doc);
+        // Si no, al hacer las marcadas se perderían las del otro modelo.
+        Assert.Equal((1, 3, 2, 0), (order.QuantityOf("38"), order.QuantityOf("40"), order.QuantityOf(1, "42"), order.QuantityOf(Short, "40")));
+        Assert.Null(order.Validate(doc));
+    }
+
+    [Fact]
     public void Enfrentada_cada_vez_son_dos_hojas()
     {
         var m = doc.MarkerOf("Principal");
