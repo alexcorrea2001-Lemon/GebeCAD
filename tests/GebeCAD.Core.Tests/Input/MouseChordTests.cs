@@ -194,4 +194,41 @@ public class MouseChordTests
         m.DragAsTwoClicks = false;
         Assert.Equal([MouseAction.Click], Actions(m.LeftUp(new Vec2(80, 40))));
     }
+
+    // ---------- Con la mano rápida (0.52.2) ----------
+
+    /// <summary>Clic y salir corriendo: al soltar, el ratón ya va lejos. No es arrastrar (dejaba líneas minúsculas).</summary>
+    [Fact]
+    public void Clic_y_salir_corriendo_es_un_clic_donde_se_pulso()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        var up = m.LeftUp(new Vec2(80, 40), heldMs: 120);
+        Assert.Equal([MouseAction.Click], Actions(up));
+        Assert.Equal(A, up[0].Position);
+        Assert.True(m.IsIdle);
+    }
+
+    [Fact]
+    public void Clic_y_salir_corriendo_con_el_movimiento_ya_visto_no_pone_el_segundo()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.Move(new Vec2(40, 40))));
+        Assert.Empty(m.LeftUp(new Vec2(80, 40), heldMs: 120));
+        Assert.True(m.IsIdle);
+        // Y el siguiente clic es normal.
+        m.DragAsTwoClicks = false;
+        m.LeftDown(B, 1);
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(B, heldMs: 90)));
+    }
+
+    [Fact]
+    public void Con_el_boton_pulsado_un_rato_si_es_arrastrar()
+    {
+        var m = new MouseChord { DragAsTwoClicks = true };
+        m.LeftDown(A, 1);
+        m.Move(new Vec2(40, 40));
+        Assert.Equal([MouseAction.Click], Actions(m.LeftUp(new Vec2(80, 40), heldMs: 400)));
+    }
 }

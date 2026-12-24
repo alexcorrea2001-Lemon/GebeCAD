@@ -1020,16 +1020,43 @@ internal sealed class DrawingSurface : FrameworkElement
     /// <summary>Cuándo se pulsó el izquierdo, según Windows: vale aunque la ventana vaya con retraso.</summary>
     private int pressedAt;
 
-    private void LeftPressed(Vec2 s, int clickCount) => Dispatch(chord.LeftDown(s, clickCount));
+    private Vec2 pressScreen;
+
+    /// <summary>La herramienta y su paso en el último clic suelto.</summary>
+    private (ITool? Tool, string Hint) lastClick;
+
+    private void LeftPressed(Vec2 s, int clickCount)
+    {
+        pressScreen = s;
+        Dispatch(chord.LeftDown(s, Clicks(clickCount)));
+    }
+
+    /// <summary>
+    /// Un doble clic solo es «terminar» donde hay algo que terminar. Si cada clic hace una cosa entera (ocultar una línea, poner un punto) o
+    /// sirve para arrastrar, el segundo es otro clic (0.52.2). Si la herramienta se ha quedado a medias, el segundo no cuenta: es el pulso.
+    /// </summary>
+    private int Clicks(int count)
+    {
+        var tool = Tool!;
+        if (count >= 2 && !tool.UsesFinish && (tool.ActsOnPress || lastClick == (tool, tool.Hint))) return 1;
+        if (count < 2) lastClick = (tool, tool.Hint);
+        return count;
+    }
 
     /// <param name="heldMs">Lo que se ha tenido pulsado.</param>
     private void LeftReleased(Vec2 s, int heldMs)
     {
-        var events = chord.LeftUp(s);
+        var events = chord.LeftUp(s, heldMs);
         if (pressActive && events.Count == 0)
         {
             // Herramientas de arrastre: reciben el soltar como siempre.
             pressActive = false;
+            if (heldMs < MouseChord.QuickPressMs)
+            {
+                // Clic y salir corriendo: se ha elegido lo que había donde se pulsó, sin arrastrarlo.
+                s = pressScreen;
+                Tool!.OnMouseMove(s, View.ScreenToWorld(s));
+            }
             Tool!.OnMouseUp(s, View.ScreenToWorld(s));
             ToolStateChanged?.Invoke();
             InvalidateVisual();
@@ -1146,7 +1173,7 @@ internal sealed class DrawingSurface : FrameworkElement
                     Tool.OnMouseUp(place.Screen, place.World);
                     break;
                 case MouseAction.DoubleClick:
-                    Tool.Finish();
+                    if (Tool.UsesFinish) Tool.Finish();
                     break;
                 case MouseAction.Finish:
                     MenuRequested?.Invoke(ev.Position, world);

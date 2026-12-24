@@ -91,11 +91,7 @@ public partial class MainWindow
                 RunCanvasMenu("cancel");
             });
             Try("Aceptar del botón derecho sin nada hecho", () => RunCanvasMenu("ok"));
-            Try("volver a pulsar su botón", () =>
-            {
-                toolSince = 0;
-                ribbon.Click(id);
-            });
+            Try("volver a pulsar su botón", () => ribbon.Click(id));
         }
         foreach (var (how, ids) in stuck)
         {

@@ -55,6 +55,18 @@ public sealed class MouseChord
     /// <summary>Movimiento (en píxeles) a partir del cual pulsar y soltar es arrastrar, no un clic.</summary>
     public const double DragThresholdPx = 6;
 
+    /// <summary>
+    /// Por debajo de este tiempo pulsado (ms) es un clic aunque el ratón ya vaya lejos: con la mano rápida se suelta el botón cuando
+    /// ya se está de camino al sitio siguiente (0.52.2). Si era un arrastre muy corto, no se pierde nada: falta hacer clic donde acaba.
+    /// </summary>
+    public const int QuickClickMs = 300;
+
+    /// <summary>
+    /// Lo mismo al elegir y arrastrar (un punto, una pieza). Es menos tiempo porque ahí arrastrar es lo normal, y un arrastre a propósito
+    /// nunca dura tan poco.
+    /// </summary>
+    public const int QuickPressMs = 150;
+
     public IReadOnlyList<MouseEvent> LeftDown(Vec2 p, int clickCount)
     {
         if (left) return [];
@@ -97,7 +109,8 @@ public sealed class MouseChord
         return [new(MouseAction.CancelPress, first)];
     }
 
-    public IReadOnlyList<MouseEvent> LeftUp(Vec2 p)
+    /// <param name="heldMs">Lo que se ha tenido pulsado.</param>
+    public IReadOnlyList<MouseEvent> LeftUp(Vec2 p, int heldMs = int.MaxValue)
     {
         if (!left) return [];
         left = false;
@@ -114,10 +127,11 @@ public sealed class MouseChord
         }
         if (dragStarted)
         {
+            // El primer clic ya se mandó al empezar a moverse.
             dragStarted = false;
-            return [new(MouseAction.Click, p)];
+            return heldMs < QuickClickMs ? [] : [new(MouseAction.Click, p)];
         }
-        if (dragTwo && first.DistanceTo(p) >= DragThresholdPx)
+        if (dragTwo && heldMs >= QuickClickMs && first.DistanceTo(p) >= DragThresholdPx)
             return [new(MouseAction.Click, first), new(MouseAction.Click, p)];
         return [new(MouseAction.Click, first)];
     }

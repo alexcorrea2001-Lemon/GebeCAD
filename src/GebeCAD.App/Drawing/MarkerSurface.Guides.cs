@@ -5,6 +5,7 @@ using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Output;
+using MouseChord = GebeCAD.Core.Input.MouseChord;
 
 namespace GebeCAD.App.Drawing;
 
@@ -268,11 +269,11 @@ internal sealed partial class MarkerSurface
     }
 
     /// <summary>También vale arrastrar de un punto al otro.</summary>
-    private bool ReleasePoint()
+    private bool ReleasePoint(int heldMs)
     {
         if (firstPress is not { } at || firstPoint is not { } from) return false;
         firstPress = null;
-        if ((mouse - at).Length > 6) Finish(from, Snapped(cursorWorld));
+        if (heldMs >= MouseChord.QuickClickMs && (mouse - at).Length > 6) Finish(from, Snapped(cursorWorld));
         return true;
     }
 

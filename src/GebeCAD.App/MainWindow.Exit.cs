@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Ui;
@@ -11,8 +10,6 @@ namespace GebeCAD.App;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>Cuándo se eligió la herramienta: un doble clic en su botón la elige, no la elige y la quita.</summary>
-    private long toolSince;
     private int resultsShown;
 
     /// <summary>Clics que ha recibido la herramienta desde que se eligió, desde el último Esc o desde lo último que hizo.</summary>
@@ -66,7 +63,7 @@ public partial class MainWindow
     /// <summary>Un botón de la cinta o de la barra rápida. El de la herramienta en uso, que está marcado, la deja.</summary>
     private void PressCommand(string id)
     {
-        if (!markerMode && id == currentTool && id != "select" && Stopwatch.GetElapsedTime(toolSince).TotalMilliseconds > 500) LeaveTool();
+        if (!markerMode && id == currentTool && id != "select") LeaveTool();
         else Execute(id);
     }
 }

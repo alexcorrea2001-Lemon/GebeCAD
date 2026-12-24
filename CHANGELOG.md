@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## [0.52.2]
+
+La app entiende la mano rápida.
+
+**Arreglado**
+
+- **Líneas minúsculas sin querer.** Si hacías clic y te ibas muy rápido, «Línea» creía que estabas arrastrando y dejaba una línea muy corta. Ahora es un clic, y la línea sigue contigo hasta el siguiente. Les pasaba lo mismo a otras herramientas, como Rectángulo, Medir, Círculo o Mover línea. Dibujar arrastrando se sigue pudiendo: con el botón pulsado un momento.
+- **Puntos y piezas que se movían solos.** Lo mismo con «Seleccionar», y al elegir una pieza en la marcada: ahora con un clic rápido solo se elige.
+- **Dos clics seguidos son dos clics** donde cada clic hace una cosa, como en «Ocultar líneas». Antes el segundo se perdía. En las herramientas que se terminan con doble clic, como Curva, no cambia nada.
+- **El botón de una herramienta** la pone y la quita también si lo pulsas dos veces seguidas.
+
 ## [0.52.1]
 
 Sin tirones, y se sale de cualquier herramienta.

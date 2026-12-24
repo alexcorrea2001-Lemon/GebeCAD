@@ -222,6 +222,13 @@ public partial class MainWindow
             MarkerArea.Drag(On(2, i, i));
             Frame();
         });
+        // Con la mano rápida se elige y no se mueve.
+        var still = editor.Document.Marker.Placements[6];
+        MarkerArea.Press(On(6, 0, 0), false);
+        MarkerArea.Drag(On(6, 40, 15));
+        MarkerArea.Release(100);
+        Frame();
+        if (editor.Document.Marker.Placements[6] != still || !MarkerArea.Selected.Contains(6)) slow.Add("en la marcada, elegir una pieza con la mano rápida la mueve");
         MarkerArea.Press(On(4, 0, 0), false);
         Time("marcada: arrastrar una pieza", 10, 20, i =>
         {

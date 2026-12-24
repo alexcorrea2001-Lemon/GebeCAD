@@ -92,7 +92,8 @@ internal sealed class SelectTool(Editor editor, Func<ViewTransform> view) : IToo
 
     public void OnMouseUp(Vec2 screenPx, Vec2 worldMm)
     {
-        var (m, id, wasMoved) = (mode, dragId, moved);
+        // Soltar justo donde se pulsó no es arrastrar.
+        var (m, id, wasMoved) = (mode, dragId, moved && screenPx != pressScreen);
         var delta = Delta();
         mode = Drag.None;
         moved = false;

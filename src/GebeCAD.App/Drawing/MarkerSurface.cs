@@ -8,6 +8,7 @@ using GebeCAD.Core.Geometry;
 using GebeCAD.Core.Markers;
 using GebeCAD.Core.Model;
 using GebeCAD.Core.Output;
+using MouseChord = GebeCAD.Core.Input.MouseChord;
 using GebeCAD.Core.View;
 
 namespace GebeCAD.App.Drawing;
@@ -825,8 +826,12 @@ internal sealed partial class MarkerSurface : FrameworkElement
         }
         if (e.ChangedButton != MouseButton.Left || Editor is null) return;
         e.Handled = true;
+        pressedAt = e.Timestamp;
         if (Press(pos, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))) CaptureMouse();
     }
+
+    /// <summary>Cuándo se pulsó el izquierdo, según Windows.</summary>
+    private int pressedAt;
 
     /// <summary>Botón izquierdo pulsado ahí. Devuelve si hay que seguir al ratón hasta que se suelte. (Aparte del ratón, para probarlo.)</summary>
     internal bool Press(Point pos, bool add)
@@ -911,15 +916,23 @@ internal sealed partial class MarkerSurface : FrameworkElement
         }
         if (e.ChangedButton != MouseButton.Left) return;
         if (IsMouseCaptured) ReleaseMouseCapture();
-        Release();
+        Release(unchecked(e.Timestamp - pressedAt));
     }
 
     /// <summary>Botón izquierdo suelto: se deja lo que se arrastraba, o se cierra el rectángulo.</summary>
-    internal void Release()
+    /// <param name="heldMs">Lo que se ha tenido pulsado: si es muy poco, es un clic aunque el ratón ya vaya lejos (0.52.2).</param>
+    internal void Release(int heldMs = int.MaxValue)
     {
         var alone = only;
         only = null;
-        if (ReleasePoint() || ReleaseGuide()) return;
+        if (heldMs < MouseChord.QuickPressMs && (dragged is not null || held is { Dragging: true }))
+        {
+            // Se queda elegida y donde estaba.
+            (dragged, held, pressed) = (null, null, null);
+            Changed();
+            return;
+        }
+        if (ReleasePoint(heldMs) || ReleaseGuide()) return;
         if (pressed is not { } p) return;
         pressed = null;
         if (held is { Dragging: true })
