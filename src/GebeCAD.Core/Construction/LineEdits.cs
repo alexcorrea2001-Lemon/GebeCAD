@@ -98,7 +98,7 @@ public static partial class LineEdits
         var (sIds, sCorners) = LineParts.KeepShape(doc, batch, secondIds, secondCorners, secondPoly, LineParts.CutToleranceMm);
         var secondId = batch.NewId(doc);
         batch.ReplacedLines.Add(line.WithPoints(fIds, fCorners));
-        batch.AddedLines.Add(new LineEntity(secondId, sIds, sIds.Length == 2 ? LineKind.Straight : LineKind.Curve, sIds.Length == 2 ? null : sCorners));
+        batch.AddedLines.Add(new LineEntity(secondId, sIds, sIds.Length == 2 ? LineKind.Straight : LineKind.Curve, sIds.Length == 2 ? null : sCorners, label: line.Label));
         foreach (var piece in doc.Pieces.Where(p => p.UsesLine(line.Id) || p.UsesInternal(line.Id)))
         {
             var updated = piece.UsesLine(line.Id) ? LineParts.SplitEdge(piece, line.Id, line.Id, secondId, along, Polyline.Length(poly)) : piece;

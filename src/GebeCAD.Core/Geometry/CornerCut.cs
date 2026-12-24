@@ -32,7 +32,7 @@ internal static class CornerCut
         var (na, nb) = (Out(ta), Out(tb));
         var (sa, sb) = ((cutA[^1] - p).Dot(na), (cutB[0] - p).Dot(nb));
         if (sa < 1e-6 && sb < 1e-6) return null;
-        var step = shape.Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep;
+        var step = shape.Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep;
         // Las demás son para esquinas que salen hacia fuera.
         if (!step && ta.Cross(tb) * -outward < 0.02) return null;
 
@@ -92,6 +92,30 @@ internal static class CornerCut
                 return prev ? Make(x.OnA, ear, OnB(inner, t)) : Make(OnA(inner, t), [.. ear.Reverse()], x.OnB);
             }
 
+            case CornerKind.TrimmedMirror:
+            {
+                // El espejo, sin lo que se sale por la prolongación de la línea más que en el doblez (o más de lo escrito).
+                if (Build(sewA, sewB, cutA, cutB, outward, shape with { Kind = CornerKind.Mirrored }) is not { } whole) return null;
+                // Desde el doblez hasta el corte de la propia línea.
+                List<Vec2> ear = prev ? [whole.P2, .. whole.Middle.Reverse(), whole.P1] : [whole.P1, .. whole.Middle, whole.P2];
+                var limit = shape.Size > 0 ? shape.Size : (ear[0] - p).Dot(t);
+                double X(Vec2 q) => (q - p).Dot(t);
+                if (ear.All(q => X(q) <= limit + 1e-6)) return whole;
+                if (X(ear[^1]) > limit + 1e-6 && (prev ? OnA(p + t * limit, n) : OnB(p + t * limit, n)) is null) return null;
+                var kept = new List<Vec2>();
+                if (X(ear[0]) > limit + 1e-6) kept.Add(p + t * limit);
+                for (var i = 0; i < ear.Count - 1; i++)
+                {
+                    var (q, r) = (ear[i], ear[i + 1]);
+                    if (i > 0 && X(q) <= limit + 1e-6) kept.Add(q);
+                    if (X(q) <= limit - 1e-6 != X(r) <= limit - 1e-6 && Math.Abs(X(r) - X(q)) > 1e-9) kept.Add(q + (r - q) * ((limit - X(q)) / (X(r) - X(q))));
+                }
+                var end = X(ear[^1]) > limit + 1e-6 ? (prev ? OnA(p + t * limit, n) : OnB(p + t * limit, n))!.Value
+                    : new Hit(ear[^1], prev ? whole.KeepUpTo : whole.KeepFrom);
+                return prev ? new Result(end.Point, end.Segment, [.. kept.AsEnumerable().Reverse()], whole.P2, whole.KeepFrom)
+                    : new Result(whole.P1, whole.KeepUpTo, kept, end.Point, end.Segment);
+            }
+
             case CornerKind.Mirrored:
             {
                 // Se dobla por la línea: el corte del otro lado, reflejado, es la forma del extremo.
@@ -117,6 +141,30 @@ internal static class CornerCut
                 var sin = Math.Abs(la.Cross(u));
                 var vertex = p + u * (sin > 1e-6 ? shape.Size / sin : 0);
                 return Make(OnA(vertex, la), [vertex], OnB(vertex, lb));
+            }
+
+            case CornerKind.Envelope:
+            {
+                // Doblados los dos márgenes, sus cortes se juntan en un sitio de dentro: la unión va de la esquina a él.
+                var cross = na.Cross(nb);
+                if (sa < 1e-6 || sb < 1e-6 || Math.Abs(cross) < 1e-6) return null;
+                var inner = new Vec2((-sa * nb.Y + sb * na.Y) / cross, (-sb * na.X + sa * nb.X) / cross).Normalized();
+                Vec2 Reflect(Vec2 v, Vec2 axis) => axis * (2 * v.Dot(axis)) - v;
+                var (la, lb) = (Reflect(inner, ta), Reflect(inner, tb));
+                // Cada corte se separa de la esquina lo que se deja para coser la unión, hacia la punta.
+                Vec2 Aside(Vec2 dir) => new Vec2(-dir.Y, dir.X) is var side && side.Dot(u) >= 0 ? side : side * -1;
+                var (pa, pb) = (p + Aside(la) * shape.Size, p + Aside(lb) * shape.Size);
+                var den = la.Cross(lb);
+                var vertex = Math.Abs(den) < 1e-6 ? pa : pa + la * ((pb - pa).Cross(lb) / den);
+                return Make(OnA(vertex, la), [vertex], OnB(vertex, lb));
+            }
+
+            case CornerKind.SlantStep:
+            {
+                // A escuadra con la línea de referencia, hasta su corte; por la otra, en diagonal.
+                if (OnA(p, n) is not { } onA || OnB(p, n) is not { } onB) return null;
+                var run = shape.Size > 0 ? shape.Size : Math.Abs(sa - sb);
+                return prev ? Make(onA, [], AlongFrom(eb, onB.Point, run)) : Make(AlongFrom(ea, onA.Point, -run), [], onB);
             }
 
             case CornerKind.PerpendicularStep:

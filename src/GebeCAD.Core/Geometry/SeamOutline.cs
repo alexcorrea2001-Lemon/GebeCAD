@@ -20,15 +20,17 @@ public static class SeamOutline
 {
     /// <param name="edges">Tramos del contorno en orden; el final de cada uno es el inicio del siguiente y el último cierra con el primero.</param>
     /// <param name="seams">Margen de cada tramo en mm (0 = sin margen).</param>
+    /// <param name="inward">El margen va hacia dentro: es el borde de un hueco (0.54).</param>
     /// <returns>Polígono cerrado de la línea de corte (sin repetir el primer punto).</returns>
     public static IReadOnlyList<Vec2> Build(IReadOnlyList<IReadOnlyList<Vec2>> edges, IReadOnlyList<double> seams, IReadOnlyList<DartFold>? darts = null,
-        IReadOnlyList<SeamFold>? folds = null, IReadOnlyList<(double Start, double End)?>? tapers = null, IReadOnlyList<CornerShape>? corners = null)
+        IReadOnlyList<SeamFold>? folds = null, IReadOnlyList<(double Start, double End)?>? tapers = null, IReadOnlyList<CornerShape>? corners = null,
+        bool inward = false)
     {
         var n = edges.Count;
         if (n == 0 || seams.Count != n) throw new ArgumentException("Cada tramo necesita su margen.");
 
         var sew = SewLine(edges);
-        var outward = Polygon.SignedArea(sew) >= 0 ? -1.0 : 1.0; // antihorario: el exterior queda a la derecha
+        var outward = Polygon.SignedArea(sew) >= 0 != inward ? -1.0 : 1.0; // antihorario: el exterior queda a la derecha
         var maxSeam = seams.Max();
 
         var offsets = Offsets(edges, seams, tapers, outward);

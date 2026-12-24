@@ -58,6 +58,9 @@ public static class LineLabels
 {
     public const string Default = "I";
 
+    /// <summary>Borde de un hueco: lo de dentro se quita (0.54).</summary>
+    public const string Hole = "H";
+
     public static IReadOnlyList<(char Letter, string Use)> Known { get; } =
     [
         ('I', "línea de dentro"), ('A', "texto en dos puntos"), ('B', "texto en tres puntos"), ('C', "parada de la máquina"), ('D', "taladro"),

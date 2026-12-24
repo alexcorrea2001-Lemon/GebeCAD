@@ -76,7 +76,14 @@ public static class PlotDrawing
     {
         var paths = new List<PlotPath>();
         if (piece.SeamMm.Any(s => s > 0)) paths.Add(new PlotPath(PlotKind.Sew, sized.PieceSewLine(piece), true));
-        foreach (var i in piece.Internals)
+        // Los huecos se cortan; su costura va por fuera.
+        var holes = sized.HolesOf(piece);
+        foreach (var h in holes)
+        {
+            paths.Add(new PlotPath(PlotKind.Cut, h.Cut, true));
+            if (!ReferenceEquals(h.Cut, h.Sew)) paths.Add(new PlotPath(PlotKind.Sew, h.Sew, true));
+        }
+        foreach (var i in piece.Internals.Where(i => holes.All(h => !h.LineIds.Contains(i.LineId))))
             if (sized.FindLine(i.LineId) is { } l) paths.Add(new PlotPath(PlotKind.Internal, sized.LinePolyline(l), false));
         foreach (var id in sized.MarksOf(piece))
         {

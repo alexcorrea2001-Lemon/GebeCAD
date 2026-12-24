@@ -47,6 +47,15 @@ public static class PieceCheck
             var grain = piece.GrainEnd - piece.GrainStart;
             if (grain.Length < 1) list.Add("sin línea de hilo");
             else if (cut is not null && !Polygon.Contains(cut, (piece.GrainStart + piece.GrainEnd) * 0.5)) list.Add("el hilo está fuera de la pieza");
+            for (var k = 0; k < doc.Sizes.Count; k++)
+                if (doc.ForSize(k) is var sized && sized.WholeHolesOf(sized.PieceOf(piece.Id)).Any(h => h.Problem is not null))
+                {
+                    list.Add($"en la talla {doc.Sizes.Names[k]}, un hueco es demasiado pequeño para su margen: se cortaría por la costura");
+                    break;
+                }
+            if (piece.Internals.Count(i => doc.FindLine(i.LineId)?.Label == LineLabels.Hole) > 0
+                && piece.Internals.Select(i => i.LineId).Any(id => doc.FindLine(id)?.Label == LineLabels.Hole && doc.WholeHolesOf(piece).All(h => !h.LineIds.Contains(id))))
+                list.Add("un hueco no está cerrado");
             if (piece.Notches.Any(n => !piece.UsesLine(n.LineId))) list.Add("hay un piquete fuera del contorno");
             foreach (var d in piece.Darts)
                 if (DartGeometry.Problem(doc, piece, d) is { } why) list.Add("pinza: " + why.TrimEnd('.'));

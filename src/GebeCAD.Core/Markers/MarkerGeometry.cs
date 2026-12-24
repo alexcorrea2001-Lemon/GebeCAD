@@ -159,8 +159,40 @@ public static partial class MarkerGeometry
     {
         var length = Length(doc, m);
         if (length <= 0) return 0;
-        var area = ValidPlacements(doc, m).Sum(p => Math.Abs(Polygon.SignedArea(PlacedShape(doc, m, p))));
+        // La tela de los huecos no es pieza.
+        var area = ValidPlacements(doc, m).Sum(p => Math.Abs(Polygon.SignedArea(PlacedShape(doc, m, p))) - PlacedHoles(doc, m, p).Sum(h => Math.Abs(Polygon.SignedArea(h))));
         return area / (length * m.LayWidthMm) * 100;
+    }
+
+    /// <summary>Los huecos de una pieza colocada (0.54), tal como se cortan en la tela. Partida o en el doblez, no se cuentan.</summary>
+    public static IReadOnlyList<Vec2[]> PlacedHoles(PatternDocument doc, Marker m, Placement p)
+    {
+        var (sized, piece) = doc.ForMarkers.Sized(p);
+        if (sized.HolesOf(piece) is not { Count: > 0 } holes) return [];
+        var (_, _, first, halves, rest) = Posed(doc, m, p);
+        if (halves.Length > 0) return [];
+        var map = first.Then(rest);
+        return [.. holes.Select(h => h.Cut.Select(map.Apply).ToArray())];
+    }
+
+    /// <summary>¿Una de las dos cabe entera en un hueco de la otra? Entonces no se pisan.</summary>
+    public static bool OneInsideTheOther(PatternDocument doc, Marker m, (Placement At, Vec2[] Shape) a, (Placement At, Vec2[] Shape) b) =>
+        (HoleAround(doc, m, a.At, b.Shape) ?? HoleAround(doc, m, b.At, a.Shape)) is not null;
+
+    /// <summary>El hueco de esa pieza en el que cabe entera la otra, o null.</summary>
+    private static (Vec2[] Ring, Vec2[] Inside)? HoleAround(PatternDocument doc, Marker m, Placement p, Vec2[] other)
+    {
+        foreach (var hole in PlacedHoles(doc, m, p))
+        {
+            Vec2[] ring = [.. hole, hole[0]];
+            if (!other.All(v => Polygon.Contains(hole, v) || Polyline.Closest(ring, v).Distance <= Tol)) continue;
+            if (hole.Any(v => Polygon.Contains(other, v) && Polyline.Closest([.. other, other[0]], v).Distance > Tol)) continue;
+            var crossed = false;
+            for (var i = 0; i < other.Length && !crossed; i++)
+                for (var j = 0; j < hole.Length && !crossed; j++) crossed = ProperCross(other[i], other[(i + 1) % other.Length], ring[j], ring[j + 1]);
+            if (!crossed) return (hole, other);
+        }
+        return null;
     }
 
     /// <summary>Índices (en <see cref="Marker.Placements"/>) de las piezas con algún problema (ver <see cref="Issues"/>).</summary>
@@ -208,6 +240,17 @@ public static partial class MarkerGeometry
                 var (sa, sb) = (shapes[a].Shape, shapes[b].Shape);
                 if (Overlaps(sa, sb))
                 {
+                    // Dentro del hueco de la otra (0.54) no se pisan: solo hay que mirar la separación.
+                    var (pa, pb) = (m.Placements[shapes[a].Index], m.Placements[shapes[b].Index]);
+                    if ((HoleAround(doc, m, pa, sb) ?? HoleAround(doc, m, pb, sa)) is { } hole)
+                    {
+                        if (GapBetween(shapes[a].Index, shapes[b].Index) is > 0 and var space && TooClose(hole.Ring, hole.Inside, space))
+                        {
+                            Add(shapes[a].Index, $"demasiado cerca de otra pieza (separación {Cm(space)})");
+                            Add(shapes[b].Index, $"demasiado cerca de otra pieza (separación {Cm(space)})");
+                        }
+                        continue;
+                    }
                     Add(shapes[a].Index, "se solapa con otra pieza");
                     Add(shapes[b].Index, "se solapa con otra pieza");
                 }

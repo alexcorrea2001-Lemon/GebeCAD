@@ -128,10 +128,31 @@ public static partial class AamaDxf
                 Biggest(b, layer) is { } e && Clean(e.Points.Select(map.Apply)) is { Count: >= 3 } pts && Math.Abs(Polygon.SignedArea(pts)) >= 1 ? pts : null;
             Vec2[] Dots(params string[] layers) => [.. b.Entities.Where(e => layers.Contains(e.Layer) && e.Type == "POINT" && e.Points.Count > 0).Select(e => map.Apply(e.Points[0]))];
             if (Ring("1") is not { } cut) return null;
+            // La costura de un hueco (0.54) va en la capa 14 como la de la pieza: es la vuelta que rodea su corte siempre a la misma distancia.
+            Entity[] RingsOf(string layer) => [.. b.Entities.Where(e => e.Layer == layer && e.IsRing)];
+            IReadOnlyList<Vec2> Whole(Entity e) => Clean((e.Points[0].NearlyEquals(e.Points[^1], 1e-6) ? e.Points : e.Points.Append(e.Points[0])).Select(map.Apply), closed: false);
+            var seamsOfHoles = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
+            var holes = new Dictionary<Entity, Entity>(ReferenceEqualityComparer.Instance);
+            foreach (var hole in RingsOf("11"))
+            {
+                var own = Whole(hole);
+                double[] Gaps(IReadOnlyList<Vec2> other) => [.. Enumerable.Range(0, own.Count - 1).Select(i => Polyline.Closest(other, (own[i] + own[i + 1]) * 0.5).Distance)];
+                foreach (var ring in RingsOf("14").OrderBy(e => Math.Abs(Polygon.SignedArea(e.Points))))
+                {
+                    var sewn = Whole(ring);
+                    if (seamsOfHoles.Contains(ring) || sewn.Count < 4 || !own.All(p => Polygon.Contains(sewn, p)) || Gaps(sewn) is not { Length: > 0 } gaps || gaps.Max() - gaps.Min() > 0.5) continue;
+                    if (sewn.Average(p => Polyline.Closest([.. cut, cut[0]], p).Distance) < gaps.Average()) continue;
+                    seamsOfHoles.Add(ring);
+                    holes[hole] = ring;
+                    break;
+                }
+            }
+            IReadOnlyList<Vec2>? sewRing = RingsOf("14").Where(e => !seamsOfHoles.Contains(e)).MaxBy(e => Math.Abs(Polygon.SignedArea(e.Points))) is { } outer
+                && Clean(outer.Points.Select(map.Apply)) is { Count: >= 3 } outline && Math.Abs(Polygon.SignedArea(outline)) >= 1 ? outline : null;
             var inner = b.Entities.Where(e => (e.Layer is "8" or "11" or "6") && e.Points.Count >= 2 && (e.Type is "LINE" or "POLYLINE" or "LWPOLYLINE"))
-                .Select(e => (e.Layer, Points: (IReadOnlyList<Vec2>)Clean((e.Closed && !e.Points[0].NearlyEquals(e.Points[^1], 1e-6) ? e.Points.Append(e.Points[0]) : e.Points).Select(map.Apply), closed: false)))
+                .Select(e => holes.TryGetValue(e, out var sewn) ? ("14", Points: Whole(sewn)) : (e.Layer, Points: (IReadOnlyList<Vec2>)Clean((e.Closed && !e.Points[0].NearlyEquals(e.Points[^1], 1e-6) ? e.Points.Append(e.Points[0]) : e.Points).Select(map.Apply), closed: false)))
                 .Where(e => e.Points.Count >= 2).ToArray();
-            return new Shape(cut, Ring("14"), Dots("2"), inner,
+            return new Shape(cut, sewRing, Dots("2"), inner,
                 [.. b.Entities.Where(e => e.Type == "POINT" && (e.Layer is "4" or "80" or "81" or "82" or "83") && e.Points.Count > 0).Select(e => (map.Apply(e.Points[0]), e.Layer, e.Width > 0))],
                 Dots("13"),
                 [.. b.Entities.Where(e => (e.Type is "TEXT" or "MTEXT") && e.Points.Count > 0).Select(e => (e, M: RuleText().Match(e.Text))).Where(x => x.M.Success && x.M.Groups[1].Value.Length < 9)
@@ -297,6 +318,7 @@ public static partial class AamaDxf
             stack.Execute(new ApplyEditCommand("Importar DXF", d =>
             {
                 var batch = new EditBatch();
+                foreach (var (line, _) in holeLines) batch.ReplacedLines.Add(d.LineOf(line).WithLabel(LineLabels.Hole));
                 batch.ReplacedPieces.Add(Finished(d, d.PieceOf(id), sew, internals));
                 return batch;
             }));
@@ -467,6 +489,18 @@ public static partial class AamaDxf
 
         // ── Líneas de dentro, piquetes, taladros ─────────────────────────
 
+        /// <summary>Líneas que son el borde de un hueco (0.54), con su margen.</summary>
+        private readonly List<(int LineId, double SeamMm)> holeLines = [];
+
+        /// <summary>De la costura de un hueco a su corte.</summary>
+        private double HoleSeamOf(IReadOnlyList<Vec2> sewn)
+        {
+            var middle = (sewn[0] + sewn[1]) * 0.5;
+            var cuts = source.Block.Entities.Where(e => e.Layer == "11" && e.IsRing).Select(e => e.Points.Append(e.Points[0]).Select(source.Map.Apply).ToArray());
+            var gap = cuts.Where(c => Polygon.Contains(sewn, c[0])).Select(c => Polyline.Closest(c, middle).Distance).DefaultIfEmpty(0).Min();
+            return Math.Round(gap * 2, MidpointRounding.AwayFromZero) / 2;
+        }
+
         private List<InternalLine> Internals()
         {
             var made = new List<InternalLine>();
@@ -509,6 +543,7 @@ public static partial class AamaDxf
                 line.Add([.. Enumerable.Range(0, points.Count)], [0, .. turns, points.Count - 1], turns);
                 var command = line.Create("Línea interna");
                 stack.Execute(command);
+                if (layer is "11" or "14" && closed) holeLines.Add((command.CreatedLineIds[0], layer == "14" ? HoleSeamOf(points) : 0));
                 made.Add(new InternalLine(command.CreatedLineIds[0], layer == "6"));
             }
             if (alone) warnings.Add("Alguna línea de dentro no está en todas las tallas.");
@@ -571,6 +606,8 @@ public static partial class AamaDxf
                 .WithDrills([.. source.Main.Drills.Select((p, i) => DotPlaces(p, i, "13", s => s.Drills) is { } at ? new Drill(at[doc.Sizes.BaseIndex], 3, DotSteps(p, i, "13", s => s.Drills)) : new Drill(p, 3))]);
             if (source.Block.Entities.FirstOrDefault(e => e.Layer == "7" && e.Points.Count >= 2) is { } grain)
                 updated = updated.WithGrain(source.Map.Apply(grain.Points[0]), source.Map.Apply(grain.Points[^1]));
+            if (holeLines.Count > 0)
+                updated = updated.WithStyle(updated.Style with { HoleSeams = [.. holeLines.Where(h => h.SeamMm > 0).Select(h => new HoleSeam(h.LineId, h.SeamMm))] });
             foreach (var (layer, points) in source.Main.Inner)
             {
                 if (!IsMirrorEdge(layer, points)) continue;

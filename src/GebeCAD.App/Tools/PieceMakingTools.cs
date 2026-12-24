@@ -444,20 +444,28 @@ internal sealed class SplitPieceTool(Editor editor, Func<ViewTransform> view, Ac
 /// </summary>
 internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note, Func<double> defaultSeam) : PieceStepTool(editor, view, report, note, defaultSeam)
 {
-    private const int Name = 0;
-    private const int Keep = 0, KeepLine = 1, ToModel = 2;
+    private const int Name = 0, Grading = 1, Rule = 2;
+    private const int Keep = 0, KeepLine = 1, ToModel = 2, BySpots = 3;
 
     private int? lineId;
+
+    /// <summary>Por dónde casa la primera línea (mm desde su principio), si se casan dos sitios.</summary>
+    private double? spot;
     private ToolInputs? inputs;
 
     public override ToolInputs Inputs => inputs ??= MakeInputs();
 
     private static ToolInputs MakeInputs()
     {
-        var made = new ToolInputs("Unir piezas", ("Nombre (vacío = el de la segunda)", ""))
+        var made = new ToolInputs("Unir piezas", ("Nombre (vacío = el de la segunda)", ""), ("Escalado de la que se mueve", "0"), ("Escalado en la unión", "0"))
         {
             TextFields = [Name],
-            OptionTexts = ["Conservar las originales (la nueva sale al lado)", "Dejar la línea de unión por dentro", ModelOption],
+            Choices =
+            [
+                (Grading, () => ["Talla a talla: la unión casa en todas", "El que traía, girado con ella", "Los mismos números, con el hilo de la otra"]),
+                (Rule, () => ["El de la pieza quieta", "El de la que se mueve", "La media de los dos", "Ninguno: ahí no crece"]),
+            ],
+            OptionTexts = ["Conservar las originales (la nueva sale al lado)", "Dejar la línea de unión por dentro", ModelOption, "Casar los dos sitios donde haga clic"],
         };
         made.Options[KeepLine] = true;
         return made;
@@ -467,6 +475,7 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
 
     public override string Hint => Chosen is null
         ? "Unir piezas: haz clic en el lado de la pieza que se mueve (si ya se tocan, basta con un clic dentro)"
+        : lineId is not null && Inputs.Options[BySpots] ? "Unir piezas: haz clic en el sitio del lado de la otra pieza que casa con el que has marcado (Esc cancela)"
         : lineId is not null ? "Unir piezas: haz clic en el lado de la otra pieza, que se queda quieta (Esc cancela)"
         : "Unir piezas: haz clic en la pieza que comparte un lado con ella (Esc cancela)";
 
@@ -481,12 +490,14 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
                 return;
             }
             (PieceId, lineId) = (piece.Id, edge?.Line.Id);
+            spot = edge is { } side ? AlongOf(side.Line, screenPx, worldMm) : null;
             Editor.SelectPiece(piece.Id);
             return;
         }
         if (lineId is int own && Doc.PiecesInUse.FirstOrDefault(p => p.Id != first.Id && edge is { } e && p.UsesLine(e.Line.Id)) is { } target)
         {
-            Do(() => PieceMaking.Join(Doc, first.Id, own, target.Id, edge!.Value.Line.Id, Inputs.Options[Keep], Inputs.Options[KeepLine], Naming(Name, ToModel)));
+            Do(() => PieceMaking.Join(Doc, first.Id, own, target.Id, edge!.Value.Line.Id, Inputs.Options[Keep], Inputs.Options[KeepLine], Naming(Name, ToModel),
+                How(AlongOf(edge!.Value.Line, screenPx, worldMm))));
             return;
         }
         if (Doc.PiecesInUse.LastOrDefault(p => p.Id != first.Id && Polygon.Contains(Doc.PieceCutLine(p), worldMm)) is not { } other)
@@ -494,9 +505,9 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
             Say("Haz clic en la otra pieza.");
             return;
         }
-        if (Inputs.Options[Keep])
+        if (Inputs.Options[Keep] || Inputs.Choice(Grading) > 0 || Inputs.Choice(Rule) > 0 || Inputs.Options[BySpots])
         {
-            Say("Para conservar las originales, haz clic en el lado de cada pieza.");
+            Say("Para eso, haz clic en el lado de cada pieza, no dentro.");
             return;
         }
         Do(() =>
@@ -508,20 +519,40 @@ internal sealed class JoinPieceTool(Editor editor, Func<ViewTransform> view, Act
         });
     }
 
+    /// <summary>Sitio de la línea donde se ha hecho clic: en uno de sus puntos o piquetes si está cerca.</summary>
+    private double AlongOf(LineEntity line, Vec2 screenPx, Vec2 worldMm)
+    {
+        var poly = Doc.LinePolyline(line);
+        if (Editor.HitPoint(screenPx, View) is { } p && line.Uses(p.Id)) return Polyline.Closest(poly, p.Position).Along;
+        var along = Polyline.Closest(poly, worldMm).Along;
+        var notches = Doc.PiecesInUse.SelectMany(x => x.Notches).Where(n => n.LineId == line.Id).Select(n => Doc.NotchPosition(n))
+            .Where(n => View.WorldToScreen(Polyline.AtDistance(poly, n).Point).DistanceTo(screenPx) < 10).ToArray();
+        return notches.Length > 0 ? notches.MinBy(n => Math.Abs(n - along)) : along;
+    }
+
+    private JoinOptions How(double along) => new((JoinGrading)Inputs.Choice(Grading), (JoinRule)Inputs.Choice(Rule),
+        Inputs.Options[BySpots] ? spot : null, Inputs.Options[BySpots] ? along : null);
+
     public override void Cancel()
     {
         base.Cancel();
-        lineId = null;
+        (lineId, spot) = (null, null);
     }
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
         GlowPiece(dc, v);
         Glow(dc, v, lineId);
+        if (Inputs.Options[BySpots] && spot is double marked && Find(lineId) is { } first0) Preview.Marker(dc, v, Polyline.AtDistance(Doc.LinePolyline(first0), marked).Point);
         if (Editor.HitPieceEdge(MouseScreen, Mouse, v) is not { } edge) return;
         Glow(dc, v, edge.Line.Id);
         if (lineId is int own && PieceId is int first && Doc.PiecesInUse.FirstOrDefault(p => p.Id != first && p.UsesLine(edge.Line.Id)) is { } target)
-            Ghost(dc, v, $"{first}|{own}|{target.Id}|{edge.Line.Id}", d => PieceMaking.Join(d, first, own, target.Id, edge.Line.Id, false, true, new PieceNaming(null, false)));
+        {
+            var along = AlongOf(edge.Line, MouseScreen, Mouse);
+            if (Inputs.Options[BySpots]) Preview.Marker(dc, v, Polyline.AtDistance(Doc.LinePolyline(edge.Line), along).Point);
+            Ghost(dc, v, $"{first}|{own}|{target.Id}|{edge.Line.Id}|{(Inputs.Options[BySpots] ? $"{spot:0.0}|{along:0.0}" : "")}",
+                d => PieceMaking.Join(d, first, own, target.Id, edge.Line.Id, false, true, new PieceNaming(null, false), How(along)));
+        }
     }
 }
 

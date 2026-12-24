@@ -73,6 +73,15 @@ public sealed partial class PatternDocument
         return CornerCut.Build(a, b, cutA, cutB, outward, shape) is not null;
     }
 
+    /// <summary>¿El espejo recortado quita algo de lo que quitaría el espejo?</summary>
+    internal bool CornerTrims(PieceEntity piece, SeamCorner corner)
+    {
+        if (CornerIndex(piece, corner.PointId) is not (>= 0 and var i) || ShapeOf(piece, corner, true) is not { } shape) return false;
+        var (a, b, cutA, cutB, outward) = CornerSides(piece, i);
+        return CornerCut.Build(a, b, cutA, cutB, outward, shape) is { } trimmed && CornerCut.Build(a, b, cutA, cutB, outward, shape with { Kind = CornerKind.Mirrored }) is { } whole
+            && (!trimmed.P1.NearlyEquals(whole.P1, 0.01) || !trimmed.P2.NearlyEquals(whole.P2, 0.01) || trimmed.Middle.Count != whole.Middle.Count);
+    }
+
     /// <summary>¿El contorno dobla hacia fuera en ese punto? (Las esquinas especiales son para esas.)</summary>
     internal bool IsOuterCorner(PieceEntity piece, int pointId)
     {

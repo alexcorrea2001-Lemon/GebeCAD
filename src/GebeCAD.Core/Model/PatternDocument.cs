@@ -247,6 +247,7 @@ public sealed partial class PatternDocument
         linePolylines.Clear();
         sewLines.Clear();
         cutLines.Clear();
+        holes.Clear();
         sizeCopies.Clear();
         retouched.Clear();
     }

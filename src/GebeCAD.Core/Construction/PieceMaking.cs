@@ -57,7 +57,7 @@ public sealed record CutPath
 }
 
 /// <summary>0.34: piezas por medidas, vista, extraer, partir, juntar y doblar.</summary>
-public static class PieceMaking
+public static partial class PieceMaking
 {
     /// <summary>Hueco entre lo que hay y una pieza nueva que se pone al lado (mm).</summary>
     private const double GapMm = 50;
@@ -549,12 +549,15 @@ public static class PieceMaking
 
     /// <summary>
     /// Junta dos piezas por la línea que se elige en cada una, aunque estén separadas: la primera va a la segunda, que no se mueve y
-    /// manda en la orientación y en las reglas de la unión. Si las líneas no miden lo mismo, casan por un extremo y queda un escalón.
+    /// manda en la orientación. Si las líneas no miden lo mismo, casan por un extremo (o por los dos sitios que se digan) y queda un escalón.
     /// </summary>
     /// <param name="keepOriginals">Las dos se quedan y la nueva sale al lado.</param>
     /// <param name="keepLine">La línea de unión queda como línea de dentro.</param>
-    public static ICommand Join(PatternDocument doc, int firstPieceId, int firstLineId, int secondPieceId, int secondLineId, bool keepOriginals, bool keepLine, PieceNaming naming)
+    /// <param name="options">Qué escalado se queda y por dónde casan (0.54).</param>
+    public static ICommand Join(PatternDocument doc, int firstPieceId, int firstLineId, int secondPieceId, int secondLineId, bool keepOriginals, bool keepLine, PieceNaming naming,
+        JoinOptions? options = null)
     {
+        var how = options ?? new JoinOptions();
         var (first, second) = (doc.PieceOf(firstPieceId), doc.PieceOf(secondPieceId));
         if (firstPieceId == secondPieceId) throw new ArgumentException("Elige dos piezas distintas.");
         if (!first.UsesLine(firstLineId) || !second.UsesLine(secondLineId)) throw new ArgumentException("Elige una línea del contorno de cada pieza.");
@@ -569,6 +572,9 @@ public static class PieceMaking
             ]);
         if (firstLineId != secondLineId)
         {
+            // El trozo de cada línea que se une, medido desde su principio, y a qué altura de él están casadas.
+            var (fromA, toA, fromB, toB, same, at) = (0.0, 0.0, 0.0, 0.0, true, 0.5);
+            var ends = new Dictionary<int, (IReadOnlyList<Vec2>? Moved, IReadOnlyList<Vec2>? Still)>();
             steps.Add(d => PieceMoves.MatchEdge(d, a, la, lb));
             // Al colocarla, la pieza puede haber estrenado líneas: la que casa es la que ha quedado encima de la otra.
             steps.Add(d =>
@@ -580,34 +586,132 @@ public static class PieceMaking
                     return Math.Min(p[0].DistanceTo(target[0]) + p[^1].DistanceTo(target[^1]), p[0].DistanceTo(target[^1]) + p[^1].DistanceTo(target[0]));
                 }
                 if (!d.PieceOf(a).UsesLine(la)) la = d.PieceOf(a).Edges.Select(e => e.LineId).MinBy(Off);
-                return Trim(d);
+                return Meet(d);
             });
-            steps.Add(_ => Edit("Juntar piezas", d => PieceEdits.WeldBatch(d, b, a, (lb, la))));
+            // Lo que sobra de cada una queda en el contorno: se parte donde acaba el trozo que se une.
+            steps.Add(d => CutTo(d, la, true, toA, id => la = id));
+            steps.Add(d => CutTo(d, la, false, fromA, id => la = id));
+            steps.Add(d => CutTo(d, lb, true, toB, id => lb = id));
+            steps.Add(d => CutTo(d, lb, false, fromB, id => lb = id));
+            if (how.Grading != JoinGrading.Turned) steps.Add(_ => Edit("Juntar piezas", d => how.Grading == JoinGrading.SizeBySize ? BySizes(d) : ByOtherGrain(d)));
+            steps.Add(_ => Edit("Juntar piezas", d =>
+            {
+                var (mine, theirs) = (d.LineOf(la), d.LineOf(lb));
+                IReadOnlyList<Vec2>? Rule(int id) => d.PointOf(id).Grade;
+                ends[theirs.StartPointId] = (Rule(same ? mine.StartPointId : mine.EndPointId), Rule(theirs.StartPointId));
+                ends[theirs.EndPointId] = (Rule(same ? mine.EndPointId : mine.StartPointId), Rule(theirs.EndPointId));
+                return PieceEdits.WeldBatch(d, b, a, (lb, la));
+            }));
+            if (how.Rule != JoinRule.Still) steps.Add(_ => Edit("Juntar piezas", UnionRules));
+
+            ICommand Meet(PatternDocument d)
+            {
+                var (pa, pb) = (d.LinePolyline(d.LineOf(la)), d.LinePolyline(d.LineOf(lb)));
+                var (lengthA, lengthB) = (Polyline.Length(pa), Polyline.Length(pb));
+                same = (pa[^1] - pa[0]).Dot(pb[^1] - pb[0]) >= 0;
+                var chosen = how.FirstAlongMm is not null && how.SecondAlongMm is not null;
+                double onA, onB;
+                if (chosen) (onA, onB) = (Math.Clamp(how.FirstAlongMm!.Value, 0, lengthA), Math.Clamp(how.SecondAlongMm!.Value, 0, lengthB));
+                else
+                {
+                    var pairs = new[] { (A: true, B: true), (A: true, B: false), (A: false, B: true), (A: false, B: false) };
+                    var meet = pairs.MinBy(x => (x.A ? pa[0] : pa[^1]).DistanceTo(x.B ? pb[0] : pb[^1]));
+                    (onA, onB) = (meet.A ? 0 : lengthA, meet.B ? 0 : lengthB);
+                }
+                // La primera línea, medida por la segunda.
+                double ToB(double s) => same ? onB + s - onA : onB - (s - onA);
+                double ToA(double s) => same ? onA + s - onB : onA - (s - onB);
+                (fromB, toB) = (Math.Max(0, Math.Min(ToB(0), ToB(lengthA))), Math.Min(lengthB, Math.Max(ToB(0), ToB(lengthA))));
+                if (toB - fromB < 1) throw new ArgumentException("Casando esos dos sitios, los lados casi no se tocan: elige otros.");
+                // Diferencias de menos de medio milímetro no dejan escalón.
+                if (fromB <= JoinMm) fromB = 0;
+                if (lengthB - toB <= JoinMm) toB = lengthB;
+                (fromA, toA) = (Math.Max(0, Math.Min(ToA(fromB), ToA(toB))), Math.Min(lengthA, Math.Max(ToA(fromB), ToA(toB))));
+                if (fromA <= JoinMm) fromA = 0;
+                if (lengthA - toA <= JoinMm) toA = lengthA;
+                at = chosen || Math.Abs(lengthA - lengthB) > JoinMm ? Math.Clamp((onB - fromB) / (toB - fromB), 0, 1) : 0.5;
+                var delta = chosen ? Polyline.AtDistance(pb, onB).Point - Polyline.AtDistance(pa, onA).Point : Vec2.Zero;
+                return delta.Length < 1e-6 ? Nothing() : PieceMoves.Move(d, a, delta);
+            }
+
+            ICommand CutTo(PatternDocument d, int line, bool end, double along, Action<int> renamed)
+            {
+                if (end ? Polyline.Length(d.LinePolyline(d.LineOf(line))) - along <= JoinMm : along <= JoinMm) return Nothing();
+                var split = LineEdits.Split(d, line, true, along);
+                // La parte del principio conserva el número de la línea.
+                return end ? split : new Noting(split, () => renamed(split.Batch!.AddedLines[0].Id));
+            }
+
+            // Cada talla de la primera va a la línea de esa talla de la segunda, como si se unieran una a una.
+            EditBatch BySizes(PatternDocument d)
+            {
+                var maps = Enumerable.Range(0, d.Sizes.Count).Select(k =>
+                {
+                    if (k == d.Sizes.BaseIndex) return Affine2.Identity;
+                    var sized = d.ForSize(k);
+                    var (pa, pb) = (sized.LinePolyline(sized.LineOf(la)), sized.LinePolyline(sized.LineOf(lb)));
+                    var (ca, cb) = ((pa[^1] - pa[0]) * (same ? 1 : -1), pb[^1] - pb[0]);
+                    var from = Polyline.AtDistance(pa, Polyline.Length(pa) * (same ? at : 1 - at)).Point;
+                    var turn = Affine2.Rotation(from, Math.Atan2(ca.Cross(cb), ca.Dot(cb)));
+                    return turn.Then(Affine2.Translation(Polyline.AtDistance(pb, Polyline.Length(pb) * at).Point - from));
+                }).ToArray();
+                return Regrade(d, (p, k) => maps[k].Apply(d.GradedPosition(p, k)), (v, total, k) => maps[k].Apply(v + total) - v);
+            }
+
+            // Los mismos números, contados ahora desde el hilo de la segunda.
+            EditBatch ByOtherGrain(PatternDocument d)
+            {
+                var (mine, theirs) = (d.PieceOf(a).GrainEnd - d.PieceOf(a).GrainStart, d.PieceOf(b).GrainEnd - d.PieceOf(b).GrainStart);
+                var turn = Affine2.Rotation(Vec2.Zero, Math.Atan2(mine.Cross(theirs), mine.Dot(theirs)));
+                return Regrade(d, (p, k) => p.Position + turn.Linear(d.GradedPosition(p, k) - p.Position), (_, total, _) => turn.Linear(total));
+            }
+
+            EditBatch Regrade(PatternDocument d, Func<PointEntity, int, Vec2> place, Func<Vec2, Vec2, int, Vec2> drill)
+            {
+                var piece = d.PieceOf(a);
+                var batch = new EditBatch();
+                IReadOnlyList<Vec2>? Steps(IEnumerable<Vec2> totals) => Grading.FromTotals([.. totals], d.Sizes) is var steps && steps.All(s => s.Length < 1e-6) ? null : steps;
+                foreach (var id in piece.Edges.Select(e => e.LineId).Concat(piece.Internals.Select(i => i.LineId)).SelectMany(l => d.LineOf(l).PointIds).Distinct())
+                    if (d.PointOf(id) is var p && Steps(Enumerable.Range(0, d.Sizes.Count).Select(k => place(p, k) - p.Position)) is var steps && (steps is not null || p.Grade is not null)) batch.Regraded[id] = steps;
+                if (piece.Drills.Count > 0)
+                    batch.ReplacedPieces.Add(piece.WithDrills([.. piece.Drills.Select(x =>
+                    {
+                        var totals = x.Grade is { } g && g.Count == d.Sizes.StepCount ? Grading.ToTotals(g, d.Sizes) : new Vec2[d.Sizes.Count];
+                        return x with { Grade = Steps(totals.Select((t, k) => drill(x.Position, t, k))) };
+                    })]));
+                return batch;
+            }
+
+            // El escalado de la unión: el de la pieza que se mueve, la media, o ninguno. Los puntos de en medio cambian en proporción.
+            EditBatch UnionRules(PatternDocument d)
+            {
+                var batch = new EditBatch();
+                var line = d.LineOf(lb);
+                var none = new Vec2[d.Sizes.StepCount];
+                IReadOnlyList<Vec2> Wanted(int id) => how.Rule switch
+                {
+                    JoinRule.Moved => ends[id].Moved ?? none,
+                    JoinRule.Average => LineParts.AverageGrade(ends[id].Moved, ends[id].Still) ?? none,
+                    _ => none,
+                };
+                IReadOnlyList<Vec2> Change(int id) => [.. Wanted(id).Select((v, i) => v - (ends[id].Still ?? none)[i])];
+                var (start, end) = (Change(line.StartPointId), Change(line.EndPointId));
+                var alongs = LineGeometry.VertexAlongs(d.LineVertices(line), line.Corners);
+                for (var i = 0; i < line.PointIds.Count; i++)
+                {
+                    var t = alongs[^1] > 0 ? alongs[i] / alongs[^1] : 0;
+                    var now = d.PointOf(line.PointIds[i]).Grade ?? none;
+                    Vec2[] steps = [.. now.Select((v, k) => how.Rule == JoinRule.None ? Vec2.Zero : v + start[k] * (1 - t) + end[k] * t)];
+                    batch.Regraded[line.PointIds[i]] = steps.All(s => s.Length < 1e-6) ? null : steps;
+                }
+                return batch;
+            }
         }
         steps.Add(_ => Edit("Juntar piezas", d => PieceEdits.JoinBatch(d, b, a, keepLine)));
         steps.Add(_ => new RenamePieceCommand(b, name));
         if (keepOriginals) steps.AddRange(Beside(doc, () => [b], 1));
         if (naming.AddToModel) steps.Add(d => AddToModel(d, b));
         return new SequenceCommand("Juntar piezas", [.. steps]);
-
-        // La línea más larga se parte donde acaba la corta: lo que sobra queda en el contorno.
-        ICommand Trim(PatternDocument d)
-        {
-            var (pa, pb) = (d.LinePolyline(d.LineOf(la)), d.LinePolyline(d.LineOf(lb)));
-            var (lengthA, lengthB) = (Polyline.Length(pa), Polyline.Length(pb));
-            if (Math.Abs(lengthA - lengthB) <= JoinMm) return Nothing();
-            var pairs = new[] { (A: true, B: true), (A: true, B: false), (A: false, B: true), (A: false, B: false) };
-            var meet = pairs.MinBy(x => (x.A ? pa[0] : pa[^1]).DistanceTo(x.B ? pb[0] : pb[^1]));
-            var cutA = lengthA > lengthB;
-            var (line, fromStart, length) = cutA ? (la, meet.A, lengthB) : (lb, meet.B, lengthA);
-            var split = LineEdits.Split(d, line, fromStart, length);
-            return new Noting(split, () =>
-            {
-                if (fromStart) return; // la parte del principio conserva el número de la línea
-                if (cutA) la = split.Batch!.AddedLines[0].Id;
-                else lb = split.Batch!.AddedLines[0].Id;
-            });
-        }
     }
 
     // ---------- Doblar ----------

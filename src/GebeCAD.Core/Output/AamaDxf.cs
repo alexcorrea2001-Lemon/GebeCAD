@@ -24,7 +24,7 @@ public sealed record DxfPiece(int Id, string Name, int Sizes, IReadOnlyList<stri
 /// <summary>
 /// DXF AAMA / ASTM (0.22), escrito a partir de las descripciones públicas del formato (no se ha probado contra
 /// AccuMark). Una pieza por bloque, en mm («Units: METRIC»), con las capas: 1 corte y textos de la pieza, 2 puntos de
-/// esquina, 3 puntos de curva, 4 piquetes, 6 lomo, 7 hilo, 8 líneas internas, 13 taladros, 14 costura, 15 anotaciones;
+/// esquina, 3 puntos de curva, 4 piquetes, 6 lomo, 7 hilo, 8 líneas internas, 11 huecos, 13 taladros, 14 costura, 15 anotaciones;
 /// en ASTM, además, 84/85/87 (copias de validación del contorno, internas y costura).
 /// </summary>
 public static partial class AamaDxf
@@ -127,7 +127,7 @@ public static partial class AamaDxf
 
     /// <summary>Lo que se dibuja de una pieza en una talla. Los piquetes son también puntos del contorno.</summary>
     private sealed record Drawn(PatternDocument Doc, PieceEntity Piece, IReadOnlyList<Vec2> Cut, IReadOnlyList<Vec2> Notches, IReadOnlyList<Vec2>? Sew,
-        IReadOnlyList<(IReadOnlyList<Vec2> Points, bool Fold)> Internals);
+        IReadOnlyList<(IReadOnlyList<Vec2> Points, bool Fold)> Internals, IReadOnlyList<Hole> Holes);
 
     private static Drawn? Draw(PatternDocument doc, int pieceId, int sizeIndex)
     {
@@ -163,14 +163,15 @@ public static partial class AamaDxf
             sew = Polyline.Dedupe(sized.PieceSewLine(piece)).ToArray();
             if (sew.Length > 1 && sew[0].NearlyEquals(sew[^1], 1e-9)) sew = sew[..^1];
         }
+        var holes = sized.HolesOf(piece);
         return new Drawn(sized, piece, cut, notches, sew,
-            [.. piece.Internals.Select(i => (Line: sized.FindLine(i.LineId), i.Fold)).Where(i => i.Line is not null).Select(i => (sized.LinePolyline(i.Line!), i.Fold))]);
+            [.. piece.Internals.Where(i => holes.All(h => !h.LineIds.Contains(i.LineId))).Select(i => (Line: sized.FindLine(i.LineId), i.Fold)).Where(i => i.Line is not null).Select(i => (sized.LinePolyline(i.Line!), i.Fold))], holes);
     }
 
     private static bool WriteBlock(Writer w, PatternDocument doc, PieceEntity basePiece, int sizeIndex, string blockName, DxfOptions options, RuleBook? book = null)
     {
         if (Draw(doc, basePiece.Id, sizeIndex) is not { } drawn) return false;
-        var (sized, piece, cut, notches, _, _) = drawn;
+        var (sized, piece, cut, notches, _, _, _) = drawn;
 
         w.Pair(0, "BLOCK");
         w.Pair(8, "0");
@@ -199,6 +200,13 @@ public static partial class AamaDxf
             }
             w.Poly("8", poly, closed: false);
             if (options.Flavor == DxfFlavor.Astm) w.Poly("85", poly, closed: false);
+        }
+        // Huecos: lo que se corta, en su capa; su costura, con la de la pieza.
+        foreach (var hole in drawn.Holes)
+        {
+            w.Poly("11", hole.Cut, closed: true);
+            if (options.Flavor == DxfFlavor.Astm) w.Poly("86", hole.Cut, closed: true);
+            if (!ReferenceEquals(hole.Cut, hole.Sew)) w.Poly("14", hole.Sew, closed: true);
         }
         w.Line("7", piece.GrainStart, piece.GrainEnd);
         foreach (var d in piece.Drills) w.Dot("13", d.Position);
@@ -301,6 +309,13 @@ public static partial class AamaDxf
             {
                 inner = i;
                 if (!main.Internals[i].Fold) Line("8", main.Internals[i].Points, false, s => s.Internals.Count == main.Internals.Count ? s.Internals[inner].Points : null, []);
+            }
+            for (var i = 0; i < main.Holes.Count; i++)
+            {
+                var hole = i;
+                Hole? In(Drawn s) => s.Holes.Count == main.Holes.Count ? s.Holes[hole] : null;
+                Line("11", main.Holes[i].Cut, true, s => In(s)?.Cut, []);
+                if (!ReferenceEquals(main.Holes[i].Cut, main.Holes[i].Sew)) Line("14", main.Holes[i].Sew, true, s => In(s)?.Sew, []);
             }
             for (var i = 0; i < main.Notches.Count; i++)
                 if (sizes.All(s => s is not null && s.Notches.Count == main.Notches.Count)) Text("4", main.Notches[i], [.. sizes.Select(s => s!.Notches[i])]);

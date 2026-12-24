@@ -205,6 +205,91 @@ public class PieceMakingTests : LinesFixture
         Assert.Equal(16000 + 5400, Area(Assert.Single(Doc.Pieces).Id), 2);
     }
 
+    /// <summary>Dos piezas para unir: la caja (su lado derecho mide 100) y otra más allá, de 90 de ancho. Se escala lo que diga cada prueba.</summary>
+    private (int A, int[] La, int B, int[] Lb) Pair(double height = 100)
+    {
+        var (a, la) = Box();
+        var rect = Construct.Rectangle(new Vec2(400, 300), 90, height);
+        Stack.Execute(rect);
+        var other = new CreatePieceCommand(rect.CreatedLineIds, "Otra", 10);
+        Stack.Execute(other);
+        return (a, la, other.CreatedId, [.. rect.CreatedLineIds]);
+    }
+
+    private void Grow(int point, double x, double y) => Stack.Execute(new SetGradeCommand(point, [.. Enumerable.Repeat(new Vec2(x, y), Doc.Sizes.StepCount)]));
+
+    private double AreaAt(int size)
+    {
+        var sized = Doc.ForSize(size);
+        return Math.Abs(Polygon.SignedArea(sized.PieceSewLine(sized.PieceOf(Assert.Single(Doc.Pieces).Id))));
+    }
+
+    [Theory]
+    [InlineData(JoinGrading.SizeBySize, (165 + 90) * 110)]
+    [InlineData(JoinGrading.Turned, (160 + 90) * 110)]
+    public void Juntar_con_el_escalado_talla_a_talla_o_tal_como_estaba(JoinGrading grading, double expected)
+    {
+        var (a, la, b, lb) = Pair();
+        // La caja crece 5 a la derecha y 10 a lo alto en cada talla; la otra, 10 a lo alto.
+        Grow(Doc.LineOf(la[1]).StartPointId, 5, 0);
+        Grow(Doc.LineOf(la[1]).EndPointId, 5, 10);
+        Grow(Doc.LineOf(la[3]).StartPointId, 0, 10);
+        Grow(Doc.LineOf(lb[1]).EndPointId, 0, 10);
+        Grow(Doc.LineOf(lb[3]).StartPointId, 0, 10);
+        Stack.Execute(PieceMaking.Join(Doc, a, la[1], b, lb[3], false, false, Plain, new JoinOptions(grading)));
+        Assert.Equal(25000, AreaAt(Doc.Sizes.BaseIndex), 3);
+        Assert.Equal(expected, AreaAt(Doc.Sizes.BaseIndex + 1), 3);
+    }
+
+    [Theory]
+    [InlineData(JoinRule.Still, 20)]
+    [InlineData(JoinRule.Moved, 10)]
+    [InlineData(JoinRule.Average, 15)]
+    [InlineData(JoinRule.None, 0)]
+    public void Se_elige_que_escalado_se_queda_en_la_union(JoinRule rule, double expected)
+    {
+        var (a, la, b, lb) = Pair();
+        Grow(Doc.LineOf(la[1]).EndPointId, 0, 10);
+        Grow(Doc.LineOf(lb[3]).StartPointId, 0, 20);
+        Stack.Execute(PieceMaking.Join(Doc, a, la[1], b, lb[3], false, false, Plain, new JoinOptions(JoinGrading.Turned, rule)));
+        var top = Doc.Points.Single(p => p.Position.NearlyEquals(new Vec2(400, 400), 0.01));
+        Assert.Equal(expected, top.Grade?[0].Y ?? 0, 6);
+        Stack.Undo();
+        Assert.Equal(20, Doc.PointOf(Doc.LineOf(lb[3]).StartPointId).Grade![0].Y);
+    }
+
+    [Fact]
+    public void Juntar_con_los_numeros_contados_desde_el_hilo_de_la_otra()
+    {
+        var (a, la, b, lb) = Pair();
+        var corner = Doc.LineOf(la[3]).StartPointId; // arriba a la izquierda
+        Grow(corner, 3, 10);
+        Stack.Execute(new SetGrainCommand(b, new Vec2(440, 320), new Vec2(440, 380)));
+        Stack.Execute(PieceMaking.Join(Doc, a, la[1], b, lb[3], false, false, Plain, new JoinOptions(JoinGrading.OtherGrain)));
+        // Su hilo iba a lo ancho y el de la otra va a lo alto: lo que era «a lo largo del hilo» lo sigue siendo.
+        Near(new Vec2(-10, 3), Doc.PointOf(corner).Grade![0]);
+    }
+
+    [Fact]
+    public void Juntar_casando_dos_sitios_deja_un_escalon_a_cada_lado()
+    {
+        var (a, la, b, lb) = Pair(60);
+        // El medio del lado de la caja (50) con el medio del otro (30).
+        Stack.Execute(PieceMaking.Join(Doc, a, la[1], b, lb[3], false, true, Plain, new JoinOptions(FirstAlongMm: 50, SecondAlongMm: 30)));
+        var made = Assert.Single(Doc.Pieces);
+        Assert.Equal(16000 + 5400, Area(made.Id), 2);
+        Assert.Contains(Sew(made.Id), p => p.NearlyEquals(new Vec2(400, 280), 0.01));
+        Assert.Contains(Sew(made.Id), p => p.NearlyEquals(new Vec2(400, 380), 0.01));
+        Assert.Equal(60, Length(Assert.Single(made.Internals).LineId), 4);
+        // Con la primera más corta que la segunda, lo mismo.
+        Stack.Undo();
+        Stack.Execute(PieceMaking.Join(Doc, b, lb[3], a, la[1], false, false, Plain, new JoinOptions(FirstAlongMm: 10, SecondAlongMm: 20)));
+        Assert.Equal(16000 + 5400, Area(Assert.Single(Doc.Pieces).Id), 2);
+        Stack.Undo();
+        Assert.Throws<ArgumentException>(() => Stack.Execute(PieceMaking.Join(Doc, a, la[1], b, lb[3], false, false, Plain, new JoinOptions(FirstAlongMm: 0, SecondAlongMm: 0))));
+        Assert.Equal(2, Doc.Pieces.Count);
+    }
+
     // ---------- Doblar ----------
 
     [Fact]

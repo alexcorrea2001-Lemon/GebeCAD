@@ -474,7 +474,7 @@ internal sealed class DrawingSurface : FrameworkElement
         var folds = doc.Pieces.SelectMany(p => p.Internals).Where(i => i.Fold).Select(i => i.LineId)
             .Concat(doc.PiecesInUse.Where(doc.IsMirrored).SelectMany(p => doc.MirrorEdges(p).Select(i => p.Edges[i].LineId))).ToHashSet();
         // El contorno de las piezas, más grueso (como en el rediseño); el de la pieza elegida, algo más.
-        var contour = doc.PiecesInUse.SelectMany(p => p.Edges).Select(e => e.LineId).ToHashSet();
+        var contour = doc.PiecesInUse.SelectMany(p => p.Edges).Select(e => e.LineId).Concat(doc.PiecesInUse.SelectMany(doc.WholeHolesOf).SelectMany(h => h.LineIds)).ToHashSet();
         var selectedContour = Editor.SelectedPieceId is int sp && doc.FindPiece(sp) is { } spc ? spc.Edges.Select(e => e.LineId).ToHashSet() : [];
         foreach (var l in doc.Lines.Where(l => !hiddenLines.Contains(l.Id)))
             Preview.Polyline(dc, View, doc.LinePolyline(l), !offLines.Contains(l.Id) && (l.Id == Editor.SelectedLineId || Editor.SelectedLines.Contains(l.Id)) ? SelectedPen
@@ -612,7 +612,7 @@ internal sealed class DrawingSurface : FrameworkElement
                 for (var i = 1; i < cut.Count; i++) ctx.LineTo(P(cut[i]), true, false);
             }
             g.Freeze();
-            dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
+            dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
             for (var i = 0; i < piece.Edges.Count; i++)
                 if (!fold.Contains(i) && doc.FindLine(piece.Edges[i].LineId) is { } edge) Preview.Polyline(dc, View, doc.LinePolyline(edge), CutPen);
             var pleats = piece.Pleats.SelectMany(p => p.LineIds).ToHashSet();
@@ -650,6 +650,23 @@ internal sealed class DrawingSurface : FrameworkElement
         }
     }
 
+    /// <summary>La pieza sin sus huecos (0.54): por ellos se ve la mesa.</summary>
+    private Geometry WithoutHoles(Geometry whole, IReadOnlyList<Hole> holes)
+    {
+        foreach (var hole in holes)
+        {
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                ctx.BeginFigure(P(View.WorldToScreen(hole.Cut[0])), true, true);
+                for (var i = 1; i < hole.Cut.Count; i++) ctx.LineTo(P(View.WorldToScreen(hole.Cut[i])), true, false);
+            }
+            g.Freeze();
+            whole = Geometry.Combine(whole, g, GeometryCombineMode.Exclude, null);
+        }
+        return whole;
+    }
+
     private void DrawPiece(DrawingContext dc, GebeCAD.Core.Model.PieceEntity piece, bool selected, double dpi)
     {
         var doc = Editor!.Document;
@@ -673,7 +690,7 @@ internal sealed class DrawingSurface : FrameworkElement
             for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
         }
         g.Freeze();
-        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, g);
+        dc.DrawGeometry(selected ? PieceFillSelected : PieceFill, SewPen, WithoutHoles(g, doc.WholeHolesOf(piece)));
         if (selected && !piece.Style.Hidden) DrawSeamCallout(dc, piece, sew, dpi);
 
         foreach (var notch in piece.Notches)
@@ -794,6 +811,7 @@ internal sealed class DrawingSurface : FrameworkElement
                     {
                         var cut = sized.PieceCutLine(piece);
                         Preview.Polyline(dc, View, Moved([.. cut, cut[0]], by), pen);
+                        foreach (var hole in sized.WholeHolesOf(piece).Where(h => !ReferenceEquals(h.Cut, h.Sew))) Preview.Polyline(dc, View, Moved([.. hole.Cut, hole.Cut[0]], by), pen);
                         if (sized.MirrorMap(piece) is { } map)
                         {
                             Preview.Polyline(dc, View, Moved([.. cut.Select(map.Apply), map.Apply(cut[0])], by), pen);

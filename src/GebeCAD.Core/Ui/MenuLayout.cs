@@ -30,7 +30,7 @@ public static class MenuLayout
     private static readonly MenuGroup Place = G("Colocar", "movePiece", "rotatePiece", "flipPiece", "placePiece", "matchEdges", "alignGrain", "positions", "anchorPiece", "storePiece");
     private static readonly MenuGroup Change = G("Pieza", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece");
     private static readonly MenuGroup Folds = G("Plegar para ver", "foldLine", "foldLines", "foldPoints", "foldEdge", "foldDartView", "foldPleat", "unfoldView", "unfoldKeep");
-    private static readonly MenuGroup Grain = G("Hilo", "grain", "biasGrain");
+    private static readonly MenuGroup Grain = G("Hilo y hueco", "grain", "biasGrain", "hole");
     private static readonly MenuGroup Measure = G("Medir", "measure", "measurePieces", "measureLines", "measureAngle", "clearDimensions");
     private static readonly MenuGroup Contour = G("Contorno", "perimeter", "perimeter2", "notchGaps", "compareSeams", "walk", "walkSeveral");
     private static readonly MenuGroup Check = G("Revisar", "finished", "cleanup", "snapshotPiece", "comparePiece");
@@ -84,7 +84,7 @@ public static class MenuLayout
             G("Nombres", "lineName", "copyLineNames"),
         ]),
         new("Pieza", [G("Crear", "rectangle", "piece", "trace", "pieceSize", "facing", "extractPiece"), G("Cambiar", "cutPiece", "joinPieces", "foldPiece", "unfold", "mirrorPiece", "shrinkPiece"), Folds, Place, G("Hilo y texto", "grain", "biasGrain", "annotation")]),
-        new("Costura", [G("Margen", "seam", "seamSpan", "seamTable"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView"), Several, Sewn]),
+        new("Costura", [G("Margen", "seam", "seamSpan", "seamTable", "hole"), G("Esquinas y contorno", "seamCorner", "seamSwap", "seamView"), Several, Sewn]),
         new("Pinza", [NewDarts, ChangeDarts]),
         new("Pliegue", [Pleats]),
         new("Medir", [Measure, Specs, Contour, Check]),

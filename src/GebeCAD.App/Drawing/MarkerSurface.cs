@@ -622,7 +622,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
         {
             if (shapes[i] is not { } shape || InHand(marker.Placements[i])) continue;
             var p = marker.Placements[i];
-            DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(MarkerBook.ColorOf(p.Instance)), selected.Contains(i) ? SelectedPen : PiecePen);
+            DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(MarkerBook.ColorOf(p.Instance)), selected.Contains(i) ? SelectedPen : PiecePen, MarkerGeometry.PlacedHoles(doc, marker, p));
         }
         foreach (var (i, space) in known!.Value.Spaces)
             if (!InHand(marker.Placements[i])) DrawShape(dc, space, null, SpacePen);
@@ -655,12 +655,13 @@ internal sealed partial class MarkerSurface : FrameworkElement
         {
             var (shapes, _) = Shapes(doc);
             var block = Candidate(h, cursorWorld);
-            Vec2[][] others = [.. shapes.Where((x, i) => x is not null && !InHand(marker.Placements[i])).Select(x => x!), .. marker.Flaws.Select(f => f.Outline.ToArray())];
+            (Vec2[] Shape, Placement? Of)[] others = [.. shapes.Select((x, i) => (Shape: x!, Of: (Placement?)marker.Placements[i])).Where(x => x.Shape is not null && !InHand(x.Of!.Value)), .. marker.Flaws.Select(f => (f.Outline.ToArray(), (Placement?)null))];
             foreach (var p in block)
             {
                 var shape = MarkerGeometry.PlacedShape(doc, marker, p);
                 if (MarkerGeometry.SpaceOf(doc, marker, p) is { } space) DrawShape(dc, space, null, SpacePen);
-                DrawShape(dc, shape, others.Any(o => MarkerGeometry.Overlaps(shape, o)) ? ProblemFill : HeldFill, SelectedPen);
+                DrawShape(dc, shape, others.Any(o => MarkerGeometry.Overlaps(shape, o.Shape) && !(o.Of is { } other && MarkerGeometry.OneInsideTheOther(doc, marker, (p, shape), (other, o.Shape)))) ? ProblemFill : HeldFill,
+                    SelectedPen, MarkerGeometry.PlacedHoles(doc, marker, p));
             }
             DrawInside(dc, Split([.. block.SelectMany(p => InsideOf(doc, marker, p))]));
             foreach (var mark in block.SelectMany(p => MarkerGeometry.MarksOf(doc, marker, p))) DrawMark(dc, mark);
@@ -757,14 +758,18 @@ internal sealed partial class MarkerSurface : FrameworkElement
         dc.Pop();
     }
 
-    private void DrawShape(DrawingContext dc, IReadOnlyList<Vec2> shape, Brush? fill, Pen pen)
+    private void DrawShape(DrawingContext dc, IReadOnlyList<Vec2> shape, Brush? fill, Pen pen, IReadOnlyList<Vec2[]>? holes = null)
     {
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
-            var path = GebeCAD.Core.View.ScreenPath.Of(shape, View);
-            ctx.BeginFigure(P(path[0]), true, true);
-            for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
+            // Los huecos de dentro, sin rellenar: por ellos se ve la tela.
+            foreach (var ring in (IReadOnlyList<Vec2>[])[shape, .. holes ?? []])
+            {
+                var path = GebeCAD.Core.View.ScreenPath.Of(ring, View);
+                ctx.BeginFigure(P(path[0]), true, true);
+                for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
+            }
         }
         g.Freeze();
         dc.DrawGeometry(fill, pen, g);

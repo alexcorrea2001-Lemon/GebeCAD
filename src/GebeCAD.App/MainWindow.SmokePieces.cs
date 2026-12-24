@@ -122,6 +122,23 @@ public partial class MainWindow
         join.Values[0] = "";
         Expect(Doc().Pieces.Count == 1 && Math.Abs(Area(Named("Junta")) - 60000) < 1, "Unir piezas por sus lados: no quedó una entera.");
 
+        // Unir casando dos sitios marcados (0.54): queda un escalón a cada lado.
+        Fresh();
+        Must(Construct.Rectangle(new Vec2(500, 40), 60, 80));
+        Must(new CreatePieceCommand([.. Doc().Lines.TakeLast(4).Select(l => l.Id)], "Solapa", 10));
+        Show();
+        Execute("joinPieces");
+        join.Options[3] = true;
+        var side = Doc().Pieces[0].Edges.Select(e => Doc().FindLine(e.LineId)!).MaxBy(l => Doc().LinePolyline(l).Average(p => p.X))!;
+        var middle = Polyline.AtDistance(Doc().LinePolyline(side), Doc().LineLength(side) / 2).Point;
+        var whole = Area(Doc().Pieces[0]) + Area(Doc().Pieces[1]);
+        Click(500, 80);
+        Surface.SimulateMove(S(middle.X, middle.Y));
+        Picture("unir-dos-sitios.png");
+        Click(middle.X, middle.Y);
+        join.Options[3] = false;
+        Expect(Doc().Pieces is [var one] && Math.Abs(Area(one) - whole) < 1 && one.Edges.Count >= 7, $"Unir casando dos sitios: {MessageText.Text}");
+
         // Doblar casando dos puntos, sacándola entera, y encoger.
         Fresh();
         Execute("foldPiece");

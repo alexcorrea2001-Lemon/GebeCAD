@@ -150,7 +150,8 @@ public static class InfoEdits
         var contour = doc.Pieces.FirstOrDefault(p => p.UsesLine(lineId));
         var inner = contour is null ? doc.Pieces.FirstOrDefault(p => p.UsesInternal(lineId)) : null;
         return new LineForm(line.Name ?? "", inner is null ? null : line.Label ?? LineLabels.Default,
-            contour is null || doc.MirrorEdges(contour).Contains(contour.EdgeIndexOf(lineId)) ? null : contour.SeamMm[contour.EdgeIndexOf(lineId)],
+            inner is not null && line.Label == LineLabels.Hole ? inner.Style.HoleSeamOf(lineId)
+                : contour is null || doc.MirrorEdges(contour).Contains(contour.EdgeIndexOf(lineId)) ? null : contour.SeamMm[contour.EdgeIndexOf(lineId)],
             inner is null || inner.MirrorLineId != 0 ? null : inner.Internals.First(i => i.LineId == lineId).Fold,
             inner is null || inner.MirrorLineId == 0 ? null : inner.Style.OneSide.Contains(lineId));
     }
@@ -171,8 +172,8 @@ public static class InfoEdits
         if (now.SeamMm is double seam && form.SeamMm is double mm && Math.Abs(mm - seam) > 1e-9)
         {
             if (PieceEntity.ValidateSeam(mm) is { } error) throw new ArgumentException(error);
-            var piece = doc.Pieces.First(p => p.UsesLine(lineId));
-            steps.Add(_ => new SetSeamCommand(piece.Id, piece.EdgeIndexOf(lineId), mm));
+            if (doc.Pieces.FirstOrDefault(p => p.UsesLine(lineId)) is { } piece) steps.Add(_ => new SetSeamCommand(piece.Id, piece.EdgeIndexOf(lineId), mm));
+            else if (form.Label == LineLabels.Hole) steps.Add(d => HoleEdits.SetSeam(d, d.Pieces.First(p => p.UsesInternal(lineId)).Id, lineId, mm));
         }
         if (now.Fold is bool fold && form.Fold is bool wanted && wanted != fold)
             steps.Add(_ => new ApplyEditCommand("Línea de lomo", d =>

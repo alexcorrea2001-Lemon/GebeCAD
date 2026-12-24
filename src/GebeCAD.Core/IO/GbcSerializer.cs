@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 31;
+    public const int FormatVersion = 32;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -1426,6 +1426,19 @@ public static class GbcSerializer
             foreach (var id in s.OneSide.Where(piece.UsesInternal)) w.WriteNumberValue(id);
             w.WriteEndArray();
         }
+        // Desde v32: margen de los huecos de dentro.
+        if (s.HoleSeams.Where(h => piece.UsesInternal(h.LineId)).ToArray() is { Length: > 0 } holeSeams)
+        {
+            w.WriteStartArray("holeSeams");
+            foreach (var h in holeSeams)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", h.LineId);
+                w.WriteNumber("seam", h.SeamMm);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         if (corners.Length > 0)
         {
             w.WriteStartArray("corners");
@@ -1477,9 +1490,13 @@ public static class GbcSerializer
         var tapers = e.TryGetProperty("tapers", out _)
             ? Items(e, "tapers").Select(x => new SeamTaper(Int(x, "line"), Num(x, "start"), Num(x, "end"))).ToArray() : [];
         if (tapers.Any(t => (PieceEntity.ValidateSeam(t.StartMm) ?? PieceEntity.ValidateSeam(t.EndMm)) is not null)) throw Bad("margen en cuña no válido");
+        HoleSeam[] holeSeams = e.TryGetProperty("holeSeams", out _)
+            ? [.. Items(e, "holeSeams").Select(x => new HoleSeam(Int(x, "line"), Num(x, "seam"))).Where(h => piece.UsesInternal(h.LineId))] : [];
+        if (holeSeams.Any(h => PieceEntity.ValidateSeam(h.SeamMm) is not null)) throw Bad("margen de un hueco no válido");
         var style = new SeamStyle(corners.Where(c => doc.CornerIndex(piece, c.PointId) >= 0).ToArray(), tapers.Where(t => piece.UsesLine(t.LineId)).ToArray(), Flag("cornersOff"), Flag("seamHidden"))
         {
             MirrorLineId = Match(e, "mirror"),
+            HoleSeams = holeSeams,
             OneSide = e.TryGetProperty("oneSide", out _) ? [.. Items(e, "oneSide").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw Bad("número no válido")).Where(piece.UsesInternal)] : [],
         };
         if (style.MirrorLineId != 0 && !piece.UsesLine(style.MirrorLineId)) throw Bad("el lomo de una pieza simétrica no es de su contorno");

@@ -148,6 +148,117 @@ public class SeamCornerTests : LinesFixture
         Has(piece.CreatedId, 100, 0);
     }
 
+    // ---------- 0.54: sobre, escalón inclinado y espejo recortado ----------
+
+    [Fact]
+    public void Sobre_con_margenes_iguales_es_un_marco()
+    {
+        var (piece, lines) = Flared();
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Frame, size: 5));
+        var frame = Cut(piece);
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Envelope, size: 5));
+        Assert.Equal(frame.Count, Cut(piece).Count);
+        foreach (var p in frame) Has(piece, p.X, p.Y);
+    }
+
+    [Fact]
+    public void Sobre_con_margenes_distintos_va_a_donde_se_juntan_los_dos_bordes_doblados()
+    {
+        var (piece, lines) = Box();
+        Stack.Execute(new SetSeamCommand(piece, 0, 30));
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Envelope));
+        // Doblados, los dos bordes se cruzan en (150, 30): los dos cortes, doblados, tienen que ir de la esquina a ese sitio.
+        Has(piece, 150, -30);
+        Has(piece, 170, 30);
+        HasNot(piece, 170, -30);
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.Envelope, size: 10));
+        var cut = Cut(piece);
+        Assert.Equal(10, Polyline.Closest([.. cut, cut[0]], new Vec2(160, 0)).Distance, 4);
+    }
+
+    [Theory]
+    [InlineData(0, 15)] // vacío: a 45°, tanto como cambia el margen
+    [InlineData(40, 40)]
+    public void Escalon_inclinado_sube_en_diagonal_por_la_linea_que_cambia(double run, double expected)
+    {
+        var (piece, lines) = Box();
+        Stack.Execute(LineEdits.Split(Doc, lines[0], true, 80));
+        var other = Doc.PieceOf(piece).Edges[1].LineId;
+        var middle = Doc.LineOf(lines[0]).EndPointId;
+        Stack.Execute(SeamEdits.Step(Doc, piece, middle, CornerKind.SlantStep, other, 25, lines[0], CornerNotch.None, 1, run));
+        Has(piece, 80, -10);
+        Has(piece, 80 + expected, -25);
+        HasNot(piece, 80, -25);
+        Assert.Equal(180 * 120 + 90 * 15 - expected * 15 / 2, CutArea(piece), 4);
+    }
+
+    [Fact]
+    public void Escalon_inclinado_hacia_el_otro_lado()
+    {
+        var (piece, lines) = Box();
+        Stack.Execute(LineEdits.Split(Doc, lines[0], true, 80));
+        var other = Doc.PieceOf(piece).Edges[1].LineId;
+        var middle = Doc.LineOf(lines[0]).EndPointId;
+        Stack.Execute(SeamEdits.Step(Doc, piece, middle, CornerKind.SlantStep, other, 25, other, CornerNotch.None, 1, 20));
+        Has(piece, 80, -25);
+        Has(piece, 60, -10);
+    }
+
+    [Fact]
+    public void Espejo_recortado_no_sobresale_mas_que_en_el_doblez()
+    {
+        var (piece, lines) = Flared();
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, lineId: lines[0]));
+        Has(piece, 160 + Side, 0);
+        Has(piece, 160 + Side, -10);
+        HasNot(piece, 160 + 2 + Side, -10);
+    }
+
+    [Fact]
+    public void Espejo_recortado_a_una_medida()
+    {
+        var (piece, lines) = Flared();
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, size: 11, lineId: lines[0]));
+        Has(piece, 171, -10);
+        Has(piece, 160 + Side, 0);
+        // Más corto que el margen del lado: el dobladillo se queda en esa medida.
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, size: 6, lineId: lines[0]));
+        Has(piece, 166, -10);
+        Has(piece, 166, 0);
+        Has(piece, 160 + Side, 0);
+    }
+
+    [Fact]
+    public void Espejo_recortado_por_la_otra_linea()
+    {
+        var (piece, lines) = Flared();
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, size: 6, lineId: lines[1]));
+        var cut = Cut(piece);
+        var (p, t) = (new Vec2(160, 0), new Vec2(-20, -100).Normalized());
+        // Lo que sale por la prolongación del lado no pasa de 0,6 cm en su margen.
+        var n = new Vec2(100, -20).Normalized();
+        Assert.All(cut.Where(q => (q - p).Dot(n) > 0.01 && (q - p).Dot(n) < 10.01 && (q - p).Dot(t) > -1), q => Assert.True((q - p).Dot(t) < 6.01, q.ToString()));
+    }
+
+    [Fact]
+    public void Espejo_recortado_donde_no_sobra_nada_lo_dice()
+    {
+        var (piece, lines) = Box();
+        var e = Assert.Throws<ArgumentException>(() => SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, lineId: lines[0]));
+        Assert.Contains("no sobra", e.Message);
+    }
+
+    [Fact]
+    public void Las_esquinas_nuevas_se_guardan_y_se_abren()
+    {
+        var (piece, lines) = Flared();
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Corner(lines), CornerKind.TrimmedMirror, size: 11, lineId: lines[0]));
+        Stack.Execute(SeamEdits.Corner(Doc, piece, Doc.LineOf(lines[2]).EndPointId, CornerKind.Envelope, size: 5));
+        var read = GbcSerializer.Deserialize(GbcSerializer.Serialize(Doc));
+        Assert.Equal(Doc.PieceOf(piece).Style, read.PieceOf(piece).Style);
+        Assert.Equal(Cut(piece), read.PieceCutLine(read.PieceOf(piece)));
+    }
+
     [Theory]
     [InlineData(CornerKind.PerpendicularStep)]
     [InlineData(CornerKind.BisectStep)]

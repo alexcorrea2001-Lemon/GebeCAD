@@ -35,10 +35,12 @@ public static class SeamEdits
         if (corner.LineId != 0 && corner.LineId != piece.Edges[i].LineId && corner.LineId != piece.Edges[j].LineId)
             throw new ArgumentException("Elige una de las dos líneas que forman la esquina.");
         if (piece.SeamMm[i] <= 0 && piece.SeamMm[j] <= 0) throw new ArgumentException("Esa esquina no tiene margen de costura: ponlo antes con «Margen de costura».");
+        if (corner.Kind == CornerKind.TrimmedMirror && doc.CornerWorks(piece, corner) && !doc.CornerTrims(piece, corner))
+            throw new ArgumentException(corner.SizeMm > 0 ? "Con esa medida no sobra nada que recortar: escribe menos." : "Ahí no sobra nada: pon «Espejo».");
         if (doc.CornerWorks(piece, corner)) return;
         throw new ArgumentException(corner.Kind switch
         {
-            CornerKind.PerpendicularStep or CornerKind.BisectStep => "El escalón es para donde el contorno sigue casi recto: corta antes la línea en el sitio donde cambia el margen.",
+            CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep => "El escalón es para donde el contorno sigue casi recto: corta antes la línea en el sitio donde cambia el margen.",
             CornerKind.Miter => "Con ese margen no hay nada que recortar: escribe menos.",
             CornerKind.MatchSeam or CornerKind.MatchSquared => "Con esas dos esquinas no se puede casar el margen.",
             _ when !doc.IsOuterCorner(piece, corner.PointId) => "Esa esquina no sale hacia fuera: ahí el margen solo puede ser normal.",
@@ -74,14 +76,16 @@ public static class SeamEdits
 
     /// <summary>
     /// Escalón: una de las dos líneas pasa a llevar otro margen, y el corte cambia de uno a otro a escuadra con
-    /// <paramref name="perpendicularTo"/> o por la mitad del ángulo.
+    /// <paramref name="perpendicularTo"/> o por la mitad del ángulo. El inclinado, además, en diagonal: sube en <paramref name="slantMm"/> por la otra
+    /// línea (0 = tanto como cambia el margen, a 45°).
     /// </summary>
-    public static ICommand Step(PatternDocument doc, int pieceId, int pointId, CornerKind kind, int changedLineId, double? seamMm, int perpendicularTo, CornerNotch notch, int notchType)
+    public static ICommand Step(PatternDocument doc, int pieceId, int pointId, CornerKind kind, int changedLineId, double? seamMm, int perpendicularTo, CornerNotch notch, int notchType,
+        double slantMm = 0)
     {
-        if (kind is not (CornerKind.PerpendicularStep or CornerKind.BisectStep)) throw new ArgumentException("Ese tipo no es un escalón.");
+        if (kind is not (CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep)) throw new ArgumentException("Ese tipo no es un escalón.");
         var edge = doc.PieceOf(pieceId).EdgeIndexOf(changedLineId);
         if (edge < 0) throw new ArgumentException("Elige una de las dos líneas que forman la esquina.");
-        ICommand Set(PatternDocument d) => Corner(d, pieceId, pointId, kind, 0, 0, perpendicularTo, notch, notchType);
+        ICommand Set(PatternDocument d) => Corner(d, pieceId, pointId, kind, kind == CornerKind.SlantStep ? slantMm : 0, 0, perpendicularTo, notch, notchType);
         return seamMm is double mm ? new SequenceCommand("Escalón del margen", _ => new SetSeamCommand(pieceId, edge, mm), Set) : Set(doc);
     }
 
@@ -151,7 +155,7 @@ public static class SeamEdits
                 sew.Add(new InternalLine(line.Id, false));
             }
             batch.ReplacedPieces.Add(p.WithSeams(p.SeamMm.Select(_ => 0.0).ToArray()).WithInternals([.. p.Internals, .. sew])
-                .WithStyle(SeamStyle.None with { MirrorLineId = p.MirrorLineId, OneSide = p.Style.OneSide }));
+                .WithStyle(SeamStyle.None with { MirrorLineId = p.MirrorLineId, OneSide = p.Style.OneSide, HoleSeams = p.Style.HoleSeams }));
             return batch;
         });
     }

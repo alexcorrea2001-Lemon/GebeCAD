@@ -48,6 +48,27 @@ public class MarkerToolsTests
 
     private static (Vec2 Min, Vec2 Max) Box(IReadOnlyList<Vec2> s) => (new Vec2(s.Min(v => v.X), s.Min(v => v.Y)), new Vec2(s.Max(v => v.X), s.Max(v => v.Y)));
 
+    // ---------- Huecos de dentro (0.54) ----------
+
+    [Fact]
+    public void Otra_pieza_cabe_en_el_hueco_de_una_y_el_hueco_no_cuenta_como_tela_aprovechada()
+    {
+        var patch = Piece([new(0, 900), new(40, 900), new(40, 930), new(0, 930)], "Parche");
+        stack.Execute(new SetModelCommand(doc.Model with { Cuts = new Dictionary<int, PieceCut>(doc.Model.Cuts) { [patch] = new("Principal", 1, false, null) } }));
+        var m = M(P(bar, 0, 0, 0), P(patch, 0, 110, 30));
+        Assert.Contains("solapa", MarkerGeometry.Issues(doc, m)[1]);
+        var before = MarkerGeometry.EfficiencyPercent(doc, m);
+        var window = Construct.Rectangle(new Vec2(90, 10), 100, 80);
+        stack.Execute(window);
+        stack.Execute(HoleEdits.Make(doc, bar, new Vec2(120, 50), 5));
+        Assert.Empty(MarkerGeometry.Issues(doc, m));
+        Assert.True(MarkerGeometry.EfficiencyPercent(doc, m) < before - 1);
+        // Pegado al borde del hueco: con separación, avisa; si se sale de él, se solapa.
+        var near = M(P(bar, 0, 0, 0), P(patch, 0, 97, 30)) with { Settings = MarkerSettings.Default with { GapMm = 5 } };
+        Assert.Contains("demasiado cerca", MarkerGeometry.Issues(doc, near)[1]);
+        Assert.Contains("solapa", MarkerGeometry.Issues(doc, M(P(bar, 0, 0, 0), P(patch, 0, 85, 30)))[1]);
+    }
+
     // ---------- Dar la vuelta ----------
 
     [Theory]

@@ -16,8 +16,9 @@ internal static class CornerNames
     public static readonly (string Name, CornerKind? Kind)[] List =
     [
         ("Normal", CornerKind.Regular), ("Biselada", CornerKind.Slant), ("Inglete", CornerKind.Miter), ("Doble inglete", CornerKind.DoubleMiter),
-        ("Pestaña", CornerKind.Tab), ("Prolongación en punta", CornerKind.Extension), ("Espejo", CornerKind.Mirrored), ("Vuelta (espejo en las dos puntas)", null),
-        ("Marco", CornerKind.Frame), ("Escalón a escuadra", CornerKind.PerpendicularStep), ("Escalón por la mitad", CornerKind.BisectStep),
+        ("Pestaña", CornerKind.Tab), ("Prolongación en punta", CornerKind.Extension), ("Espejo", CornerKind.Mirrored), ("Espejo recortado", CornerKind.TrimmedMirror), ("Vuelta (espejo en las dos puntas)", null),
+        ("Marco", CornerKind.Frame), ("Sobre", CornerKind.Envelope), ("Escalón a escuadra", CornerKind.PerpendicularStep), ("Escalón por la mitad", CornerKind.BisectStep),
+        ("Escalón inclinado", CornerKind.SlantStep),
         ("Cuadrada", CornerKind.Squared), ("Casar con otra pieza", CornerKind.MatchSeam), ("Casar cuadrada con otra pieza", CornerKind.MatchSquared),
     ];
 
@@ -76,7 +77,7 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
     public override ToolInputs Inputs { get; } = new("Esquina del margen",
         ("Forma", "0"),
         ("Medida (cm, vacío = con el ratón)", ""),
-        ("Segunda medida (cm): doble inglete, el otro lado; pestaña, el ancho", ""),
+        ("Segunda medida (cm): doble inglete, el otro lado; pestaña, el ancho; escalón inclinado, en cuánto sube (vacío = a 45°)", ""),
         ("Piquetes en la esquina", "0"),
         ("Número de piquete", "0"))
     {
@@ -90,15 +91,15 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
         OptionTexts = ["En todas las esquinas de la pieza", "Escalón: a escuadra con la otra línea"],
         ShowIf =
         [
-            (Size, x => KindOf(x) is CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame or CornerKind.Squared
-                or CornerKind.PerpendicularStep or CornerKind.BisectStep),
-            (Second, x => KindOf(x) is CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension),
+            (Size, x => KindOf(x) is CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame or CornerKind.Envelope or CornerKind.Squared
+                or CornerKind.TrimmedMirror or CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep),
+            (Second, x => KindOf(x) is CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.SlantStep),
             (Number, x => x.Choice(Notch) > 0),
         ],
         ShowOptionIf =
         [
-            (Whole, x => KindOf(x) is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame),
-            (OtherLine, x => KindOf(x) is CornerKind.PerpendicularStep or CornerKind.BisectStep),
+            (Whole, x => KindOf(x) is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame or CornerKind.Envelope),
+            (OtherLine, x => KindOf(x) is CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep),
         ],
     };
 
@@ -108,9 +109,9 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
 
     private CornerKind? Kind => KindOf(Inputs);
     private string Name => CornerNames.List[Math.Min(Inputs.Choice(Shape), CornerNames.List.Length - 1)].Name.Split(" (")[0];
-    private bool All => Kind is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame && Inputs.Options[Whole];
+    private bool All => Kind is CornerKind.Regular or CornerKind.Slant or CornerKind.Miter or CornerKind.DoubleMiter or CornerKind.Tab or CornerKind.Extension or CornerKind.Frame or CornerKind.Envelope && Inputs.Options[Whole];
     private bool IsMatch => Kind is CornerKind.MatchSeam or CornerKind.MatchSquared;
-    private bool IsStep => Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep;
+    private bool IsStep => Kind is CornerKind.PerpendicularStep or CornerKind.BisectStep or CornerKind.SlantStep;
     private bool NeedsLine => Kind is { } k && SeamCorner.UsesLine(k);
 
     protected override bool IsDrawn => corner is not null && !IsMatch && (!NeedsLine || lineId is not null);
@@ -123,11 +124,12 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
         (null, _, _) => "haz clic en la línea por la que se dobla el margen (un bajo, por ejemplo)",
         _ when All => "haz clic en el contorno de la pieza",
         (CornerKind.DoubleMiter, _, _) => "escribe lo que se recorta de cada lado y haz clic en la esquina",
+        (CornerKind.Envelope, _, _) => "haz clic en la esquina (en Dist, el margen que queda para coser la unión)",
         (CornerKind.Frame, _, _) => "haz clic en la esquina (en Dist, lo que se deja para coser la unión)",
         (_, false, _) when IsMatch => model is null ? "haz clic en la esquina de la pieza que manda" : "haz clic en la esquina de la otra pieza",
         (_, true, _) when IsMatch => "haz clic en la línea que se cose con la otra pieza (Esc cancela)",
         (_, true, false) when IsStep => "haz clic en la línea que cambia de margen (en Dist, su margen nuevo)",
-        (_, true, false) when NeedsLine => Kind == CornerKind.Mirrored ? "haz clic en la línea por la que se dobla (Esc cancela)" : "haz clic en la línea a la que sigue (Esc cancela)",
+        (_, true, false) when NeedsLine => Kind is CornerKind.Mirrored or CornerKind.TrimmedMirror ? "haz clic en la línea por la que se dobla (Esc cancela)" : "haz clic en la línea a la que sigue (Esc cancela)",
         (_, true, _) => "haz clic para darle el tamaño, o escríbelo (Esc cancela)",
         _ => "haz clic en la esquina",
     };
@@ -187,7 +189,9 @@ internal sealed class SeamCornerTool(Editor editor, Func<ViewTransform> view, Ac
             var piece = doc.FindPiece(at.Piece)!;
             var i = doc.CornerIndex(piece, at.Point);
             var other = piece.Edges[i].LineId == line ? piece.Edges[(i + 1) % piece.Edges.Count].LineId : piece.Edges[i].LineId;
-            return SeamEdits.Step(doc, at.Piece, at.Point, Kind!.Value, line!.Value, EditRun.OptionalMm(Inputs, Size), Inputs.Options[OtherLine] ? other : line.Value, NotchKind, NotchType);
+            return SeamEdits.Step(doc, at.Piece, at.Point, Kind!.Value, line!.Value, EditRun.OptionalMm(Inputs, Size),
+                // El inclinado sube por la línea que cambia: la escuadra es con la otra.
+                Inputs.Options[OtherLine] != (Kind == CornerKind.SlantStep) ? other : line.Value, NotchKind, NotchType, Kind == CornerKind.SlantStep ? second : 0);
         }
         return SeamEdits.Corner(doc, at.Piece, at.Point, Kind!.Value, Measure(mouse), second, line ?? 0, NotchKind, NotchType);
     }

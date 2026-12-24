@@ -54,9 +54,10 @@ public partial class MainWindow
 
         Execute("seamCorner");
         var corner = tools["seamCorner"].Inputs!;
-        void Shape(int k, string size = "", string second = "")
+        void Shape(int k, string size = "", string second = "") => Named(GebeCAD.App.Tools.CornerNames.List[k].Name, size, second);
+        void Named(string name, string size = "", string second = "")
         {
-            corner.Values[0] = $"{k}";
+            corner.Values[0] = $"{Array.FindIndex(GebeCAD.App.Tools.CornerNames.List, x => x.Name == name)}";
             corner.Values[1] = size;
             corner.Values[2] = second;
         }
@@ -90,11 +91,11 @@ public partial class MainWindow
         Click(100, 0);
         Expect(Math.Abs(Area(0) - (full + 200)) < 1, $"Prolongación: área {Area(0):0}.");
         editor.Undo.Undo();
-        Shape(7);
+        Named("Vuelta (espejo en las dos puntas)");
         Click(80, 0);
         Expect(Doc().Pieces[0].Style.Corners.Count == 2, "Vuelta: no puso las dos esquinas.");
         editor.Undo.Undo();
-        Shape(12);
+        Named("Casar con otra pieza");
         Click(160, 0);
         Click(160, 60);
         Click(260, 0);
@@ -102,14 +103,54 @@ public partial class MainWindow
         Expect(Doc().Pieces[1].Style.Corners is [{ Kind: CornerKind.MatchSeam }], "Casar con otra pieza: no se puso.");
         editor.Undo.Undo();
 
+        // Las tres de la 0.54: sobre, espejo recortado y escalón inclinado.
+        Named("Sobre", "1");
+        Click(160, 0);
+        Expect(Doc().Pieces[0].Style.Corners is [{ Kind: CornerKind.Envelope, SizeMm: 10 }], "Sobre: no se puso.");
+        editor.Undo.Undo();
+        Named("Espejo recortado", "1");
+        Click(160, 0);
+        Surface.SimulateMove(S(100, 0));
+        Picture("esquina-espejo-recortado.png");
+        Click(100, 0);
+        Expect(Has(0, 170, -20) && Has(0, 170, 0), "Espejo recortado: no se quedó en 1 cm.");
+        editor.Undo.Undo();
+        Must(LineEdits.Split(Doc(), lines[0], true, 80));
+        Named("Escalón inclinado", "4", "3");
+        Click(80, 0);
+        Surface.SimulateMove(S(120, 0));
+        Picture("esquina-escalon-inclinado.png");
+        Click(120, 0);
+        Expect(Has(0, 80, -20) && Has(0, 110, -40), "Escalón inclinado: no sube en 3 cm.");
+        editor.Undo.Undo();
+        editor.Undo.Undo();
+
+        // Hueco de dentro con su margen: se ve antes, se hace con un clic y se quita.
+        Must(Construct.Rectangle(new Vec2(300, 30), 80, 40));
+        Execute("hole");
+        tools["hole"].Inputs!.Values[1] = "0,5";
+        Surface.SimulateMove(S(340, 50));
+        Picture("hueco-antes.png");
+        Click(340, 50);
+        Expect(Doc().HolesOf(Doc().Pieces[1]) is [{ SeamMm: 5 }] && Doc().Pieces[1].Internals.Count == 4, "Hueco: no se hizo.");
+        editor.SelectPiece(Doc().Pieces[1].Id);
+        Surface.SimulateMove(S(340, 160));
+        Picture("hueco.png");
+        tools["hole"].Inputs!.Values[0] = "1";
+        Click(340, 50);
+        Expect(Doc().HolesOf(Doc().Pieces[1]).Count == 0, "Quitar hueco: sigue.");
+        (tools["hole"].Inputs!.Values[0], tools["hole"].Inputs!.Values[1]) = ("0", "1");
+        for (var i = 0; i < 3; i++) editor.Undo.Undo();
+        Execute("seamCorner");
+
         // Escalón: el costado de arriba lleva 4 cm.
         Must(LineEdits.Split(Doc(), lines[1], true, 40));
-        Shape(9, "4");
+        Named("Escalón a escuadra", "4");
         Click(160, 40);
         Click(160, 80);
         Expect(Has(0, 180, 40) && Has(0, 200, 40), "Escalón: el corte no cambia a escuadra.");
         // Marco en toda la espalda y piquetes en las del delantero.
-        Shape(8);
+        Named("Marco");
         corner.Options[0] = true;
         Click(340, 0);
         Expect(Doc().Pieces[1].Style.Corners.Count == 4, $"Marco en toda la pieza: {Doc().Pieces[1].Style.Corners.Count} esquinas.");

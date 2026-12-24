@@ -186,7 +186,7 @@ public class ToolReviewTests
         yield return ("Margen de un lado", t => new SetSeamCommand(t.A, t.Edge(t.A, t.L1[1]), 25));
         yield return ("Margen en cuña", t => new SetSeamTaperCommand(t.A, t.L1[1], t.Backwards ? 25 : 5, t.Backwards ? 5 : 25));
         yield return ("Margen en un tramo", t => PieceEdits.SeamOnSpan(t.Doc, t.A, t.L1[1], t.Backwards ? t.Along(t.L1[1], 120) : 40, t.Backwards ? t.Along(t.L1[1], 40) : 120, 20));
-        foreach (var (kind, size, size2) in new[] { (CornerKind.Slant, 0.0, 0.0), (CornerKind.Miter, 4, 0), (CornerKind.DoubleMiter, 5, 5), (CornerKind.Tab, 15, 0), (CornerKind.Extension, 15, 0), (CornerKind.Mirrored, 0, 0), (CornerKind.Frame, 0, 0), (CornerKind.Squared, 0, 0) })
+        foreach (var (kind, size, size2) in new[] { (CornerKind.Slant, 0.0, 0.0), (CornerKind.Miter, 4, 0), (CornerKind.DoubleMiter, 5, 5), (CornerKind.Tab, 15, 0), (CornerKind.Extension, 15, 0), (CornerKind.Mirrored, 0, 0), (CornerKind.Frame, 0, 0), (CornerKind.Squared, 0, 0), (CornerKind.Envelope, 5, 0) })
             yield return ($"Esquina {kind}", t => SeamEdits.Corner(t.Doc, t.A, t.P1[2], kind, size, size2, SeamCorner.UsesLine(kind) ? t.L1[1] : 0, CornerNotch.Perpendicular));
         yield return ("Vuelta del margen", t => SeamEdits.Turnback(t.Doc, t.A, t.L1[1], CornerNotch.None, 1));
         yield return ("Escalón a escuadra", t => SeamEdits.Step(t.Doc, t.A, t.P1[2], CornerKind.PerpendicularStep, t.L1[1], 25, t.L1[1], CornerNotch.None, 1));
