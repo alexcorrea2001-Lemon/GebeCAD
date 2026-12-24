@@ -383,8 +383,8 @@ public partial class MainWindow
 
         void Boxes()
         {
-            // ── La caja, en unas cuantas ────────────────────────────────────
-            foreach (var id in new[] { "measure", "notch", "circle", "rotatePiece", "dart", "pleat", "pieceSize", "cutPiece", "move", "slash", "line", "pointOnLine" })
+            // ── La caja, en todas ────────────────────────────────────
+            foreach (var id in blank.Keys)
             {
                 Fresh(id);
                 Box($"caja-{id}.png");
