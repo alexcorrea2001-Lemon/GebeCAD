@@ -24,6 +24,7 @@ public partial class MainWindow
         var wrong = new List<string>();
         CheckExits(wrong);
         CheckRealMouse(wrong);
+        FindStalls();
         SetValueMode(false);
         editor.Reset(saved);
         Surface.FitToDocument();
@@ -63,8 +64,10 @@ public partial class MainWindow
                 Execute("select");
                 Execute(id);
                 if (currentTool != id) throw new InvalidOperationException($"No se ha podido elegir «{id}».");
+                var said = resultsShown;
                 leave();
-                if (currentTool == "select") return;
+                // Las que con «Aceptar» hacen algo (guardar una posición) siguen puestas.
+                if (currentTool == "select" || resultsShown != said) return;
                 if (!stuck.TryGetValue(how, out var list)) stuck[how] = list = [];
                 list.Add(id);
             }
