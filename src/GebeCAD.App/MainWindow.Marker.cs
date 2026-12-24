@@ -549,7 +549,7 @@ public partial class MainWindow
     private static string GuideName(GuideKind kind) => kind switch { GuideKind.Across => "Línea de orillo a orillo", GuideKind.Along => "Línea a lo largo", _ => "Línea entre dos puntos" };
 
     private static TextBox GuideTextBox(string text) =>
-        new() { Text = text, MaxLength = MarkerGuide.MaxText, Width = 130, Margin = new Thickness(8, 0, 0, 4), ToolTip = "Se ve en la línea y sale en el plotter. Por ejemplo, el tono o el número de capas" };
+        new() { Text = text, MaxLength = MarkerGuide.MaxText, ToolTip = "Se ve en la línea y sale en el plotter. Por ejemplo, el tono o el número de capas" };
 
     /// <summary>La línea que se va a poner: con un clic en la tela o con esta medida.</summary>
     private StackPanel NewGuideCard(PatternDocument doc, Marker marker, GuideKind kind)
@@ -565,8 +565,9 @@ public partial class MainWindow
             at = new TextBox { Text = Units.Format(MarkerGeometry.GuideAt(doc, marker, kind)), Width = 80, Margin = new Thickness(8, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Left };
             AddRow(grid, kind == GuideKind.Across ? $"Desde el principio ({Units.Symbol})" : $"Desde abajo ({Units.Symbol})", at);
         }
-        AddRow(grid, "Texto (si quieres)", text);
         card.Children.Add(grid);
+        card.Children.Add(Field("Texto, si quieres", 2));
+        card.Children.Add(text);
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
         buttons.Children.Add(ActionButton("Dejarlo", MarkerArea.CancelHold));
         if (at is not null)
@@ -596,8 +597,9 @@ public partial class MainWindow
         };
         foreach (var (label, box) in values) AddRow(grid, $"{label} ({Units.Symbol})", box);
         var text = GuideTextBox(guide.Text);
-        AddRow(grid, "Texto (si quieres)", text);
         card.Children.Add(grid);
+        card.Children.Add(Field("Texto, si quieres", 2));
+        card.Children.Add(text);
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
         buttons.Children.Add(ActionButton("Quitar", MarkerArea.ReturnSelectedToTray));
         buttons.Children.Add(ActionButton("Aplicar", () =>
