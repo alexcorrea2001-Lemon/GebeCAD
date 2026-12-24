@@ -311,7 +311,7 @@ public partial class MainWindow
         {
             markerBar.SelectedTab = tab.Name;
             Settle();
-            Expect(markerBar.Fits, "con la ventana estrecha, " + markerBar.Room);
+            Expect(markerBar.Fits && markerBar.AllNamed, $"con la ventana estrecha, {markerBar.Room}, y {(markerBar.AllNamed ? "se leen todos los nombres" : "hay nombres que no se leen")}.");
         }
         markerBar.SelectedTab = "Colocar";
         Picture("marcada-estrecha.png");

@@ -48,7 +48,7 @@ internal sealed class MarkerModelsWindow : Window
     private TextBox? name;
     private readonly List<TextBox> quantities = [];
     private readonly List<(string Theirs, ComboBox Here)> fabrics = [];
-    private readonly List<(TextBlock Text, string Fabric)> cutWith = [];
+    private readonly List<(TextBlock Text, string Fabric, int Many)> cutWith = [];
     private readonly TextBlock sum = Muted("", 12.5);
     private ToggleButton? attach;
     private Button? save;
@@ -61,7 +61,7 @@ internal sealed class MarkerModelsWindow : Window
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResize;
         (MinWidth, MinHeight) = (860, 560);
-        Height = Math.Min(780, SystemParameters.WorkArea.Height - 40);
+        Height = Math.Min(850, SystemParameters.WorkArea.Height - 40);
         FontSize = 13;
         Foreground = Res("TextBrush");
         fabric = document().Marker.Fabric;
@@ -128,7 +128,11 @@ internal sealed class MarkerModelsWindow : Window
     {
         var typed = quantities.Select(q => int.TryParse(q.Text.Trim(), NumberStyles.None, Es, out var n) ? n : 0).Sum();
         sum.Text = typed == 0 ? "ninguna todavía" : Count(typed, "prenda", "prendas") + " en total";
-        foreach (var (text, theirs) in cutWith) text.Text = fabrics.FirstOrDefault(f => f.Theirs == theirs).Here is { SelectedItem: string here } ? here == NotHere ? "no se corta" : here : theirs;
+        foreach (var (text, theirs, many) in cutWith)
+        {
+            var here = fabrics.FirstOrDefault(f => f.Theirs == theirs).Here?.SelectedItem as string ?? theirs;
+            text.Text = here == NotHere ? "no se corta" : $"×{many} en {here}";
+        }
         var doc = document();
         try
         {
@@ -200,7 +204,7 @@ internal sealed class MarkerModelsWindow : Window
         var picture = new PiecesPicture { Width = 74, Height = 58, Pad = 4 };
         picture.Show(PiecesPicture.Shapes(model), []);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Res("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
         words.Children.Add(new TextBlock { Text = state ?? "Modelo añadido", FontSize = 12, Foreground = Res(number == Draft ? "WarnBrush" : "MutedTextBrush"), Margin = new Thickness(0, 1, 0, 0) });
         words.Children.Add(Muted($"{Count(model.PiecesOnTable.Count(), "pieza", "piezas")}, tallas {Cutting.SizesText(model.CutSizes, model.CutSizes.Names)}"));
         // El color con el que sale en la tela, en el canto.
@@ -288,9 +292,11 @@ internal sealed class MarkerModelsWindow : Window
         var doc = document();
         var guest = doc.Guests.FirstOrDefault(g => g.Number == chosen);
         var model = chosen == 0 ? doc : guest?.Doc ?? draft!.Value.Doc;
-        var part = new StackPanel { Children = { NamePart(doc, guest), Pieces(model), Garments(doc, model, guest) } };
-        if (chosen != 0) part.Children.Add(Fabrics(doc, model, guest));
+        // Lo que más se cambia, las prendas, lo primero.
+        var part = new StackPanel { Children = { NamePart(doc, guest), Garments(doc, model) } };
         if (chosen == Draft && model.Markers.Any(m => m.Placements.Count > 0)) part.Children.Add(Bring(doc, model));
+        part.Children.Add(Pieces(model));
+        if (chosen != 0) part.Children.Add(Fabrics(doc, model, guest));
         details.Content = new Border { Padding = new Thickness(22, 16, 22, 6), Child = part };
         details.ScrollToTop();
         Buttons(guest);
@@ -358,7 +364,7 @@ internal sealed class MarkerModelsWindow : Window
             var theirs = cut?.Fabric ?? Costing.FabricsOf(model)[0].Name;
             var with = Muted(theirs, 11.5);
             (with.TextAlignment, with.TextWrapping, with.TextTrimming) = (TextAlignment.Center, TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
-            cutWith.Add((with, theirs));
+            cutWith.Add((with, theirs, many));
             var shape = MarkerGeometry.InstanceShape(model, new Marker(1000, [], new Dictionary<int, int>(), []), new MarkerInstance(piece.Id, model.CutSizes.BaseIndex, 0));
             tiles.Children.Add(new Border
             {
@@ -367,14 +373,7 @@ internal sealed class MarkerModelsWindow : Window
                 {
                     Children =
                     {
-                        new Grid
-                        {
-                            Children =
-                            {
-                                new ModelPiecePicture(shape, ColorNumber(chosen)) { Height = 58 },
-                                new TextBlock { Text = $"×{many}", FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top },
-                            },
-                        },
+                        new ModelPiecePicture(shape, ColorNumber(chosen)) { Height = 58 },
                         new TextBlock { Text = piece.Name, FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) },
                         with,
                     },
@@ -384,7 +383,7 @@ internal sealed class MarkerModelsWindow : Window
         return Section("Sus piezas", Muted($"{Count(count, "pieza", "piezas")} en cada prenda", 12.5), tiles);
     }
 
-    private Border Garments(PatternDocument doc, PatternDocument model, GuestModel? guest)
+    private Border Garments(PatternDocument doc, PatternDocument model)
     {
         var sizes = new WrapPanel { Margin = new Thickness(0, 0, -14, -8) };
         for (var k = 0; k < model.CutSizes.Count; k++)
@@ -577,6 +576,13 @@ internal sealed class MarkerModelsWindow : Window
 
     /// <summary>Elige traer su marcada (prueba de humo).</summary>
     internal void Bring() => attach!.IsChecked = true;
+
+    /// <summary>Baja hasta el final de la ficha (prueba de humo).</summary>
+    internal void ToEnd()
+    {
+        details.ScrollToEnd();
+        UpdateLayout();
+    }
 
     /// <summary>Pasa a otro modelo (prueba de humo).</summary>
     internal void Pick(int number) => Choose(number);

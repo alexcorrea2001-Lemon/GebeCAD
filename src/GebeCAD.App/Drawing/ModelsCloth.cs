@@ -123,6 +123,19 @@ internal sealed class ModelsCloth : FrameworkElement
         dc.DrawRoundedRectangle(Res("SegmentBackBrush"), new Pen(Res("MutedTextBrush"), 1.2), new Rect(end - 4, top - 4, RollPx + 2, tall + 8), 7, 7);
         foreach (var x in new[] { 6.0, 13 }) dc.DrawLine(new Pen(Res("CardBorderBrush"), 1.4), new Point(end + x - 1, top + 2), new Point(end + x - 1, top + tall - 2));
 
+        // Una raya en cada metro, para ver de un vistazo cuánta tela es.
+        var (used, y) = (usedMm, top + tall + 11);
+        var measured = used > 0 ? Words($"{(used / 1000).ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} m colocados", "TealBrush", FontWeights.SemiBold) : null;
+        var (from, to) = (To(new Vec2(0, 0)).X, To(new Vec2(used, 0)).X);
+        var metre = new Pen(Res("CardBorderBrush"), 1);
+        for (var m = 1; To(new Vec2(m * 1000, 0)).X < end - 16; m++)
+        {
+            var x = To(new Vec2(m * 1000, 0)).X;
+            dc.DrawLine(metre, new Point(x, top + 1), new Point(x, top + tall - 1));
+            var label = Words($"{m} m", "MutedTextBrush", FontWeights.Normal, 11);
+            if (measured is null || x - label.Width / 2 > to + measured.Width + 16) dc.DrawText(label, new Point(x - label.Width / 2, y - label.Height / 2));
+        }
+
         // Primero las de los demás modelos y encima las del elegido.
         foreach (var p in pieces.OrderBy(p => p.Model == chosen))
         {
@@ -130,18 +143,19 @@ internal sealed class ModelsCloth : FrameworkElement
             dc.DrawGeometry(ModelColors.Brush(p.Model, p.Placed ? on ? 0.5 : 0.28 : on ? 0.16 : 0.07), ModelColors.Pen(p.Model, on ? 1.8 : 1.1, dashed: !p.Placed), Outline(p.Shape, To));
         }
 
-        // Lo que se gasta.
-        var used = usedMm > 0 ? usedMm : lengthMm;
-        if (used <= 0) return;
-        var (a, b, y) = (To(new Vec2(0, 0)).X, To(new Vec2(used, 0)).X, top + tall + 11);
+        // Lo que se gasta. Si aún no hay nada colocado, no se sabe.
+        if (measured is null) return;
         var line = new Pen(Res("TealBrush"), 1.4);
-        dc.DrawLine(line, new Point(a, y), new Point(b, y));
-        dc.DrawLine(line, new Point(a, y - 4), new Point(a, y + 4));
-        dc.DrawLine(line, new Point(b, y - 4), new Point(b, y + 4));
-        var text = new FormattedText(usedMm > 0 ? $"{(used / 1000).ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} m colocados" : "sin colocar todavía", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 12, Res("TealBrush"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        dc.DrawText(text, new Point(Math.Min(b + 8, end - text.Width - 4), y - text.Height / 2));
+        // Si la tela llega casi al rollo, el texto va debajo del final de la raya, que se corta antes.
+        var words = Math.Min(to + 8, end - measured.Width - 4);
+        dc.DrawLine(line, new Point(from, y), new Point(Math.Min(to, words - 8), y));
+        dc.DrawLine(line, new Point(from, y - 4), new Point(from, y + 4));
+        if (to <= words) dc.DrawLine(line, new Point(to, y - 4), new Point(to, y + 4));
+        dc.DrawText(measured, new Point(words, y - measured.Height / 2));
     }
+
+    private FormattedText Words(string text, string color, FontWeight weight, double size = 12) =>
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, weight, FontStretches.Normal), size, Res(color), VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
     private int? ModelAt(Point where)
     {

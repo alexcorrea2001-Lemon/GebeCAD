@@ -125,6 +125,8 @@ public partial class MainWindow
         Expect(window.Listed == 2 && Doc().Guests.Count == 1, "el modelo no sale en la lista.");
         window.UpdateLayout();
         if (shot("modelos.png") is { } both) SaveWindowImage(window, both);
+        window.ToEnd();
+        if (shot("modelos-final.png") is { } low) SaveWindowImage(window, low);
         // Al pasar a otro modelo, lo cambiado se guarda; y las prendas del nuestro se cambian igual.
         window.Type(2, 1, 0);
         window.Pick(0);

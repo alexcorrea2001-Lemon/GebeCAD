@@ -22,6 +22,9 @@ internal sealed class MarkerBar
     private const double RowHeight = 24;
     private const int RowCount = 3;
 
+    /// <summary>Aire a cada lado de la raya que separa dos grupos: lo normal, con la ventana estrecha y cuando sobra sitio.</summary>
+    private const double Gap = 6, TightGap = 3, WideGap = 15;
+
     /// <summary>Con más telas que filas, una lista que se abre.</summary>
     private const int MostFabrics = RowCount;
 
@@ -201,7 +204,7 @@ internal sealed class MarkerBar
         return new TabView(row, views);
     }
 
-    private static Rectangle Divider() => new() { Width = 1, Margin = new Thickness(6, 8, 6, 8), Fill = Res("CardBorderBrush") };
+    private static Rectangle Divider() => new() { Width = 1, Margin = new Thickness(Gap, 8, Gap, 8), Fill = Res("CardBorderBrush") };
 
     private static StackPanel Framed(UIElement content, string name) => new()
     {
@@ -402,8 +405,8 @@ internal sealed class MarkerBar
     }
 
     /// <summary>
-    /// Si no cabe, se va encogiendo por la derecha: primero los botones grandes pasan a filas, luego se quita lo que mide la marcada de cada tela y, si aún
-    /// falta sitio, los nombres de una columna.
+    /// Si no cabe, se va encogiendo por la derecha: primero los botones grandes pasan a filas, luego se quita lo que mide la marcada de cada tela, después se
+    /// juntan los grupos y, si aún falta sitio, los nombres de una columna. Si sobra, los grupos se separan.
     /// </summary>
     private void Fit()
     {
@@ -431,6 +434,12 @@ internal sealed class MarkerBar
             foreach (var label in group.Names.SelectMany(n => n)) Show(label, true);
         }
         foreach (var state in fabricStates) Show(state, true);
+        Rectangle[] dividers = [.. tab.Row.Children.OfType<Rectangle>(), .. fabrics.Children.OfType<Rectangle>()];
+        void Space(double gap)
+        {
+            foreach (var d in dividers) d.Margin = new Thickness(gap, 8, gap, 8);
+        }
+        Space(Gap);
 
         var steps = new List<Action>();
         foreach (var group in Enumerable.Reverse(tab.Groups).Where(g => g.Rows is not null))
@@ -440,11 +449,16 @@ internal sealed class MarkerBar
                 Show(group.Rows!, true);
             });
         steps.Add(() => fabricStates.ForEach(s => Show(s, false)));
+        steps.Add(() => Space(TightGap));
         foreach (var column in Enumerable.Reverse(tab.Groups).SelectMany(g => Enumerable.Reverse(g.Names)))
             steps.Add(() => column.ForEach(l => Show(l, false)));
         foreach (var next in steps)
         {
-            if (Width() <= room) return;
+            if (Width() is var width && width <= room)
+            {
+                if (dividers.Length > 0 && dividers[0].Margin.Left == Gap) Space(Math.Min(WideGap, Gap + Math.Floor((room - width) / (2 * dividers.Length))));
+                return;
+            }
             next();
         }
     }
