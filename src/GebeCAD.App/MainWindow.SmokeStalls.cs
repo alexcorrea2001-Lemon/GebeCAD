@@ -16,7 +16,7 @@ public partial class MainWindow
     /// <summary>Con un ratón de verdad, ningún aviso puede tardar tanto que se note.</summary>
     private void CheckStalls(List<string> wrong)
     {
-        const double limitMs = 60;
+        const double limitMs = 45;
         editor.Reset(GbcSerializer.Deserialize(GbcSerializer.Serialize(ReviewPattern())));
         Surface.FitToDocument();
         Topmost = true;

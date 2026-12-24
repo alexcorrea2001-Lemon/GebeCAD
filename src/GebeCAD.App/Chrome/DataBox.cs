@@ -13,6 +13,10 @@ namespace GebeCAD.App.Chrome;
 /// Está en el panel derecho y es también lo que sale junto al cursor con los dos botones del ratón.
 /// Lo que escribes sale en negro; lo que mide el ratón, en gris.
 /// </summary>
+/// <remarks>
+/// Lo que mide el ratón es un rótulo encima del campo, nunca el texto del campo (0.52.1): cada cambio en un campo de texto se le cuenta al
+/// servicio de escritura de Windows, y con el ratón en marcha eso paraba la ventana décimas de segundo cada poco.
+/// </remarks>
 internal sealed class DataBox : StackPanel
 {
     private readonly ITool tool;
@@ -20,6 +24,9 @@ internal sealed class DataBox : StackPanel
     private readonly DataBoxHost host;
     private readonly ILineMeasureTool? line;
     private readonly Dictionary<DataField, TextBox> six = [];
+
+    /// <summary>Lo que mide el ratón, encima de cada uno de los seis campos.</summary>
+    private readonly Dictionary<DataField, TextBlock> measured = [];
     private readonly Dictionary<int, TextBox> extra = [];
     private readonly Dictionary<int, ComboBox> lists = [];
     private readonly TextBlock step;
@@ -168,6 +175,13 @@ internal sealed class DataBox : StackPanel
             box.Margin = new Thickness(0, 0, 0, 4);
             box.ToolTip = Tip(field);
             box.TextChanged += (_, _) => { if (!syncing) Typed(field, box.Text); };
+            // Donde el campo escribe su texto: borde, hueco de dentro y los 2 puntos que deja siempre el cursor de escribir.
+            var live = new TextBlock
+            {
+                IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(box.Padding.Left + 3, 0, box.Padding.Right + 3, box.Margin.Bottom), Foreground = DialogParts.Res("MutedTextBrush"),
+            };
+            measured[field] = live;
             box.GotKeyboardFocus += (_, _) =>
             {
                 Focused = field;
@@ -182,10 +196,13 @@ internal sealed class DataBox : StackPanel
             };
             Grid.SetRow(name, row);
             Grid.SetRow(box, row);
+            Grid.SetRow(live, row);
             Grid.SetColumn(name, col);
             Grid.SetColumn(box, col + 1);
+            Grid.SetColumn(live, col + 1);
             grid.Children.Add(name);
             grid.Children.Add(box);
+            grid.Children.Add(live);
             six[field] = box;
         }
         Children.Add(grid);
@@ -252,14 +269,11 @@ internal sealed class DataBox : StackPanel
             if (fin is not null) fin.IsChecked = line!.FromStartOverride == false;
             foreach (var (field, box) in six)
             {
-                var typed = TypedText(field);
-                var text = typed ?? (box.IsKeyboardFocused ? "" : LiveText(field));
-                if (box.Text != text) box.Text = text;
-                // Con cada movimiento del ratón pasa por aquí: el color solo se toca si cambia.
-                var empty = typed is null;
-                if (box.Tag is bool was && was == empty) continue;
-                box.Tag = empty;
-                box.SetResourceReference(Control.ForegroundProperty, empty ? "MutedTextBrush" : "TextBrush");
+                // Con cada movimiento del ratón pasa por aquí: el campo solo cambia si ha cambiado lo escrito.
+                var typed = TypedText(field) ?? "";
+                if (box.Text != typed) box.Text = typed;
+                var live = typed.Length > 0 || box.IsKeyboardFocused ? "" : LiveText(field);
+                if (measured[field].Text != live) measured[field].Text = live;
             }
             foreach (var (index, list) in lists)
             {
