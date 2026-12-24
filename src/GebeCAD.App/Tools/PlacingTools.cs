@@ -117,7 +117,7 @@ internal sealed class MovePieceTool(Editor editor, Func<ViewTransform> view, Act
 
     public override ToolInputs Inputs { get; } = new("Mover pieza", ("Δx (cm)", ""), ("Δy (cm)", ""), ("Cómo", "0"), ("Giro después (°, vacío = con el ratón)", ""))
     {
-        Map = [(DataField.X, "horizontal (a la rejilla: coordenada)"), (DataField.Y, "vertical (a la rejilla: coordenada)"), null, (DataField.Ang, "giro después")],
+        Map = [(DataField.X, "horizontal"), (DataField.Y, "vertical"), null, (DataField.Ang, "giro después")],
         Choices = [(Way, () => ["Libre, o Δx y Δy", "Un punto suyo contra otro punto", "Un punto suyo a la rejilla"])],
         OptionTexts = [SeveralOption, "Girarla después alrededor de ese punto"],
         ShowIf = [(X, x => x.Choice(Way) != ToPoint), (Y, x => x.Choice(Way) != ToPoint), (Angle, x => x.Options[Turn])],

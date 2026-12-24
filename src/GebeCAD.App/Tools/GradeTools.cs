@@ -494,7 +494,7 @@ internal sealed class TurnGradeTool(Editor editor, Func<ViewTransform> view, Act
 {
     public override ToolInputs Inputs { get; } = new("Girar regla", ("Qué se hace", "0"))
     {
-        Choices = [(0, () => ["Cambiar el signo de X (izquierda ↔ derecha)", "Cambiar el signo de Y (arriba ↔ abajo)", "Girar 90° en el sentido del reloj"])],
+        Choices = [(0, () => ["Izquierda ↔ derecha (signo X)", "Arriba ↔ abajo (signo Y)", "Girar 90°, como el reloj"])],
     };
 
     public override bool HasPopup => false;

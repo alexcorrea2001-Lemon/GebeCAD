@@ -14,16 +14,21 @@ namespace GebeCAD.App.Tools;
 internal sealed class AddPointTool(Editor editor, Func<ViewTransform> view, Action<string> report, Action<string> note)
     : LineEndTool(editor, view, report, note)
 {
-    public override ToolInputs Inputs { get; } = new("Añadir punto", ("Distancia (cm o %)", "10")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
+    public override ToolInputs Inputs { get; } = new("Añadir punto", ("Distancia (cm o %, vacío = donde hagas clic)", "")) { OptionTexts = ["Es un porcentaje (%) de la línea"] };
 
-    public override string Hint => "Añadir punto: haz clic en la línea donde quieres el punto nuevo (con valores exactos, a una distancia de un extremo)";
+    public override string Hint => Inputs.IsEmpty(0)
+        ? "Añadir punto: haz clic en la línea donde quieres el punto nuevo (o escribe una distancia a la derecha)"
+        : "Añadir punto: haz clic en la línea cerca del extremo desde el que mides";
+
+    /// <summary>Sin nada escrito, donde se hace clic; con una distancia, ahí (0.53).</summary>
+    private bool AtClick => PopupLine is null && Inputs.IsEmpty(0);
 
     protected override ICommand Make(PatternDocument doc, LineEntity line, bool fromStart, Vec2 screenPx)
     {
         var poly = doc.LinePolyline(line);
         var length = Polyline.Length(poly);
         double along;
-        if (PopupLine is null) along = Polyline.Closest(poly, View().ScreenToWorld(screenPx)).Along;
+        if (AtClick) along = Polyline.Closest(poly, View().ScreenToWorld(screenPx)).Along;
         else
         {
             var value = Inputs.Option ? length * EditRun.Number(Inputs, 0) / 100 : EditRun.Mm(Inputs, 0);
@@ -33,11 +38,11 @@ internal sealed class AddPointTool(Editor editor, Func<ViewTransform> view, Acti
     }
 
     protected override string Key(LineEntity line, bool fromStart) =>
-        PopupLine is null ? $"{line.Id}|{HoverScreen}" : base.Key(line, fromStart);
+        AtClick ? $"{line.Id}|{HoverScreen}" : base.Key(line, fromStart);
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (PopupLine is not null)
+        if (!AtClick)
         {
             base.Render(dc, v);
             return;

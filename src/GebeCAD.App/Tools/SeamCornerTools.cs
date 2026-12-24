@@ -313,7 +313,7 @@ internal sealed class SeamSwapTool(Editor editor, Func<ViewTransform> view, Acti
 {
     public override ToolInputs Inputs { get; } = new("Cambiar costura y corte", ("Qué se hace", "0"), ("Margen (cm, vacío = el que ya tiene cada línea)", ""))
     {
-        Map = [null, (DataField.Dist, "margen (solo al sacar la costura)")],
+        Map = [null, (DataField.Dist, "margen (vacío = el que ya tiene)")],
         Choices = [(0, () => ["Lo dibujado es el corte", "Dibujar el corte"])],
         ShowIf = [(1, x => x.Choice(0) == 0)],
     };
@@ -333,7 +333,7 @@ internal sealed class SeamViewTool(Editor editor, Func<ViewTransform> view, Acti
 {
     public override ToolInputs Inputs { get; } = new("Ver margen", ("Qué se hace", "0"))
     {
-        Choices = [(0, () => ["Ocultar el margen, o volver a verlo", "Quitar las esquinas especiales, o ponerlas", "Quitar el margen de la pieza"])],
+        Choices = [(0, () => ["Ocultar o enseñar el margen", "Quitar o poner las esquinas", "Quitar el margen de la pieza"])],
     };
 
     protected override bool ShowsCut => Inputs.Choice(0) == 1;

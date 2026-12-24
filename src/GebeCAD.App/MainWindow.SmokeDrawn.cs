@@ -219,7 +219,7 @@ public partial class MainWindow
                     var mouse = new Vec2(random.Next(-40, 640), random.Next(-220, 460));
                     var (pick, way, text) = (random.Next(100), random.Next(100), random.Next(3) switch { 0 => "2", 1 => "3,5", _ => "12" });
                     var did = "";
-                    bool Prepare()
+                    bool Prepare(bool type = true)
                     {
                         editor.Reset(GbcSerializer.Deserialize(start));
                         Surface.FitToDocument();
@@ -237,7 +237,7 @@ public partial class MainWindow
                         var fields = Enumerable.Range(0, inputs.Values.Length).Where(i => inputs.Needs(i) && inputs.ItemsOf(i) is null).ToArray();
                         if (fields.Length == 0) return false;
                         var field = fields[pick % fields.Length];
-                        dataBox!.SetValue(field, text);
+                        if (type) dataBox!.SetValue(field, text);
                         did += $"[{inputs.Labels[field]}]={text}";
                         return true;
                     }
@@ -261,6 +261,14 @@ public partial class MainWindow
                             if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
                                 notes.Add($"{how} salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0].X:0},{unseen[0].Y:0} · {did}");
                         }
+                        // Lo escrito tiene que notarse: si con un clic sale lo mismo que sin escribirlo, no se le hace caso.
+                        void Counts(string clicked)
+                        {
+                            if (clicked == before || !Prepare(type: false)) return;
+                            ClickAt(mouse);
+                            foreach (System.Windows.Window window in OwnedWindows) window.Close();
+                            if (State() == clicked) Console.WriteLine($"Repaso ignora: {id} · {did}");
+                        }
                         if (applied == before)
                         {
                             // «Aplicar» todavía no podía: que no haya olvidado nada, y el clic hace lo que se veía.
@@ -275,6 +283,9 @@ public partial class MainWindow
                                 compared++;
                                 Seen("con un clic");
                             }
+                            Counts(after);
+                            if (!Prepare()) continue;
+                            ClickAt(mouse);
                             if (State() != after) notes.Add($"un «Aplicar» sin efecto cambia lo que sale después: {Difference(State(), after)} · {did}");
                             continue;
                         }
@@ -284,6 +295,7 @@ public partial class MainWindow
                         foreach (System.Windows.Window window in OwnedWindows) window.Close();
                         var clicked = State();
                         compared++;
+                        Counts(clicked);
                         // Si no sale nada, es de las que primero se eligen cosas y luego se aplican: ahí el clic elige otra.
                         if (clicked != before && clicked != applied && id != "lineName") notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
                     }

@@ -20,6 +20,7 @@ internal sealed class SeamTool(Editor editor, Func<ViewTransform> view, Action<s
         OptionTexts = ["Aplicar a todo el contorno"],
         TextFields = [1],
         Map = [(GebeCAD.Core.Input.DataField.Dist, "margen"), null, null],
+        More = [1, 2],
         // En cuña va una sola línea y para todas las tallas.
         ShowIf = [(1, x => string.IsNullOrWhiteSpace(x.Values[2])), (2, x => !x.Options[0] && string.IsNullOrWhiteSpace(x.Values[1]))],
     };

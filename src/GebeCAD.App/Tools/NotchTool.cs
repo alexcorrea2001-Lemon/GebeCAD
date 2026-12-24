@@ -77,6 +77,7 @@ internal sealed class NotchTool(Editor editor, Func<ViewTransform> view, Action<
         OptionTexts = ["Es un porcentaje (%) de la línea", "En una esquina: en la mitad del ángulo", "También en las otras piezas que se tocan ahí"],
         Choices = [(Number, () => NotchHelp.Names(editor))],
         ShowIf = [(Double, x => !x.Options[1])],
+        More = [Tilt, Double],
     };
 
     private bool Corner => Inputs.Options[1];

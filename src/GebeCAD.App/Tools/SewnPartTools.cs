@@ -29,7 +29,7 @@ internal sealed class StripTool : PieceStepTool
         ("Número de piquete", "0"), ("Margen (cm, vacío = el de siempre)", ""))
     {
         TextFields = [Name],
-        Choices = [(Shape, () => ["Tira: vivo, cinta, puño o cuello de punto", "Volante para fruncir", "Volante de capa (con vuelo, sin fruncir)"]), (Number, () => NotchHelp.Names(Editor))],
+        Choices = [(Shape, () => ["Tira (vivo, cinta, puño…)", "Volante para fruncir", "Volante de capa (con vuelo)"]), (Number, () => NotchHelp.Names(Editor))],
         OptionTexts = [ModelOption, "Piquete en cada unión y en cada piquete", "Al bies (hilo a 45°)"],
         ButtonText = "Crear",
         ShowIf = [(Percent, x => x.Choice(Shape) != 2), (Degrees, x => x.Choice(Shape) == 2), (Number, x => x.Options[Notched])],
@@ -221,7 +221,7 @@ internal sealed class TakeMeasureTool(Editor editor, Func<ViewTransform> view, A
     public override ToolInputs Inputs { get; } = new("Tomar medida", ("Nombre de la medida", ""), ("Cómo se mide", "0"), ("Se multiplica por (2, si el patrón es la mitad)", "1"))
     {
         TextFields = [Name],
-        Choices = [(Kind, () => ["Por la costura: una o varias líneas", "Recto, de un punto a otro", "Solo en horizontal", "Solo en vertical"])],
+        Choices = [(Kind, () => ["Por la costura (por la línea)", "Recto, de un punto a otro", "Solo en horizontal", "Solo en vertical"])],
     };
 
     private MeasureKind How => (MeasureKind)Inputs.Choice(Kind);
