@@ -6,7 +6,7 @@ Costuras, escalado y detalles.
 
 **Costuras**
 
-- **Huecos en la pieza** (Hueco): una ventana o un ojal grande dentro de la pieza, con su margen de costura. El margen va hacia dentro del hueco. Sale en el papel, en el DXF y en la marcada, y ahí puedes meter otra pieza dentro.
+- **Huecos en la pieza** (Hueco con margen): una ventana o un ojal grande dentro de la pieza, con su margen de costura. El margen va hacia dentro del hueco. Sale en el papel, en el DXF y en la marcada, y ahí puedes meter otra pieza dentro.
 - **Tres esquinas más**: sobre, escalón inclinado y espejo recortado.
 - **Unir piezas**: eliges qué escalado se queda en la unión. Si los lados no miden lo mismo, puedes casarlos por el sitio que quieras de cada uno.
 - **Copia sin costura** (Cambiar costura y corte): sale al lado una copia sin margen, y la pieza no cambia.
