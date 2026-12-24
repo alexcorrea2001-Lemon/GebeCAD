@@ -142,7 +142,7 @@ public static class Polyline
 
     private static double Cross(Vec2 a, Vec2 b) => a.X * b.Y - a.Y * b.X;
 
-    private static Vec2? SegmentIntersection(Vec2 p, Vec2 p2, Vec2 q, Vec2 q2)
+    internal static Vec2? SegmentIntersection(Vec2 p, Vec2 p2, Vec2 q, Vec2 q2)
     {
         var r = p2 - p;
         var s = q2 - q;

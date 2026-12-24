@@ -145,8 +145,13 @@ internal sealed partial class MarkerSurface
     {
         if (SelectedGuide is not int i || pressed is not { Band: false } p || i >= Marker.Guides.Count) return false;
         if (dragged is null && (pos - p.At).Length <= 4) return true;
-        dragged ??= (Marker.Guides[i], View.ScreenToWorld(new Vec2(p.At.X, p.At.Y)));
-        InvalidateVisual();
+        if (dragged is null)
+        {
+            dragged = (Marker.Guides[i], View.ScreenToWorld(new Vec2(p.At.X, p.At.Y)));
+            // Deja de estar en lo quieto.
+            InvalidateVisual();
+        }
+        InvalidateHand();
         return true;
     }
 
@@ -154,6 +159,7 @@ internal sealed partial class MarkerSurface
     {
         if (dragged is not { } d || SelectedGuide is not int i) return false;
         (dragged, pressed) = (null, null);
+        InvalidateVisual();
         ChangeGuide(i, Shifted(d.Was, cursorWorld - d.Grab));
         return true;
     }
@@ -164,9 +170,17 @@ internal sealed partial class MarkerSurface
         {
             var guide = marker.Guides[i];
             var on = i == SelectedGuide;
-            if (on && dragged is { } d) guide = Shifted(d.Was, cursorWorld - d.Grab);
+            if (on && dragged is not null) continue;
             DrawGuide(dc, marker, guide, length, on ? GuideChosenPen : GuidePen, on ? Where(marker, guide) : null, dpi);
         }
+    }
+
+    /// <summary>La que se está arrastrando, donde va el ratón.</summary>
+    private void DrawDraggedGuide(DrawingContext dc, Marker marker, double length, double dpi)
+    {
+        if (dragged is not { } d) return;
+        var guide = Shifted(d.Was, cursorWorld - d.Grab);
+        DrawGuide(dc, marker, guide, length, GuideChosenPen, Where(marker, guide), dpi);
     }
 
     /// <summary>Dónde está, en palabras.</summary>
@@ -272,7 +286,7 @@ internal sealed partial class MarkerSurface
         if (PlacingGuide is GuideKind.Across or GuideKind.Along)
         {
             var ghost = new MarkerGuide(PlacingGuide.Value, at, default, "");
-            if (ghost.Validate(marker.LayWidthMm) is null) DrawGuide(dc, marker, ghost, MarkerGeometry.Length(doc, marker), GuideGhostPen, Where(marker, ghost), dpi);
+            if (ghost.Validate(marker.LayWidthMm) is null) DrawGuide(dc, marker, ghost, LengthNow(doc), GuideGhostPen, Where(marker, ghost), dpi);
             return;
         }
         var ends = firstPoint is { } from ? (from, at) : Measuring ? Measured : null;

@@ -129,14 +129,16 @@ public static partial class MarkerGeometry
     /// <summary>Pieza a pieza en la marcada: la pieza colocada más cercana y a qué distancia (null si no hay otra).</summary>
     public static (int Index, double Distance)? NearestPiece(PatternDocument doc, Marker m, int index)
     {
-        var shape = PlacedShape(doc, m, m.Placements[index]);
+        var shape = ShapeOf(doc, m, m.Placements[index]);
+        var around = Bounds(shape);
         (int Index, double Distance)? best = null;
-        for (var i = 0; i < m.Placements.Count; i++)
+        // Primero las que pueden estar más cerca; en cuanto el recuadro de la siguiente queda más lejos que la mejor, ya está.
+        foreach (var (i, other, atLeast) in m.Placements.Select((p, i) => (p, i)).Where(x => x.i != index && Exists(doc, x.p))
+            .Select(x => (x.i, Shape: ShapeOf(doc, m, x.p))).Select(x => (x.i, x.Shape, AtLeast: Stretches.Between(around, Bounds(x.Shape)))).OrderBy(x => x.AtLeast).ThenBy(x => x.i))
         {
-            var p = m.Placements[i];
-            if (i == index || !Exists(doc, p)) continue;
-            var d = GebeCAD.Core.Construction.Measurements.Closest(shape, true, PlacedShape(doc, m, p), true).Distance;
-            if (best is null || d < best.Value.Distance) best = (i, d);
+            if (best is { } so && atLeast > so.Distance) break;
+            var d = GebeCAD.Core.Construction.Measurements.Closest(shape, true, other, true).Distance;
+            if (best is null || d < best.Value.Distance || (d == best.Value.Distance && i < best.Value.Index)) best = (i, d);
         }
         return best;
     }
@@ -197,9 +199,12 @@ public static partial class MarkerGeometry
                 if (OffBy(doc, m, p, mark, m.Placements.Take(i).Where(x => Exists(doc, x))) is double off && Math.Abs(off) > MatchTolerance)
                     Add(i, $"no casa la raya {(mark.Along ? "a lo largo" : "a través")}: se va {Cm(Math.Abs(off))}");
         }
+        // Con muchas piezas, casi todas las parejas están lejos: con el recuadro basta.
+        (Vec2 Min, Vec2 Max)[] boxes = [.. shapes.Select(x => Bounds(x.Space is { } space ? [.. x.Shape, .. space] : x.Shape))];
         for (var a = 0; a < shapes.Count; a++)
             for (var b = a + 1; b < shapes.Count; b++)
             {
+                if (Stretches.Between(boxes[a], boxes[b]) > Math.Max(0, GapBetween(shapes[a].Index, shapes[b].Index)) + Tol) continue;
                 var (sa, sb) = (shapes[a].Shape, shapes[b].Shape);
                 if (Overlaps(sa, sb))
                 {

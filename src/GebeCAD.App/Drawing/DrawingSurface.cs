@@ -348,7 +348,13 @@ internal sealed class DrawingSurface : FrameworkElement
         // El patrón ya pintado se guarda como imagen: al mover el ratón no hay que volver a trazar sus líneas.
         if (patternLayer.CacheMode is not BitmapCache { } cache || cache.RenderAtScale != dpi)
             patternLayer.CacheMode = new BitmapCache(dpi) { EnableClearType = true, SnapsToDevicePixels = true };
-        using (var layer = patternLayer.RenderOpen()) DrawPattern(layer, dpi);
+        using (var layer = patternLayer.RenderOpen())
+        {
+            // Recortado a lo que se ve: de cerca, el patrón entero sería una imagen enorme (0.52.1).
+            layer.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight)));
+            DrawPattern(layer, dpi);
+            layer.Pop();
+        }
         DrawMouseLayer();
     }
 

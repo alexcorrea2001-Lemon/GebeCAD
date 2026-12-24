@@ -71,23 +71,16 @@ public static class Measurements
     /// </summary>
     public static (double Distance, Vec2 OnA, Vec2 OnB) Closest(IReadOnlyList<Vec2> a, bool aClosed, IReadOnlyList<Vec2> b, bool bClosed)
     {
-        IReadOnlyList<Vec2> ra = aClosed ? [.. a, a[0]] : a;
-        IReadOnlyList<Vec2> rb = bClosed ? [.. b, b[0]] : b;
-        var hits = Polyline.Intersections(ra, rb);
-        if (hits.Count > 0) return (0, hits[0], hits[0]);
+        var ra = new Stretches(aClosed ? [.. a, a[0]] : [.. a]);
+        var rb = new Stretches(bClosed ? [.. b, b[0]] : [.. b]);
+        if (ra.FirstCross(rb) is { } hit) return (0, hit, hit);
         if (bClosed && Polygon.Contains(b, a[0])) return (0, a[0], a[0]);
         if (aClosed && Polygon.Contains(a, b[0])) return (0, b[0], b[0]);
-        var best = (Distance: double.MaxValue, OnA: a[0], OnB: b[0]);
+        var best = (Distance: ra.AtMost(rb) + 1e-9, OnA: a[0], OnB: b[0]);
         foreach (var p in a)
-        {
-            var c = Polyline.Closest(rb, p);
-            if (c.Distance < best.Distance) best = (c.Distance, p, c.Point);
-        }
+            if (rb.Closer(p, best.Distance) is { } c) best = (c.Distance, p, c.At);
         foreach (var p in b)
-        {
-            var c = Polyline.Closest(ra, p);
-            if (c.Distance < best.Distance) best = (c.Distance, c.Point, p);
-        }
+            if (ra.Closer(p, best.Distance) is { } c) best = (c.Distance, c.At, p);
         return best;
     }
 }

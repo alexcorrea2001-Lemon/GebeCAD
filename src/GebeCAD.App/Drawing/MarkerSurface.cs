@@ -68,7 +68,19 @@ internal sealed partial class MarkerSurface : FrameworkElement
     /// </summary>
     private sealed record Held(Placement[] Block, bool FromTray, Vec2 Grab, bool Dragging);
 
-    private Held? held;
+    /// <summary>Al cogerla o dejarla se repinta todo: deja de estar entre lo quieto, o vuelve.</summary>
+    private Held? held
+    {
+        get => inHand;
+        set
+        {
+            if (ReferenceEquals(inHand, value)) return;
+            inHand = value;
+            InvalidateVisual();
+        }
+    }
+
+    private Held? inHand;
 
     /// <summary>Piezas elegidas. Se guardan por pieza y no por su número, que cambia al deshacer.</summary>
     private readonly HashSet<MarkerInstance> chosen = [];
@@ -90,6 +102,8 @@ internal sealed partial class MarkerSurface : FrameworkElement
         FocusVisualStyle = null;
         ClipToBounds = true;
         Cursor = Cursors.Arrow;
+        AddVisualChild(clothLayer);
+        AddVisualChild(handLayer);
     }
 
     public ViewTransform View { get; } = new();
@@ -510,15 +524,73 @@ internal sealed partial class MarkerSurface : FrameworkElement
         }
     }
 
+    // En dos capas (0.52.1), como el lienzo de dibujar: con muchas piezas, repintarlas todas con cada movimiento del ratón daba tirones.
+
+    /// <summary>Lo que está quieto: la tela y las piezas. Se guarda ya pintado.</summary>
+    private readonly DrawingVisual clothLayer = new();
+
+    /// <summary>Lo que sigue al ratón: la pieza que se lleva, el rectángulo de elegir, medir y poner líneas.</summary>
+    private readonly DrawingVisual handLayer = new();
+
+    private bool handPending;
+
+    /// <summary>Largo de la marcada, guardado hasta que cambie algo.</summary>
+    private (PatternDocument Doc, int Version, double Mm)? measuredLength;
+
+    protected override int VisualChildrenCount => 2;
+
+    protected override Visual GetVisualChild(int index) => index switch
+    {
+        0 => clothLayer,
+        1 => handLayer,
+        _ => throw new ArgumentOutOfRangeException(nameof(index)),
+    };
+
+    /// <summary>Repinta solo lo que sigue al ratón.</summary>
+    private void InvalidateHand()
+    {
+        if (handPending) return;
+        handPending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, () =>
+        {
+            if (handPending) DrawHand();
+        });
+    }
+
+    /// <summary>Todo: la tela y lo que sigue al ratón.</summary>
     protected override void OnRender(DrawingContext dc)
     {
         EnsurePalette();
-        dc.DrawRectangle(Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
-        if (Editor is null) return;
-        var doc = Editor.Document;
-        var marker = Marker;
+        var all = new Rect(0, 0, ActualWidth, ActualHeight);
+        // El fondo, para que reciba el ratón en todas partes.
+        dc.DrawRectangle(Background, null, all);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var length = MarkerGeometry.Length(doc, marker);
+        if (clothLayer.CacheMode is not BitmapCache { } cache || cache.RenderAtScale != dpi)
+            clothLayer.CacheMode = new BitmapCache(dpi) { EnableClearType = true, SnapsToDevicePixels = true };
+        using (var layer = clothLayer.RenderOpen())
+        {
+            // Recortado a lo que se ve: de cerca, la marcada entera sería una imagen enorme.
+            layer.PushClip(new RectangleGeometry(all));
+            layer.DrawRectangle(Background, null, all);
+            if (Editor is not null) DrawCloth(layer, dpi);
+            layer.Pop();
+        }
+        DrawHand();
+    }
+
+    private double LengthNow(PatternDocument doc)
+    {
+        if (measuredLength is { } known && known.Doc == doc && known.Version == doc.Version) return known.Mm;
+        var mm = MarkerGeometry.Length(doc, Marker);
+        measuredLength = (doc, doc.Version, mm);
+        return mm;
+    }
+
+    private void DrawCloth(DrawingContext dc, double dpi)
+    {
+        var doc = Editor!.Document;
+        var marker = Marker;
+        var length = LengthNow(doc);
         var fabricEnd = Math.Max(length + 200, Math.Max(View.ScreenToWorld(new Vec2(ActualWidth, 0)).X, 1000));
 
         var a = View.WorldToScreen(new Vec2(0, marker.LayWidthMm));
@@ -568,9 +640,19 @@ internal sealed partial class MarkerSurface : FrameworkElement
             var at = View.WorldToScreen(new Vec2(length, marker.LayWidthMm + 40));
             dc.DrawText(label, new Point(at.X + 6, at.Y - label.Height));
         }
+    }
 
+    private void DrawHand()
+    {
+        handPending = false;
+        EnsurePalette();
+        using var dc = handLayer.RenderOpen();
+        if (Editor is null) return;
+        var (doc, marker, dpi) = (Editor.Document, Marker, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        DrawDraggedGuide(dc, marker, LengthNow(doc), dpi);
         if (held is { } h)
         {
+            var (shapes, _) = Shapes(doc);
             var block = Candidate(h, cursorWorld);
             Vec2[][] others = [.. shapes.Where((x, i) => x is not null && !InHand(marker.Placements[i])).Select(x => x!), .. marker.Flaws.Select(f => f.Outline.ToArray())];
             foreach (var p in block)
@@ -679,8 +761,9 @@ internal sealed partial class MarkerSurface : FrameworkElement
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
-            ctx.BeginFigure(P(View.WorldToScreen(shape[0])), true, true);
-            for (var i = 1; i < shape.Count; i++) ctx.LineTo(P(View.WorldToScreen(shape[i])), true, false);
+            var path = GebeCAD.Core.View.ScreenPath.Of(shape, View);
+            ctx.BeginFigure(P(path[0]), true, true);
+            for (var i = 1; i < path.Count; i++) ctx.LineTo(P(path[i]), true, false);
         }
         g.Freeze();
         dc.DrawGeometry(fill, pen, g);
@@ -813,7 +896,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
             held = new Held([.. moving.Where(i => IsValid(Marker.Placements[i])).Select(i => Marker.Placements[i])], false, View.ScreenToWorld(new Vec2(p.At.X, p.At.Y)), true);
             Changed();
         }
-        if (held is not null || pressed is { Band: true } || PlacingGuide is not null || Measuring) InvalidateVisual();
+        if (held is not null || pressed is { Band: true } || PlacingGuide is not null || Measuring) InvalidateHand();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)

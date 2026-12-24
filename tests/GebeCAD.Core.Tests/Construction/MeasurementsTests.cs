@@ -99,4 +99,59 @@ public class MeasurementsTests
         // Esquina con esquina: 180 en horizontal y 80 en vertical.
         Assert.Equal(Math.Sqrt(180 * 180 + 80 * 80), nearest.Value.Distance, 6);
     }
+
+    // ---------- Rapidez (0.52.1) ----------
+
+    /// <summary>Un contorno cualquiera con muchos puntos, como el de una pieza con curvas.</summary>
+    private static Vec2[] Blob(Random random, double x, double y, int points)
+    {
+        var (a, b, c) = (random.NextDouble() * 6, random.Next(2, 6), random.NextDouble() * 0.35);
+        return [.. Enumerable.Range(0, points).Select(i => i * 2 * Math.PI / points)
+            .Select(t => (t, r: 100 * (1 + c * Math.Sin(b * t + a)))).Select(p => new Vec2(x + p.r * Math.Cos(p.t), y + p.r * 1.5 * Math.Sin(p.t)))];
+    }
+
+    /// <summary>La cuenta de siempre: cada punto de una con cada lado de la otra.</summary>
+    private static (double Distance, Vec2 OnA, Vec2 OnB) AllWithAll(IReadOnlyList<Vec2> a, bool aClosed, IReadOnlyList<Vec2> b, bool bClosed)
+    {
+        IReadOnlyList<Vec2> ra = aClosed ? [.. a, a[0]] : a;
+        IReadOnlyList<Vec2> rb = bClosed ? [.. b, b[0]] : b;
+        var hits = Polyline.Intersections(ra, rb);
+        if (hits.Count > 0) return (0, hits[0], hits[0]);
+        if (bClosed && Polygon.Contains(b, a[0])) return (0, a[0], a[0]);
+        if (aClosed && Polygon.Contains(a, b[0])) return (0, b[0], b[0]);
+        var best = (Distance: double.MaxValue, OnA: a[0], OnB: b[0]);
+        foreach (var p in a)
+            if (Polyline.Closest(rb, p) is var c && c.Distance < best.Distance) best = (c.Distance, p, c.Point);
+        foreach (var p in b)
+            if (Polyline.Closest(ra, p) is var c && c.Distance < best.Distance) best = (c.Distance, c.Point, p);
+        return best;
+    }
+
+    [Fact]
+    public void La_distancia_sale_igual_que_comparando_todo_con_todo()
+    {
+        var random = new Random(7);
+        for (var n = 0; n < 300; n++)
+        {
+            var a = Blob(random, 0, 0, random.Next(3, 90));
+            var b = Blob(random, random.Next(-420, 420), random.Next(-420, 420), random.Next(3, 90));
+            var (aClosed, bClosed) = (random.Next(4) > 0, random.Next(4) > 0);
+            var (now, before) = (Measurements.Closest(a, aClosed, b, bClosed), AllWithAll(a, aClosed, b, bClosed));
+            Assert.Equal(before.Distance, now.Distance, 9);
+            Assert.True(now.OnA.NearlyEquals(before.OnA, 1e-6) && now.OnB.NearlyEquals(before.OnB, 1e-6), $"{n}: {now} y era {before}");
+        }
+    }
+
+    /// <summary>En la marcada con 240 piezas, elegir una tardaba más de 6 segundos por buscar así la más cercana.</summary>
+    [Fact]
+    public void Buscar_la_pieza_mas_cercana_no_se_nota()
+    {
+        var random = new Random(3);
+        var one = Blob(random, 0, 0, 700);
+        Vec2[][] others = [.. Enumerable.Range(1, 239).Select(i => Blob(random, i % 16 * 260 - 1800, i / 16 * 380 - 2600, 700))];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var near = others.Min(o => Measurements.Closest(one, true, o, true).Distance);
+        Assert.True(clock.ElapsedMilliseconds < 600, $"{clock.ElapsedMilliseconds} ms");
+        Assert.True(near >= 0);
+    }
 }
