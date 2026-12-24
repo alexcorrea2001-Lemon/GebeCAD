@@ -240,7 +240,8 @@ public class MarkerAutoTests
         var yoke = Piece("Canesú", [new(0, 5000), new(283.9, 5000), new(283.9, 5113.1), new(0, 5113.1)], [], null);
         var m = M(garments: 2) with { FabricWidthMm = 700, PieceCopies = new Dictionary<int, int> { [back] = 0, [belt] = 2, [yoke] = 2 }, Flaws = [new FabricFlaw(new Vec2(0, 0), new Vec2(4000, 700))] };
         var seen = 0;
-        for (var seed = 1; seed <= 8; seed++)
+        // Por tiempo, un ordenador lento enseña menos: se sigue hasta haber visto bastantes.
+        for (var seed = 1; seed <= 8 || (seen <= 8 && seed <= 80); seed++)
             Right(MarkerGeometry.PlaceAll(doc, m, For(0.15) with { Seed = seed }, x =>
             {
                 seen++;

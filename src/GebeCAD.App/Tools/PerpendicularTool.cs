@@ -239,6 +239,7 @@ internal sealed class CircleTool(Editor editor, Func<ViewTransform> view, Action
             (Ini, x => x.Choice(Way) is ByCenter or >= OneLine), (Fin, x => x.Choice(Way) is ByCenter or >= OneLine),
         ],
         ShowOptionIf = [(1, x => x.Choice(Way) != ByThree)],
+        More = [Center, Hole, Ini, Fin],
     };
 
     private int Mode => Inputs.Choice(Way);
