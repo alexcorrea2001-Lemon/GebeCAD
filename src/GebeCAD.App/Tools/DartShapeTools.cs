@@ -298,6 +298,7 @@ internal sealed class DartSeriesTool(Editor editor, Func<ViewTransform> view, Ac
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (first is { } old && Doc.FindLine(old.LineId) is null) first = null;
+        var fresh = first is null;
         if (first is null)
         {
             if (Edge(screenPx, worldMm) is not { } edge)
@@ -311,7 +312,8 @@ internal sealed class DartSeriesTool(Editor editor, Func<ViewTransform> view, Ac
         var a = first.Value;
         var ok = Run(() => Make(Doc, a, worldMm));
         if (ok) Editor.SelectPiece(a.PieceId);
-        if (ok || !Inputs.IsEmpty(Length)) Cancel();
+        // Si no sale, lo que ya estaba marcado se queda; el borde de este mismo clic, no.
+        if (ok || fresh) Cancel();
     }
 
     private (int, int, Vec2)? Edge(Vec2 screenPx, Vec2 worldMm) => Editor.HitPieceEdge(screenPx, worldMm, View) is { } hit

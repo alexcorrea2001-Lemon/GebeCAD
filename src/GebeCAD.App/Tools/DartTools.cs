@@ -113,6 +113,9 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
         : tip is null ? "Pinza: haz clic dentro de la pieza, hasta donde llega la punta (Esc cancela)"
         : "Pinza: separa el ratón para dar el ancho y haz clic, o escríbelo y pulsa «Aplicar» (Esc cancela)";
 
+    /// <summary>Dónde va, contando el Ini o el Fin escritos después del clic.</summary>
+    private (int PieceId, LinePlace Place)? First => first is { } f ? (f.PieceId, Placed(f.Place, Ini, Fin)) : null;
+
     protected override bool AtStart => first is null;
 
     public override Vec2? Anchor => first?.Place.At;
@@ -120,7 +123,7 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (first is { } old && (Doc.FindPiece(old.PieceId) is null || Doc.FindLine(old.Place.LineId) is null)) Cancel();
-        if (first is not { } a)
+        if (First is not { } a)
         {
             if (Editor.HitPieceEdge(screenPx, worldMm, View) is not { } hit)
             {
@@ -149,15 +152,14 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public override void Submit()
     {
-        if (first is not { } a) Say("Primero haz clic en el borde, donde va la pinza.");
-        else if (tip is not { } to) Say("Haz clic dentro de la pieza, hasta donde llega la punta.");
-        else if (Inputs.IsEmpty(Width)) Say("Escribe el ancho, o dalo con el ratón y haz clic.");
-        else Create(a, to, null);
+        if (First is not { } a) Say("Primero haz clic en el borde, donde va la pinza.");
+        else if (Inputs.IsEmpty(Width)) Say(tip is null ? "Haz clic dentro de la pieza, hasta donde llega la punta." : "Escribe el ancho, o dalo con el ratón y haz clic.");
+        else Create(a, tip ?? Mouse, null);
     }
 
     private void Create((int PieceId, LinePlace Place) a, Vec2 to, double? width)
     {
-        if (!Run(() => Make(Doc, a, to, width ?? EditRun.Mm(Inputs, Width)))) return;
+        if (!Try(() => Placed(a.Place, Ini, Fin, strict: true)) || !Run(() => Make(Doc, a, to, width ?? EditRun.Mm(Inputs, Width)))) return;
         Editor.SelectPiece(a.PieceId);
         Cancel();
     }
@@ -196,7 +198,7 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public override double? Live(DataField field)
     {
-        if (first is not { } a)
+        if (First is not { } a)
         {
             if (field is not (DataField.Ini or DataField.Fin) || Editor.HitPieceEdge(MouseScreen, Mouse, View) is not { } edge) return null;
             var poly = Doc.LinePolyline(edge.Line);
@@ -215,7 +217,7 @@ internal sealed class DartTool(Editor editor, Func<ViewTransform> view, Action<s
 
     public override void Render(DrawingContext dc, ViewTransform v)
     {
-        if (first is not { } a)
+        if (First is not { } a)
         {
             if (Editor.HitPieceEdge(MouseScreen, Mouse, v) is not null) MarkPlace(dc, v, Ini, Fin);
             return;

@@ -333,6 +333,7 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
     protected override void Click(Vec2 screenPx, Vec2 worldMm)
     {
         if (corner is int c && Doc.FindPoint(c) is null) Cancel();
+        var fresh = corner is null;
         if (corner is null)
         {
             if (firstLine is null && Editor.HitPoint(screenPx, View) is { } p) corner = p.Id;
@@ -356,7 +357,7 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
             if (corner is null || Inputs.IsEmpty(0)) return;
         }
         if (Run(() => Make(Doc, Radius(worldMm)))) Cancel();
-        else if (!Inputs.IsEmpty(0)) Cancel();
+        else if (fresh) Cancel();
     }
 
     public override void Cancel() => (firstLine, secondLine, corner) = (null, null, null);
