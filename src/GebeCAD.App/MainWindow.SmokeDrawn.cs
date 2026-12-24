@@ -195,6 +195,9 @@ public partial class MainWindow
             {
                 var (tried, compared) = (0, 0);
                 var notes = new List<string>();
+                // Las que hacen una pieza nueva la dejan a un lado, a la derecha de todo; las de un punto solo enseñan su marca.
+                var aside = id is "strip" or "facing" or "fusible";
+                var dots = id is "point" or "markPoint";
                 for (var seed = 1; seed <= 18; seed++)
                 {
                     var random = new Random(seed * 977 + id.Length * 31 + id[0]);
@@ -235,15 +238,18 @@ public partial class MainWindow
                     {
                         if (!Prepare()) continue;
                         tried++;
+                        Preview.Marks.Clear();
                         Preview.Recorder = [];
                         Render();
                         var drawn = Preview.Recorder;
+                        if (dots) drawn.AddRange(Preview.Marks.Select(m => (IReadOnlyList<Vec2>)[m]));
                         Preview.Recorder = null;
                         CommitValues(true);
                         foreach (System.Windows.Window window in OwnedWindows) window.Close();
                         var applied = State();
                         void Seen(string how)
                         {
+                            if (aside) return;
                             var places = Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)).ToList();
                             if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
                                 notes.Add($"{how} salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0].X:0},{unseen[0].Y:0} · {did}");
@@ -271,8 +277,8 @@ public partial class MainWindow
                         foreach (System.Windows.Window window in OwnedWindows) window.Close();
                         var clicked = State();
                         compared++;
-                        if (clicked == before) notes.Add($"con un clic no sale nada («{MessageText.Text}») y con «Aplicar» sí · {did}");
-                        else if (clicked != applied) notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
+                        // Si no sale nada, es de las que primero se eligen cosas y luego se aplican: ahí el clic elige otra.
+                        if (clicked != before && clicked != applied) notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
                     }
                     catch (Exception e)
                     {
@@ -281,7 +287,7 @@ public partial class MainWindow
                     Preview.Recorder = null;
                 }
                 Console.WriteLine($"Repaso escrito: {id}, {tried} veces, {compared} comparadas, {notes.Count} distintas");
-                foreach (var note in notes.Take(4)) Console.WriteLine($"Repaso escrito    {note}");
+                wrong.AddRange(notes.Take(4).Select(note => $"{id}: {note}"));
             }
         }
         Try(Everywhere);

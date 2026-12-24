@@ -18,6 +18,7 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
     private const int X = 0, Y = 1, FromIni = 2, FromFin = 3;
 
     private Vec2? preview;
+    private Vec2? mouse;
     private int? hoverLine;
 
     public ToolInputs Inputs { get; } = Make(mark);
@@ -50,16 +51,46 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
             report("Con Ini o Fin escritos, haz clic sobre la línea en la que se miden.");
             return;
         }
-        if (Inputs.IsEmpty(X) || Inputs.IsEmpty(Y))
+        if (!PlaceTyped)
         {
             report("Escribe X e Y, o haz clic donde quieres el punto.");
             return;
         }
-        if (Inputs.TryGetMm(X, report, out var x) && Inputs.TryGetMm(Y, report, out var y)) Put(new Vec2(x, y), onLine: false);
+        if (mouse is null && (Inputs.IsEmpty(X) || Inputs.IsEmpty(Y)))
+        {
+            report(Inputs.IsEmpty(X) ? "Falta X. Escríbela, o pon el ratón donde quieres el punto." : "Falta Y. Escríbela, o pon el ratón donde quieres el punto.");
+            return;
+        }
+        PutTyped(mouse ?? default);
+    }
+
+    /// <summary>Con X o Y escritas, el punto va ahí; la que falta la pone el ratón (0.53).</summary>
+    private bool PlaceTyped => !Inputs.IsEmpty(X) || !Inputs.IsEmpty(Y);
+
+    private Vec2 Typed(Vec2 at) => new(EditRun.OptionalMm(Inputs, X) ?? at.X, EditRun.OptionalMm(Inputs, Y) ?? at.Y);
+
+    private void PutTyped(Vec2 at)
+    {
+        try
+        {
+            Put(Typed(at), onLine: false);
+        }
+        catch (ArgumentException e)
+        {
+            report(e.Message);
+            return;
+        }
+        // Las dos escritas valen para un punto; con una sola se pueden seguir poniendo en la misma línea recta.
+        if (!Inputs.IsEmpty(X) && !Inputs.IsEmpty(Y)) Inputs.Values[X] = Inputs.Values[Y] = "";
     }
 
     public void OnMouseDown(Vec2 screenPx, Vec2 worldMm)
     {
+        if (PlaceTyped && !OnLineTyped && !(mark && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)))
+        {
+            PutTyped(Place(screenPx, worldMm));
+            return;
+        }
         if (editor.HitPoint(screenPx, view()) is { } existing && !OnLineTyped)
         {
             if (mark && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && editor.Document.MarkedPoints.Contains(existing.Id)
@@ -121,6 +152,7 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
     public void OnMouseMove(Vec2 screenPx, Vec2 worldMm)
     {
         hoverLine = editor.HitLine(screenPx, view())?.Id;
+        mouse = Place(screenPx, worldMm);
         preview = editor.HitPoint(screenPx, view()) is null ? Place(screenPx, worldMm) : null;
     }
 
@@ -137,7 +169,20 @@ internal sealed class PointTool(Editor editor, Func<ViewTransform> view, Action<
 
     public void Render(DrawingContext dc, ViewTransform v)
     {
-        if (preview is { } p) Preview.Marker(dc, v, p);
+        if (!PlaceTyped || OnLineTyped)
+        {
+            if (preview is { } p) Preview.Marker(dc, v, p);
+            return;
+        }
+        if (mouse is null && (Inputs.IsEmpty(X) || Inputs.IsEmpty(Y))) return;
+        try
+        {
+            Preview.Marker(dc, v, Typed(mouse ?? default));
+        }
+        catch (ArgumentException)
+        {
+            // Mientras se escribe, lo que hay puede no ser todavía un número.
+        }
     }
 
     private Vec2 Place(Vec2 screenPx, Vec2 worldMm) =>

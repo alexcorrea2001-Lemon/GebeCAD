@@ -363,7 +363,21 @@ internal sealed class RoundCornerTool(Editor editor, Func<ViewTransform> view, A
         Glow(dc, v, secondLine);
         if (Anchor is not { } at)
         {
-            if (firstLine is null && Editor.HitPoint(MouseScreen, v) is { } p) Preview.Marker(dc, v, p.Position);
+            var over = firstLine is null ? Editor.HitPoint(MouseScreen, v) : null;
+            if (over is { } p) Preview.Marker(dc, v, p.Position);
+            if (Inputs.IsEmpty(0)) return;
+            // Con el radio escrito, el clic siguiente ya la redondea: se ve antes de hacerlo (0.53).
+            var second = firstLine is null ? null : Editor.HitLine(MouseScreen, v);
+            if (over is null && (second is null || second.Id == firstLine)) return;
+            try
+            {
+                var typed = EditRun.OptionalMm(Inputs, 0)!.Value;
+                Ghost(dc, v, $"{over?.Id}|{firstLine}|{second?.Id}|{typed:0.##}",
+                    d => over is { } point ? LineEdits.RoundCorner(d, point.Id, typed) : LineEdits.RoundCorner(d, firstLine!.Value, second!.Id, typed));
+            }
+            catch (ArgumentException)
+            {
+            }
             return;
         }
         Preview.Marker(dc, v, at);

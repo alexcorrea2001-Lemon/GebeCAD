@@ -76,6 +76,9 @@ internal static class Preview
     /// <summary>Lo que se va dibujando, si alguien lo apunta: la prueba de humo comprueba que lo que se ve es lo que sale (0.53).</summary>
     internal static List<IReadOnlyList<Vec2>>? Recorder { get; set; }
 
+    /// <summary>Lo mismo con las marcas de puntos.</summary>
+    internal static List<Vec2> Marks { get; } = [];
+
     public static void Polyline(DrawingContext dc, ViewTransform view, IReadOnlyList<Vec2> worldPts, Pen pen)
     {
         if (worldPts.Count < 2) return;
@@ -93,6 +96,7 @@ internal static class Preview
 
     public static void Marker(DrawingContext dc, ViewTransform view, Vec2 world)
     {
+        if (Recorder is not null) Marks.Add(world);
         var s = view.WorldToScreen(world);
         dc.DrawEllipse(null, Highlight, P(s), 5, 5);
     }
