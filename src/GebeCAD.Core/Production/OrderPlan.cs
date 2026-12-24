@@ -102,13 +102,13 @@ public static class OrderPlan
         return model.Doc.PiecesOnTable.Where(p => Cutting.CutsInSize(model.Doc, p.Id, item.Size, model.Variant)).Select(p => (model, p, MarkerGeometry.CopiesOf(doc, blank, model.IdOf(p.Id)))).Where(x => x.Item3 > 0);
     }
 
-    /// <summary>Lo que gasta de largo una prenda, estimado: lo que ocupan sus piezas entre el ancho y el aprovechamiento.</summary>
+    /// <summary>Lo que gasta de largo una prenda, estimado: lo que ocupan sus piezas, con lo que encoja la tela, entre el ancho y el aprovechamiento.</summary>
     public static double GarmentLength(PatternDocument doc, OrderFabric fabric, PlanItem item)
     {
         var efficiency = doc.Model.FabricNamed(fabric.Name)?.EfficiencyPct ?? Costing.AssumedEfficiencyPct;
         var o = doc.MarkerOf(fabric.Name).Options;
         var sheets = o.PerPlacement == 2 && o.Spread is FabricSpread.FaceToFace or FabricSpread.Tubular ? 2 : 1;
-        return PiecesOf(doc, fabric.Name, item).Sum(x => x.Copies * Costing.CutArea(x.Model.Doc, x.Piece, item.Size)) / (fabric.WidthMm * sheets * efficiency / 100);
+        return PiecesOf(doc, fabric.Name, item).Sum(x => x.Copies * Costing.CutArea(x.Model.Doc, x.Piece, item.Size)) * o.Growth.Length * o.Growth.Width / (fabric.WidthMm * sheets * efficiency / 100);
     }
 
     /// <summary>Hojas que se tienden cada vez que se corta: dos con la tela enfrentada.</summary>

@@ -260,6 +260,19 @@ public class OrderPlanTests
     }
 
     [Fact]
+    public void Lo_que_encoge_la_tela_cuenta_en_lo_que_se_gasta()
+    {
+        var order = Order(("40", 10));
+        var plan = OrderPlan.All(doc, order)[0];
+        var before = OrderPlan.LengthOf(doc, plan, plan.Markers[0]).Mm;
+        var cost = Costing.Of(doc, doc.Model.Fabrics, null).Fabrics[0].LengthMm;
+        stack.Execute(new SetMarkerCommand(doc.MarkerOf("Principal") with { Settings = MarkerSettings.Default with { ShrinkLengthPct = 20, ShrinkWidthPct = 10 } }, "Tela"));
+        Assert.Equal(before / 0.8 / 0.9, OrderPlan.LengthOf(doc, plan, plan.Markers[0]).Mm, 6);
+        Assert.Equal(cost / 0.8 / 0.9, Costing.Of(doc, doc.Model.Fabrics, null).Fabrics[0].LengthMm, 6);
+        Assert.Equal(20, Costing.Of(doc, doc.Model.Fabrics, null).Fabrics[0].WastePct, 6);
+    }
+
+    [Fact]
     public void Enfrentada_cada_vez_son_dos_hojas()
     {
         var m = doc.MarkerOf("Principal");

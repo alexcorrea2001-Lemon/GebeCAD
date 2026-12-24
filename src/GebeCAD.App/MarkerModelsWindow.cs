@@ -152,11 +152,12 @@ internal sealed class MarkerModelsWindow : Window
         }
         var marker = doc.MarkerOf(fabric);
         cloth.Show(doc, fabric, ColorNumber(chosen));
-        var models = MarkerGeometry.ModelsIn(doc, marker);
+        var models = MarkerGeometry.ModelsIn(doc, marker).Where(m => marker.Quantities(m.Number).Sum() > 0 || m.Number == ColorNumber(chosen)).ToArray();
+        var worn = models.Count(m => marker.Quantities(m.Number).Sum() > 0);
         var needed = MarkerGeometry.RequiredInstances(doc, marker).GroupBy(MarkerBook.ModelOf).ToDictionary(g => g.Key, g => g.Count());
         var total = models.Sum(m => marker.Quantities(m.Number).Sum());
         garments.Text = Count(total, "prenda", "prendas");
-        together.Text = $"{(models.Count == 1 ? "de un solo modelo" : $"de {models.Count} modelos")}, con {Count(needed.Values.Sum(), "pieza", "piezas")} en {doc.NameOf(fabric)}";
+        together.Text = $"{(worn <= 1 ? "de un solo modelo" : $"de {worn} modelos")}, con {Count(needed.Values.Sum(), "pieza", "piezas")} en {doc.NameOf(fabric)}";
         legend.Children.Clear();
         foreach (var m in models)
             legend.Children.Add(new DockPanel

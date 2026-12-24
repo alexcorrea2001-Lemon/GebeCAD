@@ -209,8 +209,9 @@ public static class Costing
         var width = order is not null && order.Fabric == f.Name ? order.WidthMm : f.WidthMm;
         var (source, efficiency) = f.EfficiencyPct is double typed ? (CostSource.Typed, typed) : (CostSource.Assumed, AssumedEfficiencyPct);
 
-        // Superficie de tela en piezas (con su margen) de una prenda de cada talla.
-        double[][] areas = [.. lines.Select(l => sizes.Select(k => pieces.Sum(p => CopiesIn(doc, p, l.Variant, f.Name, first, k) is > 0 and var n ? n * CutArea(doc, p, k) : 0)).ToArray())];
+        // Superficie de tela en piezas (con su margen, y más grandes si la tela encoge) de una prenda de cada talla.
+        var (longer, wider) = doc.MarkerOf(f.Name).Options.Growth;
+        double[][] areas = [.. lines.Select(l => sizes.Select(k => pieces.Sum(p => CopiesIn(doc, p, l.Variant, f.Name, first, k) is > 0 and var n ? n * CutArea(doc, p, k) * longer * wider : 0)).ToArray())];
         // La de una prenda de cada variante: la media de las tallas que se piden o, si no se pide ninguna, la de la talla base.
         double[] each = [.. lines.Select((_, i) => quantities[i].Sum() is > 0 and var n ? sizes.Sum(k => areas[i][k] * quantities[i][k]) / n : areas[i][doc.CutSizes.BaseIndex])];
         var needed = lines.Select((_, i) => sizes.Sum(k => areas[i][k] * quantities[i][k])).Sum();
