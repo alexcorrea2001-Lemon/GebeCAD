@@ -42,7 +42,7 @@ internal sealed class ModelPiecePicture(IReadOnlyList<Vec2> shape, int model) : 
     protected override void OnRender(DrawingContext dc)
     {
         if (ActualWidth < 8 || ActualHeight < 8) return;
-        dc.DrawGeometry(ModelColors.Brush(model, 0.18), ModelColors.Pen(model, 1.4), ClothStrip.Fit(shape, new Rect(3, 3, ActualWidth - 6, ActualHeight - 6)));
+        dc.DrawGeometry(ModelColors.Brush(model, 0.18), ModelColors.Pen(model, 1.4), ModelsCloth.Fit(shape, new Rect(3, 3, ActualWidth - 6, ActualHeight - 6)));
     }
 }
 
@@ -50,7 +50,7 @@ internal sealed class ModelPiecePicture(IReadOnlyList<Vec2> shape, int model) : 
 /// La tela extendida, saliendo de su rollo, con las piezas de cada modelo en su color (0.51). Las que aún no se han colocado van a trazos. Al pinchar una
 /// pieza se elige su modelo.
 /// </summary>
-internal sealed class ClothStrip : FrameworkElement
+internal sealed class ModelsCloth : FrameworkElement
 {
     private const double RollPx = 26;
     private readonly record struct Piece(int Model, Vec2[] Shape, bool Placed);

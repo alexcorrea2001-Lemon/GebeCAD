@@ -30,7 +30,7 @@ internal sealed class MarkerModelsWindow : Window
     private readonly Func<string?> pickFile;
     private readonly Func<string, PatternDocument?> open;
     private readonly Func<MarkerSet, string, string?> apply;
-    private readonly ClothStrip cloth = new() { Height = 178 };
+    private readonly ModelsCloth cloth = new() { Height = 178 };
     private readonly TextBlock garments = new() { FontSize = 30, FontWeight = FontWeights.SemiBold, LineHeight = 34, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
     private readonly TextBlock together = Muted("", 12.5);
     private readonly StackPanel legend = new() { Margin = new Thickness(0, 12, 0, 0) };
