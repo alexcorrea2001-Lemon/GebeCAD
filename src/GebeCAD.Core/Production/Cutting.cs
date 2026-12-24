@@ -115,7 +115,25 @@ public static class Cutting
         foreach (var other in doc.ForMarkers.Models.Where(x => x.Number > 0))
             start = start.WithQuantities(other.Number, doc.Order is { } o && o.TotalGarments(doc) > 0 && o.Rows.Any(r => r.Model == other.Number) ? [.. other.Doc.CutSizes.Names.Select(n => o.QuantityOf(other.Number, n))] : doc.Markers.Select(m => m.Quantities(other.Number)).FirstOrDefault(q => q.Count > 0)
                 ?? doc.Guests.FirstOrDefault(g => g.Number == other.Number)?.Quantities ?? new int[doc.CutSizes.Count]);
-        return start;
+        return doc.Order is null ? start : Smaller(start);
+    }
+
+    /// <summary>
+    /// Un pedido grande no cabe en una marcada: mientras no se reparte (0.52), se empieza con las mismas proporciones en pequeño o, si no salen justas, con una
+    /// prenda de cada talla que se pide.
+    /// </summary>
+    private static Marker Smaller(Marker m)
+    {
+        const int most = 30;
+        int[] all = [.. m.SizeQuantities, .. m.GuestQuantities.Values.SelectMany(q => q)];
+        if (all.Sum() <= most) return m;
+        var common = all.Where(q => q > 0).Aggregate((a, b) =>
+        {
+            while (b > 0) (a, b) = (b, a % b);
+            return a;
+        });
+        int Fewer(int q) => q == 0 ? 0 : all.Sum() / common <= most ? q / common : 1;
+        return m with { SizeQuantities = [.. m.SizeQuantities.Select(Fewer)], GuestQuantities = m.GuestQuantities.ToDictionary(g => g.Key, g => (IReadOnlyList<int>)[.. g.Value.Select(Fewer)]) };
     }
 
     /// <summary>¿Se corta la pieza en esa talla según el modelo? (Sin corte en el modelo: en todas.) Una talla especial se corta como la suya.</summary>

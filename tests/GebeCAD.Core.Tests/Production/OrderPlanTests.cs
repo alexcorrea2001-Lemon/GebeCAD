@@ -247,6 +247,19 @@ public class OrderPlanTests
     }
 
     [Fact]
+    public void Sin_repartir_un_pedido_grande_la_marcada_empieza_en_pequeno()
+    {
+        Variants();
+        stack.Execute(new SetOrderCommand(Order(("38", 40), ("40", 80)).WithRow(Short, 0, Q(("42", 40)))));
+        Assert.Equal([0, 1, 2, 0, 0], doc.MarkerOf("Principal").SizeQuantities);
+        Assert.Equal([0, 0, 0, 1, 0], doc.MarkerOf("Principal").Quantities(Short));
+        stack.Execute(new SetOrderCommand(Order(("38", 41), ("40", 80))));
+        Assert.Equal([0, 1, 1, 0, 0], doc.MarkerOf("Principal").SizeQuantities);
+        stack.Execute(new SetOrderCommand(Order(("38", 3), ("40", 5))));
+        Assert.Equal([0, 3, 5, 0, 0], doc.MarkerOf("Principal").SizeQuantities);
+    }
+
+    [Fact]
     public void Enfrentada_cada_vez_son_dos_hojas()
     {
         var m = doc.MarkerOf("Principal");

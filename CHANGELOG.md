@@ -1,5 +1,31 @@
 # Historial de versiones
 
+## [0.52.0]
+
+Órdenes: escribes lo que se pide y la app lo reparte en marcadas, con sus tallas y sus capas.
+
+**Nuevo**
+
+- **Repartir la orden** (Orden de producción): pones las prendas de cada talla, cuántas capas se pueden tender y cuántas prendas caben en una marcada, y salen solas las marcadas que hacen falta. Sale justo lo que se pide, con los menos tendidos posibles. Arriba ves la mesa de corte con cada montón de tela, y cambia mientras escribes.
+- **Se puede cambiar a mano**: las prendas y las capas de cada marcada, o añadir y quitar. Al momento dice qué falta y qué sobra.
+- **Colores**: la orden puede llevar varios, cada uno con sus cantidades. Los que llevan las mismas tallas se tienden juntos. Si a una tela el color le da igual, como un forro, se corta todo junto.
+- **Hacer las marcadas** las crea en «Marcada», cada una con su número: Principal 1, Principal 2… Si cambia la orden, las que siguen valiendo se quedan con todo colocado.
+- **Variantes** (Producción › Variantes): la misma prenda con otras piezas o con alguna de otra tela, sin hacer otro patrón. Manga larga y manga corta, por ejemplo. Se piden en la orden y en la marcada como un modelo más, y el costo dice lo que sale cada una.
+- **Otros modelos en la orden**: también se piden las prendas de los patrones añadidos a la marcada.
+- **Telas guardadas** (Tela y permisos): guardas una tela con su nombre, con su ancho, cómo se tiende, lo que deja, lo que encoge, sus rayas, sus capas y los huecos de cada tipo de pieza. Después la eliges en cualquier patrón, en la marcada o en la orden.
+
+**Cambia**
+
+- La ventana de la orden es nueva. Lo que antes era «Pasar a la marcada» es ahora «Hacer las marcadas», y vale para todas las telas a la vez.
+- La hoja de la orden lleva las marcadas con sus capas de cada color, su largo y la tela que gastan.
+- «Tela y permisos» vale para todas las marcadas de esa tela, y ahora también lleva el ancho.
+- Las capas y el largo que tenías guardados para cada tipo de tela pasan a ser telas guardadas.
+
+**Ten en cuenta**
+
+- El largo de una marcada sin hacer es una estimación (≈). Al colocar sus piezas, se cambia por el de verdad.
+- Los archivos guardados con esta versión no se abren con las anteriores. Los de antes se abren igual que siempre.
+
 ## [0.51.0]
 
 Varios modelos en la misma tela: una chaqueta y su pantalón, por ejemplo, se cortan juntos en una sola marcada.

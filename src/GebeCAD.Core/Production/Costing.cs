@@ -69,6 +69,9 @@ public sealed record CostSheet(int Garments, bool FromOrder, IReadOnlyList<int> 
 {
     public double ExpensesPerGarment => Expenses.Sum(e => e.Amount);
 
+    /// <summary>De qué variante es la tela de cada talla; en blanco, si el modelo no las tiene.</summary>
+    public string SizesOf { get; init; } = "";
+
     /// <summary>Lo que cuesta cada variante, si el modelo las tiene (0.52).</summary>
     public IReadOnlyList<VariantCost> Variants { get; init; } = [];
 
@@ -149,7 +152,7 @@ public static class Costing
         var total = all.Sum(Mm);
         IReadOnlyList<int> Out(int line) => [.. Enumerable.Range(0, doc.CutSizes.Count).Select(k => all.Sum(x => x.Marker.QuantityOf(line, k) * x.Marker.Repeats))];
         return new MarkerMeasure(fabric, all[0].Marker.FabricWidthMm, total, all.Sum(x => Mm(x) * (x.Measured?.EfficiencyPct ?? 0)) / Math.Max(total, 1e-9), Out(0),
-            all.Any(x => x.Measured is null) ? "falta alguna marcada por hacer" : all.Select(x => x.Measured!.Problem).FirstOrDefault(p => p is not null))
+            all.Any(x => x.Measured is null) ? "falta por hacer alguna marcada de la orden" : all.Select(x => x.Measured!.Problem).FirstOrDefault(p => p is not null) is { } bad ? "en una marcada de la orden, " + bad : null)
         {
             Others = LinesOf(doc).Where(l => l.Line > 0).ToDictionary(l => l.Line, l => Out(l.Line)),
             Planned = all.Length, Plies = all.Sum(x => x.Marker.Repeats * MarkerGeometry.PliesPerLay(x.Marker.Options)),
@@ -191,6 +194,7 @@ public static class Costing
         return new CostSheet(garments, order is not null, [.. Enumerable.Range(0, doc.CutSizes.Count).Select(k => quantities.Sum(q => q[k]))], rows, total, total / garments,
             [.. rows.Where(r => r.Pieces > 0 && r.Cost is null).Select(r => r.Fabric)], expenses ?? doc.Model.Expenses)
         {
+            SizesOf = lines[Shown(quantities)].Name,
             Variants = doc.Model.Variants.Count == 0 ? [] : [.. lines.Select((l, i) => new VariantCost(l.Name, quantities[i].Sum(),
                 fabrics.All(f => f.PricePerMetre is null) ? null : fabrics.Select((f, k) => (f.PricePerMetre ?? 0) * rows[k].PerVariantMm[i] / 1000).Sum()))],
         };
@@ -252,16 +256,18 @@ public static class Costing
         else
         {
             length = needed / (width * efficiency / 100);
-            note = marker?.Problem is { } why ? $"Estimado: en la marcada {why}."
+            note = marker?.Problem is { } why ? $"Estimado: {(marker.Planned > 0 ? "" : "en la marcada ")}{why}."
                 : source == CostSource.Typed ? "Estimado con el aprovechamiento escrito." : $"Estimado al {AssumedEfficiencyPct:0} %. Para el dato exacto, haz su marcada.";
         }
         length *= extra;
         // Con variantes, la de cada talla es de la primera que se pida.
-        var shown = Math.Max(0, Array.FindIndex(quantities, q => q.Sum() > 0));
-        var perSize = areas[shown].Select(a => length * a / needed).ToArray();
+        var perSize = areas[Shown(quantities)].Select(a => length * a / needed).ToArray();
         double? cost = f.PricePerMetre is double price ? length / 1000 * price : null;
         return new(f.Name, width, source, efficiency, plies, count, length, length / garments, (1 - needed / (length * width * layers)) * 100, cost, cost / garments, perSize, note) { PerVariantMm = [.. each.Select(a => length * a / needed)] };
     }
+
+    /// <summary>La primera variante de la que se pide alguna prenda.</summary>
+    private static int Shown(int[][] quantities) => Math.Max(0, Array.FindIndex(quantities, q => q.Sum() > 0));
 
     internal static double CutArea(PatternDocument doc, PieceEntity piece, int size)
     {

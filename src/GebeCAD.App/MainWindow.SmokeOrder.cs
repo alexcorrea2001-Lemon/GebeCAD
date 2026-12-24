@@ -187,6 +187,21 @@ public partial class MainWindow
         cloth.Pick("Popelín");
         Expect(cloth.Apply() && Doc().Marker.Options is { ShrinkLengthPct: 3, Bundling: Bundling.AlternateGarments }, "elegir una tela guardada no pone lo suyo. " + cloth.Says);
 
+        // «Otros modelos» y el costo, con variantes.
+        ShowMarkerOf(new MarkerKey("Principal", 2));
+        var models = NewModelsWindow();
+        models.ShowActivated = false;
+        models.Show();
+        models.Pick(corta);
+        Expect(models.Listed == 2 && models.OnCloth(corta) > 0, "«Otros modelos» no enseña las variantes.");
+        Capture(models, "modelos-variantes.png");
+        models.Close();
+        var costs = NewCostWindow();
+        costs.ShowActivated = false;
+        costs.Show();
+        Capture(costs, "costo-variantes.png");
+        costs.Close();
+
         var html = OrderSheet.Html(Doc(), Doc().Order!, DateTime.Now);
         Expect(html.Contains("Orden 2417", StringComparison.Ordinal) && html.Contains("Azul marino", StringComparison.Ordinal) && html.Contains("Marcadas de Forro", StringComparison.Ordinal), "a la hoja de la orden le falta algo.");
         PatternModeButton.IsChecked = true;

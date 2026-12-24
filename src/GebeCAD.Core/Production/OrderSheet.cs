@@ -24,7 +24,7 @@ public static class OrderSheet
           .Append("@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Arial,sans-serif;font-size:11pt;color:#1d2733;margin:0}")
           .Append("h1{font-size:18pt;margin:0 0 2mm}h2{font-size:12pt;margin:6mm 0 2mm;border-bottom:1px solid #9aa6b2;padding-bottom:1mm}")
           .Append(".sub{color:#5f6b78;margin:0 0 4mm}table{border-collapse:collapse;width:100%;margin-top:3mm}th,td{border:1px solid #9aa6b2;padding:1.5mm 2mm;text-align:left}")
-          .Append("th{background:#eef1f4}td.n,th.n{text-align:right}dl{display:grid;grid-template-columns:48mm 1fr;gap:1mm 4mm;margin:0}dt{color:#5f6b78}dd{margin:0}")
+          .Append("th{background:#eef1f4}td.n,th.n{text-align:right}td.n{white-space:nowrap}tr{break-inside:avoid}h2{break-after:avoid}dl{display:grid;grid-template-columns:48mm 1fr;gap:1mm 4mm;margin:0}dt{color:#5f6b78}dd{margin:0}")
           .Append(".tot td{font-weight:600}.foot{margin-top:8mm;color:#5f6b78;font-size:9pt}")
           .Append("</style></head><body>");
         sb.Append("<h1>").Append(E(title)).Append("</h1>");

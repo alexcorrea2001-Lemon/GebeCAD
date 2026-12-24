@@ -64,7 +64,7 @@ internal sealed class CostWindow : Window
         pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(11, GridUnitType.Star) });
         pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(13, GridUnitType.Star) });
-        var sizes = Card(Column(Heading("Tela de una prenda en cada talla"), perSize));
+        var sizes = Card(Column(Heading(doc.Model.Variants.Count > 1 ? "Cada variante y cada talla" : "Tela de una prenda en cada talla"), perSize));
         Grid.SetColumn(sizes, 2);
         pair.Children.Add(Card(ExpensesPart()));
         pair.Children.Add(sizes);
@@ -419,6 +419,7 @@ internal sealed class CostWindow : Window
             }
             perSize.Children.Add(Muted("Lo que cuesta cada variante"));
             perSize.Children.Add(each);
+            perSize.Children.Add(Muted($"Tela de cada talla de {sheet.SizesOf}"));
         }
         perSize.Children.Add(new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
     }

@@ -64,7 +64,7 @@ public static class CostPage
             sb.Append("</table>");
         }
 
-        sb.Append("<h2>Tela de una prenda, por talla</h2><table><tr><th>Tejido</th>");
+        sb.Append("<h2>Tela de una prenda, por talla").Append(sheet.SizesOf.Length > 0 ? $" ({E(sheet.SizesOf)})" : "").Append("</h2><table><tr><th>Tejido</th>");
         foreach (var n in doc.CutSizes.Names) sb.Append("<th class=\"n\">").Append(E(n)).Append("</th>");
         sb.Append("</tr><tr><td>Prendas</td>");
         foreach (var q in sheet.Quantities) sb.Append("<td class=\"n\">").Append(q.ToString("#,0", Es)).Append("</td>");

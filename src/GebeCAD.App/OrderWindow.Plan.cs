@@ -21,7 +21,7 @@ internal sealed partial class OrderWindow
     private readonly HashSet<string> byHand = [];
 
     private readonly StackPanel markers = new();
-    private readonly TextBlock coverage = new() { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 12) };
+    private readonly TextBlock coverage = new() { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 3) };
     private readonly TextBlock how = Muted("", 12.5);
     private readonly Button again = LinkButton("Volver a repartir", () => { }, "Olvida lo cambiado a mano y reparte otra vez con los límites de arriba");
     private readonly List<Border> cards = [];
@@ -96,9 +96,9 @@ internal sealed partial class OrderWindow
         var head = new DockPanel { Margin = new Thickness(2, 0, 0, 8), Children = { Docked(again, Dock.Right), new TextBlock { Text = stage.MarkerFabrics.Count > 1 ? $"Marcadas de {fabric}" : "Marcadas", FontSize = 14, FontWeight = FontWeights.SemiBold } } };
         cutting.Children.Add(head);
         how.Margin = new Thickness(2, 0, 0, 10);
+        cutting.Children.Add(coverage);
         cutting.Children.Add(how);
         cutting.Children.Add(markers);
-        cutting.Children.Add(coverage);
         shownShape = "";
         ShowMarkers();
     }
@@ -273,7 +273,7 @@ internal sealed partial class OrderWindow
         TextBox Whole(int value, string what, Action<int> set, int step = 1)
         {
             var box = Box(value.ToString(Es), 46);
-            (box.TextAlignment, box.MaxLength) = (TextAlignment.Center, 6);
+            (box.TextAlignment, box.MaxLength, box.HorizontalAlignment) = (TextAlignment.Center, 6, HorizontalAlignment.Center);
             AutomationProperties.SetName(box, $"{what}, marcada {k + 1}");
             box.GotKeyboardFocus += (_, _) => box.SelectAll();
             box.TextChanged += (_, _) =>
