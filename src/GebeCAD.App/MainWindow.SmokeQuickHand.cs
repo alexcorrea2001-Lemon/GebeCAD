@@ -43,7 +43,7 @@ public partial class MainWindow
         editor.Reset(GbcSerializer.Deserialize(start));
         Surface.FitToDocument();
         var line = editor.Document.LinePolyline(editor.Document.Lines[0]);
-        Vec2[] places = [new(-40, -100), editor.Document.Points[0].Position, (line[0] + line[1]) / 2];
+        Vec2[] places = [new(-40, -100), editor.Document.Points[0].Position, (line[0] + line[1]) * 0.5];
 
         var (swept, tiny) = (new List<string>(), new List<string>());
         foreach (var id in tools.Keys)
