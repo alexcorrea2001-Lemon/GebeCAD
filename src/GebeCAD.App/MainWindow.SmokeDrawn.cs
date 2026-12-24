@@ -186,6 +186,88 @@ public partial class MainWindow
             Expect(State() == applied, $"{name}: con un clic no sale lo mismo que con «Aplicar»: {Difference(applied, State())}.");
         }
 
+        // Y lo mismo al azar, en todas las herramientas que piden algún dato: clics cualesquiera, algo escrito, y se compara «Aplicar» con un clic.
+        void Everywhere()
+        {
+            var model = GbcSerializer.Deserialize(start);
+            var known = model.Points.Select(p => p.Position).ToList();
+            foreach (var id in GebeCAD.Core.Ui.CommandCatalog.All.Where(c => c.Kind == GebeCAD.Core.Ui.UiCommandKind.Tool).Select(c => c.Id).Where(id => tools[id].Inputs is { Values.Length: > 0 }))
+            {
+                var (tried, compared) = (0, 0);
+                var notes = new List<string>();
+                for (var seed = 1; seed <= 14; seed++)
+                {
+                    var random = new Random(seed * 977 + id.Length * 31 + id[0]);
+                    Vec2 Somewhere()
+                    {
+                        var what = random.Next(10);
+                        if (what < 3) return known[random.Next(known.Count)];
+                        if (what < 8) return Polyline.AtDistance(model.LinePolyline(model.Lines[random.Next(model.Lines.Count)]) is var poly ? poly : [], Polyline.Length(poly) * random.NextDouble()).Point;
+                        return new Vec2(random.Next(20, 580), random.Next(20, 400));
+                    }
+                    var clicks = Enumerable.Range(0, 1 + random.Next(3)).Select(_ => Somewhere()).ToArray();
+                    var mouse = new Vec2(random.Next(-40, 640), random.Next(-220, 460));
+                    var (pick, way, text) = (random.Next(100), random.Next(100), random.Next(3) switch { 0 => "2", 1 => "3,5", _ => "12" });
+                    var did = "";
+                    bool Prepare()
+                    {
+                        editor.Reset(GbcSerializer.Deserialize(start));
+                        Surface.FitToDocument();
+                        var inputs = Fresh(id);
+                        did = "";
+                        if (seed > 5)
+                            for (var i = 0; i < inputs.Values.Length; i++)
+                                if (inputs.ItemsOf(i) is { } items && items().Count > 1) did += $"[{inputs.Labels[i]}]={inputs.Values[i] = (way % items().Count).ToString(System.Globalization.CultureInfo.InvariantCulture)} ";
+                        var version = Doc().Version;
+                        foreach (var at in clicks) ClickAt(at);
+                        did += string.Join(" ", clicks.Select(at => $"clic {at.X:0},{at.Y:0}")) + $" ratón {mouse.X:0},{mouse.Y:0} ";
+                        if (Doc().Version != version || currentTool != id) return false;
+                        Move(mouse);
+                        Render();
+                        var fields = Enumerable.Range(0, inputs.Values.Length).Where(i => inputs.Needs(i) && inputs.ItemsOf(i) is null).ToArray();
+                        if (fields.Length == 0) return false;
+                        var field = fields[pick % fields.Length];
+                        var hint = tools[id].Hint;
+                        dataBox!.SetValue(field, text);
+                        did += $"[{inputs.Labels[field]}]={text}";
+                        if (tools[id].Hint != hint) notes.Add($"al escribir cambia el paso: «{hint}» → «{tools[id].Hint}» · {did}");
+                        return true;
+                    }
+                    try
+                    {
+                        if (!Prepare()) continue;
+                        tried++;
+                        Preview.Recorder = [];
+                        Render();
+                        var drawn = Preview.Recorder;
+                        Preview.Recorder = null;
+                        CommitValues(true);
+                        foreach (System.Windows.Window window in OwnedWindows) window.Close();
+                        var applied = State();
+                        if (applied == before) continue;
+                        var places = Doc().Points.Select(p => p.Position).Where(p => !known.Any(k => k.DistanceTo(p) < 0.01)).ToList();
+                        if (places.Where(p => !drawn.Any(d => Polyline.Closest(d, p).Distance < 0.6)).ToList() is { Count: > 0 } unseen)
+                            notes.Add($"salen {unseen.Count} de {places.Count} puntos donde no se veía nada, como {unseen[0]} · {did}");
+                        if (!Prepare()) continue;
+                        ClickAt(mouse);
+                        foreach (System.Windows.Window window in OwnedWindows) window.Close();
+                        var clicked = State();
+                        compared++;
+                        if (clicked == before) notes.Add($"con un clic no sale nada («{MessageText.Text}») y con «Aplicar» sí · {did}");
+                        else if (clicked != applied) notes.Add($"con un clic no sale lo mismo: {Difference(applied, clicked)} · {did}");
+                    }
+                    catch (Exception e)
+                    {
+                        notes.Add($"{e.GetType().Name} {e.Message} · {did}");
+                    }
+                    Preview.Recorder = null;
+                }
+                Console.WriteLine($"Repaso escrito: {id}, {tried} veces, {compared} comparadas, {notes.Count} distintas");
+                foreach (var note in notes.Take(4)) Console.WriteLine($"Repaso escrito    {note}");
+            }
+        }
+        Try(Everywhere);
+
         void Uneven()
         {
             // Paralela desigual: la distancia escrita es la del punto que está esperando.
@@ -271,7 +353,7 @@ public partial class MainWindow
         void Boxes()
         {
             // ── La caja, en unas cuantas ────────────────────────────────────
-            foreach (var id in new[] { "measure", "equalDart", "circle", "rotatePiece", "dart", "pleat", "pieceSize", "cutPiece", "move", "slash", "line", "pointOnLine" })
+            foreach (var id in new[] { "measure", "notch", "circle", "rotatePiece", "dart", "pleat", "pieceSize", "cutPiece", "move", "slash", "line", "pointOnLine" })
             {
                 Fresh(id);
                 Box($"caja-{id}.png");
