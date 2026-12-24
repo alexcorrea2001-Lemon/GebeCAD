@@ -42,13 +42,13 @@ internal abstract class StepTool(Editor editor, Func<ViewTransform> view, Action
     /// <summary>Todo está marcado y dibujado: solo falta el último clic (0.53).</summary>
     protected virtual bool IsDrawn => false;
 
-    /// <summary>¿Puede hacerlo ya «Aplicar»? Con la medida escrita y el dibujo a la vista, sí.</summary>
-    public bool CanSubmit => IsDrawn && Inputs.HasTyped;
+    /// <summary>¿Puede hacerlo ya «Aplicar»? Con el dibujo a la vista, sí. «Aceptar», que también sale, solo si hay algo escrito.</summary>
+    public bool CanSubmit(bool keepGoing) => IsDrawn && (keepGoing || Inputs.HasTyped);
 
     /// <summary>Hace lo que se ve dibujado, como un clic donde está el ratón.</summary>
     public virtual void Submit()
     {
-        if (CanSubmit) OnMouseDown(View.WorldToScreen(Mouse), Mouse);
+        if (IsDrawn) OnMouseDown(View.WorldToScreen(Mouse), Mouse);
     }
 
     public virtual void Finish() { }

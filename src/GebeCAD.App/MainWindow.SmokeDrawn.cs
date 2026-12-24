@@ -140,7 +140,8 @@ public partial class MainWindow
             new("transferDart", () => { ClickAt(Middle(dart.LegALineId)); Click(250, 97.5); }, [(3, "9")], new(180, 140), i => i.Options[2] = true),
             new("seamSpan", () => Click(243, 40), [(2, "3")], new(252, 110)),
             new("walk", () => { Click(260, 180); Click(340, 0); }, [(0, "12")], new(230, 220), i => i.Values[3] = "3"),
-            new("parallel", () => Click(150, 420), [(0, "2")], new(180, 460)),
+            new("parallel", () => Click(130, 415), [(0, "2")], new(145, 470)),
+            new("parallel", () => Click(130, 415), [(1, "2")], new(145, 470)),
             new("moveParallel", () => Click(75, -100), [(0, "2")], new(90, -40)),
             new("roundCorner", () => Click(150, -100), [(0, "2")], new(180, -140)),
             new("perpendicular", () => Click(75, -100), [(0, "4")], new(90, -40)),
@@ -272,7 +273,6 @@ public partial class MainWindow
                             if (State() != before)
                             {
                                 compared++;
-                                if (drawn.Count > 0) Console.WriteLine($"Repaso aplicar: {id}: con un clic sale y con «Aplicar» no · {did} · {tools[id].Hint}");
                                 Seen("con un clic");
                             }
                             if (State() != after) notes.Add($"un «Aplicar» sin efecto cambia lo que sale después: {Difference(State(), after)} · {did}");

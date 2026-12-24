@@ -95,7 +95,7 @@ public partial class MainWindow
             if (messagesShown == errors && (!keepGoing || measure.LineAt(Surface.View.WorldToScreen(at))?.Id != line.Id)) Unpin();
         }
         else if (!keepGoing && tool.UsesFinish && tool.Inputs?.HasTyped != true) AcceptOrLeave(tool.Finish, fromMenu);
-        else if (tool.Inputs?.ButtonText is not null || tool is StepTool { CanSubmit: true })
+        else if (tool.Inputs?.ButtonText is not null || (tool is StepTool steps && steps.CanSubmit(keepGoing)))
         {
             if (keepGoing) tool.Submit();
             else AcceptOrLeave(tool.Submit, fromMenu);
