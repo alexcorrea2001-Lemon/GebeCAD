@@ -44,19 +44,20 @@ internal sealed class MarkerBar
         TabsBar = new StackPanel { Orientation = Orientation.Horizontal, Height = Ribbon.TabsHeight, VerticalAlignment = VerticalAlignment.Bottom, Children = { file, fabricTabs } };
 
         // Los números dicen qué nombres se quedan más tiempo al estrechar la ventana: los que peor se adivinan por el dibujo.
-        Group("Colocar", Column(9, "mkAuto", "mkGarment", "mkAllDown"), Column(6, "mkCompact", "mkCopy", "mkRepeat"), Column(5, "mkTray", "mkClear", "mkAll"));
+        Group("Colocar", Column(9, "mkAuto", "mkGarment", "mkAllDown"), Column(6, "mkCompact", "mkCopy", "mkRepeat"), Picks());
         Group("Arrimar", Pad(), Rows(Tool("mkSlideOnDrop", Names(3)), Labelled("Dejar", leave, Units.Symbol), Labelled("Flechas, de", step, Units.Symbol)), AlignPad());
         var turns = Names(2);
         Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
-        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin", "mkRightOf"), Column(3, "mkRetouch", "mkSides"));
+        var pieces = Names(5);
+        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Rows(Menu("Partir", "IconSplitPiece", "Parte una pieza en dos para aprovechar un hueco, o la vuelve a juntar", pieces, "mkSplit", "mkJoin"), Tool("mkRetouch", pieces), Tool("mkSides", pieces)));
         Group("Tela", Column(8, "mkFabric", "mkFlaw", "mkOverride"));
         var whole = Names(8);
         var look = Names(3);
         Group("Marcada", Rows(Tool("mkModels", whole), Menu("Línea de guía", "IconGuideAcross", "Pone una línea en la que paran las piezas al arrimarlas", whole, "mkGuideAcross", "mkGuideAlong", "mkGuideFree"),
                 Menu("Dar la vuelta", "IconMirrorEnds", "Da la vuelta a la marcada entera", whole, "mkMirrorSides", "mkMirrorEnds", "mkMirrorBoth")),
             Rows(Tool("mkMeasure", look), Menu("Rótulos", "IconAnnotation", "Qué se lee en cada pieza en la pantalla", look, "mkLabelsBasic", "mkLabelsPaper", "mkLabelsNone")));
-        Group("Sacar y costo", Column(1, "printScale", "exportPlt"), Column(1, "productionOrder", "costs"));
+        Group("Sacar y costo", Column(1, "printScale", "productionOrder", "costs"));
 
         frame.Children.Add(strip);
         frame.SizeChanged += (_, _) => Fit();
@@ -159,6 +160,13 @@ internal sealed class MarkerBar
         button.Click += (_, _) => execute(id);
         buttons.Add((id, button));
         return button;
+    }
+
+    /// <summary>Quitar de la tela y elegir varias de una vez.</summary>
+    private StackPanel Picks()
+    {
+        var labels = Names(5);
+        return Rows(Tool("mkTray", labels), Tool("mkClear", labels), Menu("Elegir", "IconMarkAll", "Elige varias piezas de una vez", labels, "mkAll", "mkRightOf"));
     }
 
     /// <summary>Botón que abre unas cuantas órdenes parecidas.</summary>
