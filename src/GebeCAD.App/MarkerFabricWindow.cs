@@ -185,7 +185,7 @@ internal sealed class MarkerFabricWindow : Window
             Heading("Lo que deja la tela"),
             new WrapPanel { Children = { halfTurn, flip } },
             Fields(("Inclinar hasta (°)", tilt), ($"Entre piezas ({Units.Symbol})", gap), ($"Junto al orillo ({Units.Symbol})", selvedge)),
-            Fields(("Encoge a lo largo (%)", shrinkLength), ("Encoge a lo ancho (%)", shrinkWidth)),
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { Field("Encoge a lo largo (%)", shrinkLength, 150), Field("Encoge a lo ancho (%)", shrinkWidth, 150) } },
             shrinkSays,
         },
     });

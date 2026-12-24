@@ -78,6 +78,9 @@ internal sealed class MarkerModelsWindow : Window
     internal string Says => message.Text;
     internal int Listed => list.Children.OfType<RadioButton>().Count();
 
+    /// <summary>La referencia del modelo o, si no la tiene, el nombre del archivo.</summary>
+    private static string TitleOf(PatternDocument model, string path) => model.Model.Reference.Trim() is { Length: > 0 } reference ? reference : Path.GetFileNameWithoutExtension(path);
+
     // ---------- Lista ----------
 
     private void Rebuild()
@@ -85,7 +88,7 @@ internal sealed class MarkerModelsWindow : Window
         var doc = document();
         list.Children.Clear();
         foreach (var model in doc.ForMarkers.Models) list.Children.Add(Row(model.Number, model.Name, model.Doc, model.Number == 0 ? "El patrón abierto" : null));
-        if (draft is { } d) list.Children.Add(Row(Draft, Path.GetFileNameWithoutExtension(d.Path), d.Doc, "Sin añadir todavía"));
+        if (draft is { } d) list.Children.Add(Row(Draft, TitleOf(d.Doc, d.Path), d.Doc, "Sin añadir todavía"));
         if (chosen == Draft ? draft is null : chosen > 0 && doc.Guests.All(g => g.Number != chosen)) chosen = 0;
         foreach (var row in list.Children.OfType<RadioButton>()) row.IsChecked = (int)row.Tag == chosen;
         ShowDetails();
@@ -155,7 +158,8 @@ internal sealed class MarkerModelsWindow : Window
         var guest = doc.Guests.FirstOrDefault(g => g.Number == chosen);
         var adding = guest is null;
         var (model, path) = guest is null ? draft!.Value : (guest.Doc, guest.Path);
-        name = Box(guest?.Name ?? (model.Model.Reference.Trim() is { Length: > 0 } reference ? reference : Path.GetFileNameWithoutExtension(path)));
+        name = Box(guest?.Name ?? TitleOf(model, path));
+        name.TextChanged += (_, _) => Note(message, "");
         var part = new StackPanel { Children = { Heading(adding ? "Añadir este modelo" : "Modelo añadido"), Field("Cómo se llama en la marcada", name) } };
         var now = guest is null ? null : doc.Marker.Quantities(guest.Number);
 
@@ -164,6 +168,7 @@ internal sealed class MarkerModelsWindow : Window
         {
             var box = Box((now is null ? k == model.CutSizes.BaseIndex ? 1 : 0 : k < now.Count ? now[k] : 0).ToString(Es), 48);
             box.TextAlignment = TextAlignment.Center;
+            box.TextChanged += (_, _) => Note(message, "");
             System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {model.CutSizes.Names[k]}");
             quantities.Add(box);
             sizes.Children.Add(new StackPanel
@@ -206,6 +211,9 @@ internal sealed class MarkerModelsWindow : Window
                 Style = (Style)FindResource("PlotChip"), IsEnabled = can, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4),
                 Content = new TextBlock { Text = "Traer también su marcada ya hecha, detrás de la nuestra", TextWrapping = TextWrapping.Wrap },
             };
+            // Entonces las prendas las pone su marcada.
+            attach.Checked += (_, _) => sizes.IsEnabled = false;
+            attach.Unchecked += (_, _) => sizes.IsEnabled = true;
             part.Children.Add(attach);
             part.Children.Add(Hint(can ? "Vienen sus piezas ya colocadas, con las prendas que lleve su marcada." : why));
         }

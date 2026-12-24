@@ -323,6 +323,9 @@ public class MarkerToolsTests
         Assert.Equal(2, sheet.Paths.Count(p => p.Kind == PlotKind.Guide));
         Assert.Contains(sheet.Texts, t => t.Text == "Tono 2");
         Assert.DoesNotContain(MarkerPlotting.Build(doc, m, MarkerPlot.Default with { Guides = false }, DateTime.Today).Paths, p => p.Kind == PlotKind.Guide);
+        // La que cae más allá de las piezas no gasta papel.
+        var far = m with { Guides = [new MarkerGuide(GuideKind.Across, new(900, 0), default, "Lejos"), new MarkerGuide(GuideKind.Free, new(200, 500), new(900, 500), "")] };
+        Assert.Equal(300, MarkerPlotting.Build(doc, far, MarkerPlot.Default with { Info = false }, DateTime.Today).Bounds.Max.X, 6);
     }
 
     // ---------- Medir ----------

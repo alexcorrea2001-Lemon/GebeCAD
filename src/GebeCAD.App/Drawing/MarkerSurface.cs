@@ -124,7 +124,11 @@ internal sealed partial class MarkerSurface : FrameworkElement
 
     public bool IsHolding => held is not null;
 
+    /// <summary>Algo que no se puede hacer, o que falta.</summary>
     public event Action<string>? Report;
+
+    /// <summary>Cómo ha quedado lo que se ha hecho.</summary>
+    public event Action<string>? Done;
     public event Action? StateChanged;
     public event Action<Vec2>? CursorMoved;
 
@@ -272,7 +276,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
             else
             {
                 Choose(kept, add: false);
-                Report?.Invoke($"La marcada mide {Units.Format(MarkerGeometry.Length(doc, Marker))} {Units.Symbol}, {Units.Format(before - MarkerGeometry.Length(doc, Marker))} menos.");
+                Done?.Invoke($"La marcada mide {Units.Format(MarkerGeometry.Length(doc, Marker))} {Units.Symbol}, {Units.Format(before - MarkerGeometry.Length(doc, Marker))} menos.");
             }
         }
         finally
@@ -298,7 +302,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
         var whole = Marker.Placements[i].Instance;
         if (!Do("Partir pieza", m => MarkerGeometry.SplitPiece(Editor!.Document, m, i, across, atMm, seamMm))) return false;
         Choose(Marker.Placements.Select(p => p.Instance).Where(x => x.Part is not null && x.Whole == whole).ToArray(), add: false);
-        Report?.Invoke(seamMm > 0 ? "Pieza partida. Con su costura, las dos partes ocupan más que antes: mueve la que haga falta." : "Pieza partida en dos.");
+        Done?.Invoke(seamMm > 0 ? "Pieza partida. Con su costura, las dos partes ocupan más que antes: mueve la que haga falta." : "Pieza partida en dos.");
         return true;
     }
 
@@ -413,6 +417,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
     {
         if (Editor is null || ActualWidth <= 0) return;
         var length = Math.Max(MarkerGeometry.Length(Editor.Document, Marker), Marker.LayWidthMm * 0.8);
+        foreach (var g in Marker.Guides.Where(g => g.Kind != GuideKind.Along)) length = Math.Max(length, Math.Max(g.From.X, g.To.X));
         // Por arriba, sitio para la tarjeta de ayuda.
         const double help = 62;
         View.FitTo(new Vec2(0, 0), new Vec2(length + 100, Marker.LayWidthMm), ActualWidth, Math.Max(ActualHeight - help, 60), 48);
@@ -690,7 +695,7 @@ internal sealed partial class MarkerSurface : FrameworkElement
         if (Labels == MarkerLabels.None) return;
         var (name, size) = (doc.ForMarkers.PieceOf(p.Instance.PieceId).Name + MarkerGeometry.PartName(p), doc.ForMarkers.SizeName(p.Instance));
         IEnumerable<string> ways = [$"{name} {size}", $"{name}\n{size}", size];
-        if (Labels == MarkerLabels.AsPaper) ways = ways.Prepend(string.Join("\n", MarkerPlotting.LinesOf(doc, Marker, p, Paper).Select(l => l.Text)));
+        if (Labels == MarkerLabels.AsPaper) ways = ways.Prepend(OnPaper(doc, p));
         var (w, h) = ((shape.Max(v => v.X) - shape.Min(v => v.X)) * View.PixelsPerMm - 8, (shape.Max(v => v.Y) - shape.Min(v => v.Y)) * View.PixelsPerMm - 4);
         foreach (var text in ways)
         {

@@ -38,6 +38,16 @@ internal sealed partial class MarkerSurface
     /// <summary>Cómo se saca en papel, para leer lo mismo en la pantalla.</summary>
     public MarkerPlot Paper { get; set; } = MarkerPlot.Default;
 
+    private (PatternDocument Doc, int Version, MarkerPlot Plot, Dictionary<MarkerInstance, string> Texts)? written;
+
+    /// <summary>Lo que se escribirá en esa pieza en el papel. Se guarda hasta que cambia algo: mover la vista no lo rehace.</summary>
+    private string OnPaper(PatternDocument doc, Placement p)
+    {
+        if (written is not { } w || w.Doc != doc || w.Version != doc.Version || !ReferenceEquals(w.Plot, Paper)) written = w = (doc, doc.Version, Paper, []);
+        if (!w.Texts.TryGetValue(p.Instance, out var text)) w.Texts[p.Instance] = text = string.Join("\n", MarkerPlotting.LinesOf(doc, Marker, p, Paper).Select(l => l.Text));
+        return text;
+    }
+
     /// <summary>La línea de guía que se está poniendo, o null.</summary>
     public GuideKind? PlacingGuide { get; private set; }
 
@@ -96,7 +106,7 @@ internal sealed partial class MarkerSurface
             CancelHold();
             if (!Commit(now, what)) return false;
             SelectedGuide = Marker.Guides.Count - 1;
-            if (gone > 0) Report?.Invoke($"{(gone == 1 ? "1 pieza que la cruzaba ha vuelto" : $"{gone} piezas que la cruzaban han vuelto")} a la bandeja. Ponlas a un lado de la línea y arrímalas.");
+            if (gone > 0) Done?.Invoke($"{(gone == 1 ? "1 pieza que la cruzaba ha vuelto" : $"{gone} piezas que la cruzaban han vuelto")} a la bandeja. Ponlas a un lado de la línea y arrímalas.");
             Changed();
             return true;
         }
@@ -169,10 +179,10 @@ internal sealed partial class MarkerSurface
         var words = string.Join(" · ", new[] { guide.Text, where }.Where(t => !string.IsNullOrEmpty(t)));
         if (words.Length == 0) return;
         var text = new FormattedText(words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 12, Brushes.White, dpi);
-        // La de orillo a orillo, encima de la tela; la que va a lo largo, sobre su principio; la otra, en medio.
+        // La de orillo a orillo, debajo de la tela (encima se lee el largo); la que va a lo largo, sobre su principio; la otra, en medio.
         var at = guide.Kind switch
         {
-            GuideKind.Across => new Point(q.X - text.Width / 2, q.Y - text.Height - 8),
+            GuideKind.Across => new Point(p.X - text.Width / 2, p.Y + 8),
             GuideKind.Along => new Point(Math.Max(p.X, 0) + 12, p.Y - text.Height / 2),
             _ => new Point((p.X + q.X - text.Width) / 2, (p.Y + q.Y - text.Height) / 2),
         };

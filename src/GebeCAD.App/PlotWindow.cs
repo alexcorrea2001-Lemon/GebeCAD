@@ -670,7 +670,10 @@ internal sealed class PlotWindow : Window
             {
                 Vec2[] shape = [.. MarkerGeometry.PlacedShape(doc, doc.Marker, p).Select(v => new Vec2(v.X * sx, v.Y * sy))];
                 return new PlotPiece($"{doc.ForMarkers.PieceOf(p.Instance.PieceId).Name} {doc.ForMarkers.SizeName(p.Instance)}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
-                    [(MarkerBook.ColorOf(p.Instance), shape)]);
+                    [(MarkerBook.ColorOf(p.Instance), shape)])
+                {
+                    Written = markerPlot is { Data: MarkerPlotting.Usual, ByCategory.Count: 0 } ? null : string.Join("\n", MarkerPlotting.LinesOf(doc, doc.Marker, p, markerPlot).Select(l => l.Text)),
+                };
             }).ToArray();
             return (made, placed, null, warnings);
         }

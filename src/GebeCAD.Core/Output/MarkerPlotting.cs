@@ -59,7 +59,7 @@ public sealed record MarkerPlot
     public bool Guides { get; init; } = true;
 
     /// <summary>Qué se escribe en cada pieza (0.51).</summary>
-    public MarkerData Data { get; init; } = MarkerData.Name | MarkerData.Size;
+    public MarkerData Data { get; init; } = MarkerPlotting.Usual;
 
     /// <summary>Las categorías que llevan otra cosa: en las piezas pequeñas suele sobrar casi todo.</summary>
     public IReadOnlyList<CategoryData> ByCategory { get; init; } = [];
@@ -105,6 +105,9 @@ public static class MarkerPlotting
 {
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
 
+    /// <summary>Lo que se escribe si no se elige otra cosa.</summary>
+    public const MarkerData Usual = MarkerData.Name | MarkerData.Size;
+
     public static PlotSheet Build(PatternDocument doc, Marker m, MarkerPlot plot, DateTime when)
     {
         if (plot.Validate() is { } error) throw new ArgumentException(error);
@@ -126,6 +129,10 @@ public static class MarkerPlotting
             foreach (var g in m.Guides)
             {
                 var (a, b) = g.Ends(m.LayWidthMm, length);
+                if (a.X > b.X) (a, b) = (b, a);
+                // Más allá de la última pieza no se gasta papel en ella.
+                if (a.X > length + 0.5) continue;
+                if (b.X > length + 0.5) b = a + (b - a) * ((length - a.X) / (b.X - a.X));
                 Add(new PlotPath(PlotKind.Guide, [a, b], false), scale);
                 if (g.Text.Length == 0) continue;
                 // Encima de la que va a lo largo; en las demás, junto a su punta de arriba.

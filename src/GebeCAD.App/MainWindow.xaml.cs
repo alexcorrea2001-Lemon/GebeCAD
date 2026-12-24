@@ -192,6 +192,7 @@ public partial class MainWindow : Window
         Surface.Editor = editor;
         MarkerArea.Editor = editor;
         MarkerArea.Report += ShowMessage;
+        MarkerArea.Done += ShowResult;
         BuildMarkerBar();
         MarkerArea.StateChanged += () =>
         {

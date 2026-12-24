@@ -10,7 +10,11 @@ using GebeCAD.Core.View;
 namespace GebeCAD.App.Drawing;
 
 /// <summary>Un dibujo de la vista previa: cómo se llama, qué ocupa (mm) y el borde de cada talla, para pintarlo de su color.</summary>
-internal sealed record PlotPiece(string Text, Vec2 Min, Vec2 Max, IReadOnlyList<(int Size, IReadOnlyList<Vec2> Outline)> Cuts);
+internal sealed record PlotPiece(string Text, Vec2 Min, Vec2 Max, IReadOnlyList<(int Size, IReadOnlyList<Vec2> Outline)> Cuts)
+{
+    /// <summary>Lo que se va a escribir en ella, línea a línea, si no es solo el nombre y la talla. Si no cabe, se lee el nombre.</summary>
+    public string? Written { get; init; }
+}
 
 /// <summary>
 /// El papel tal como va a salir (0.41). El rollo se enseña como en el plotter: el papel sale de la bobina, con las piezas y la línea por donde se
@@ -209,6 +213,7 @@ internal sealed class PlotPreview : FrameworkElement
 
     private void DrawName(DrawingContext dc, PlotPiece piece)
     {
+        if (piece.Written is { } written && DrawWritten(dc, piece, written)) return;
         var text = Text(piece.Text, 11.5, LabelInk, Strong);
         var room = (piece.Max.X - piece.Min.X) * view.PixelsPerMm - 12;
         var across = text.Width;
@@ -224,6 +229,24 @@ internal sealed class PlotPreview : FrameworkElement
         var back = new Rect(at.X - text.Width / 2 - 5, at.Y - text.Height / 2 - 1, text.Width + 10, text.Height + 2);
         dc.DrawRoundedRectangle(LabelBack, null, back, 4, 4);
         dc.DrawText(text, new Point(at.X - across / 2, back.Y + 1));
+    }
+
+    /// <summary>Lo que se va a escribir, tan grande como quepa. Devuelve si ha cabido.</summary>
+    private bool DrawWritten(DrawingContext dc, PlotPiece piece, string written)
+    {
+        if (written.Length == 0) return true;
+        foreach (var size in new[] { 11.5, 10, 9, 8 })
+        {
+            var text = Text(written, size, LabelInk, Strong);
+            if (text.Width + 12 > (piece.Max.X - piece.Min.X) * view.PixelsPerMm || text.Height + 6 > (piece.Max.Y - piece.Min.Y) * view.PixelsPerMm) continue;
+            var at = P(Polygon.Centroid(piece.Cuts[0].Outline));
+            var width = text.Width;
+            text.TextAlignment = TextAlignment.Center;
+            dc.DrawRoundedRectangle(LabelBack, null, new Rect(at.X - width / 2 - 5, at.Y - text.Height / 2 - 1, width + 10, text.Height + 2), 4, 4);
+            dc.DrawText(text, new Point(at.X, at.Y - text.Height / 2));
+            return true;
+        }
+        return false;
     }
 
     /// <summary>El dibujo que está bajo el ratón: marcado, con lo que ocupa.</summary>

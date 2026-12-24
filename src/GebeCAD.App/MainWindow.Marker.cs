@@ -466,7 +466,7 @@ public partial class MainWindow
                     Children =
                     {
                         new TrayPicture(MarkerGeometry.InstanceShape(doc, marker, first), MarkerBook.ColorOf(first), g.Count()) { Height = 44 },
-                        new TextBlock { Text = name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) },
+                        new TextBlock { Text = name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxHeight = 32, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) },
                         new TextBlock { Text = doc.ForMarkers.SizeName(first), FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center },
                     },
                 },
