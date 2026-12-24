@@ -37,7 +37,7 @@ public static class CommandSearch
 
     private static string[] Words(string s) => s.Split([' ', '-', '…', '(', ')'], StringSplitOptions.RemoveEmptyEntries);
 
-    internal static string Normalize(string s)
+    public static string Normalize(string s)
     {
         var sb = new StringBuilder(s.Length);
         foreach (var ch in s.Normalize(NormalizationForm.FormD))
