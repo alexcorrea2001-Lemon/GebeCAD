@@ -8,7 +8,7 @@ namespace GebeCAD.Core.IO;
 /// <summary>Formato nativo .gbc: JSON UTF-8 versionado. Todo archivo se valida entero antes de usarlo.</summary>
 public static class GbcSerializer
 {
-    public const int FormatVersion = 29;
+    public const int FormatVersion = 30;
     private const int MaxPieceItems = 10_000;
     private const int MaxLinePoints = 10_000;
     public const long MaxBytes = 50L * 1024 * 1024;
@@ -17,297 +17,246 @@ public static class GbcSerializer
     public static string Serialize(PatternDocument doc)
     {
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true })) Write(w, doc);
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    private static void Write(Utf8JsonWriter w, PatternDocument doc)
+    {
+        w.WriteStartObject();
+        w.WriteNumber("formatVersion", FormatVersion);
+        w.WriteString("units", "mm");
+        w.WriteNumber("nextId", doc.NextId);
+        w.WriteStartObject("sizes");
+        w.WriteStartArray("names");
+        foreach (var n in doc.Sizes.Names) w.WriteStringValue(n);
+        w.WriteEndArray();
+        w.WriteNumber("base", doc.Sizes.BaseIndex);
+        w.WriteEndObject();
+        // Desde v25: arreglos y tallas especiales.
+        w.WriteStartArray("alterations");
+        foreach (var a in doc.Alterations)
         {
             w.WriteStartObject();
-            w.WriteNumber("formatVersion", FormatVersion);
-            w.WriteString("units", "mm");
-            w.WriteNumber("nextId", doc.NextId);
-            w.WriteStartObject("sizes");
-            w.WriteStartArray("names");
-            foreach (var n in doc.Sizes.Names) w.WriteStringValue(n);
+            w.WriteString("name", a.Name);
+            w.WriteStartArray("points");
+            foreach (var (id, share) in a.Points.Where(p => doc.FindPoint(p.Key) is not null).OrderBy(p => p.Key))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("point", id);
+                w.WriteNumber("x", share.X);
+                w.WriteNumber("y", share.Y);
+                w.WriteEndObject();
+            }
             w.WriteEndArray();
-            w.WriteNumber("base", doc.Sizes.BaseIndex);
+            WriteBySize("measures", "size", a.Measures);
             w.WriteEndObject();
-            // Desde v25: arreglos y tallas especiales.
-            w.WriteStartArray("alterations");
-            foreach (var a in doc.Alterations)
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("specialSizes");
+        foreach (var s in doc.SpecialSizes)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", s.Name);
+            w.WriteString("size", s.Size);
+            if (s.Custom) w.WriteBoolean("custom", true);
+            WriteBySize("amounts", "alteration", s.Amounts);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        // Desde v27: medidas de la prenda.
+        w.WriteStartArray("measures");
+        foreach (var m in doc.Measures)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", m.Name);
+            w.WriteString("kind", m.Kind.ToString());
+            w.WriteNumber("times", m.Times);
+            w.WriteNumber("tolerance", m.ToleranceMm);
+            w.WriteStartArray("parts");
+            foreach (var p in m.Parts)
             {
                 w.WriteStartObject();
-                w.WriteString("name", a.Name);
-                w.WriteStartArray("points");
-                foreach (var (id, share) in a.Points.Where(p => doc.FindPoint(p.Key) is not null).OrderBy(p => p.Key))
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("point", id);
-                    w.WriteNumber("x", share.X);
-                    w.WriteNumber("y", share.Y);
-                    w.WriteEndObject();
-                }
-                w.WriteEndArray();
-                WriteBySize("measures", "size", a.Measures);
+                w.WriteNumber("from", p.From);
+                w.WriteNumber("to", p.To);
+                if (p.LineId != 0) w.WriteNumber("line", p.LineId);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            w.WriteStartArray("specialSizes");
-            foreach (var s in doc.SpecialSizes)
+            WriteBySize("wanted", "size", m.Wanted);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        void WriteBySize(string list, string key, IReadOnlyDictionary<string, double> values)
+        {
+            w.WriteStartArray(list);
+            foreach (var (name, mm) in values.OrderBy(v => v.Key, StringComparer.Ordinal))
             {
                 w.WriteStartObject();
-                w.WriteString("name", s.Name);
-                w.WriteString("size", s.Size);
-                if (s.Custom) w.WriteBoolean("custom", true);
-                WriteBySize("amounts", "alteration", s.Amounts);
+                w.WriteString(key, name);
+                w.WriteNumber("mm", mm);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            // Desde v27: medidas de la prenda.
-            w.WriteStartArray("measures");
-            foreach (var m in doc.Measures)
-            {
-                w.WriteStartObject();
-                w.WriteString("name", m.Name);
-                w.WriteString("kind", m.Kind.ToString());
-                w.WriteNumber("times", m.Times);
-                w.WriteNumber("tolerance", m.ToleranceMm);
-                w.WriteStartArray("parts");
-                foreach (var p in m.Parts)
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("from", p.From);
-                    w.WriteNumber("to", p.To);
-                    if (p.LineId != 0) w.WriteNumber("line", p.LineId);
-                    w.WriteEndObject();
-                }
-                w.WriteEndArray();
-                WriteBySize("wanted", "size", m.Wanted);
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            void WriteBySize(string list, string key, IReadOnlyDictionary<string, double> values)
-            {
-                w.WriteStartArray(list);
-                foreach (var (name, mm) in values.OrderBy(v => v.Key, StringComparer.Ordinal))
-                {
-                    w.WriteStartObject();
-                    w.WriteString(key, name);
-                    w.WriteNumber("mm", mm);
-                    w.WriteEndObject();
-                }
-                w.WriteEndArray();
-            }
-            w.WriteStartArray("notchTypes");
-            foreach (var t in doc.NotchTypes)
-            {
-                w.WriteStartObject();
-                w.WriteString("shape", t.Shape.ToString());
-                w.WriteNumber("edge", t.EdgeMm);
-                w.WriteNumber("inside", t.InsideMm);
-                w.WriteNumber("depth", t.DepthMm);
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            w.WriteStartArray("marks");
-            foreach (var id in doc.MarkedPoints) w.WriteNumberValue(id);
-            w.WriteEndArray();
-            // Desde v17: piezas encogidas o estiradas.
-            w.WriteStartArray("shrinks");
-            foreach (var p in doc.Pieces)
-                if (doc.ShrinkOf(p.Id) is { } m)
-                {
-                    w.WriteStartArray();
-                    w.WriteNumberValue(p.Id);
-                    foreach (var v in new[] { m.A, m.B, m.C, m.D }) w.WriteNumberValue(v);
-                    w.WriteEndArray();
-                }
-            w.WriteEndArray();
-            // Desde v18: cómo se ha movido cada pieza, posiciones guardadas y piezas ancladas.
-            void WritePose(int id, Affine2 m)
+        }
+        w.WriteStartArray("notchTypes");
+        foreach (var t in doc.NotchTypes)
+        {
+            w.WriteStartObject();
+            w.WriteString("shape", t.Shape.ToString());
+            w.WriteNumber("edge", t.EdgeMm);
+            w.WriteNumber("inside", t.InsideMm);
+            w.WriteNumber("depth", t.DepthMm);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("marks");
+        foreach (var id in doc.MarkedPoints) w.WriteNumberValue(id);
+        w.WriteEndArray();
+        // Desde v17: piezas encogidas o estiradas.
+        w.WriteStartArray("shrinks");
+        foreach (var p in doc.Pieces)
+            if (doc.ShrinkOf(p.Id) is { } m)
             {
                 w.WriteStartArray();
-                w.WriteNumberValue(id);
-                foreach (var v in new[] { m.A, m.B, m.C, m.D, m.T.X, m.T.Y }) w.WriteNumberValue(v);
+                w.WriteNumberValue(p.Id);
+                foreach (var v in new[] { m.A, m.B, m.C, m.D }) w.WriteNumberValue(v);
                 w.WriteEndArray();
             }
-            w.WriteStartArray("poses");
-            foreach (var p in doc.Pieces)
-                if (doc.PoseOf(p.Id) is var pose && pose != Affine2.Identity) WritePose(p.Id, pose);
+        w.WriteEndArray();
+        // Desde v18: cómo se ha movido cada pieza, posiciones guardadas y piezas ancladas.
+        void WritePose(int id, Affine2 m)
+        {
+            w.WriteStartArray();
+            w.WriteNumberValue(id);
+            foreach (var v in new[] { m.A, m.B, m.C, m.D, m.T.X, m.T.Y }) w.WriteNumberValue(v);
             w.WriteEndArray();
-            w.WriteStartArray("positions");
-            foreach (var saved in doc.Positions)
+        }
+        w.WriteStartArray("poses");
+        foreach (var p in doc.Pieces)
+            if (doc.PoseOf(p.Id) is var pose && pose != Affine2.Identity) WritePose(p.Id, pose);
+        w.WriteEndArray();
+        w.WriteStartArray("positions");
+        foreach (var saved in doc.Positions)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", saved.Name);
+            w.WriteStartArray("pieces");
+            foreach (var (id, m) in saved.Poses.OrderBy(x => x.Key))
+                if (doc.FindPiece(id) is not null) WritePose(id, m);
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("anchored");
+        foreach (var p in doc.Pieces)
+            if (doc.IsAnchored(p.Id)) w.WriteNumberValue(p.Id);
+        w.WriteEndArray();
+        // Desde v28: grupos de piezas y cómo estaban las que se guardaron para comparar.
+        w.WriteStartArray("groups");
+        foreach (var g in doc.Groups)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", g.Name);
+            w.WriteStartArray("pieces");
+            foreach (var id in g.Pieces) w.WriteNumberValue(id);
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("snapshots");
+        foreach (var p in doc.Pieces)
+            if (doc.SnapshotOf(p.Id) is { } old)
             {
-                w.WriteStartObject();
-                w.WriteString("name", saved.Name);
-                w.WriteStartArray("pieces");
-                foreach (var (id, m) in saved.Poses.OrderBy(x => x.Key))
-                    if (doc.FindPiece(id) is not null) WritePose(id, m);
-                w.WriteEndArray();
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            w.WriteStartArray("anchored");
-            foreach (var p in doc.Pieces)
-                if (doc.IsAnchored(p.Id)) w.WriteNumberValue(p.Id);
-            w.WriteEndArray();
-            // Desde v28: grupos de piezas y cómo estaban las que se guardaron para comparar.
-            w.WriteStartArray("groups");
-            foreach (var g in doc.Groups)
-            {
-                w.WriteStartObject();
-                w.WriteString("name", g.Name);
-                w.WriteStartArray("pieces");
-                foreach (var id in g.Pieces) w.WriteNumberValue(id);
-                w.WriteEndArray();
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            w.WriteStartArray("snapshots");
-            foreach (var p in doc.Pieces)
-                if (doc.SnapshotOf(p.Id) is { } old)
+                void WritePlaces(string name, IReadOnlyList<Vec2> places)
                 {
-                    void WritePlaces(string name, IReadOnlyList<Vec2> places)
+                    w.WriteStartArray(name);
+                    foreach (var v in places)
                     {
-                        w.WriteStartArray(name);
-                        foreach (var v in places)
-                        {
-                            w.WriteNumberValue(v.X);
-                            w.WriteNumberValue(v.Y);
-                        }
-                        w.WriteEndArray();
-                    }
-                    w.WriteStartObject();
-                    w.WriteString("when", old.When);
-                    w.WriteStartArray("pose");
-                    WritePose(p.Id, old.Pose);
-                    w.WriteEndArray();
-                    w.WriteStartArray("lines");
-                    foreach (var l in old.Lines)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("line", l.LineId);
-                        if (l.Name is not null) w.WriteString("name", l.Name);
-                        if (l.SeamMm is double seam) w.WriteNumber("seam", seam);
-                        WritePlaces("points", l.Points);
-                        w.WriteStartArray("corners");
-                        foreach (var c in l.Corners) w.WriteNumberValue(c);
-                        w.WriteEndArray();
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                    WritePlaces("notches", old.Notches);
-                    w.WriteEndObject();
-                }
-            w.WriteEndArray();
-            // Desde v20: número y atributos de los puntos; categoría y descripción de las piezas.
-            w.WriteStartArray("pointInfos");
-            foreach (var p in doc.Points)
-                if (doc.InfoOfPoint(p.Id) is var info && info != PointInfo.None)
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("id", p.Id);
-                    if (info.Number is int number) w.WriteNumber("number", number);
-                    if (info.Attributes.Length > 0) w.WriteString("attributes", info.Attributes);
-                    w.WriteEndObject();
-                }
-            w.WriteEndArray();
-            w.WriteStartArray("pieceInfos");
-            foreach (var p in doc.Pieces)
-                if (doc.InfoOfPiece(p.Id) is var info && info != PieceInfo.None)
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("id", p.Id);
-                    w.WriteString("category", info.Category);
-                    w.WriteString("description", info.Description);
-                    w.WriteEndObject();
-                }
-            w.WriteEndArray();
-            // Desde v21: piezas plegadas.
-            w.WriteStartArray("folds");
-            foreach (var p in doc.Pieces)
-                if (doc.FoldOf(p.Id) is { } fold)
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("piece", p.Id);
-                    w.WriteString("kind", fold.Kind.ToString());
-                    w.WriteStartArray("at");
-                    foreach (var f in fold.Points)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("x", f.At.X);
-                        w.WriteNumber("y", f.At.Y);
-                        if (f.PointId is int id) w.WriteNumber("point", id);
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                    w.WriteEndObject();
-                }
-            w.WriteEndArray();
-            w.WriteStartArray("points");
-            foreach (var p in doc.Points)
-            {
-                w.WriteStartObject();
-                w.WriteNumber("id", p.Id);
-                w.WriteString("name", p.Name);
-                w.WriteNumber("x", p.Position.X);
-                w.WriteNumber("y", p.Position.Y);
-                if (p.Grade is { } grade)
-                {
-                    w.WriteStartArray("grade");
-                    foreach (var step in grade)
-                    {
-                        w.WriteStartArray();
-                        w.WriteNumberValue(step.X);
-                        w.WriteNumberValue(step.Y);
-                        w.WriteEndArray();
+                        w.WriteNumberValue(v.X);
+                        w.WriteNumberValue(v.Y);
                     }
                     w.WriteEndArray();
                 }
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            if (doc.SeamTable.Count > 0)
-            {
-                w.WriteStartArray("seamTable");
-                foreach (var r in doc.SeamTable)
+                w.WriteStartObject();
+                w.WriteString("when", old.When);
+                w.WriteStartArray("pose");
+                WritePose(p.Id, old.Pose);
+                w.WriteEndArray();
+                w.WriteStartArray("lines");
+                foreach (var l in old.Lines)
                 {
                     w.WriteStartObject();
-                    w.WriteString("name", r.Name);
-                    w.WriteNumber("seam", r.SeamMm);
-                    w.WriteEndObject();
-                }
-                w.WriteEndArray();
-            }
-            w.WriteStartArray("lines");
-            foreach (var l in doc.Lines)
-            {
-                w.WriteStartObject();
-                w.WriteNumber("id", l.Id);
-                w.WriteString("kind", l.Kind == LineKind.Curve ? "curve" : "straight");
-                if (l.Name is not null) w.WriteString("name", l.Name);
-                if (l.Label is not null) w.WriteString("label", l.Label);
-                w.WriteStartArray("points");
-                foreach (var id in l.PointIds) w.WriteNumberValue(id);
-                w.WriteEndArray();
-                if (l.Corners.Count > 0)
-                {
+                    w.WriteNumber("line", l.LineId);
+                    if (l.Name is not null) w.WriteString("name", l.Name);
+                    if (l.SeamMm is double seam) w.WriteNumber("seam", seam);
+                    WritePlaces("points", l.Points);
                     w.WriteStartArray("corners");
                     foreach (var c in l.Corners) w.WriteNumberValue(c);
                     w.WriteEndArray();
+                    w.WriteEndObject();
                 }
+                w.WriteEndArray();
+                WritePlaces("notches", old.Notches);
                 w.WriteEndObject();
             }
-            w.WriteEndArray();
-            w.WriteStartArray("markers");
-            foreach (var m in doc.Markers) WriteMarker(w, m);
-            w.WriteEndArray();
-            w.WriteString("markerShown", doc.Marker.Fabric);
-            w.WriteStartArray("rules");
-            foreach (var r in doc.GradeRules)
+        w.WriteEndArray();
+        // Desde v20: número y atributos de los puntos; categoría y descripción de las piezas.
+        w.WriteStartArray("pointInfos");
+        foreach (var p in doc.Points)
+            if (doc.InfoOfPoint(p.Id) is var info && info != PointInfo.None)
             {
                 w.WriteStartObject();
-                w.WriteNumber("number", r.Number);
-                w.WriteString("name", r.Name);
-                w.WriteStartArray("steps");
-                foreach (var step in r.Steps)
+                w.WriteNumber("id", p.Id);
+                if (info.Number is int number) w.WriteNumber("number", number);
+                if (info.Attributes.Length > 0) w.WriteString("attributes", info.Attributes);
+                w.WriteEndObject();
+            }
+        w.WriteEndArray();
+        w.WriteStartArray("pieceInfos");
+        foreach (var p in doc.Pieces)
+            if (doc.InfoOfPiece(p.Id) is var info && info != PieceInfo.None)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("id", p.Id);
+                w.WriteString("category", info.Category);
+                w.WriteString("description", info.Description);
+                w.WriteEndObject();
+            }
+        w.WriteEndArray();
+        // Desde v21: piezas plegadas.
+        w.WriteStartArray("folds");
+        foreach (var p in doc.Pieces)
+            if (doc.FoldOf(p.Id) is { } fold)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("piece", p.Id);
+                w.WriteString("kind", fold.Kind.ToString());
+                w.WriteStartArray("at");
+                foreach (var f in fold.Points)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("x", f.At.X);
+                    w.WriteNumber("y", f.At.Y);
+                    if (f.PointId is int id) w.WriteNumber("point", id);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+        w.WriteEndArray();
+        w.WriteStartArray("points");
+        foreach (var p in doc.Points)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("id", p.Id);
+            w.WriteString("name", p.Name);
+            w.WriteNumber("x", p.Position.X);
+            w.WriteNumber("y", p.Position.Y);
+            if (p.Grade is { } grade)
+            {
+                w.WriteStartArray("grade");
+                foreach (var step in grade)
                 {
                     w.WriteStartArray();
                     w.WriteNumberValue(step.X);
@@ -315,192 +264,273 @@ public static class GbcSerializer
                     w.WriteEndArray();
                 }
                 w.WriteEndArray();
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        if (doc.SeamTable.Count > 0)
+        {
+            w.WriteStartArray("seamTable");
+            foreach (var r in doc.SeamTable)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", r.Name);
+                w.WriteNumber("seam", r.SeamMm);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            w.WriteStartArray("pointRules");
-            foreach (var (point, rule) in doc.PointRules.Where(kv => doc.RuleNumberOf(kv.Key) is not null).OrderBy(kv => kv.Key))
+        }
+        w.WriteStartArray("lines");
+        foreach (var l in doc.Lines)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("id", l.Id);
+            w.WriteString("kind", l.Kind == LineKind.Curve ? "curve" : "straight");
+            if (l.Name is not null) w.WriteString("name", l.Name);
+            if (l.Label is not null) w.WriteString("label", l.Label);
+            w.WriteStartArray("points");
+            foreach (var id in l.PointIds) w.WriteNumberValue(id);
+            w.WriteEndArray();
+            if (l.Corners.Count > 0)
             {
-                w.WriteStartObject();
-                w.WriteNumber("point", point);
-                w.WriteNumber("rule", rule);
-                w.WriteEndObject();
+                w.WriteStartArray("corners");
+                foreach (var c in l.Corners) w.WriteNumberValue(c);
+                w.WriteEndArray();
             }
-            w.WriteEndArray();
-            w.WriteStartArray("dimensions");
-            foreach (var d in doc.Dimensions)
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("markers");
+        foreach (var m in doc.Markers) WriteMarker(w, m);
+        w.WriteEndArray();
+        w.WriteString("markerShown", doc.Marker.Fabric);
+        // Desde v30: los modelos de otros proyectos que van en las marcadas, cada uno con su patrón.
+        if (doc.Guests.Count > 0)
+        {
+            w.WriteStartArray("models");
+            foreach (var g in doc.Guests)
             {
                 w.WriteStartObject();
-                foreach (var (name, end) in new[] { ("start", d.Start), ("end", d.End) })
-                {
-                    w.WriteStartObject(name);
-                    if (end.PointId is int id) w.WriteNumber("point", id);
-                    w.WriteNumber("x", end.Position.X);
-                    w.WriteNumber("y", end.Position.Y);
-                    w.WriteEndObject();
-                }
-                w.WriteEndObject();
-            }
-            w.WriteEndArray();
-            WriteProduction(w, doc);
-            w.WriteStartArray("storedPieces");
-            foreach (var id in doc.StoredPieces.Where(id => doc.FindPiece(id) is not null).Order()) w.WriteNumberValue(id);
-            w.WriteEndArray();
-            w.WriteStartArray("pieces");
-            foreach (var pc in doc.Pieces)
-            {
-                w.WriteStartObject();
-                w.WriteNumber("id", pc.Id);
-                w.WriteString("name", pc.Name);
-                w.WriteStartArray("edges");
-                foreach (var e in pc.Edges)
+                w.WriteNumber("number", g.Number);
+                w.WriteString("name", g.Name);
+                w.WriteString("path", g.Path);
+                w.WriteStartArray("order");
+                foreach (var q in g.Quantities) w.WriteNumberValue(q);
+                w.WriteEndArray();
+                w.WriteStartArray("fabrics");
+                foreach (var (theirs, ours) in g.Fabrics.OrderBy(f => f.Key, StringComparer.Ordinal))
                 {
                     w.WriteStartObject();
-                    w.WriteNumber("line", e.LineId);
-                    w.WriteBoolean("reversed", e.Reversed);
+                    w.WriteString("name", theirs);
+                    w.WriteString("here", ours);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
-                w.WriteStartArray("seams");
-                foreach (var sm in pc.SeamMm) w.WriteNumberValue(sm);
-                w.WriteEndArray();
-                WriteStyle(w, doc, pc);
-                w.WriteStartArray("notches");
-                foreach (var n in pc.Notches)
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("line", n.LineId);
-                    w.WriteNumber("along", n.AlongMm);
-                    if (n.Bisector) w.WriteBoolean("bisector", true);
-                    if (n.Type != 1) w.WriteNumber("type", n.Type);
-                    if (n.AngleDeg != 0) w.WriteNumber("angle", n.AngleDeg);
-                    if (n.CrossLineId > 0 && doc.FindLine(n.CrossLineId) is not null) w.WriteNumber("cross", n.CrossLineId);
-                    if (n.Grade is { } ng && ng.Steps.Count == doc.Sizes.StepCount)
-                    {
-                        // Desde v19: cómo se mueve el piquete en las otras tallas.
-                        w.WriteBoolean("gradeFromEnd", ng.FromEnd);
-                        w.WriteStartArray("grade");
-                        foreach (var step in ng.Steps) w.WriteNumberValue(step);
-                        w.WriteEndArray();
-                    }
-                    w.WriteEndObject();
-                }
-                w.WriteEndArray();
-                if (pc.Internals.Count > 0)
-                {
-                    w.WriteStartArray("internals");
-                    foreach (var i in pc.Internals)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("line", i.LineId);
-                        w.WriteBoolean("fold", i.Fold);
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                if (pc.Drills.Count > 0)
-                {
-                    w.WriteStartArray("drills");
-                    foreach (var d in pc.Drills)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("x", d.Position.X);
-                        w.WriteNumber("y", d.Position.Y);
-                        w.WriteNumber("diameter", d.DiameterMm);
-                        if (d.Grade is { } dg)
-                        {
-                            // Desde v26: cómo se mueve el taladro en las otras tallas.
-                            w.WriteStartArray("grade");
-                            foreach (var step in dg)
-                            {
-                                w.WriteStartArray();
-                                w.WriteNumberValue(step.X);
-                                w.WriteNumberValue(step.Y);
-                                w.WriteEndArray();
-                            }
-                            w.WriteEndArray();
-                        }
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                if (pc.Annotations.Count > 0)
-                {
-                    w.WriteStartArray("annotations");
-                    foreach (var a in pc.Annotations)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("x", a.Position.X);
-                        w.WriteNumber("y", a.Position.Y);
-                        w.WriteString("text", a.Text);
-                        w.WriteNumber("height", a.HeightMm);
-                        w.WriteNumber("angle", a.AngleDeg);
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                if (pc.Darts.Count > 0)
-                {
-                    w.WriteStartArray("darts");
-                    foreach (var d in pc.Darts)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("apex", d.ApexPointId);
-                        w.WriteNumber("legA", d.LegALineId);
-                        w.WriteNumber("legB", d.LegBLineId);
-                        w.WriteString("press", d.Press == DartPress.TowardA ? "a" : "b");
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                if (pc.Pleats.Count > 0)
-                {
-                    w.WriteStartArray("pleats");
-                    foreach (var pl in pc.Pleats)
-                    {
-                        w.WriteStartObject();
-                        w.WriteString("kind", pl.Kind switch { PleatKind.Knife => "knife", PleatKind.Box => "box", _ => "inverted" });
-                        w.WriteString("reach", pl.Reach switch { PleatReach.EdgeToEdge => "edge", PleatReach.ToPoint => "point", PleatReach.Sewn => "sewn", _ => "floating" });
-                        w.WriteNumber("depth", pl.DepthMm);
-                        if (pl.DepthEndMm is double end) w.WriteNumber("depthEnd", end);
-                        if (pl.SewnMm is double sewn) w.WriteNumber("sewn", sewn);
-                        w.WriteString("side", pl.Side == PleatSide.TowardFixed ? "fixed" : "moved");
-                        w.WriteStartArray("lines");
-                        foreach (var id in pl.LineIds) w.WriteNumberValue(id);
-                        w.WriteEndArray();
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                if (pc.Gathers.Count > 0)
-                {
-                    w.WriteStartArray("gathers");
-                    foreach (var g in pc.Gathers)
-                    {
-                        w.WriteStartObject();
-                        w.WriteNumber("start", g.StartPointId);
-                        w.WriteNumber("end", g.EndPointId);
-                        w.WriteNumber("final", g.FinalMm);
-                        if (g.TargetLineId is int target) w.WriteNumber("target", target);
-                        w.WriteStartArray("basting");
-                        foreach (var id in g.BastingLineIds) w.WriteNumberValue(id);
-                        w.WriteEndArray();
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndArray();
-                }
-                w.WriteStartObject("grain");
-                w.WriteNumber("x1", pc.GrainStart.X);
-                w.WriteNumber("y1", pc.GrainStart.Y);
-                w.WriteNumber("x2", pc.GrainEnd.X);
-                w.WriteNumber("y2", pc.GrainEnd.Y);
+                w.WritePropertyName("pattern");
+                Write(w, g.Doc);
                 w.WriteEndObject();
-                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        w.WriteStartArray("rules");
+        foreach (var r in doc.GradeRules)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("number", r.Number);
+            w.WriteString("name", r.Name);
+            w.WriteStartArray("steps");
+            foreach (var step in r.Steps)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(step.X);
+                w.WriteNumberValue(step.Y);
+                w.WriteEndArray();
             }
             w.WriteEndArray();
             w.WriteEndObject();
         }
-        return Encoding.UTF8.GetString(ms.ToArray());
+        w.WriteEndArray();
+        w.WriteStartArray("pointRules");
+        foreach (var (point, rule) in doc.PointRules.Where(kv => doc.RuleNumberOf(kv.Key) is not null).OrderBy(kv => kv.Key))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("point", point);
+            w.WriteNumber("rule", rule);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("dimensions");
+        foreach (var d in doc.Dimensions)
+        {
+            w.WriteStartObject();
+            foreach (var (name, end) in new[] { ("start", d.Start), ("end", d.End) })
+            {
+                w.WriteStartObject(name);
+                if (end.PointId is int id) w.WriteNumber("point", id);
+                w.WriteNumber("x", end.Position.X);
+                w.WriteNumber("y", end.Position.Y);
+                w.WriteEndObject();
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        WriteProduction(w, doc);
+        w.WriteStartArray("storedPieces");
+        foreach (var id in doc.StoredPieces.Where(id => doc.FindPiece(id) is not null).Order()) w.WriteNumberValue(id);
+        w.WriteEndArray();
+        w.WriteStartArray("pieces");
+        foreach (var pc in doc.Pieces)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("id", pc.Id);
+            w.WriteString("name", pc.Name);
+            w.WriteStartArray("edges");
+            foreach (var e in pc.Edges)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", e.LineId);
+                w.WriteBoolean("reversed", e.Reversed);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("seams");
+            foreach (var sm in pc.SeamMm) w.WriteNumberValue(sm);
+            w.WriteEndArray();
+            WriteStyle(w, doc, pc);
+            w.WriteStartArray("notches");
+            foreach (var n in pc.Notches)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", n.LineId);
+                w.WriteNumber("along", n.AlongMm);
+                if (n.Bisector) w.WriteBoolean("bisector", true);
+                if (n.Type != 1) w.WriteNumber("type", n.Type);
+                if (n.AngleDeg != 0) w.WriteNumber("angle", n.AngleDeg);
+                if (n.CrossLineId > 0 && doc.FindLine(n.CrossLineId) is not null) w.WriteNumber("cross", n.CrossLineId);
+                if (n.Grade is { } ng && ng.Steps.Count == doc.Sizes.StepCount)
+                {
+                    // Desde v19: cómo se mueve el piquete en las otras tallas.
+                    w.WriteBoolean("gradeFromEnd", ng.FromEnd);
+                    w.WriteStartArray("grade");
+                    foreach (var step in ng.Steps) w.WriteNumberValue(step);
+                    w.WriteEndArray();
+                }
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            if (pc.Internals.Count > 0)
+            {
+                w.WriteStartArray("internals");
+                foreach (var i in pc.Internals)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("line", i.LineId);
+                    w.WriteBoolean("fold", i.Fold);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (pc.Drills.Count > 0)
+            {
+                w.WriteStartArray("drills");
+                foreach (var d in pc.Drills)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("x", d.Position.X);
+                    w.WriteNumber("y", d.Position.Y);
+                    w.WriteNumber("diameter", d.DiameterMm);
+                    if (d.Grade is { } dg)
+                    {
+                        // Desde v26: cómo se mueve el taladro en las otras tallas.
+                        w.WriteStartArray("grade");
+                        foreach (var step in dg)
+                        {
+                            w.WriteStartArray();
+                            w.WriteNumberValue(step.X);
+                            w.WriteNumberValue(step.Y);
+                            w.WriteEndArray();
+                        }
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (pc.Annotations.Count > 0)
+            {
+                w.WriteStartArray("annotations");
+                foreach (var a in pc.Annotations)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("x", a.Position.X);
+                    w.WriteNumber("y", a.Position.Y);
+                    w.WriteString("text", a.Text);
+                    w.WriteNumber("height", a.HeightMm);
+                    w.WriteNumber("angle", a.AngleDeg);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (pc.Darts.Count > 0)
+            {
+                w.WriteStartArray("darts");
+                foreach (var d in pc.Darts)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("apex", d.ApexPointId);
+                    w.WriteNumber("legA", d.LegALineId);
+                    w.WriteNumber("legB", d.LegBLineId);
+                    w.WriteString("press", d.Press == DartPress.TowardA ? "a" : "b");
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (pc.Pleats.Count > 0)
+            {
+                w.WriteStartArray("pleats");
+                foreach (var pl in pc.Pleats)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("kind", pl.Kind switch { PleatKind.Knife => "knife", PleatKind.Box => "box", _ => "inverted" });
+                    w.WriteString("reach", pl.Reach switch { PleatReach.EdgeToEdge => "edge", PleatReach.ToPoint => "point", PleatReach.Sewn => "sewn", _ => "floating" });
+                    w.WriteNumber("depth", pl.DepthMm);
+                    if (pl.DepthEndMm is double end) w.WriteNumber("depthEnd", end);
+                    if (pl.SewnMm is double sewn) w.WriteNumber("sewn", sewn);
+                    w.WriteString("side", pl.Side == PleatSide.TowardFixed ? "fixed" : "moved");
+                    w.WriteStartArray("lines");
+                    foreach (var id in pl.LineIds) w.WriteNumberValue(id);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            if (pc.Gathers.Count > 0)
+            {
+                w.WriteStartArray("gathers");
+                foreach (var g in pc.Gathers)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("start", g.StartPointId);
+                    w.WriteNumber("end", g.EndPointId);
+                    w.WriteNumber("final", g.FinalMm);
+                    if (g.TargetLineId is int target) w.WriteNumber("target", target);
+                    w.WriteStartArray("basting");
+                    foreach (var id in g.BastingLineIds) w.WriteNumberValue(id);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
+            w.WriteStartObject("grain");
+            w.WriteNumber("x1", pc.GrainStart.X);
+            w.WriteNumber("y1", pc.GrainStart.Y);
+            w.WriteNumber("x2", pc.GrainEnd.X);
+            w.WriteNumber("y2", pc.GrainEnd.Y);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     public static void Save(PatternDocument doc, string path) =>
@@ -518,7 +548,7 @@ public static class GbcSerializer
     {
         try
         {
-            using var jd = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            using var jd = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
             return Read(jd.RootElement);
         }
         catch (JsonException ex)
@@ -661,7 +691,7 @@ public static class GbcSerializer
         {
             var all = Items(root, "markers").Select(m => ReadMarker(doc, m)).ToArray();
             if (all.Any(m => m.Fabric.Length == 0) || all.Select(m => m.Fabric).Distinct().Count() != all.Length) throw Bad("marcadas sin tejido o con el mismo");
-            doc.MarkerState = (all, Str(root, "markerShown"));
+            doc.MarkerState = new(all, Str(root, "markerShown"), version >= 30 && root.TryGetProperty("models", out _) ? ReadGuests(root) : []);
         }
         else if (version >= 5 && root.TryGetProperty("marker", out var old)) ReadOldMarker(doc, ReadMarker(doc, old));
 
@@ -910,6 +940,20 @@ public static class GbcSerializer
         w.WriteStartArray("order");
         foreach (var q in m.SizeQuantities) w.WriteNumberValue(q);
         w.WriteEndArray();
+        if (m.GuestQuantities.Count > 0)
+        {
+            w.WriteStartArray("modelOrders");
+            foreach (var (model, quantities) in m.GuestQuantities.OrderBy(x => x.Key))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("model", model);
+                w.WriteStartArray("order");
+                foreach (var q in quantities) w.WriteNumberValue(q);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
         w.WriteStartArray("copies");
         foreach (var (piece, count) in m.PieceCopies.OrderBy(kv => kv.Key))
         {
@@ -934,6 +978,18 @@ public static class GbcSerializer
             if (p.Group != 0) w.WriteNumber("group", p.Group);
             if (p.Folded) w.WriteBoolean("folded", true);
             if (p.Instance.Part is { } part) w.WriteNumber("part", part.Second ? 2 : 1);
+            if (p.Retouch is { } retouch)
+            {
+                w.WriteStartArray("retouch");
+                foreach (var (name, amount) in retouch.Amounts.OrderBy(a => a.Key, StringComparer.Ordinal))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("alteration", name);
+                    w.WriteNumber("value", amount);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -947,6 +1003,22 @@ public static class GbcSerializer
                 w.WriteNumber("y1", f.Min.Y);
                 w.WriteNumber("x2", f.Max.X);
                 w.WriteNumber("y2", f.Max.Y);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        if (m.Guides.Count > 0)
+        {
+            w.WriteStartArray("guides");
+            foreach (var g in m.Guides)
+            {
+                w.WriteStartObject();
+                w.WriteString("kind", g.Kind.ToString());
+                w.WriteNumber("x1", g.From.X);
+                w.WriteNumber("y1", g.From.Y);
+                w.WriteNumber("x2", g.To.X);
+                w.WriteNumber("y2", g.To.Y);
+                w.WriteString("text", g.Text);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -978,6 +1050,16 @@ public static class GbcSerializer
                 if (l.Flip is { } flip) w.WriteBoolean("flip", flip);
                 if (l.MaxTiltDeg is { } tilt) w.WriteNumber("maxTilt", tilt);
                 if (l.ExtraGapMm != 0) w.WriteNumber("gap", l.ExtraGapMm);
+                if (l.Sides is { } sides)
+                {
+                    w.WriteStartObject("sides");
+                    w.WriteNumber("start", sides.Start);
+                    w.WriteNumber("end", sides.End);
+                    w.WriteNumber("bottom", sides.Bottom);
+                    w.WriteNumber("top", sides.Top);
+                    w.WriteBoolean("cut", sides.Cut);
+                    w.WriteEndObject();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -1004,6 +1086,8 @@ public static class GbcSerializer
             w.WriteBoolean("flip", o.FlipAllowed);
             w.WriteString("category", o.Category);
             if (o.MaxTiltDeg != 0) w.WriteNumber("maxTilt", o.MaxTiltDeg);
+            if (o.ShrinkLengthPct != 0) w.WriteNumber("shrinkLength", o.ShrinkLengthPct);
+            if (o.ShrinkWidthPct != 0) w.WriteNumber("shrinkWidth", o.ShrinkWidthPct);
             if (o.MaxPlies is { } pl) w.WriteNumber("maxPlies", pl);
             if (o.MaxSpreadMm is { } sp) w.WriteNumber("maxSpread", sp);
             w.WriteEndObject();
@@ -1027,12 +1111,35 @@ public static class GbcSerializer
         doc.SetMarker(old with { Fabric = GebeCAD.Core.Production.Costing.FabricOfOld(doc, old) });
     }
 
+    private static int[] Quantities(JsonElement e) =>
+        [.. Items(e, "order").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var q) ? q : throw Bad("orden de marcada no válida"))];
+
+    private static IReadOnlyList<GebeCAD.Core.Markers.GuestModel> ReadGuests(JsonElement root)
+    {
+        var list = new List<GebeCAD.Core.Markers.GuestModel>();
+        foreach (var e in Items(root, "models"))
+        {
+            var fabrics = new Dictionary<string, string>();
+            foreach (var f in Items(e, "fabrics"))
+                if (!fabrics.TryAdd(Str(f, "name"), Str(f, "here"))) throw Bad("tejido repetido en un modelo añadido");
+            var guest = new GebeCAD.Core.Markers.GuestModel(Int(e, "number"), Str(e, "name"), Str(e, "path"), Read(Prop(e, "pattern")), Quantities(e), fabrics);
+            if (guest.Number is < 1 or > GebeCAD.Core.Markers.GuestModel.MaxCount || list.Any(g => g.Number == guest.Number) || guest.Name.Length is 0 or > MaxNameLength || guest.Doc.Guests.Count > 0)
+                throw Bad("modelo añadido no válido");
+            list.Add(guest);
+        }
+        return list;
+    }
+
     private static T Named<T>(JsonElement e, string property) where T : struct, Enum =>
         Enum.TryParse<T>(Str(e, property), out var value) && Enum.IsDefined(value) ? value : throw Bad($"{property} no válido");
 
     private static GebeCAD.Core.Markers.Marker ReadMarker(PatternDocument doc, JsonElement e)
     {
-        var order = Items(e, "order").Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var q) ? q : throw Bad("orden de marcada no válida")).ToArray();
+        var order = Quantities(e);
+        var others = new Dictionary<int, IReadOnlyList<int>>();
+        if (e.TryGetProperty("modelOrders", out _))
+            foreach (var o in Items(e, "modelOrders"))
+                if (!others.TryAdd(Int(o, "model"), Quantities(o))) throw Bad("prendas de un modelo repetidas");
         var copies = new Dictionary<int, int>();
         foreach (var c in Items(e, "copies"))
             if (!copies.TryAdd(Int(c, "piece"), Int(c, "count"))) throw Bad("piezas por prenda repetidas");
@@ -1048,7 +1155,16 @@ public static class GbcSerializer
                     {
                         HalfTurn = l.TryGetProperty("halfTurn", out _) ? Bool(l, "halfTurn") : null, Flip = l.TryGetProperty("flip", out _) ? Bool(l, "flip") : null,
                         MaxTiltDeg = l.TryGetProperty("maxTilt", out _) ? Num(l, "maxTilt") : null, ExtraGapMm = l.TryGetProperty("gap", out _) ? Num(l, "gap") : 0,
+                        Sides = l.TryGetProperty("sides", out var side) ? new GebeCAD.Core.Markers.SideGaps(Num(side, "start"), Num(side, "end"), Num(side, "bottom"), Num(side, "top"), Bool(side, "cut")) : null,
                     })) throw Bad("permisos de pieza repetidos");
+        static GebeCAD.Core.Markers.PieceRetouch? Retouch(JsonElement p)
+        {
+            if (!p.TryGetProperty("retouch", out _)) return null;
+            var amounts = new Dictionary<string, double>();
+            foreach (var a in Items(p, "retouch"))
+                if (!amounts.TryAdd(Str(a, "alteration"), Num(a, "value"))) throw Bad("arreglo repetido en una pieza de la marcada");
+            return new(amounts);
+        }
         GebeCAD.Core.Markers.MarkerInstance Placed(JsonElement p)
         {
             var whole = Instance(p);
@@ -1059,7 +1175,10 @@ public static class GbcSerializer
         var placements = Items(e, "placements").Select(p => new GebeCAD.Core.Markers.Placement(
             Placed(p),
             new Vec2(Num(p, "x"), Num(p, "y")), Bool(p, "rotated"), Bool(p, "flipped"),
-            p.TryGetProperty("tilt", out _) ? Num(p, "tilt") : 0, p.TryGetProperty("group", out _) ? Int(p, "group") : 0) { Folded = p.TryGetProperty("folded", out _) && Bool(p, "folded") }).ToArray();
+            p.TryGetProperty("tilt", out _) ? Num(p, "tilt") : 0, p.TryGetProperty("group", out _) ? Int(p, "group") : 0) 
+        {
+            Folded = p.TryGetProperty("folded", out _) && Bool(p, "folded"), Retouch = Retouch(p),
+        }).ToArray();
         GebeCAD.Core.Markers.MarkerSettings? settings = null;
         if (e.TryGetProperty("settings", out var s))
             settings = new GebeCAD.Core.Markers.MarkerSettings(Str(s, "code"), Num(s, "gap"), Num(s, "selvedge"),
@@ -1068,6 +1187,8 @@ public static class GbcSerializer
                 s.TryGetProperty("maxPlies", out _) ? Int(s, "maxPlies") : null, s.TryGetProperty("maxSpread", out _) ? Num(s, "maxSpread") : null)
             {
                 MaxTiltDeg = s.TryGetProperty("maxTilt", out _) ? Num(s, "maxTilt") : 0,
+                ShrinkLengthPct = s.TryGetProperty("shrinkLength", out _) ? Num(s, "shrinkLength") : 0,
+                ShrinkWidthPct = s.TryGetProperty("shrinkWidth", out _) ? Num(s, "shrinkWidth") : 0,
                 // Antes de la 0.43, un tubular contaba todas las piezas: se queda así.
                 Doubled = s.TryGetProperty("doubled", out _) ? Bool(s, "doubled") : !s.TryGetProperty("tubular", out _) || !Bool(s, "tubular"),
                 Bundling = s.TryGetProperty("bundling", out _) ? Named<GebeCAD.Core.Markers.Bundling>(s, "bundling") : default,
@@ -1076,9 +1197,11 @@ public static class GbcSerializer
         var marker = new GebeCAD.Core.Markers.Marker(Num(e, "width"), order, copies, placements, settings)
         {
             Fabric = e.TryGetProperty("fabric", out _) ? Str(e, "fabric") : "",
+            GuestQuantities = others,
             Splits = splits,
             Limits = limits,
             Flaws = e.TryGetProperty("flaws", out _) ? Items(e, "flaws").Select(f => new GebeCAD.Core.Markers.FabricFlaw(new Vec2(Num(f, "x1"), Num(f, "y1")), new Vec2(Num(f, "x2"), Num(f, "y2")))).ToArray() : [],
+            Guides = e.TryGetProperty("guides", out _) ? Items(e, "guides").Select(g => new GebeCAD.Core.Markers.MarkerGuide(Named<GebeCAD.Core.Markers.GuideKind>(g, "kind"), new Vec2(Num(g, "x1"), Num(g, "y1")), new Vec2(Num(g, "x2"), Num(g, "y2")), Str(g, "text"))).ToArray() : [],
         };
         if (marker.Validate() is { } why) throw Bad("marcada no válida (" + why.TrimEnd('.') + ")");
         return marker;

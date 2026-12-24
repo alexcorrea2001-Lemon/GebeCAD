@@ -32,10 +32,10 @@ internal sealed class MarkerSplitWindow : Window
     public MarkerSplitWindow(PatternDocument doc, Placement placement, double seamMm, Func<bool, double, double, bool> split)
     {
         (this.placement, this.split) = (placement with { TiltDeg = 0, Offset = Vec2.Zero }, split);
-        size = MarkerGeometry.SizeOf(doc, placement.Instance);
-        Setup(this, $"Partir {doc.FindPiece(placement.Instance.PieceId)!.Name}", 520);
+        size = MarkerGeometry.SizeOf(doc, placement);
+        Setup(this, $"Partir {doc.ForMarkers.PieceOf(placement.Instance.PieceId).Name}", 520);
         seam = Box(Units.Format(seamMm), 90);
-        picture = new SplitPicture(MarkerGeometry.PlacedShape(doc, this.placement), placement.Instance.SizeIndex) { Height = 210 };
+        picture = new SplitPicture(MarkerGeometry.PlacedShape(doc, doc.Marker with { Settings = null, Limits = new Dictionary<int, PieceLimits>() }, this.placement), MarkerBook.ColorOf(placement.Instance)) { Height = 210 };
         picture.Picked += v =>
         {
             var from = side switch { Side.Left => v.X, Side.Right => size.X - v.X, Side.Bottom => v.Y, _ => size.Y - v.Y };

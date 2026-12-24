@@ -457,13 +457,105 @@ internal sealed class PlotWindow : Window
                     Chip("Piquetes", markerPlot.Notches, v => markerPlot = markerPlot with { Notches = v }, "IconNotch"), Chip("Taladros", markerPlot.Drills, v => markerPlot = markerPlot with { Drills = v }, "IconDrill"),
                     Chip("Hilo", markerPlot.Grain, v => markerPlot = markerPlot with { Grain = v }, "IconGrain"), Chip("Costura", markerPlot.Sew, v => markerPlot = markerPlot with { Sew = v }, "IconSeam"),
                     Chip("Líneas de dentro", markerPlot.Internals, v => markerPlot = markerPlot with { Internals = v }, "IconLine"),
+                    Chip("Líneas de guía", markerPlot.Guides, v => markerPlot = markerPlot with { Guides = v }, "IconGuideAcross", "Las que hayas puesto en la marcada, con su texto"),
                     Chip("Rayas de la tela", markerPlot.Pattern, v => markerPlot = markerPlot with { Pattern = v }, "IconStripes", "Si la marcada las lleva"))),
                 Section("Borde de la tela", Choose([("Todo alrededor", null, PlotFrame.All), ("Solo abajo", null, PlotFrame.Bottom), ("Sin borde", null, PlotFrame.None)], markerPlot.Frame, v => markerPlot = markerPlot with { Frame = v })),
-                Section("Nombre y talla de cada pieza", Choose([("En el centro", null, PlotTextAt.Center), ("Junto al hilo", null, PlotTextAt.Grain)], markerPlot.TextAt, v => markerPlot = markerPlot with { TextAt = v })),
+                LabelsSection(),
                 Section("Para el cortador", Chips(Chip("Datos al pie", markerPlot.Info, v => markerPlot = markerPlot with { Info = v }, "IconOrder", "Código, orden, modelo, tallas y cantidades, ancho, largo, aprovechamiento y fecha"))),
                 Section("Tamaño", Scale(markerPlot.ScaleXPct, markerPlot.ScaleYPct, v => markerPlot = markerPlot with { ScaleXPct = v }, v => markerPlot = markerPlot with { ScaleYPct = v })),
             },
         };
+    }
+
+    // ---------- Qué se escribe en cada pieza de la marcada (0.51) ----------
+
+    private readonly StackPanel labelChips = new();
+
+    /// <summary>La categoría de la que se están eligiendo los textos, o null si son los de todas.</summary>
+    private string? labelsOf;
+
+    private StackPanel LabelsSection()
+    {
+        // Las categorías de las piezas de esta marcada, por si alguna lleva menos cosas.
+        string[] categories = [.. MarkerGeometry.ValidPlacements(doc, doc.Marker).Select(p => doc.ForMarkers.InfoOf(p.Instance.PieceId).Category.Trim()).Where(c => c.Length > 0)
+            .GroupBy(c => c.ToLowerInvariant()).Select(g => g.First()).Order(StringComparer.CurrentCultureIgnoreCase)];
+        ShowLabelChips();
+        var items = new List<UIElement>();
+        if (categories.Length > 0)
+        {
+            var which = new ComboBox { Margin = new Thickness(0, 0, 6, 8) };
+            System.Windows.Automation.AutomationProperties.SetName(which, "En qué piezas");
+            which.Items.Add("En todas las piezas");
+            foreach (var c in categories) which.Items.Add($"En las de categoría «{c}»");
+            which.SelectedIndex = 0;
+            which.SelectionChanged += (_, _) =>
+            {
+                labelsOf = which.SelectedIndex <= 0 ? null : categories[which.SelectedIndex - 1];
+                ShowLabelChips();
+            };
+            items.Add(which);
+        }
+        items.Add(labelChips);
+        items.Add(Choose([("En el centro", null, PlotTextAt.Center), ("Junto al hilo", null, PlotTextAt.Grain)], markerPlot.TextAt, v => markerPlot = markerPlot with { TextAt = v }));
+        return Section("Qué se escribe en cada pieza", [.. items]);
+    }
+
+    private void ShowLabelChips()
+    {
+        labelChips.Children.Clear();
+        static bool Same(string a, string b) => a.Trim().Equals(b.Trim(), StringComparison.CurrentCultureIgnoreCase);
+        MarkerData Now() => labelsOf is { } c && markerPlot.ByCategory.FirstOrDefault(x => Same(x.Category, c)) is { } own ? own.Data : markerPlot.Data;
+        void Set(MarkerData what, bool on)
+        {
+            var data = on ? Now() | what : Now() & ~what;
+            markerPlot = labelsOf is not { } c ? markerPlot with { Data = data } : markerPlot with { ByCategory = [.. markerPlot.ByCategory.Where(x => !Same(x.Category, c)), new CategoryData(c, data)] };
+            ShowLabelChips();
+        }
+        var now = Now();
+        ToggleButton Data(string text, MarkerData what, string? tip = null) => Chip(text, now.HasFlag(what), v => Set(what, v), null, tip);
+        labelChips.Children.Add(Chips(
+            Data("Nombre", MarkerData.Name), Data("Talla", MarkerData.Size),
+            Data("Prenda", MarkerData.Garment, "Prenda 1, 2, 3…: para juntar después las piezas que van en la misma"),
+            Data("Derecha o izquierda", MarkerData.Side, "En las piezas que van en pares"),
+            Data("Modelo", MarkerData.Model, "La referencia del modelo. Con varios modelos en la misma tela, para no mezclarlos"),
+            Data("Categoría", MarkerData.Category), Data("Descripción", MarkerData.Description, "La que tenga la pieza en sus datos"), Data("Un texto mío", MarkerData.Text)));
+        if (labelsOf is { } name && markerPlot.ByCategory.Any(x => Same(x.Category, name)))
+            labelChips.Children.Add(Links(Link("Que lleve lo mismo que las demás", () =>
+            {
+                markerPlot = markerPlot with { ByCategory = [.. markerPlot.ByCategory.Where(x => !Same(x.Category, name))] };
+                ShowLabelChips();
+                Later();
+            })));
+        if (now.HasFlag(MarkerData.Text)) labelChips.Children.Add(Wide("Mi texto", Loose(markerPlot.Text, MarkerPlot.MaxTextLength, t => markerPlot = markerPlot with { Text = t })));
+        if (now.HasFlag(MarkerData.Garment))
+        {
+            labelChips.Children.Add(Wide("La primera prenda es la (un número o una letra)", Loose(markerPlot.FirstGarment, 6, t => markerPlot = markerPlot with { FirstGarment = t })));
+            if (doc.Guests.Count > 0)
+                labelChips.Children.Add(Chips(Chip("Empezar otra vez en cada modelo", markerPlot.GarmentsPerModel, v => markerPlot = markerPlot with { GarmentsPerModel = v })));
+        }
+        if (now.HasFlag(MarkerData.Side))
+            labelChips.Children.Add(Choose([("La dibujada es la derecha", null, false), ("Es la izquierda", null, true)], markerPlot.DrawnIsLeft, v => markerPlot = markerPlot with { DrawnIsLeft = v }));
+    }
+
+    /// <summary>Casilla en la que vale cualquier cosa.</summary>
+    private TextBox Loose(string text, int most, Action<string> set)
+    {
+        var box = Box(text);
+        box.MaxLength = most;
+        box.TextChanged += (_, _) =>
+        {
+            set(box.Text);
+            Later();
+        };
+        return box;
+    }
+
+    /// <summary>Elige qué se escribe (prueba de humo).</summary>
+    internal void Write(MarkerData data, string text)
+    {
+        markerPlot = markerPlot with { Data = data, Text = text };
+        ShowLabelChips();
+        Recalculate();
     }
 
     /// <summary>Encima del papel: cuánto se gasta y cuánto de eso acaba en piezas.</summary>
@@ -576,9 +668,9 @@ internal sealed class PlotWindow : Window
             var (sx, sy) = (markerPlot.ScaleXPct / 100, markerPlot.ScaleYPct / 100);
             var placed = MarkerGeometry.ValidPlacements(doc, doc.Marker).Select(p =>
             {
-                Vec2[] shape = [.. MarkerGeometry.PlacedShape(doc, p).Select(v => new Vec2(v.X * sx, v.Y * sy))];
-                return new PlotPiece($"{doc.FindPiece(p.Instance.PieceId)!.Name} {doc.CutSizes.Names[p.Instance.SizeIndex]}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
-                    [(p.Instance.SizeIndex, shape)]);
+                Vec2[] shape = [.. MarkerGeometry.PlacedShape(doc, doc.Marker, p).Select(v => new Vec2(v.X * sx, v.Y * sy))];
+                return new PlotPiece($"{doc.ForMarkers.PieceOf(p.Instance.PieceId).Name} {doc.ForMarkers.SizeName(p.Instance)}", new Vec2(shape.Min(v => v.X), shape.Min(v => v.Y)), new Vec2(shape.Max(v => v.X), shape.Max(v => v.Y)),
+                    [(MarkerBook.ColorOf(p.Instance), shape)]);
             }).ToArray();
             return (made, placed, null, warnings);
         }

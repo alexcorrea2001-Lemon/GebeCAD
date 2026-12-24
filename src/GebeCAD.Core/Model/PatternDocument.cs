@@ -84,6 +84,7 @@ public sealed partial class PatternDocument
     {
         model = m;
         sizeCopies.Clear();
+        retouched.Clear();
         Version++;
     }
 
@@ -247,6 +248,7 @@ public sealed partial class PatternDocument
         sewLines.Clear();
         cutLines.Clear();
         sizeCopies.Clear();
+        retouched.Clear();
     }
 
     /// <summary>Posición de un punto en una talla: la base más los incrementos de su regla hasta esa talla.</summary>
@@ -271,7 +273,12 @@ public sealed partial class PatternDocument
     /// Copia para trabajar en otro hilo (0.44). No comparte lo ya calculado: dos hilos apuntando a la vez en la misma memoria la estropean, y las piezas
     /// salen de vez en cuando con otra forma.
     /// </summary>
-    public PatternDocument CloneApart() => CopyForSize(Sizes.BaseIndex, new GeometryCache());
+    public PatternDocument CloneApart()
+    {
+        var copy = CopyForSize(Sizes.BaseIndex, new GeometryCache());
+        copy.guests = [.. guests.Select(g => g with { Doc = g.Doc.CloneApart() })];
+        return copy;
+    }
 
     /// <summary>Copia del documento con un punto en otra posición (vista previa al arrastrar). El documento no cambia.</summary>
     public PatternDocument WithPointAt(int pointId, Vec2 position)
@@ -325,6 +332,7 @@ public sealed partial class PatternDocument
         copy.seamTable = seamTable;
         copy.markers = markers;
         copy.shownMarker = shownMarker;
+        copy.guests = guests;
         copy.dimensions = dimensions;
         copy.gradeRules = gradeRules;
         copy.pointRules = pointRules;

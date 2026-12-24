@@ -186,6 +186,13 @@ public partial class MainWindow
         "mkFlaw" => MarkerArea.DrawingFlaw,
         "mkSlideOnDrop" => MarkerArea.AutoBump,
         "mkOverride" => MarkerArea.Override,
+        "mkMeasure" => MarkerArea.Measuring,
+        "mkGuideAcross" => MarkerArea.PlacingGuide == GebeCAD.Core.Markers.GuideKind.Across,
+        "mkGuideAlong" => MarkerArea.PlacingGuide == GebeCAD.Core.Markers.GuideKind.Along,
+        "mkGuideFree" => MarkerArea.PlacingGuide == GebeCAD.Core.Markers.GuideKind.Free,
+        "mkLabelsBasic" => MarkerArea.Labels == Drawing.MarkerLabels.Basic,
+        "mkLabelsPaper" => MarkerArea.Labels == Drawing.MarkerLabels.AsPaper,
+        "mkLabelsNone" => MarkerArea.Labels == Drawing.MarkerLabels.None,
         _ => !markerMode && id == currentTool,
     };
 

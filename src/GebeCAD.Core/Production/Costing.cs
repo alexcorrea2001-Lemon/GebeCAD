@@ -27,6 +27,9 @@ public sealed record MarkerMeasure(string Fabric, double WidthMm, double LengthM
     /// <summary>Hojas que se tienden cada vez que se corta la marcada: 2 con la tela enfrentada.</summary>
     public int PliesPerLay { get; init; } = 1;
 
+    /// <summary>La marcada lleva también otros modelos: el largo es la parte que le toca a este por la tela que ocupa.</summary>
+    public bool Shared { get; init; }
+
     /// <summary>Tela que hay en cada centímetro de largo respecto a su ancho: el doble en tubular, que son dos hojas.</summary>
     public int LayersPerWidth { get; init; } = 1;
 }
@@ -90,6 +93,15 @@ public static class Costing
     public static IReadOnlyList<MarkerMeasure> Measures(PatternDocument doc) =>
         [.. FabricsOf(doc).Select(f => Measure(doc, f.Name)).OfType<MarkerMeasure>()];
 
+    /// <summary>Qué parte de la marcada es de este patrón, por la tela que ocupan sus piezas (0.51): 1 si no lleva otros modelos.</summary>
+    private static double ShareOf(PatternDocument doc, Marker m)
+    {
+        if (m.Placements.All(p => p.Instance.PieceId < GuestModel.Step)) return 1;
+        double Area(IEnumerable<Placement> placed) => placed.Sum(p => Math.Abs(GebeCAD.Core.Geometry.Polygon.SignedArea(MarkerGeometry.PlacedShape(doc, m, p))));
+        var all = MarkerGeometry.ValidPlacements(doc, m);
+        return Area(all.Where(p => p.Instance.PieceId < GuestModel.Step)) / Math.Max(Area(all), 1e-9);
+    }
+
     private static MarkerMeasure? Measure(PatternDocument doc, string fabric)
     {
         var m = doc.MarkerOf(fabric);
@@ -97,10 +109,12 @@ public static class Costing
         var left = MarkerGeometry.Unplaced(doc, m).Count;
         var problem = !Carries(doc, m, fabric, FabricsOf(doc)[0].Name) ? "las piezas por prenda no son las del modelo" : left == 1 ? "falta 1 pieza por colocar" : left > 1 ? $"faltan {left} piezas por colocar"
             : MarkerGeometry.Issues(doc, m).Count > 0 ? "hay piezas que se montan o se salen; corrígela" : null;
-        return new MarkerMeasure(fabric, m.FabricWidthMm, MarkerGeometry.Length(doc, m), MarkerGeometry.EfficiencyPercent(doc, m),
-            [.. Enumerable.Range(0, doc.CutSizes.Count).Select(m.QuantityOf)], problem)
+        var share = ShareOf(doc, m);
+        return new MarkerMeasure(fabric, m.FabricWidthMm, MarkerGeometry.Length(doc, m) * share, MarkerGeometry.EfficiencyPercent(doc, m),
+            [.. Enumerable.Range(0, doc.CutSizes.Count).Select(k => m.QuantityOf(k))], problem)
         {
             PliesPerLay = MarkerGeometry.PliesPerLay(m.Options),
+            Shared = share < 1,
             LayersPerWidth = m.Options is { Spread: FabricSpread.Tubular, PerPlacement: 2 } ? 2 : 1,
         };
     }
@@ -148,7 +162,7 @@ public static class Costing
                 var lays = sizes.Where(k => quantities[k] > 0).Max(k => (quantities[k] + marker.Garments[k] - 1) / marker.Garments[k]);
                 plies = lays * marker.PliesPerLay;
                 length = marker.LengthMm * plies.Value;
-                note = $"De la marcada: {Metres(marker.LengthMm)} por capa × {plies} {(plies == 1 ? "capa" : "capas")}.";
+                note = $"De la marcada: {Metres(marker.LengthMm)} por capa × {plies} {(plies == 1 ? "capa" : "capas")}." + (marker.Shared ? " Es la parte de este patrón: la marcada lleva también otros modelos." : "");
                 var made = marker.Garments.Sum() * lays;
                 if (made > garments) note += $" En esas capas salen {made} prendas y se piden {garments}.";
             }

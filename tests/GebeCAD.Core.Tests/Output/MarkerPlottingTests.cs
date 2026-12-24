@@ -47,7 +47,7 @@ public class MarkerPlottingTests
     {
         Place(rotated, flipped);
         var sheet = Sheet();
-        var cut = MarkerGeometry.PlacedShape(doc, doc.Marker.Placements[0]);
+        var cut = MarkerGeometry.PlacedShape(doc, doc.Marker, doc.Marker.Placements[0]);
         Assert.Contains(sheet.Paths, p => p.Kind == PlotKind.Cut && p.Points.Zip(cut).All(z => z.First.NearlyEquals(z.Second, 1e-6)));
         var notches = sheet.Paths.Where(p => p.Kind == PlotKind.Notch).ToArray();
         Assert.Equal(2, notches.Length);

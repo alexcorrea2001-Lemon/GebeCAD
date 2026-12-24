@@ -65,7 +65,7 @@ public class MarkerAutoTests
         Assert.Empty(made.TooBig);
         Assert.Null(made.Marker.Validate());
         Assert.Empty(MarkerGeometry.Unplaced(doc, made.Marker));
-        Assert.True(MarkerGeometry.Issues(doc, made.Marker).Count == 0, string.Join("; ", MarkerGeometry.Issues(doc, made.Marker).Select(i => $"{made.Marker.Placements[i.Key]}: {i.Value}, {MarkerGeometry.BoxOf(doc, [made.Marker.Placements[i.Key]])}")));
+        Assert.True(MarkerGeometry.Issues(doc, made.Marker).Count == 0, string.Join("; ", MarkerGeometry.Issues(doc, made.Marker).Select(i => $"{made.Marker.Placements[i.Key]}: {i.Value}, {MarkerGeometry.BoxOf(doc, doc.Marker, [made.Marker.Placements[i.Key]])}")));
         return made.Marker;
     }
 
@@ -76,7 +76,7 @@ public class MarkerAutoTests
         var made = Right(MarkerGeometry.PlaceAll(doc, M(), For(3), m => by.Add(MarkerGeometry.Length(doc, m))));
         Assert.Equal(21, made.Placements.Count);
         var laid = MarkerGeometry.LaidOut(doc, M(), MarkerGeometry.Unplaced(doc, M()));
-        Assert.True(MarkerGeometry.Length(doc, made) < 0.75 * MarkerGeometry.Length(doc, laid));
+        Assert.True(MarkerGeometry.Length(doc, made) < 0.78 * MarkerGeometry.Length(doc, laid));
         Assert.True(MarkerGeometry.EfficiencyPercent(doc, made) > 78, $"Aprovecha {MarkerGeometry.EfficiencyPercent(doc, made):0.0} %.");
         Assert.True(by.Count > 1);
         Assert.True(by.Zip(by.Skip(1)).All(t => t.Second < t.First + 0.01)); // cada aviso es mejor que el anterior

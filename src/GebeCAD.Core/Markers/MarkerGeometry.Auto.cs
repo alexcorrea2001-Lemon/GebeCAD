@@ -55,9 +55,10 @@ public static partial class MarkerGeometry
             if (shape.Max(v => v.Y) > low + 1e-6 && shape.Min(v => v.Y) < high - 1e-6) walls.Add((NestShape.Of([shape], row, low, rows, gap, false), 0, 0));
         }
         foreach (var f in m.Flaws) Wall(f.Outline, 0);
-        foreach (var p in standing) Wall(ShapeOf(doc, p), GapAround(m, p));
+        foreach (var g in GuideWalls(m)) Wall(g.Shape, 0);
+        foreach (var p in standing) Wall(SpaceShape(doc, m, p) ?? ShapeOf(doc, m, p), GapAround(m, p));
 
-        var nest = new Nester(units.Select(u => u.Item).ToArray(), rows, walls, standing.Select(p => ShapeOf(doc, p).Max(v => v.X)).DefaultIfEmpty(0).Max());
+        var nest = new Nester(units.Select(u => u.Item).ToArray(), rows, walls, standing.Select(p => ShapeOf(doc, m, p).Max(v => v.X)).DefaultIfEmpty(0).Max());
         Marker Made(Nester.Result r)
         {
             var list = standing.ToList();
@@ -128,9 +129,9 @@ public static partial class MarkerGeometry
         var seen = new List<Vec2[]>();
         foreach (var pose in poses)
         {
-            var (min, _) = BoxOf(doc, pose);
+            var (min, _) = BoxOf(doc, m, pose);
             var there = Shift(pose, min * -1);
-            Vec2[][] shapes = [.. there.Select(p => ShapeOf(doc, p))];
+            Vec2[][] shapes = [.. there.Select(p => ShapeOf(doc, m, p))];
             // Si es simétrica, girada o volteada queda igual: no hay que probarla dos veces.
             Vec2[] all = [.. shapes.SelectMany(s => s)];
             if (seen.Any(s => SameSpots(s, all))) continue;
@@ -150,13 +151,13 @@ public static partial class MarkerGeometry
             var folded = there[0].Folded;
             var gap = there.Max(p => GapAround(m, p));
             var loose = matchRow is not null && !folded;
-            var shape = NestShape.Of(shapes, row, above ? size.Y - tall * row : 0, tall, gap, loose);
+            var shape = NestShape.Of([.. there.Select((p, i) => SpaceShape(doc, m, p) ?? shapes[i])], row, above ? size.Y - tall * row : 0, tall, gap, loose);
             var made = new NestPose(shape, size.X, size.Y / row, folded ? above ? rows - tall : 0 : null, matchX, folded ? null : matchRow);
             if (!Nester.HasRoom(made, rows)) continue;
             kept.Add(there);
             nest.Add(made);
         }
-        return kept.Count == 0 ? null : new AutoUnit(kept, new NestItem(nest, block.Sum(p => Math.Abs(Polygon.SignedArea(ShapeOf(doc, p))))));
+        return kept.Count == 0 ? null : new AutoUnit(kept, new NestItem(nest, block.Sum(p => Math.Abs(Polygon.SignedArea(ShapeOf(doc, m, p))))));
     }
 
     /// <summary>Inclinaciones que se prueban: recta, a tope y a medias, y si se puede girar mucho, también de 45 en 45.</summary>

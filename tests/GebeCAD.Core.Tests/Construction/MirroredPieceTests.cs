@@ -203,12 +203,12 @@ public class MirroredPieceTests : LinesFixture
             return b;
         }));
         var at = new Placement(new MarkerInstance(piece, Doc.Sizes.BaseIndex, 0), Vec2.Zero, false, false);
-        var shape = MarkerGeometry.PlacedShape(Doc, at);
+        var shape = MarkerGeometry.PlacedShape(Doc, Doc.Marker, at);
         Assert.Equal(340, shape.Max(v => v.Y) - shape.Min(v => v.Y), 6);
         var marker = new GebeCAD.Core.Markers.Marker(1500, [], new Dictionary<int, int>(), [at], MarkerSettings.Default with { Spread = FabricSpread.Folded });
         Assert.True(MarkerGeometry.CanFold(Doc, marker, at.Instance));
         // Lo de dentro también.
-        Assert.Contains(MarkerGeometry.PlacedPaths(Doc, at), p => p.Kind == PlotKind.Sew && p.Points.Max(v => v.Y) - p.Points.Min(v => v.Y) > 319);
+        Assert.Contains(MarkerGeometry.PlacedPaths(Doc, Doc.Marker, at), p => p.Kind == PlotKind.Sew && p.Points.Max(v => v.Y) - p.Points.Min(v => v.Y) > 319);
     }
 
     [Fact]

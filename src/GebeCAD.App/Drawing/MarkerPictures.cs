@@ -32,7 +32,7 @@ internal sealed class MarkerPicture : FrameworkElement
 
     public MarkerPicture(PatternDocument doc, Marker m)
     {
-        pieces = [.. MarkerGeometry.ValidPlacements(doc, m).Select(p => (MarkerGeometry.PlacedShape(doc, p), p.Instance.SizeIndex))];
+        pieces = [.. MarkerGeometry.ValidPlacements(doc, m).Select(p => (MarkerGeometry.PlacedShape(doc, m, p), MarkerBook.ColorOf(p.Instance)))];
         cloth = new Vec2(Math.Max(MarkerGeometry.Length(doc, m), 1), m.LayWidthMm);
     }
 

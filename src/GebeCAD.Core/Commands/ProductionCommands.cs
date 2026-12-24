@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Commands;
 public sealed class SetModelCommand(GarmentModel model) : ICommand
 {
     private GarmentModel? before;
-    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markers;
+    private GebeCAD.Core.Markers.MarkerSet markers;
 
     public string Description => "Modelo";
 
@@ -32,7 +32,7 @@ public sealed class SetModelCommand(GarmentModel model) : ICommand
 public sealed class SetOrderCommand(ProductionOrder? order) : ICommand
 {
     private ProductionOrder? before;
-    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markers;
+    private GebeCAD.Core.Markers.MarkerSet markers;
 
     public string Description => order is null ? "Quitar orden" : "Orden de producción";
 
@@ -56,7 +56,7 @@ public sealed class SetOrderCommand(ProductionOrder? order) : ICommand
 /// <summary>Lleva la orden a la marcada: ancho, cantidad por talla y piezas por prenda del tejido de la orden.</summary>
 public sealed class OrderToMarkerCommand : ICommand
 {
-    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) before;
+    private GebeCAD.Core.Markers.MarkerSet before;
 
     public string Description => "Orden a la marcada";
 

@@ -177,11 +177,30 @@ public partial class MainWindow
                 case "mkJoin": MarkerArea.JoinSelected(); break;
                 case "mkFabric": NewFabricWindow().ShowDialog(); break;
                 case "mkFlaw": MarkerArea.ToggleFlaw(); break;
+                case "mkModels": NewModelsWindow().ShowDialog(); break;
+                case "mkRetouch": NewRetouchWindow()?.ShowDialog(); break;
+                case "mkSides": NewSidesWindow()?.ShowDialog(); break;
+                case "mkGuideAcross": MarkerArea.StartGuide(GuideKind.Across); break;
+                case "mkGuideAlong": MarkerArea.StartGuide(GuideKind.Along); break;
+                case "mkGuideFree": MarkerArea.StartGuide(GuideKind.Free); break;
+                case "mkMirrorSides": MarkerArea.TurnOver(ends: false, sides: true); break;
+                case "mkMirrorEnds": MarkerArea.TurnOver(ends: true, sides: false); break;
+                case "mkMirrorBoth": MarkerArea.TurnOver(ends: true, sides: true); break;
+                case "mkMeasure": MarkerArea.ToggleMeasure(); break;
+                case "mkLabelsBasic": ShowLabels(MarkerLabels.Basic); break;
+                case "mkLabelsPaper": ShowLabels(MarkerLabels.AsPaper); break;
+                case "mkLabelsNone": ShowLabels(MarkerLabels.None); break;
                 case "mkSlideOnDrop": MarkerArea.AutoBump = !MarkerArea.AutoBump; break;
                 case "mkOverride": MarkerArea.Override = !MarkerArea.Override; break;
             }
         CommandStateChanged?.Invoke();
         MarkerArea.Focus();
+    }
+
+    private void ShowLabels(MarkerLabels labels)
+    {
+        (MarkerArea.Labels, MarkerArea.Paper) = (labels, settings.MarkerPlot ?? GebeCAD.Core.Output.MarkerPlot.Default);
+        MarkerArea.InvalidateVisual();
     }
 
     /// <summary>El aviso de lo anterior ya no viene a cuento.</summary>
@@ -217,24 +236,68 @@ public partial class MainWindow
         return true;
     }
 
-    private CopyMarkerWindow NewCopyMarkerWindow() => new(editor.Document,
-        () =>
+    private string? PickPattern()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = FileFilter, CheckFileExists = true, InitialDirectory = PatternFolder };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    /// <summary>Lee otro patrón sin abrirlo aquí; si no se puede, lo dice.</summary>
+    private PatternDocument? ReadPattern(string path)
+    {
+        try
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = FileFilter, CheckFileExists = true, InitialDirectory = PatternFolder };
-            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-        },
-        path =>
+            return GebeCAD.Core.IO.GbcSerializer.Load(path);
+        }
+        catch (Exception ex) when (ex is GebeCAD.Core.IO.GbcFormatException or System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            try
-            {
-                return GebeCAD.Core.IO.GbcSerializer.Load(path);
-            }
-            catch (Exception ex) when (ex is GebeCAD.Core.IO.GbcFormatException or System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            {
-                ShowError($"No se puede abrir «{System.IO.Path.GetFileName(path)}».\n\n{ex.Message}");
-                return null;
-            }
-        }) { Owner = this };
+            ShowError($"No se puede abrir «{System.IO.Path.GetFileName(path)}».\n\n{ex.Message}");
+            return null;
+        }
+    }
+
+    private CopyMarkerWindow NewCopyMarkerWindow() => new(editor.Document, PickPattern, ReadPattern) { Owner = this };
+
+    /// <summary>Otros modelos en la misma tela (0.51).</summary>
+    private MarkerModelsWindow NewModelsWindow() => new(() => editor.Document, PickPattern, ReadPattern, (now, what) =>
+    {
+        if (editor.TryExecute(new GebeCAD.Core.Commands.SetGuestsCommand(now, what)) is { } error) return error;
+        MarkerArea.ResetSelection();
+        MarkerArea.FitToFabric();
+        return null;
+    }) { Owner = this };
+
+    /// <summary>Arreglos solo para lo elegido (0.51), o null si no hay ninguno que valga.</summary>
+    private MarkerRetouchWindow? NewRetouchWindow()
+    {
+        var doc = editor.Document;
+        var chosen = MarkerArea.Selected;
+        if (chosen.Count == 0)
+        {
+            ShowMessage("Elige antes la pieza que quieres retocar.");
+            return null;
+        }
+        // Los que valen para todas las elegidas.
+        var names = chosen.Select(i => MarkerGeometry.RetouchesFor(doc, doc.Marker.Placements[i].Instance.PieceId)).Aggregate((a, b) => [.. a.Intersect(b)]);
+        if (names.Count == 0)
+        {
+            ShowMessage(chosen.Count == 1 ? "Esta pieza no tiene ningún arreglo. Prepáralo en «Largos y a medida» (en Patrón, pestaña Tallas): qué puntos mueve y hacia dónde."
+                : "No hay ningún arreglo que valga para todas las piezas elegidas. Retócalas de una en una.");
+            return null;
+        }
+        return new MarkerRetouchWindow(doc, chosen, names, MarkerArea.Retouch) { Owner = this };
+    }
+
+    private MarkerSidesWindow? NewSidesWindow()
+    {
+        var doc = editor.Document;
+        if (MarkerArea.Selected is not { Count: > 0 } chosen || chosen.Select(i => doc.Marker.Placements[i].Instance.PieceId).Distinct().Count() > 1)
+        {
+            ShowMessage("Elige la pieza a la que le quieres poner el hueco, una sola.");
+            return null;
+        }
+        return new MarkerSidesWindow(doc, doc.Marker.Placements[chosen[0]], marker => editor.TryExecute(new SetMarkerCommand(marker, "Hueco por lado"))) { Owner = this };
+    }
 
     /// <summary>Colocación automática (0.44): su ventana busca y, si se acepta, la marcada queda como la que se ve en ella.</summary>
     private void PlaceAlone()
@@ -312,6 +375,9 @@ public partial class MainWindow
         var (_, issues) = MarkerArea.Shapes(doc);
         MarkerPanel.Children.Add(Card(MarkerSummary(doc, marker, issues)));
         if (MarkerArea.SelectedFlaw is int flaw && flaw < marker.Flaws.Count) MarkerPanel.Children.Add(Card(FlawCard(marker, flaw)));
+        if (MarkerArea.PlacingGuide is { } kind) MarkerPanel.Children.Add(Card(NewGuideCard(doc, marker, kind)));
+        if (MarkerArea.SelectedGuide is int guide && guide < marker.Guides.Count) MarkerPanel.Children.Add(Card(GuideCard(marker, guide)));
+        if (MarkerArea.Measuring) MarkerPanel.Children.Add(Card(MeasureCard()));
         if (MarkerArea.Selected is { Count: > 0 } chosen) MarkerPanel.Children.Add(Card(ChosenCard(doc, marker, chosen, issues)));
         MarkerPanel.Children.Add(Card(TrayCard(doc, marker)));
         MarkerPanel.Children.Add(Card(OrderCard(doc, marker)));
@@ -358,7 +424,7 @@ public partial class MainWindow
             var list = string.Join("\n", issues.OrderBy(kv => kv.Key).Take(6).Select(kv =>
             {
                 var p = marker.Placements[kv.Key].Instance;
-                return $"• {doc.FindPiece(p.PieceId)?.Name} {doc.CutSizes.Names[p.SizeIndex]}: {kv.Value}";
+                return $"• {doc.ForMarkers.PieceOf(p.PieceId).Name} {doc.ForMarkers.SizeName(p)}: {kv.Value}";
             }));
             if (issues.Count > 6) list += $"\n… y {issues.Count - 6} más.";
             card.Children.Add(Strong($"{issues.Count} {(issues.Count == 1 ? "pieza" : "piezas")} en rojo:\n{list}", "ErrorBrush"));
@@ -378,23 +444,30 @@ public partial class MainWindow
                 : doc.PiecesOnTable.Any() ? "No se pide ninguna pieza. Pon abajo cuántas prendas lleva de cada talla." : "Todavía no hay piezas en el patrón."));
             return card;
         }
-        // Una casilla por pieza y talla, con cuántas faltan (se coge la siguiente).
+        // Una casilla por pieza y talla, con cuántas faltan (se coge la siguiente). Si hay varios modelos, cada uno con su nombre encima.
         var tiles = new WrapPanel { Margin = new Thickness(0, 2, -6, 0) };
         var groups = pending.GroupBy(i => (i.PieceId, i.SizeIndex, i.Part)).ToArray();
+        var models = doc.ForMarkers.Models.ToDictionary(x => x.Number, x => x.Name);
+        var shown = -1;
         foreach (var g in groups.Take(60))
         {
             var first = g.First();
-            var name = doc.FindPiece(g.Key.PieceId)!.Name + (g.Key.Part is { } part ? part.Second ? " (parte 2)" : " (parte 1)" : "");
+            if (doc.Guests.Count > 0 && MarkerBook.ModelOf(first) is var model && model != shown)
+            {
+                shown = model;
+                tiles.Children.Add(new TextBlock { Text = models[model], Width = 240, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, tiles.Children.Count > 0 ? 6 : 0, 0, 3), TextTrimming = TextTrimming.CharacterEllipsis });
+            }
+            var name = doc.ForMarkers.PieceOf(g.Key.PieceId).Name + (g.Key.Part is { } part ? part.Second ? " (parte 2)" : " (parte 1)" : "");
             var tile = new Button
             {
-                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.CutSizes.Names[g.Key.SizeIndex]}: clic aquí y después en la tela",
+                Style = (Style)FindResource("PanelRowButton"), Tag = "bandeja", Focusable = true, Width = 78, Margin = new Thickness(0, 0, 3, 4), Padding = new Thickness(4), ToolTip = $"{name}, talla {doc.ForMarkers.SizeName(first)}: clic aquí y después en la tela",
                 Content = new StackPanel
                 {
                     Children =
                     {
-                        new TrayPicture(MarkerGeometry.InstanceShape(doc, first), g.Key.SizeIndex, g.Count()) { Height = 44 },
+                        new TrayPicture(MarkerGeometry.InstanceShape(doc, marker, first), MarkerBook.ColorOf(first), g.Count()) { Height = 44 },
                         new TextBlock { Text = name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) },
-                        new TextBlock { Text = doc.CutSizes.Names[g.Key.SizeIndex], FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center },
+                        new TextBlock { Text = doc.ForMarkers.SizeName(first), FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center },
                     },
                 },
             };
@@ -414,22 +487,29 @@ public partial class MainWindow
         if (chosen.Count > 1)
         {
             card.Children.Add(CardHeading($"{chosen.Count} piezas {(united ? "unidas" : "elegidas")}"));
-            var (min, max) = MarkerGeometry.BoxOf(doc, chosen.Select(i => marker.Placements[i]));
+            var (min, max) = MarkerGeometry.BoxOf(doc, marker, chosen.Select(i => marker.Placements[i]));
             card.Children.Add(Muted($"Ocupan {CmText(max.X - min.X)} de largo y {CmText(max.Y - min.Y)} de ancho."));
+            if (chosen.Count == 2) card.Children.Add(Strong($"Entre las dos hay {CmText(MarkerGeometry.Between(doc, marker, chosen[0], chosen[1]).Distance)}.", "TealBrush"));
             card.Children.Add(Muted(united ? "Se mueven y giran como una sola." : "Al arrimarlas va cada una por su lado. Para que se muevan como una sola, únelas.", 6));
             return card;
         }
         var index = chosen[0];
         var p = marker.Placements[index];
-        card.Children.Add(CardHeading($"{doc.FindPiece(p.Instance.PieceId)!.Name}, talla {doc.CutSizes.Names[p.Instance.SizeIndex]}"));
+        card.Children.Add(CardHeading($"{doc.ForMarkers.PieceOf(p.Instance.PieceId).Name}, talla {doc.ForMarkers.SizeName(p.Instance)}"));
+        if (doc.Guests.Count > 0) card.Children.Add(Muted("De " + doc.ForMarkers.Models.First(x => x.Number == MarkerBook.ModelOf(p.Instance)).Name));
         string[] how = [.. new[] { p.Folded ? "media, en el doblez" : p.Instance.Part is { } part ? $"parte {(part.Second ? 2 : 1)} de 2" : "", p.Rotated180 ? "media vuelta" : "", p.Flipped ? "volteada" : "", p.TiltDeg != 0 ? $"inclinada {MarkerGeometry.Degrees(Math.Abs(p.TiltDeg))} a la {(p.TiltDeg > 0 ? "izquierda" : "derecha")}" : "" }.Where(x => x.Length > 0)];
         if (how.Length > 0) card.Children.Add(Strong(char.ToUpper(how[0][0], Spanish) + string.Join(", ", how)[1..], "TealBrush", 0));
+        if (p.Retouch is { } retouch)
+            card.Children.Add(Strong("Retocada: " + string.Join(", ", retouch.Amounts.Select(a => $"{a.Key} {(a.Value > 0 ? "+" : "−")}{CmText(Math.Abs(a.Value))}")), "TealBrush", 2));
+        if (marker.Limits.GetValueOrDefault(p.Instance.PieceId)?.Sides is { } sides)
+            card.Children.Add(Muted((sides.Cut ? "Se corta en bloque, más grande: " : "Guarda sitio: ") + string.Join(", ",
+                new[] { (sides.Start, "a la izquierda"), (sides.End, "a la derecha"), (sides.Bottom, "abajo"), (sides.Top, "arriba") }.Where(x => x.Item1 > 0).Select(x => $"{CmText(x.Item1)} {x.Item2}")) + ".", 2));
         var (bottom, top, start, end) = MarkerGeometry.EdgeDistances(doc, marker, index);
         var near = MarkerGeometry.NearestPiece(doc, marker, index);
         var distances = TwoColumnGrid();
         distances.Margin = new Thickness(0, 6, 0, 0);
         foreach (var (what, mm) in new[] { ("Al borde de arriba", top), ("Al borde de abajo", bottom), ("Al principio de la tela", start), ("Al final de la marcada", end) }) AddRow(distances, what, new TextBlock { Text = CmText(mm), Margin = new Thickness(8, 2, 0, 2) });
-        if (near is { } n) AddRow(distances, $"A {doc.FindPiece(marker.Placements[n.Index].Instance.PieceId)!.Name} {doc.CutSizes.Names[marker.Placements[n.Index].Instance.SizeIndex]}", new TextBlock { Text = CmText(n.Distance), Margin = new Thickness(8, 2, 0, 2) });
+        if (near is { } n) AddRow(distances, $"A {doc.ForMarkers.PieceOf(marker.Placements[n.Index].Instance.PieceId).Name} {doc.ForMarkers.SizeName(marker.Placements[n.Index].Instance)}", new TextBlock { Text = CmText(n.Distance), Margin = new Thickness(8, 2, 0, 2) });
         card.Children.Add(distances);
         if (issues.TryGetValue(index, out var why)) card.Children.Add(Strong("Ojo: " + why + ".", "ErrorBrush"));
         return card;
@@ -464,6 +544,97 @@ public partial class MainWindow
         return card;
     }
 
+    // ---------- Líneas de guía y medir (0.51) ----------
+
+    private static string GuideName(GuideKind kind) => kind switch { GuideKind.Across => "Línea de orillo a orillo", GuideKind.Along => "Línea a lo largo", _ => "Línea entre dos puntos" };
+
+    private static TextBox GuideTextBox(string text) =>
+        new() { Text = text, MaxLength = MarkerGuide.MaxText, Width = 130, Margin = new Thickness(8, 0, 0, 4), ToolTip = "Se ve en la línea y sale en el plotter. Por ejemplo, el tono o el número de capas" };
+
+    /// <summary>La línea que se va a poner: con un clic en la tela o con esta medida.</summary>
+    private StackPanel NewGuideCard(PatternDocument doc, Marker marker, GuideKind kind)
+    {
+        var card = new StackPanel { Children = { CardHeading(GuideName(kind)), Muted(kind == GuideKind.Free ? "Haz clic en la tela donde empieza y donde acaba." : "Haz clic en la tela por donde la quieras, o escribe la medida."), } };
+        var text = GuideTextBox("");
+        text.TextChanged += (_, _) => MarkerArea.GuideText = text.Text;
+        var grid = TwoColumnGrid();
+        grid.Margin = new Thickness(0, 6, 0, 0);
+        TextBox? at = null;
+        if (kind != GuideKind.Free)
+        {
+            at = new TextBox { Text = Units.Format(MarkerGeometry.GuideAt(doc, marker, kind)), Width = 80, Margin = new Thickness(8, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Left };
+            AddRow(grid, kind == GuideKind.Across ? $"Desde el principio ({Units.Symbol})" : $"Desde abajo ({Units.Symbol})", at);
+        }
+        AddRow(grid, "Texto (si quieres)", text);
+        card.Children.Add(grid);
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        buttons.Children.Add(ActionButton("Dejarlo", MarkerArea.CancelHold));
+        if (at is not null)
+            buttons.Children.Add(ActionButton("Ponerla ahí", () =>
+            {
+                if (!TryRead(at, out var mm)) return;
+                MarkerArea.Focus();
+                MarkerArea.AddGuide(new MarkerGuide(kind, kind == GuideKind.Across ? new Vec2(mm, 0) : new Vec2(0, mm), default, text.Text));
+            }));
+        card.Children.Add(buttons);
+        return card;
+    }
+
+    /// <summary>La línea de guía elegida, con su medida y su texto para cambiarlos.</summary>
+    private StackPanel GuideCard(Marker marker, int index)
+    {
+        var guide = marker.Guides[index];
+        var card = new StackPanel { Children = { CardHeading(GuideName(guide.Kind)), Muted("Las piezas paran en ella al arrimarlas. Si pones una encima a propósito, se la salta.") } };
+        var grid = TwoColumnGrid();
+        grid.Margin = new Thickness(0, 6, 0, 0);
+        TextBox Box(double mm) => new() { Text = Units.Format(mm), Width = 80, Margin = new Thickness(8, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Left };
+        var values = guide.Kind switch
+        {
+            GuideKind.Across => new[] { ("Desde el principio", Box(guide.From.X)) },
+            GuideKind.Along => [("Desde abajo", Box(guide.From.Y))],
+            _ => [("Empieza, a lo largo", Box(guide.From.X)), ("Empieza, desde abajo", Box(guide.From.Y)), ("Acaba, a lo largo", Box(guide.To.X)), ("Acaba, desde abajo", Box(guide.To.Y))],
+        };
+        foreach (var (label, box) in values) AddRow(grid, $"{label} ({Units.Symbol})", box);
+        var text = GuideTextBox(guide.Text);
+        AddRow(grid, "Texto (si quieres)", text);
+        card.Children.Add(grid);
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        buttons.Children.Add(ActionButton("Quitar", MarkerArea.ReturnSelectedToTray));
+        buttons.Children.Add(ActionButton("Aplicar", () =>
+        {
+            var read = new double[values.Length];
+            for (var i = 0; i < read.Length; i++)
+                if (!TryRead(values[i].Item2, out read[i])) return;
+            MarkerArea.Focus();
+            MarkerArea.ChangeGuide(index, guide with
+            {
+                From = guide.Kind switch { GuideKind.Across => new Vec2(read[0], 0), GuideKind.Along => new Vec2(0, read[0]), _ => new Vec2(read[0], read[1]) },
+                To = guide.Kind == GuideKind.Free ? new Vec2(read[2], read[3]) : default, Text = text.Text,
+            });
+        }));
+        card.Children.Add(buttons);
+        return card;
+    }
+
+    /// <summary>Lo medido en la tela.</summary>
+    private StackPanel MeasureCard()
+    {
+        var card = new StackPanel { Children = { CardHeading("Medir") } };
+        if (MarkerArea.Measured is not { } line)
+        {
+            card.Children.Add(Muted("Haz clic en dos puntos de la tela. Se engancha a las esquinas y a los bordes de las piezas, a los orillos y a las líneas de guía."));
+            card.Children.Add(Muted("Para saber lo que hay de una pieza a otra, elige las dos. De una pieza a cada borde, elígela.", 6));
+            return card;
+        }
+        var by = line.To - line.From;
+        card.Children.Add(new TextBlock { Text = CmText(by.Length), FontSize = 22, FontWeight = FontWeights.SemiBold });
+        var grid = TwoColumnGrid();
+        AddRow(grid, "A lo largo de la tela", new TextBlock { Text = CmText(Math.Abs(by.X)), Margin = new Thickness(8, 2, 0, 2) });
+        AddRow(grid, "De orillo a orillo", new TextBlock { Text = CmText(Math.Abs(by.Y)), Margin = new Thickness(8, 2, 0, 2) });
+        card.Children.Add(grid);
+        return card;
+    }
+
     /// <summary>Lo que lleva la marcada: ancho de tela, prendas de cada talla y piezas por prenda.</summary>
     private StackPanel OrderCard(PatternDocument doc, Marker marker)
     {
@@ -474,21 +645,28 @@ public partial class MainWindow
         AddRow(top, $"Ancho de la tela ({Units.Symbol})", widthBox);
         order.Children.Add(top);
 
-        order.Children.Add(Field("Prendas de cada talla"));
-        var sizeBoxes = new List<TextBox>();
-        var sizes = new WrapPanel { Margin = new Thickness(0, 0, -6, 0) };
-        for (var k = 0; k < doc.CutSizes.Count; k++)
+        // Las de este patrón y, si lleva otros modelos, las de cada uno.
+        var sizeBoxes = new List<(int Model, List<TextBox> Boxes)>();
+        foreach (var model in doc.ForMarkers.Models)
         {
-            var box = new TextBox { Text = marker.QuantityOf(k).ToString(Spanish), Width = 44, TextAlignment = TextAlignment.Center };
-            System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {doc.CutSizes.Names[k]}");
-            sizes.Children.Add(new StackPanel
+            order.Children.Add(Field(doc.Guests.Count == 0 ? "Prendas de cada talla" : $"Prendas de {model.Name}", sizeBoxes.Count > 0 ? 4 : 0));
+            var boxes = new List<TextBox>();
+            var sizes = new WrapPanel { Margin = new Thickness(0, 0, -6, 0) };
+            var names = model.Doc.CutSizes;
+            for (var k = 0; k < names.Count; k++)
             {
-                Margin = new Thickness(0, 0, 6, 6),
-                Children = { new TextBlock { Text = doc.CutSizes.Names[k], FontSize = 12, FontWeight = k == doc.CutSizes.BaseIndex ? FontWeights.Bold : FontWeights.Normal, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }, box },
-            });
-            sizeBoxes.Add(box);
+                var box = new TextBox { Text = marker.QuantityOf(model.Number, k).ToString(Spanish), Width = 44, TextAlignment = TextAlignment.Center };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Prendas de la talla {names.Names[k]}" + (model.Number > 0 ? $" de {model.Name}" : ""));
+                sizes.Children.Add(new StackPanel
+                {
+                    Margin = new Thickness(0, 0, 6, 6),
+                    Children = { new TextBlock { Text = names.Names[k], FontSize = 12, FontWeight = k == names.BaseIndex ? FontWeights.Bold : FontWeights.Normal, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }, box },
+                });
+                boxes.Add(box);
+            }
+            order.Children.Add(sizes);
+            sizeBoxes.Add((model.Number, boxes));
         }
-        order.Children.Add(sizes);
 
         var copyBoxes = new List<(int PieceId, TextBox Box)>();
         if (doc.PiecesOnTable.Any())
@@ -503,10 +681,16 @@ public partial class MainWindow
             }
             order.Children.Add(piecesGrid);
         }
+        var buttons = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         var apply = ActionButton("Aplicar", () => ApplyMarkerOrder(widthBox, sizeBoxes, copyBoxes));
-        apply.HorizontalAlignment = HorizontalAlignment.Right;
-        apply.Margin = new Thickness(0, 8, 0, 0);
-        order.Children.Add(apply);
+        apply.Margin = new Thickness(0);
+        DockPanel.SetDock(apply, Dock.Right);
+        buttons.Children.Add(apply);
+        var models = ActionButton(doc.Guests.Count == 0 ? "Añadir otro modelo…" : "Otros modelos…", () => Execute("mkModels"));
+        models.Margin = new Thickness(0);
+        models.HorizontalAlignment = HorizontalAlignment.Left;
+        buttons.Children.Add(models);
+        order.Children.Add(buttons);
         return order;
     }
 
@@ -520,6 +704,9 @@ public partial class MainWindow
         if (o.Bundling != Bundling.SameWay) lines.Add(o.Bundling == Bundling.AlternateGarments ? "Una prenda en un sentido y la siguiente en el otro" : "Cada talla en un sentido");
         lines.Add($"Media vuelta: {(o.Rotate180Allowed ? "sí" : "no")}. Voltear: {(o.FlipAllowed ? "sí" : "no")}. Inclinar: {(o.MaxTiltDeg > 0 ? "hasta " + MarkerGeometry.Degrees(o.MaxTiltDeg) : "no")}");
         if (o.GapMm > 0) lines.Add($"Separación entre piezas: {CmText(o.GapMm)}");
+        string Shrinks(double pct, string way) => pct == 0 ? "" : $"{(pct > 0 ? "encoge" : "da de sí")} {Math.Abs(pct).ToString("0.##", Spanish)} % {way}";
+        if (string.Join(" y ", new[] { Shrinks(o.ShrinkLengthPct, "a lo largo"), Shrinks(o.ShrinkWidthPct, "a lo ancho") }.Where(t => t.Length > 0)) is { Length: > 0 } shrinks)
+            lines.Add($"La tela {shrinks}: las piezas ya salen con eso contado");
         if (o.SelvedgeMm > 0 && o.Spread != FabricSpread.Tubular) lines.Add($"Sin usar junto al orillo: {CmText(o.SelvedgeMm)}");
         if (o.Pattern.StripeMm > 0) lines.Add($"Rayas a lo largo cada {CmText(o.Pattern.StripeMm)}");
         if (o.Pattern.PlaidMm > 0) lines.Add($"Rayas a través cada {CmText(o.Pattern.PlaidMm)}");
@@ -565,21 +752,24 @@ public partial class MainWindow
             ShowMessage(p.Folded ? "Una pieza puesta en el doblez no se puede partir. Ábrela antes." : "Esta pieza ya está partida. Júntala antes para partirla por otro sitio.");
             return null;
         }
-        return new MarkerSplitWindow(doc, p, doc.FindPiece(p.Instance.PieceId)!.SeamMm.DefaultIfEmpty(10).Max(), MarkerArea.SplitSelected) { Owner = this };
+        return new MarkerSplitWindow(doc, p, doc.ForMarkers.PieceOf(p.Instance.PieceId).SeamMm.DefaultIfEmpty(10).Max(), MarkerArea.SplitSelected) { Owner = this };
     }
 
-    private void ApplyMarkerOrder(TextBox widthBox, List<TextBox> sizeBoxes, List<(int PieceId, TextBox Box)> copyBoxes)
+    private void ApplyMarkerOrder(TextBox widthBox, List<(int Model, List<TextBox> Boxes)> sizeBoxes, List<(int PieceId, TextBox Box)> copyBoxes)
     {
         if (!TryRead(widthBox, out var width)) return;
-        var quantities = new int[sizeBoxes.Count];
-        for (var i = 0; i < sizeBoxes.Count; i++)
+        var draft = editor.Document.Marker with { FabricWidthMm = width };
+        foreach (var (model, boxes) in sizeBoxes)
         {
-            if (!int.TryParse(sizeBoxes[i].Text.Trim(), NumberStyles.Integer, Spanish, out quantities[i]))
+            var quantities = new int[boxes.Count];
+            for (var i = 0; i < boxes.Count; i++)
             {
+                if (int.TryParse(boxes[i].Text.Trim(), NumberStyles.Integer, Spanish, out quantities[i])) continue;
                 ShowMessage("Las cantidades por talla deben ser números enteros, por ejemplo 2.");
-                sizeBoxes[i].Focus();
+                boxes[i].Focus();
                 return;
             }
+            draft = draft.WithQuantities(model, quantities);
         }
         var copies = new Dictionary<int, int>();
         foreach (var (pieceId, box) in copyBoxes)
@@ -593,7 +783,9 @@ public partial class MainWindow
             // Lo que dice el modelo no se escribe: si cambia el modelo, la marcada va detrás.
             if (c != MarkerGeometry.CopiesOf(editor.Document, editor.Document.Marker with { PieceCopies = new Dictionary<int, int>() }, pieceId)) copies[pieceId] = c;
         }
-        var draft = editor.Document.Marker with { FabricWidthMm = width, SizeQuantities = quantities, PieceCopies = copies };
+        // Las de los otros modelos salen siempre de su patrón.
+        foreach (var (piece, count) in draft.PieceCopies.Where(c => c.Key >= GuestModel.Step)) copies[piece] = count;
+        draft = draft with { PieceCopies = copies };
         // Se quitan de la tela las piezas que la nueva orden ya no pide.
         var required = MarkerGeometry.RequiredInstances(editor.Document, draft).ToHashSet();
         draft = draft with { Placements = draft.Placements.Where(p => required.Contains(p.Instance)).ToArray() };

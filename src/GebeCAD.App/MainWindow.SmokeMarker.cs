@@ -127,7 +127,7 @@ public partial class MainWindow
         MarkerArea.AutoBump = true;
         Vec2 Middle(Placement p)
         {
-            var (min, max) = MarkerGeometry.BoxOf(editor.Document, [p]);
+            var (min, max) = MarkerGeometry.BoxOf(editor.Document, Now(), [p]);
             return (min + max) * 0.5;
         }
 
@@ -170,7 +170,7 @@ public partial class MainWindow
         MarkerArea.Choose([Now().Placements[0].Instance], add: false);
         MarkerArea.Choose([Now().Placements[1].Instance], add: true);
         Execute("mkAlignTop");
-        var tops = Now().Placements.Take(2).Select(p => MarkerGeometry.BoxOf(editor.Document, [p]).Max.Y).ToArray();
+        var tops = Now().Placements.Take(2).Select(p => MarkerGeometry.BoxOf(editor.Document, Now(), [p]).Max.Y).ToArray();
         Expect(Math.Abs(tops[0] - tops[1]) < 0.01, "no alinea por arriba.");
         editor.Undo.Undo();
         MarkerArea.Choose([Now().Placements[0].Instance], add: false);

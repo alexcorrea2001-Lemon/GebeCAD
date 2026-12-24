@@ -49,8 +49,13 @@ internal sealed class MarkerBar
         var turns = Names(2);
         Group("Girar", Column(4, "mkHalf", "mkFlip", "mkStraight"), Rows(Tool("mkLeft90", turns), Tool("mkRight90", turns),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { Tool("mkTiltLeft", null), Labelled("", tilt, "°"), Tool("mkTiltRight", null) } }));
-        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin", "mkRightOf"));
+        Group("Piezas", Column(7, "mkGroup", "mkUngroup", "mkFold"), Column(6, "mkSplit", "mkJoin", "mkRightOf"), Column(3, "mkRetouch", "mkSides"));
         Group("Tela", Column(8, "mkFabric", "mkFlaw", "mkOverride"));
+        var whole = Names(8);
+        var look = Names(3);
+        Group("Marcada", Rows(Tool("mkModels", whole), Menu("Línea de guía", "IconGuideAcross", "Pone una línea en la que paran las piezas al arrimarlas", whole, "mkGuideAcross", "mkGuideAlong", "mkGuideFree"),
+                Menu("Dar la vuelta", "IconMirrorEnds", "Da la vuelta a la marcada entera", whole, "mkMirrorSides", "mkMirrorEnds", "mkMirrorBoth")),
+            Rows(Tool("mkMeasure", look), Menu("Rótulos", "IconAnnotation", "Qué se lee en cada pieza en la pantalla", look, "mkLabelsBasic", "mkLabelsPaper", "mkLabelsNone")));
         Group("Sacar y costo", Column(1, "printScale", "exportPlt"), Column(1, "productionOrder", "costs"));
 
         frame.Children.Add(strip);
@@ -153,6 +158,33 @@ internal sealed class MarkerBar
         System.Windows.Automation.AutomationProperties.SetName(button, command.Name);
         button.Click += (_, _) => execute(id);
         buttons.Add((id, button));
+        return button;
+    }
+
+    /// <summary>Botón que abre unas cuantas órdenes parecidas.</summary>
+    private Button Menu(string text, string icon, string tip, List<TextBlock> labels, params string[] ids)
+    {
+        var name = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        labels.Add(name);
+        var arrow = new Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = Res("MutedTextBrush"), StrokeThickness = 1.2, Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Style = Find("RibbonSmallButton"), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = tip,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { PlotWindow.Glyph(icon, 15), name, arrow } },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, text);
+        button.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+            foreach (var id in ids)
+            {
+                var command = MarkerCatalog.Find(id)!;
+                var entry = new MenuItem { Header = command.Name, Icon = PlotWindow.Glyph(command.Icon, 16), IsChecked = isChecked(id), ToolTip = command.Description, InputGestureText = command.Key ?? "" };
+                entry.Click += (_, _) => execute(id);
+                menu.Items.Add(entry);
+            }
+            menu.IsOpen = true;
+        };
         return button;
     }
 

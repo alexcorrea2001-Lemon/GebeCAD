@@ -148,7 +148,7 @@ public partial class MainWindow
 
         // La marcada, con la pieza entera.
         var marker = new Placement(new MarkerInstance(front.Piece, Doc().Sizes.BaseIndex, 0), Vec2.Zero, false, false);
-        var shape = MarkerGeometry.PlacedShape(Doc(), marker);
+        var shape = MarkerGeometry.PlacedShape(Doc(), Doc().Marker, marker);
         Expect(Math.Max(shape.Max(v => v.X) - shape.Min(v => v.X), shape.Max(v => v.Y) - shape.Min(v => v.Y)) > 630, "en la marcada no sale entera.");
         MarkerModeButton.IsChecked = true;
         Execute("mkAllDown");

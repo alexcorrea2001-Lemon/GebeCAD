@@ -13,6 +13,30 @@ public enum PlotFrame
     None,
 }
 
+/// <summary>Qué se escribe en cada pieza de la marcada (0.51).</summary>
+[Flags]
+public enum MarkerData
+{
+    None = 0,
+    Name = 1,
+    Size = 2,
+
+    /// <summary>De qué prenda es, para que no se mezclen al coserlas.</summary>
+    Garment = 4,
+
+    /// <summary>En las que van en pares, si es la derecha o la izquierda.</summary>
+    Side = 8,
+    Model = 16,
+    Category = 32,
+    Description = 64,
+
+    /// <summary>Un texto igual en todas.</summary>
+    Text = 128,
+}
+
+/// <summary>Lo que llevan escrito las piezas de una categoría, en vez de lo de las demás.</summary>
+public sealed record CategoryData(string Category, MarkerData Data);
+
 /// <summary>Cómo se saca la marcada en papel (0.41). Se recuerda de una vez para otra.</summary>
 public sealed record MarkerPlot
 {
@@ -31,6 +55,28 @@ public sealed record MarkerPlot
     /// <summary>Las rayas de la tela, a trazos, si la marcada las lleva (0.43).</summary>
     public bool Pattern { get; init; } = true;
 
+    /// <summary>Las líneas de guía, con su texto (0.51).</summary>
+    public bool Guides { get; init; } = true;
+
+    /// <summary>Qué se escribe en cada pieza (0.51).</summary>
+    public MarkerData Data { get; init; } = MarkerData.Name | MarkerData.Size;
+
+    /// <summary>Las categorías que llevan otra cosa: en las piezas pequeñas suele sobrar casi todo.</summary>
+    public IReadOnlyList<CategoryData> ByCategory { get; init; } = [];
+
+    public string Text { get; init; } = "";
+
+    /// <summary>Número o letra de la primera prenda («1», «100», «A»); las demás van seguidas.</summary>
+    public string FirstGarment { get; init; } = "1";
+
+    /// <summary>Empezar a contar las prendas otra vez en cada modelo.</summary>
+    public bool GarmentsPerModel { get; init; }
+
+    /// <summary>En los pares, la pieza dibujada es la izquierda. Si no, la derecha.</summary>
+    public bool DrawnIsLeft { get; init; }
+
+    public const int MaxTextLength = 60;
+
     public PlotTextAt TextAt { get; init; } = PlotTextAt.Center;
     public double ScaleXPct { get; init; } = 100;
     public double ScaleYPct { get; init; } = 100;
@@ -40,10 +86,15 @@ public sealed record MarkerPlot
 
     public string? Validate() => (PiecePlot.Default with { ScaleXPct = ScaleXPct, ScaleYPct = ScaleYPct }).Validate();
 
+    private static bool Valid(CategoryData c) => c is { Category.Length: > 0 and <= PieceInfo.MaxCategory };
+
     public MarkerPlot Normalized() => this with
     {
         Frame = Enum.IsDefined(Frame) ? Frame : PlotFrame.All,
         TextAt = Enum.IsDefined(TextAt) ? TextAt : PlotTextAt.Center,
+        Text = Text is { Length: <= MaxTextLength } ? Text : "",
+        FirstGarment = FirstGarment is { Length: <= 9 } ? FirstGarment : "1",
+        ByCategory = ByCategory is not { } own ? [] : own.All(Valid) ? own : [.. own.Where(Valid)],
         ScaleXPct = (Default with { ScaleXPct = ScaleXPct }).Validate() is null ? ScaleXPct : 100,
         ScaleYPct = (Default with { ScaleYPct = ScaleYPct }).Validate() is null ? ScaleYPct : 100,
     };
@@ -71,18 +122,28 @@ public static class MarkerPlotting
             foreach (var x in MarkerGeometry.Lines(m.Options.Pattern.PlaidMm, m.Options.Pattern.PlaidOffsetMm, length)) Add(new PlotPath(PlotKind.Guide, [new Vec2(x, 0), new Vec2(x, m.LayWidthMm)], false), scale);
             foreach (var y in MarkerGeometry.Lines(m.Options.Pattern.StripeMm, m.Options.Pattern.StripeOffsetMm, m.LayWidthMm)) Add(new PlotPath(PlotKind.Guide, [new Vec2(0, y), new Vec2(length, y)], false), scale);
         }
+        if (plot.Guides)
+            foreach (var g in m.Guides)
+            {
+                var (a, b) = g.Ends(m.LayWidthMm, length);
+                Add(new PlotPath(PlotKind.Guide, [a, b], false), scale);
+                if (g.Text.Length == 0) continue;
+                // Encima de la que va a lo largo; en las demás, junto a su punta de arriba.
+                var wide = g.Text.Length * 8 * PlotText.LetterWidth;
+                var at = g.Kind == GuideKind.Across ? b + new Vec2(0, 10) : g.Kind == GuideKind.Along ? a + new Vec2(wide / 2 + 5, 8) : (a.Y > b.Y ? a : b) + new Vec2(0, 10);
+                texts.Add(new PlotText(scale.Apply(at), g.Text, 8));
+            }
         foreach (var p in placements)
         {
-            var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
-            var piece = sized.PieceOf(p.Instance.PieceId);
-            var map = MarkerGeometry.PlacedMap(doc, p).Then(scale);
-            var cut = MarkerGeometry.PlacedShape(doc, p);
+            var piece = doc.ForMarkers.Sized(p).Piece;
+            var map = MarkerGeometry.PlacedMap(doc, m, p).Then(scale);
+            var cut = MarkerGeometry.PlacedShape(doc, m, p);
             Add(new PlotPath(PlotKind.Cut, cut, true), scale);
-            foreach (var d in MarkerGeometry.PlacedPaths(doc, p))
+            foreach (var d in MarkerGeometry.PlacedPaths(doc, m, p))
                 if (Wanted(plot, d.Kind)) Add(d, scale);
             // En media pieza o en una parte, el hilo puede caer fuera: se escribe en el centro.
             (Vec2, Vec2)? grain = p.Folded || p.Instance.Part is not null ? null : (map.Apply(piece.GrainStart), map.Apply(piece.GrainEnd));
-            texts.AddRange(PlotDrawing.Label(cut.Select(scale.Apply).ToArray(), [(piece.Name + MarkerGeometry.PartName(p), 10), ($"Talla {doc.CutSizes.Names[p.Instance.SizeIndex]}", 8)],
+            texts.AddRange(PlotDrawing.Label(cut.Select(scale.Apply).ToArray(), LinesOf(doc, m, p, plot),
                 plot.TextAt == PlotTextAt.Grain ? grain : null, plot.Grain ? grain : null));
         }
         if (plot.Info)
@@ -95,6 +156,50 @@ public static class MarkerPlotting
             }
         }
         return new PlotSheet(paths, texts);
+    }
+
+    /// <summary>Lo que se escribe en una pieza colocada, de arriba abajo, con el alto de cada línea.</summary>
+    public static IReadOnlyList<(string Text, double HeightMm)> LinesOf(PatternDocument doc, Marker m, Placement p, MarkerPlot plot)
+    {
+        var book = doc.ForMarkers;
+        var id = p.Instance.PieceId;
+        var info = book.InfoOf(id);
+        static string Key(string s) => Ui.CommandSearch.Normalize(s).Trim();
+        var data = info.Category.Length > 0 && plot.ByCategory.FirstOrDefault(c => Key(c.Category) == Key(info.Category)) is { } own ? own.Data : plot.Data;
+        var lines = new List<(string, double)>();
+        void Add(MarkerData what, double height, string text)
+        {
+            if (data.HasFlag(what) && text.Trim().Length > 0) lines.Add((text.Trim(), height));
+        }
+        var model = MarkerBook.ModelOf(id);
+        Add(MarkerData.Model, 7, model == 0 ? doc.Model.Reference : doc.Guests.FirstOrDefault(g => g.Number == model)?.Name ?? "");
+        Add(MarkerData.Name, 10, book.PieceOf(id).Name + MarkerGeometry.PartName(p));
+        Add(MarkerData.Size, 8, "Talla " + book.SizeName(p.Instance));
+        if (data.HasFlag(MarkerData.Garment))
+        {
+            string[] codes = [.. MarkerGeometry.GarmentsOf(doc, m, p, plot.GarmentsPerModel).Select(i => GarmentCode(plot.FirstGarment, i))];
+            lines.Add((codes.Length == 1 ? "Prenda " + codes[0] : "Prendas " + string.Join(" y ", codes), 8));
+        }
+        Add(MarkerData.Category, 7, info.Category);
+        Add(MarkerData.Description, 7, info.Description);
+        if (book.CutOf(id) is { Pairs: true })
+            Add(MarkerData.Side, 7, m.Options.PerPlacement == 2 ? "Derecha e izquierda" : p.Flipped != plot.DrawnIsLeft ? "Izquierda" : "Derecha");
+        Add(MarkerData.Text, 7, plot.Text);
+        return lines;
+    }
+
+    /// <summary>El número de una prenda contando desde la primera: 1, 2, 3…, o con letras A, B… Z, AA, AB… Si la primera no se entiende, desde 1.</summary>
+    public static string GarmentCode(string first, int index)
+    {
+        first = first.Trim().ToUpperInvariant();
+        if (first.Length is > 0 and <= 4 && first.All(c => c is >= 'A' and <= 'Z'))
+        {
+            var n = first.Aggregate(0, (sum, c) => sum * 26 + (c - 'A' + 1)) + index;
+            var code = "";
+            for (; n > 0; n = (n - 1) / 26) code = (char)('A' + (n - 1) % 26) + code;
+            return code;
+        }
+        return ((int.TryParse(first, NumberStyles.None, CultureInfo.InvariantCulture, out var from) ? from : 1) + index).ToString(CultureInfo.InvariantCulture);
     }
 
     private static bool Wanted(MarkerPlot plot, PlotKind kind) => kind switch
@@ -115,8 +220,9 @@ public static class MarkerPlotting
         var order = doc.Order is { Number.Length: > 0 } o ? "Orden " + o.Number : null;
         var first = Join(m.Options.Code, order, doc.Model.Reference, doc.Model.Description, doc.Model.Fabrics.Count > 0 ? m.Fabric : doc.Order?.Fabric);
         if (first.Length > 0) yield return first;
-        var sizes = Enumerable.Range(0, doc.CutSizes.Count).Where(k => m.QuantityOf(k) > 0).Select(k => $"{doc.CutSizes.Names[k]} × {m.QuantityOf(k)}");
-        yield return Join("Tallas " + string.Join(", ", sizes), pieces + (pieces == 1 ? " pieza" : " piezas"));
+        var sizes = MarkerGeometry.ModelsIn(doc, m).Select(x => (x.Number, x.Name, Sizes: string.Join(", ", Enumerable.Range(0, x.Doc.CutSizes.Count).Where(k => m.QuantityOf(x.Number, k) > 0)
+            .Select(k => $"{x.Doc.CutSizes.Names[k]} × {m.QuantityOf(x.Number, k)}")))).Where(x => x.Sizes.Length > 0).ToArray();
+        yield return Join(string.Join(" · ", sizes.Select(x => (x.Number > 0 ? x.Name + ": tallas " : "Tallas ") + x.Sizes)), pieces + (pieces == 1 ? " pieza" : " piezas"));
         yield return Join("Ancho " + Cm(m.FabricWidthMm), MarkerGeometry.SpreadName(m.Options.Spread) is { } spread ? "Tela " + spread : null, "Largo " + Cm(lengthMm), $"Aprovechamiento {MarkerGeometry.EfficiencyPercent(doc, m).ToString("0.#", Es)} %", when.ToString("dd/MM/yyyy", Es));
     }
 }

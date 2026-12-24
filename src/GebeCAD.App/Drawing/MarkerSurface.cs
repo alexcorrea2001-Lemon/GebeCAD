@@ -16,7 +16,7 @@ namespace GebeCAD.App.Drawing;
 /// Área de la marcada: la tela, las piezas colocadas, las zonas malas y lo que se lleva en la mano. Clic en la bandeja para coger una pieza y clic en la
 /// tela para dejarla; las colocadas se eligen con un clic y se mueven arrastrando (0.42), y con un rectángulo se eligen varias.
 /// </summary>
-internal sealed class MarkerSurface : FrameworkElement
+internal sealed partial class MarkerSurface : FrameworkElement
 {
     // Fondo, tela y orillo: claros u oscuros según el modo (0.25). Las piezas siguen con sus colores suaves.
     private int paletteVersion = -1;
@@ -130,7 +130,11 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private Marker Marker => Editor!.Document.Marker;
 
-    public string Hint => DrawingFlaw ? "Arrastra un rectángulo sobre el trozo de tela que no se puede usar · Esc: dejarlo"
+    public string Hint => PlacingGuide is GuideKind.Free ? "Clic donde empieza la línea y clic donde acaba · Esc: dejarlo"
+        : PlacingGuide is not null ? "Clic por donde quieres la línea, o escribe la medida a la derecha · Esc: dejarlo"
+        : Measuring ? firstPoint is null ? "Clic en el primer punto: se engancha a las esquinas y a los bordes · Esc: dejar de medir" : "Clic en el otro punto · Esc: dejar de medir"
+        : SelectedGuide is not null ? "Línea de guía elegida: arrástrala, cambia su medida a la derecha o quítala con Supr"
+        : DrawingFlaw ? "Arrastra un rectángulo sobre el trozo de tela que no se puede usar · Esc: dejarlo"
         : held is { FromTray: true } ? "Clic en la tela para dejar la pieza · R media vuelta · F voltear · Esc o clic derecho: cancelar"
         : held is not null ? "Suelta la pieza donde quieras · R media vuelta · F voltear · Esc: cancelar"
         : SelectedFlaw is not null ? "Zona mala elegida: cambia sus medidas a la derecha o quítala con Supr"
@@ -143,9 +147,12 @@ internal sealed class MarkerSurface : FrameworkElement
     public void Hold(MarkerInstance instance)
     {
         // La segunda pieza de un par sale ya volteada.
-        held = new Held([new Placement(instance, Vec2.Zero, false, Editor is not null && MarkerGeometry.StartsFlipped(Editor.Document, Marker, instance))], true, Vec2.Zero, false);
+        // Y la prenda que va al revés, con su media vuelta.
+        held = new Held([new Placement(instance, Vec2.Zero, Editor is not null && MarkerGeometry.StartsRotated(Editor.Document, Marker, instance),
+            Editor is not null && MarkerGeometry.StartsFlipped(Editor.Document, Marker, instance))], true, Vec2.Zero, false);
         chosen.Clear();
         (SelectedFlaw, DrawingFlaw) = (null, false);
+        LeaveModes();
         Focus();
         Changed();
     }
@@ -155,6 +162,7 @@ internal sealed class MarkerSurface : FrameworkElement
         held = null;
         pressed = null;
         DrawingFlaw = false;
+        LeaveModes();
         Changed();
     }
 
@@ -162,14 +170,14 @@ internal sealed class MarkerSurface : FrameworkElement
     public void ResetSelection()
     {
         chosen.Clear();
-        SelectedFlaw = null;
+        (SelectedFlaw, SelectedGuide) = (null, null);
         CancelHold();
     }
 
     public void SelectAll()
     {
         held = null;
-        SelectedFlaw = null;
+        (SelectedFlaw, SelectedGuide) = (null, null);
         Choose(Marker.Placements.Select(p => p.Instance), add: false);
     }
 
@@ -333,6 +341,12 @@ internal sealed class MarkerSurface : FrameworkElement
             Commit(Marker with { Flaws = [.. Marker.Flaws.Where((_, i) => i != f)] }, "Quitar zona mala");
             return;
         }
+        if (SelectedGuide is int g && g < Marker.Guides.Count)
+        {
+            SelectedGuide = null;
+            Commit(Marker with { Guides = [.. Marker.Guides.Where((_, i) => i != g)] }, "Quitar línea de guía");
+            return;
+        }
         var gone = Selected;
         if (gone.Count == 0) return;
         chosen.Clear();
@@ -357,6 +371,7 @@ internal sealed class MarkerSurface : FrameworkElement
     {
         var on = !DrawingFlaw;
         chosen.Clear();
+        SelectedGuide = null;
         CancelHold();
         DrawingFlaw = on;
         Changed();
@@ -465,7 +480,7 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private Placement[] Others(Held h) => [.. Marker.Placements.Where(p => IsValid(p) && h.Block.All(b => b.Instance != p.Instance))];
 
-    private bool IsValid(Placement p) => Editor!.Document.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < Editor.Document.CutSizes.Count;
+    private bool IsValid(Placement p) => Editor!.Document.ForMarkers.Exists(p.Instance);
 
     /// <summary>Lo que se lleva en la mano, donde caería ahora: sin salirse de la tela.</summary>
     private IReadOnlyList<Placement> Candidate(Held h, Vec2 at) => h.FromTray
@@ -529,14 +544,17 @@ internal sealed class MarkerSurface : FrameworkElement
         {
             if (shapes[i] is not { } shape || InHand(marker.Placements[i])) continue;
             var p = marker.Placements[i];
-            DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(p.Instance.SizeIndex), selected.Contains(i) ? SelectedPen : PiecePen);
+            DrawShape(dc, shape, issues.ContainsKey(i) ? ProblemFill : SizeBrush(MarkerBook.ColorOf(p.Instance)), selected.Contains(i) ? SelectedPen : PiecePen);
         }
+        foreach (var (i, space) in known!.Value.Spaces)
+            if (!InHand(marker.Placements[i])) DrawShape(dc, space, null, SpacePen);
 
         DrawInside(dc, Inside(doc));
         foreach (var mark in known!.Value.Marks.Where(x => !InHand(marker.Placements[x.Index])).Select(x => x.Mark)) DrawMark(dc, mark);
         for (var i = 0; i < marker.Placements.Count; i++)
-            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, shape, doc.FindPiece(marker.Placements[i].Instance.PieceId)!.Name + MarkerGeometry.PartName(marker.Placements[i]), doc.CutSizes.Names[marker.Placements[i].Instance.SizeIndex], dpi);
+            if (shapes[i] is { } shape && !InHand(marker.Placements[i])) DrawLabel(dc, doc, marker.Placements[i], shape, dpi);
         DrawGroups(dc, shapes, selected);
+        DrawGuides(dc, marker, length, dpi);
 
         if (length > 0)
         {
@@ -552,12 +570,14 @@ internal sealed class MarkerSurface : FrameworkElement
             Vec2[][] others = [.. shapes.Where((x, i) => x is not null && !InHand(marker.Placements[i])).Select(x => x!), .. marker.Flaws.Select(f => f.Outline.ToArray())];
             foreach (var p in block)
             {
-                var shape = MarkerGeometry.PlacedShape(doc, p);
+                var shape = MarkerGeometry.PlacedShape(doc, marker, p);
+                if (MarkerGeometry.SpaceOf(doc, marker, p) is { } space) DrawShape(dc, space, null, SpacePen);
                 DrawShape(dc, shape, others.Any(o => MarkerGeometry.Overlaps(shape, o)) ? ProblemFill : HeldFill, SelectedPen);
             }
-            DrawInside(dc, Split([.. block.SelectMany(p => InsideOf(doc, p))]));
+            DrawInside(dc, Split([.. block.SelectMany(p => InsideOf(doc, marker, p))]));
             foreach (var mark in block.SelectMany(p => MarkerGeometry.MarksOf(doc, marker, p))) DrawMark(dc, mark);
         }
+        DrawModes(dc, doc, marker, dpi);
         if (pressed is { Band: true } from)
         {
             var band = new Rect(from.At, mouse);
@@ -573,16 +593,17 @@ internal sealed class MarkerSurface : FrameworkElement
 
     private bool InHand(Placement p) => held is { FromTray: false } h && h.Block.Any(b => b.Instance == p.Instance);
 
-    private (PatternDocument Doc, int Version, Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues, (int Index, MarkerGeometry.MatchMark Mark)[] Marks)? known;
+    private (PatternDocument Doc, int Version, Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues, (int Index, MarkerGeometry.MatchMark Mark)[] Marks, (int Index, IReadOnlyList<Vec2> Shape)[] Spaces)? known;
 
     /// <summary>Contorno de cada pieza colocada (null si ya no existe) y lo que le pasa. Se guarda hasta que cambia algo: mover la vista no lo rehace.</summary>
     internal (Vec2[]?[] Shapes, IReadOnlyDictionary<int, string> Issues) Shapes(PatternDocument doc)
     {
         if (known is { } k && k.Doc == doc && k.Version == doc.Version) return (k.Shapes, k.Issues);
-        Vec2[]?[] shapes = [.. Marker.Placements.Select(p => IsValid(p) ? MarkerGeometry.PlacedShape(doc, p).ToArray() : null)];
+        Vec2[]?[] shapes = [.. Marker.Placements.Select(p => IsValid(p) ? MarkerGeometry.PlacedShape(doc, Marker, p).ToArray() : null)];
         var issues = MarkerGeometry.Issues(doc, Marker);
         var marks = Marker.Placements.SelectMany((p, i) => IsValid(p) ? MarkerGeometry.MarksOf(doc, Marker, p).Select(x => (i, x)) : []).ToArray();
-        known = (doc, doc.Version, shapes, issues, marks);
+        var spaces = Marker.Limits.Count == 0 ? [] : Marker.Placements.Select((p, i) => (i, Space: IsValid(p) ? MarkerGeometry.SpaceOf(doc, Marker, p) : null)).Where(x => x.Space is not null).Select(x => (x.i, x.Space!)).ToArray();
+        known = (doc, doc.Version, shapes, issues, marks, spaces);
         return (shapes, issues);
     }
 
@@ -629,12 +650,12 @@ internal sealed class MarkerSurface : FrameworkElement
     private (Geometry Thin, Geometry Ink) Inside(PatternDocument doc)
     {
         if (inside is { } last && last.Doc == doc && last.Version == doc.Version && ReferenceEquals(last.Moving, held)) return (last.Thin, last.Ink);
-        var made = Split([.. Marker.Placements.Where(p => IsValid(p) && !InHand(p)).SelectMany(p => InsideOf(doc, p))]);
+        var made = Split([.. Marker.Placements.Where(p => IsValid(p) && !InHand(p)).SelectMany(p => InsideOf(doc, Marker, p))]);
         inside = (doc, doc.Version, held, made.Thin, made.Ink);
         return made;
     }
 
-    private static IEnumerable<PlotPath> InsideOf(PatternDocument doc, Placement p) => MarkerGeometry.PlacedPaths(doc, p).Where(d => d.Kind != PlotKind.Sew);
+    private static IEnumerable<PlotPath> InsideOf(PatternDocument doc, Marker m, Placement p) => MarkerGeometry.PlacedPaths(doc, m, p).Where(d => d.Kind != PlotKind.Sew);
 
     private static (Geometry Thin, Geometry Ink) Split(IReadOnlyList<PlotPath> paths) =>
         (PlotInk.Lines(paths.Where(d => d.Kind is PlotKind.Grain or PlotKind.Internal)), PlotInk.Lines(paths.Where(d => d.Kind is not (PlotKind.Grain or PlotKind.Internal))));
@@ -648,7 +669,7 @@ internal sealed class MarkerSurface : FrameworkElement
         dc.Pop();
     }
 
-    private void DrawShape(DrawingContext dc, IReadOnlyList<Vec2> shape, Brush fill, Pen pen)
+    private void DrawShape(DrawingContext dc, IReadOnlyList<Vec2> shape, Brush? fill, Pen pen)
     {
         var g = new StreamGeometry();
         using (var ctx = g.Open())
@@ -660,12 +681,20 @@ internal sealed class MarkerSurface : FrameworkElement
         dc.DrawGeometry(fill, pen, g);
     }
 
-    /// <summary>Nombre y talla sobre la pieza: en una línea, en dos si no cabe o, si es muy pequeña, solo la talla.</summary>
-    private void DrawLabel(DrawingContext dc, IReadOnlyList<Vec2> shape, string name, string size, double dpi)
+    /// <summary>
+    /// Nombre y talla sobre la pieza: en una línea, en dos si no cabe o, si es muy pequeña, solo la talla. Si se ha elegido, lo mismo que se escribirá en
+    /// el papel; o nada.
+    /// </summary>
+    private void DrawLabel(DrawingContext dc, PatternDocument doc, Placement p, IReadOnlyList<Vec2> shape, double dpi)
     {
+        if (Labels == MarkerLabels.None) return;
+        var (name, size) = (doc.ForMarkers.PieceOf(p.Instance.PieceId).Name + MarkerGeometry.PartName(p), doc.ForMarkers.SizeName(p.Instance));
+        IEnumerable<string> ways = [$"{name} {size}", $"{name}\n{size}", size];
+        if (Labels == MarkerLabels.AsPaper) ways = ways.Prepend(string.Join("\n", MarkerPlotting.LinesOf(doc, Marker, p, Paper).Select(l => l.Text)));
         var (w, h) = ((shape.Max(v => v.X) - shape.Min(v => v.X)) * View.PixelsPerMm - 8, (shape.Max(v => v.Y) - shape.Min(v => v.Y)) * View.PixelsPerMm - 4);
-        foreach (var text in new[] { $"{name} {size}", $"{name}\n{size}", size })
+        foreach (var text in ways)
         {
+            if (text.Length == 0) return; // en el papel no se escribe nada en ella
             var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, LabelBrush, dpi) { TextAlignment = TextAlignment.Center };
             if (ft.Width > w || ft.Height > h) continue;
             var c = View.WorldToScreen(Polygon.Centroid(shape));
@@ -701,7 +730,7 @@ internal sealed class MarkerSurface : FrameworkElement
         }
         if (e.ChangedButton == MouseButton.Right)
         {
-            if (held is not null || DrawingFlaw) CancelHold();
+            if (held is not null || DrawingFlaw || PlacingGuide is not null || Measuring) CancelHold();
             e.Handled = true;
             return;
         }
@@ -725,9 +754,11 @@ internal sealed class MarkerSurface : FrameworkElement
             pressed = (pos, true);
             return true;
         }
+        if (PlacingGuide is not null || Measuring) return PressPoint(pos, world);
         var hit = HitPlacement(world);
-        SelectedFlaw = hit is null ? Hit(Marker.Flaws, world) : null;
-        pressed = (pos, hit is null && SelectedFlaw is null);
+        SelectedGuide = hit is null ? HitGuide(world) : null;
+        SelectedFlaw = hit is null && SelectedGuide is null ? Hit(Marker.Flaws, world) : null;
+        pressed = (pos, hit is null && SelectedFlaw is null && SelectedGuide is null);
         if (hit is int i)
         {
             var instance = Marker.Placements[i].Instance;
@@ -769,13 +800,14 @@ internal sealed class MarkerSurface : FrameworkElement
     internal void Drag(Point pos)
     {
         (mouse, cursorWorld) = (pos, View.ScreenToWorld(new Vec2(pos.X, pos.Y)));
+        if (DragGuide(pos)) return;
         // Arrastrar una pieza elegida: se lleva con todo lo elegido.
         if (pressed is { Band: false } p && held is null && (pos - p.At).Length > 4 && Selected is { Count: > 0 } moving)
         {
             held = new Held([.. moving.Where(i => IsValid(Marker.Placements[i])).Select(i => Marker.Placements[i])], false, View.ScreenToWorld(new Vec2(p.At.X, p.At.Y)), true);
             Changed();
         }
-        if (held is not null || pressed is { Band: true }) InvalidateVisual();
+        if (held is not null || pressed is { Band: true } || PlacingGuide is not null || Measuring) InvalidateVisual();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
@@ -798,6 +830,7 @@ internal sealed class MarkerSurface : FrameworkElement
     {
         var alone = only;
         only = null;
+        if (ReleasePoint() || ReleaseGuide()) return;
         if (pressed is not { } p) return;
         pressed = null;
         if (held is { Dragging: true })
@@ -843,7 +876,7 @@ internal sealed class MarkerSurface : FrameworkElement
         switch (key)
         {
             case Key.Escape:
-                if (held is not null || DrawingFlaw || pressed is not null) CancelHold();
+                if (held is not null || DrawingFlaw || PlacingGuide is not null || Measuring || pressed is not null) CancelHold();
                 else ResetSelection();
                 break;
             case Key.R: RotateSelectedOrHeld(); break;
@@ -853,6 +886,8 @@ internal sealed class MarkerSurface : FrameworkElement
             case Key.U: GroupSelected(); break;
             case Key.D: FoldSelected(); break;
             case Key.Z: ToggleFlaw(); break;
+            case Key.M: ToggleMeasure(); break;
+            case Key.L: StartGuide(GuideKind.Across); break;
             case Key.Left: Nudge(-1, 0, shift); break;
             case Key.Right: Nudge(1, 0, shift); break;
             case Key.Up: Nudge(0, 1, shift); break;

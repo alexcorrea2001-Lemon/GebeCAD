@@ -47,6 +47,7 @@ public sealed partial class PatternDocument
     {
         (alterations, specialSizes) = (all, sizes);
         sizeCopies.Clear();
+        retouched.Clear();
         Version++;
     }
 
@@ -67,9 +68,25 @@ public sealed partial class PatternDocument
     /// <summary>El patrón de una talla especial: el de su talla, con cada punto movido lo que piden sus arreglos.</summary>
     private PatternDocument CopyForSpecial(int index)
     {
-        var from = ForSize(TableSizeOf(index));
-        var moved = ShiftsOf(from, specialSizes[index - Sizes.Count]);
-        var copy = from.Copied(geometry.ForSize(index), p => moved.TryGetValue(p.Id, out var by) ? p.Position + by : p.Position, p => p);
+        return ForSize(TableSizeOf(index)).Altered(geometry.ForSize(index), specialSizes[index - Sizes.Count]);
+    }
+
+    private readonly Dictionary<(int, string), PatternDocument> retouched = [];
+
+    /// <summary>El patrón en esa talla y con unos arreglos de más, para una sola pieza de la marcada (0.51).</summary>
+    public PatternDocument ForSize(int sizeIndex, GebeCAD.Core.Markers.PieceRetouch? with)
+    {
+        if (with is null) return ForSize(sizeIndex);
+        if (retouched.TryGetValue((sizeIndex, with.Key), out var known)) return known;
+        return retouched[(sizeIndex, with.Key)] = ForSize(sizeIndex).Altered(new GeometryCache(), new SpecialSize("", "", with.Amounts));
+    }
+
+    /// <summary>Copia de esta talla con cada punto movido lo que piden los arreglos.</summary>
+    private PatternDocument Altered(GeometryCache known, SpecialSize size)
+    {
+        var from = this;
+        var moved = ShiftsOf(from, size);
+        var copy = from.Copied(known, p => moved.TryGetValue(p.Id, out var by) ? p.Position + by : p.Position, p => p);
         // Los piquetes, en el mismo punto de su línea: la parte que se alarga se los lleva detrás.
         foreach (var piece in from.pieces.Where(p => p.Notches.Count > 0))
         {
@@ -120,7 +137,8 @@ public sealed partial class PatternDocument
     /// </summary>
     internal void MoveMarkerSizes(Func<int, int> now, int count)
     {
-        MarkerInstance? To(MarkerInstance i) => now(i.SizeIndex) is >= 0 and var k ? i with { SizeIndex = k } : null;
+        // Las de los modelos añadidos llevan sus propias tallas: no cambian.
+        MarkerInstance? To(MarkerInstance i) => i.PieceId >= GuestModel.Step ? i : now(i.SizeIndex) is >= 0 and var k ? i with { SizeIndex = k } : null;
         markers = [.. markers.Select(m =>
         {
             var quantities = new int[count];

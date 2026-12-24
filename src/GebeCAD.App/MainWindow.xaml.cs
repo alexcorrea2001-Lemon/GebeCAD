@@ -1201,7 +1201,7 @@ public partial class MainWindow : Window
 
     /// <summary>¿Hay algo elegido que se pueda borrar?</summary>
     internal bool CanDelete => markerMode
-        ? MarkerArea.SelectedIndex is not null || MarkerArea.SelectedFlaw is not null
+        ? MarkerArea.SelectedIndex is not null || MarkerArea.SelectedFlaw is not null || MarkerArea.SelectedGuide is not null
         : editor.HasMultiSelection || editor.SelectedDimensions.Count > 0 || editor.SelectedPointId is not null || editor.SelectedLineId is not null || editor.SelectedPieceId is not null;
 
     private void Undo_Executed(object? sender, ExecutedRoutedEventArgs e)

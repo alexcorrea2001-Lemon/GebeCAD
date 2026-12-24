@@ -5,18 +5,22 @@ namespace GebeCAD.Core.Markers;
 /// <summary>Un contorno, el hueco que pide a su alrededor y su recuadro. Entre dos se deja la suma de sus huecos.</summary>
 internal sealed class Wall
 {
-    public Wall(IReadOnlyList<Vec2> shape, double gap)
+    public Wall(IReadOnlyList<Vec2> shape, double gap, Vec2[]? body = null)
     {
         (Shape, Gap) = (shape as Vec2[] ?? [.. shape], gap);
+        Body = body ?? Shape;
         (Min, Max) = MarkerGeometry.Bounds(Shape);
     }
 
     public Vec2[] Shape { get; }
+
+    /// <summary>La pieza de verdad, sin el hueco de cada lado: con los bordes de la tela solo cuenta ella.</summary>
+    public Vec2[] Body { get; }
     public double Gap { get; }
     public Vec2 Min { get; }
     public Vec2 Max { get; }
 
-    public Wall Moved(Vec2 by) => new(Shape.Select(v => v + by).ToArray(), Gap);
+    public Wall Moved(Vec2 by) => new(Shape.Select(v => v + by).ToArray(), Gap, ReferenceEquals(Body, Shape) ? null : Body.Select(v => v + by).ToArray());
 }
 
 /// <summary>

@@ -57,7 +57,7 @@ public class MarkerTests
     [Fact]
     public void Shape_IsNormalizedToOrigin()
     {
-        var shape = MarkerGeometry.InstanceShape(doc, I(small));
+        var shape = MarkerGeometry.InstanceShape(doc, doc.Marker, I(small));
         Assert.Equal(0, shape.Min(p => p.X), 9);
         Assert.Equal(0, shape.Min(p => p.Y), 9);
         // 0.21: entra con el hilo (vertical en el patrón) a lo largo de la tela: 20 de largo × 50 de ancho.
@@ -70,7 +70,7 @@ public class MarkerTests
     {
         foreach (var (rot, flip) in new[] { (true, false), (false, true), (true, true) })
         {
-            var shape = MarkerGeometry.PlacedShape(doc, new Placement(I(small), new Vec2(10, 20), rot, flip));
+            var shape = MarkerGeometry.PlacedShape(doc, doc.Marker, new Placement(I(small), new Vec2(10, 20), rot, flip));
             Assert.Equal(10, shape.Min(p => p.X), 9);
             Assert.Equal(20, shape.Min(p => p.Y), 9);
             Assert.Equal(30, shape.Max(p => p.X), 9);

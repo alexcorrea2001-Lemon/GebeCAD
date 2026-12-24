@@ -98,6 +98,8 @@ public static class Cutting
                 };
         }
         else if (doc.Markers.FirstOrDefault(m => m.SizeQuantities.Sum() > 0) is { } made) start = start with { SizeQuantities = made.SizeQuantities };
+        foreach (var guest in doc.Guests)
+            start = start.WithQuantities(guest.Number, doc.Markers.Select(m => m.Quantities(guest.Number)).FirstOrDefault(q => q.Count > 0) ?? guest.Quantities);
         return start;
     }
 

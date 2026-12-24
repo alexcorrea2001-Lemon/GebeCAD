@@ -6,7 +6,7 @@ namespace GebeCAD.Core.Commands;
 /// <summary>Sustituye la marcada de un tejido (cada colocación, giro o cambio de orden es un paso deshacible).</summary>
 public sealed class SetMarkerCommand(Marker marker, string description) : ICommand
 {
-    private (IReadOnlyList<Marker> All, string? Shown) before;
+    private MarkerSet before;
 
     public string Description => description;
 

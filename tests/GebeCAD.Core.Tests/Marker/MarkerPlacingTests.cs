@@ -142,7 +142,7 @@ public class MarkerPlacingTests
         var p = turned.Placements[0];
         Assert.Equal((90.0, false), (p.TiltDeg, p.Rotated180));
         At(300, 100, p); // mismo centro: ahora mide 100 × 300
-        var shape = MarkerGeometry.PlacedShape(doc, p);
+        var shape = MarkerGeometry.PlacedShape(doc, doc.Marker, p);
         Assert.Equal(100, shape.Max(v => v.X) - shape.Min(v => v.X), 6);
         // Cuatro veces 90° y vuelve a estar como al principio.
         for (var i = 0; i < 3; i++) turned = MarkerGeometry.Turned(doc, turned, [0], 90);
@@ -164,7 +164,7 @@ public class MarkerPlacingTests
         var p = MarkerGeometry.Turned(doc, M(P(0, 200, 200)), [0], degrees).Placements[0];
         Assert.Equal(half, p.Rotated180);
         Assert.Equal(tilt, p.TiltDeg, 9);
-        var map = MarkerGeometry.PlacedMap(doc, p);
+        var map = MarkerGeometry.PlacedMap(doc, doc.Marker, p);
         var g = map.Linear(new Vec2(1, 0));
         var angle = Math.Atan2(g.Y, g.X) * 180 / Math.PI;
         Assert.Equal(0, Math.IEEERemainder(angle - degrees, 360), 6);
@@ -176,7 +176,7 @@ public class MarkerPlacingTests
         var m = M(P(0, 100, 100, tilt: 20));
         var flipped = MarkerGeometry.Flipped(doc, m, [0]);
         Assert.Equal((true, -20.0), (flipped.Placements[0].Flipped, flipped.Placements[0].TiltDeg));
-        var (a, b) = (MarkerGeometry.PlacedShape(doc, m.Placements[0]), MarkerGeometry.PlacedShape(doc, flipped.Placements[0]));
+        var (a, b) = (MarkerGeometry.PlacedShape(doc, doc.Marker, m.Placements[0]), MarkerGeometry.PlacedShape(doc, doc.Marker, flipped.Placements[0]));
         var middle = (a.Min(v => v.Y) + a.Max(v => v.Y)) / 2;
         for (var i = 0; i < a.Count; i++) Assert.True(new Vec2(a[i].X, 2 * middle - a[i].Y).NearlyEquals(b[i], 1e-6));
     }
@@ -296,7 +296,7 @@ public class MarkerPlacingTests
         Assert.True(copied.Placements[0].Rotated180);
         Assert.Equal((true, 5.0), (copied.Placements[1].Flipped, copied.Placements[1].TiltDeg));
         for (var i = 0; i < 2; i++)
-            Assert.True(Middle(MarkerGeometry.PlacedShape(other, source.Placements[i])).NearlyEquals(Middle(MarkerGeometry.PlacedShape(doc, copied.Placements[i])), i == 0 ? 11 : 1e-6));
+            Assert.True(Middle(MarkerGeometry.PlacedShape(other, other.Marker, source.Placements[i])).NearlyEquals(Middle(MarkerGeometry.PlacedShape(doc, doc.Marker, copied.Placements[i])), i == 0 ? 11 : 1e-6));
     }
 
     private static Vec2 Middle(IReadOnlyList<Vec2> s) => new((s.Min(v => v.X) + s.Max(v => v.X)) / 2, (s.Min(v => v.Y) + s.Max(v => v.Y)) / 2);
@@ -314,7 +314,7 @@ public class MarkerPlacingTests
         undo.Execute(new CreatePieceCommand(draw.CreatedLineIds, "Manga", 10));
         var m = sleeveDoc.Marker with { SizeQuantities = [0, 0, 60, 0, 0] };
         m = MarkerGeometry.LaidOut(sleeveDoc, m, MarkerGeometry.Unplaced(sleeveDoc, m));
-        var points = MarkerGeometry.PlacedShape(sleeveDoc, m.Placements[0]).Count;
+        var points = MarkerGeometry.PlacedShape(sleeveDoc, sleeveDoc.Marker, m.Placements[0]).Count;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var slid = MarkerGeometry.Slide(sleeveDoc, m, Enumerable.Range(0, 60), -1, -1);
         var seconds = clock.Elapsed.TotalSeconds;

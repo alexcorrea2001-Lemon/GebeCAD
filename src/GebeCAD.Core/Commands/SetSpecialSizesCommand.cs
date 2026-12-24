@@ -13,7 +13,7 @@ public sealed class SetSpecialSizesCommand(IReadOnlyList<Alteration> alterations
 {
     private IReadOnlyList<Alteration> alterationsBefore = [];
     private IReadOnlyList<SpecialSize> sizesBefore = [];
-    private (IReadOnlyList<Marker> All, string? Shown) markersBefore;
+    private MarkerSet markersBefore;
     private ProductionOrder? orderBefore;
     private IReadOnlyList<GarmentMeasure> measuresBefore = [];
 

@@ -51,12 +51,12 @@ public sealed partial class PatternDocument
         ShowMarker(m.Fabric);
     }
 
-    internal (IReadOnlyList<Marker> All, string? Shown) MarkerState
+    internal MarkerSet MarkerState
     {
-        get => (markers, shownMarker);
+        get => new(markers, shownMarker, guests);
         set
         {
-            (markers, shownMarker) = value;
+            (markers, shownMarker, guests) = value;
             Version++;
         }
     }
@@ -66,13 +66,14 @@ public sealed partial class PatternDocument
     /// </summary>
     internal void MoveMarkers(IReadOnlyList<string> before, bool hadFabrics)
     {
-        if (markers.Count == 0) return;
+        if (markers.Count == 0 && guests.Count == 0) return;
         var after = Costing.FabricsOf(this).Select(f => f.Name).ToArray();
         for (var i = 0; i < Math.Min(before.Count, after.Length); i++)
         {
             if (before[i] == after[i] || after.Contains(before[i]) || before.Contains(after[i]) || (hadFabrics && before.Count != after.Length)) continue;
             if (markers.Any(m => m.Fabric == after[i])) continue;
             markers = [.. markers.Select(m => m.Fabric == before[i] ? m with { Fabric = after[i] } : m)];
+            guests = [.. guests.Select(g => g.Fabrics.Values.Contains(before[i]) ? g with { Fabrics = g.Fabrics.ToDictionary(f => f.Key, f => f.Value == before[i] ? after[i] : f.Value) } : g)];
             if (shownMarker == before[i]) shownMarker = after[i];
         }
         Version++;

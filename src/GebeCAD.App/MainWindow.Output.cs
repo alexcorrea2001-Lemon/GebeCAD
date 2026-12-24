@@ -178,6 +178,9 @@ public partial class MainWindow
             (pieces, marker, paper) =>
             {
                 (settings.PiecePlot, settings.MarkerPlot, settings.PlotPaper) = (pieces.Normalized(), marker.Normalized(), paper);
+                // Si en la pantalla se lee lo mismo que en el papel, se pone al día.
+                MarkerArea.Paper = settings.MarkerPlot;
+                MarkerArea.InvalidateVisual();
                 if (!smokeTest) settings.Save();
             }) { Owner = this };
     }

@@ -94,7 +94,7 @@ public sealed class SetSizeTableCommand(IReadOnlyList<string> names, int baseInd
     private IReadOnlyList<GradeRule> rulesBefore = [];
     private IReadOnlyList<Alteration> alterationsBefore = [];
     private IReadOnlyList<SpecialSize> specialBefore = [];
-    private (IReadOnlyList<GebeCAD.Core.Markers.Marker> All, string? Shown) markersBefore;
+    private GebeCAD.Core.Markers.MarkerSet markersBefore;
     private GebeCAD.Core.Production.ProductionOrder? orderBefore;
     private IReadOnlyList<GebeCAD.Core.Production.GarmentMeasure> measuresBefore = [];
 

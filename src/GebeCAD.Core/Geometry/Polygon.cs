@@ -1,7 +1,7 @@
 namespace GebeCAD.Core.Geometry;
 
 /// <summary>Polígonos cerrados dados por sus vértices (sin repetir el primero al final).</summary>
-public static class Polygon
+public static partial class Polygon
 {
     /// <summary>Área con signo: positiva si los vértices van en sentido antihorario.</summary>
     public static double SignedArea(IReadOnlyList<Vec2> pts)

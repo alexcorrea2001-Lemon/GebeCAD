@@ -220,7 +220,7 @@ internal sealed class MarkerAutoWindow : Window
         var now = MarkerGeometry.Length(doc, made.Marker);
         if (made.TooBig.Count > 0)
         {
-            var names = string.Join(", ", made.TooBig.Select(i => doc.FindPiece(i.PieceId)!.Name).Distinct());
+            var names = string.Join(", ", made.TooBig.Select(i => doc.ForMarkers.PieceOf(i.PieceId).Name).Distinct());
             Note(message, $"{(made.TooBig.Count == 1 ? "Una pieza no cabe" : $"{made.TooBig.Count} piezas no caben")} en el ancho de la tela tal como se permite ponerlas ({names}). Se quedan en la bandeja.", error: true);
         }
         else if (hadAll && now > before + 0.5) Note(message, $"La que ya tenías mide {Units.Format(now - before)} {Units.Symbol} menos: es mejor quedarte con ella, o buscar más tiempo.", error: true);

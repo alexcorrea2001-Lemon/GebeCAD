@@ -36,7 +36,7 @@ public class MarkerManualTests
     [Fact]
     public void La_pieza_entra_con_el_hilo_a_lo_largo_de_la_tela()
     {
-        var shape = MarkerGeometry.InstanceShape(doc, I(tall));
+        var shape = MarkerGeometry.InstanceShape(doc, doc.Marker, I(tall));
         Assert.Equal(300, shape.Max(v => v.X), 6); // el largo de la pieza va a lo largo
         Assert.Equal(100, shape.Max(v => v.Y), 6);
         Assert.Equal(0, MarkerGeometry.GrainAngle(doc, new Placement(I(tall), Vec2.Zero, false, false)), 6);

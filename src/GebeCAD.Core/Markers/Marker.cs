@@ -73,11 +73,15 @@ public sealed record PieceLimits
     /// <summary>Hueco que se deja a su alrededor, además de la separación entre piezas.</summary>
     public double ExtraGapMm { get; init; }
 
+    /// <summary>Hueco distinto a cada lado, o corte en bloque (0.51).</summary>
+    public SideGaps? Sides { get; init; }
+
     public bool IsDefault => this == new PieceLimits();
 
     public string? Validate() =>
         MaxTiltDeg is { } t && (!double.IsFinite(t) || t < 0 || t > 90) ? "Los grados que se puede inclinar una pieza van de 0 a 90."
-        : !double.IsFinite(ExtraGapMm) || ExtraGapMm < 0 || ExtraGapMm > MarkerSettings.MaxGapMm ? "El hueco alrededor de una pieza debe estar entre 0 y 50 cm." : null;
+        : !double.IsFinite(ExtraGapMm) || ExtraGapMm < 0 || ExtraGapMm > MarkerSettings.MaxGapMm ? "El hueco alrededor de una pieza debe estar entre 0 y 50 cm."
+        : Sides is { } s && new[] { s.Start, s.End, s.Bottom, s.Top }.Any(v => !double.IsFinite(v) || v < 0 || v > MarkerSettings.MaxGapMm) ? "El hueco de cada lado debe estar entre 0 y 50 cm." : null;
 }
 
 /// <summary>
@@ -89,6 +93,9 @@ public readonly record struct Placement(MarkerInstance Instance, Vec2 Offset, bo
 {
     /// <summary>Media pieza, puesta en el doblez de la tela (0.43): al abrirla sale entera.</summary>
     public bool Folded { get; init; }
+
+    /// <summary>Arreglos hechos solo a esta (0.51), o null.</summary>
+    public PieceRetouch? Retouch { get; init; }
 }
 
 /// <summary>Zona mala de la tela (0.42): un rectángulo con una tara o una mancha, donde no se puede poner nada.</summary>
@@ -123,6 +130,18 @@ public sealed record MarkerSettings(
 
     public Bundling Bundling { get; init; }
 
+    /// <summary>
+    /// Lo que encoge la tela a lo largo y a lo ancho después de cortar, en % (0.51); en negativo, lo que da de sí. Las piezas se cortan más grandes (o más
+    /// pequeñas) para que luego queden a su medida. Va con la tela: da igual cómo se gire la pieza.
+    /// </summary>
+    public double ShrinkLengthPct { get; init; }
+    public double ShrinkWidthPct { get; init; }
+
+    public const double MaxShrinkPct = 50;
+
+    /// <summary>Por cuánto se multiplica la pieza a lo largo y a lo ancho de la tela.</summary>
+    public (double Length, double Width) Growth => (1 / (1 - ShrinkLengthPct / 100), 1 / (1 - ShrinkWidthPct / 100));
+
     public FabricPattern Pattern { get; init; } = FabricPattern.None;
 
     public static readonly MarkerSettings Default = new("", 0, 0, FabricSpread.Open, true, true, "", null, null);
@@ -143,6 +162,7 @@ public sealed record MarkerSettings(
         if (!double.IsFinite(SelvedgeMm) || SelvedgeMm < 0 || SelvedgeMm > MaxSelvedgeMm) return "El resguardo al orillo debe estar entre 0 y 50 cm.";
         if (LowSelvedgeMm + HighSelvedgeMm >= layWidthMm) return "Con ese resguardo no queda tela útil.";
         if (!double.IsFinite(MaxTiltDeg) || MaxTiltDeg < 0 || MaxTiltDeg > 90) return "Los grados que se puede inclinar una pieza van de 0 a 90.";
+        if (!(Math.Abs(ShrinkLengthPct) <= MaxShrinkPct) || !(Math.Abs(ShrinkWidthPct) <= MaxShrinkPct)) return $"Lo que encoge o da de sí la tela va de −{MaxShrinkPct:0} a {MaxShrinkPct:0} %.";
         if (!Enum.IsDefined(Spread) || !Enum.IsDefined(Bundling)) return "La forma de tender la tela no es válida.";
         if (Pattern.Validate() is { } pattern) return pattern;
         if (MaxPlies is { } p && (p < 1 || p > 1000)) return "Las capas máximas deben estar entre 1 y 1000.";
@@ -170,16 +190,23 @@ public sealed record Marker(
 
     public IReadOnlyList<FabricFlaw> Flaws { get; init; } = [];
 
+    /// <summary>Líneas de guía (0.51).</summary>
+    public IReadOnlyList<MarkerGuide> Guides { get; init; } = [];
+
     /// <summary>Permisos de las piezas que no van como diga la tela (0.43), por pieza.</summary>
     public IReadOnlyDictionary<int, PieceLimits> Limits { get; init; } = new Dictionary<int, PieceLimits>();
 
     /// <summary>Piezas partidas en la marcada (0.43): cada entera, con su primera parte.</summary>
     public IReadOnlyDictionary<MarkerInstance, PiecePart> Splits { get; init; } = new Dictionary<MarkerInstance, PiecePart>();
 
+    /// <summary>Prendas de cada talla de los modelos añadidos (0.51), por el número del modelo. Las del nuestro, en <see cref="SizeQuantities"/>.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<int>> GuestQuantities { get; init; } = new Dictionary<int, IReadOnlyList<int>>();
+
     /// <summary>Lo que mide de ancho la tela tendida: la mitad si va doblada a lo largo.</summary>
     public double LayWidthMm => Options.Spread == FabricSpread.Folded ? FabricWidthMm / 2 : FabricWidthMm;
 
     public const int MaxFlaws = 200;
+    public const int MaxGuides = 100;
     public const double DefaultWidthMm = 1500;
     public const double MaxWidthMm = 100_000;
     public const int MaxQuantity = 1000;
@@ -191,18 +218,30 @@ public sealed record Marker(
 
     public int QuantityOf(int sizeIndex) => sizeIndex < SizeQuantities.Count ? SizeQuantities[sizeIndex] : 0;
 
+    /// <summary>Prendas por talla de un modelo: el nuestro es el 0.</summary>
+    public IReadOnlyList<int> Quantities(int model) => model == 0 ? SizeQuantities : GuestQuantities.GetValueOrDefault(model) ?? [];
+
+    public int QuantityOf(int model, int sizeIndex) => Quantities(model) is var q && sizeIndex < q.Count ? q[sizeIndex] : 0;
+
+    /// <summary>La marcada con otras prendas de un modelo.</summary>
+    public Marker WithQuantities(int model, IReadOnlyList<int> quantities) => model == 0 ? this with { SizeQuantities = quantities }
+        : this with { GuestQuantities = new Dictionary<int, IReadOnlyList<int>>(GuestQuantities) { [model] = quantities } };
+
     /// <summary>Piezas por prenda escritas en la marcada. Las que no están salen del modelo: ver <see cref="MarkerGeometry.CopiesOf"/>.</summary>
     public int CopiesOf(int pieceId) => PieceCopies.TryGetValue(pieceId, out var c) ? c : 1;
 
     public string? Validate()
     {
         if (!double.IsFinite(FabricWidthMm) || FabricWidthMm <= 0 || FabricWidthMm > MaxWidthMm) return "El ancho de la tela no es válido.";
-        if (SizeQuantities.Any(q => q < 0 || q > MaxQuantity)) return $"Las cantidades por talla deben estar entre 0 y {MaxQuantity}.";
+        if (SizeQuantities.Concat(GuestQuantities.Values.SelectMany(q => q)).Any(q => q < 0 || q > MaxQuantity)) return $"Las cantidades por talla deben estar entre 0 y {MaxQuantity}.";
         if (PieceCopies.Values.Any(c => c < 0 || c > MaxCopies)) return $"Las piezas por prenda deben estar entre 0 y {MaxCopies}.";
         if (Fabric.Length > 60) return "El nombre del tejido es demasiado largo.";
         if (Placements.Any(p => !double.IsFinite(p.TiltDeg) || Math.Abs(p.TiltDeg) > 90 || p.Group < 0)) return "Hay piezas giradas o unidas de una forma no válida.";
         if (Flaws.Count > MaxFlaws) return "Hay demasiadas zonas malas.";
         if (Flaws.Any(f => !f.Min.IsWithinLimits || !f.Max.IsWithinLimits || f.Max.X - f.Min.X < 1 || f.Max.Y - f.Min.Y < 1)) return "Una zona mala necesita al menos 1 mm de largo y de ancho.";
+        if (Guides.Count > MaxGuides) return "Hay demasiadas líneas de guía.";
+        if (Guides.Select(g => g.Validate(LayWidthMm)).FirstOrDefault(e => e is not null) is { } guide) return guide;
+        if (Placements.Any(p => p.Retouch is { } r && r.Amounts.Values.Any(v => !double.IsFinite(v) || Math.Abs(v) > Construction.SpecialSizes.MaxAmountMm))) return "Hay una pieza retocada con una medida no válida.";
         if (Placements.Any(p => !p.Offset.IsWithinLimits || p.Instance.SizeIndex < 0 || p.Instance.Copy < 0)) return "Hay piezas colocadas en posiciones no válidas.";
         if (Placements.Select(p => p.Instance).Distinct().Count() != Placements.Count) return "Una pieza está colocada dos veces.";
         if (Limits.Values.Select(l => l.Validate()).FirstOrDefault(e => e is not null) is { } limit) return limit;
@@ -214,8 +253,9 @@ public sealed record Marker(
     public bool Equals(Marker? o) =>
         o is not null && FabricWidthMm == o.FabricWidthMm && SizeQuantities.SequenceEqual(o.SizeQuantities)
         && PieceCopies.Count == o.PieceCopies.Count && PieceCopies.All(kv => o.PieceCopies.TryGetValue(kv.Key, out var v) && v == kv.Value)
-        && Placements.SequenceEqual(o.Placements) && Options == o.Options && Fabric == o.Fabric && Flaws.SequenceEqual(o.Flaws)
+        && Placements.SequenceEqual(o.Placements) && Options == o.Options && Fabric == o.Fabric && Flaws.SequenceEqual(o.Flaws) && Guides.SequenceEqual(o.Guides)
         && Limits.Count == o.Limits.Count && Limits.All(kv => o.Limits.TryGetValue(kv.Key, out var v) && v == kv.Value)
+        && GuestQuantities.Count == o.GuestQuantities.Count && GuestQuantities.All(kv => o.GuestQuantities.TryGetValue(kv.Key, out var v) && v.SequenceEqual(kv.Value))
         && Splits.Count == o.Splits.Count && Splits.All(kv => o.Splits.TryGetValue(kv.Key, out var v) && v == kv.Value);
 
     public override int GetHashCode() => HashCode.Combine(FabricWidthMm, SizeQuantities.Count, Placements.Count);

@@ -30,7 +30,7 @@ internal sealed class MarkerFabricWindow : Window
     private readonly FabricPicture picture = new() { Height = 150 };
     private readonly List<PieceRow> rows = [];
     private readonly ToggleButton doubled, halfTurn, flip;
-    private readonly TextBox gap, selvedge, tilt, stripe, stripeAt, plaid, plaidAt, code, plies, longest;
+    private readonly TextBox gap, selvedge, tilt, shrinkLength, shrinkWidth, stripe, stripeAt, plaid, plaidAt, code, plies, longest;
     private readonly ComboBox category = new() { IsEditable = true };
     private readonly TextBlock count = new() { FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap };
     private bool ready;
@@ -61,6 +61,14 @@ internal sealed class MarkerFabricWindow : Window
         (gap, selvedge) = (Length(o.GapMm, "Lo que se deja como poco entre dos piezas"), Length(o.SelvedgeMm, "Tela que no se usa junto a cada orillo"));
         tilt = Box(o.MaxTiltDeg == 0 ? "" : o.MaxTiltDeg.ToString("0.##", Es), 70);
         tilt.ToolTip = "Cuánto se puede inclinar una pieza para encajarla mejor. Vacío o 0: el hilo va siempre a lo largo de la tela";
+        TextBox Percent(double pct, string way)
+        {
+            var box = Box(pct == 0 ? "" : pct.ToString("0.##", Es), 70);
+            box.ToolTip = $"Lo que encoge la tela {way} después de cortarla, al lavarla o plancharla. Si da de sí, en negativo";
+            box.TextChanged += (_, _) => Refresh();
+            return box;
+        }
+        (shrinkLength, shrinkWidth) = (Percent(o.ShrinkLengthPct, "a lo largo"), Percent(o.ShrinkWidthPct, "a lo ancho"));
         (stripe, stripeAt) = (Length(o.Pattern.StripeMm, "Cada cuánto se repite la raya que va a lo largo de la tela. Vacío si no hay"), Length(o.Pattern.StripeOffsetMm, "Desde el borde de abajo hasta la primera raya"));
         (plaid, plaidAt) = (Length(o.Pattern.PlaidMm, "Cada cuánto se repite la raya que va de orillo a orillo. Vacío si no hay"), Length(o.Pattern.PlaidOffsetMm, "Desde el principio de la tela hasta la primera raya"));
         code = Box(o.Code);
@@ -105,6 +113,9 @@ internal sealed class MarkerFabricWindow : Window
         ((RadioButton)bundlingChoice.Children[(int)direction]).IsChecked = true;
         (stripe.Text, plaid.Text) = (alongEvery, acrossEvery);
     }
+
+    /// <summary>Escribe lo que encoge la tela (prueba de humo).</summary>
+    internal void Shrink(string along, string across) => (shrinkLength.Text, shrinkWidth.Text) = (along, across);
 
     // ---------- Partes ----------
 
@@ -174,8 +185,20 @@ internal sealed class MarkerFabricWindow : Window
             Heading("Lo que deja la tela"),
             new WrapPanel { Children = { halfTurn, flip } },
             Fields(("Inclinar hasta (°)", tilt), ($"Entre piezas ({Units.Symbol})", gap), ($"Junto al orillo ({Units.Symbol})", selvedge)),
+            Fields(("Encoge a lo largo (%)", shrinkLength), ("Encoge a lo ancho (%)", shrinkWidth)),
+            shrinkSays,
         },
     });
+
+    private readonly TextBlock shrinkSays = Hint("");
+
+    /// <summary>Con un ejemplo, qué se hace con lo que encoge.</summary>
+    private void SayShrink(MarkerSettings o)
+    {
+        var (length, width) = o.Growth;
+        shrinkSays.Text = length == 1 && width == 1 ? "Si la tela encoge al lavarla o plancharla, escribe cuánto: las piezas se cortan más grandes para que luego queden a su medida."
+            : $"Un trozo de {Units.Format(500)} × {Units.Format(500)} {Units.Symbol} se corta de {Units.Format(500 * length)} de largo por {Units.Format(500 * width)} de ancho, y después se queda en su medida.";
+    }
 
     private Border LimitsPart(IReadOnlyList<MarkerCategory> categories, Action<MarkerCategory> saveCategory)
     {
@@ -254,9 +277,9 @@ internal sealed class MarkerFabricWindow : Window
         table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var titles = new[] { "", "Media vuelta", "Voltear", "Inclinar °", $"Hueco {Units.Symbol}" };
         for (var i = 1; i < titles.Length; i++) Put(new TextBlock { Text = titles[i], FontSize = 12, Foreground = Res("MutedTextBrush"), Margin = new Thickness(4, 0, 0, 4) }, 0, i);
-        foreach (var piece in doc.PiecesOnTable.Where(p => MarkerGeometry.CopiesOf(doc, marker, p.Id) > 0))
+        foreach (var (id, piece) in MarkerGeometry.ModelsIn(doc, marker).SelectMany(x => x.Doc.PiecesOnTable.Select(p => (Id: x.IdOf(p.Id), Piece: p))).Where(p => MarkerGeometry.CopiesOf(doc, marker, p.Id) > 0))
         {
-            var own = marker.Limits.GetValueOrDefault(piece.Id) ?? new PieceLimits();
+            var own = marker.Limits.GetValueOrDefault(id) ?? new PieceLimits();
             ComboBox Three(bool? value, string what)
             {
                 var box = new ComboBox { ItemsSource = AsFabric, SelectedIndex = value is null ? 0 : value.Value ? 1 : 2, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -270,15 +293,15 @@ internal sealed class MarkerFabricWindow : Window
                 System.Windows.Automation.AutomationProperties.SetName(box, $"{piece.Name}: {what}");
                 return box;
             }
-            var row = new PieceRow(piece.Id, piece.Name, Three(own.HalfTurn, "media vuelta"), Three(own.Flip, "voltear"),
+            var row = new PieceRow(id, piece.Name, Three(own.HalfTurn, "media vuelta"), Three(own.Flip, "voltear"),
                 Number(own.MaxTiltDeg?.ToString("0.##", Es) ?? "", "inclinar", "Grados que se puede inclinar. Vacío: como la tela"),
                 Number(own.ExtraGapMm == 0 ? "" : Units.Format(own.ExtraGapMm), "hueco", "Hueco a su alrededor, además del que se deja entre piezas. Sirve para cortar mejor cuellos y piezas pequeñas"));
             rows.Add(row);
             var k = table.RowDefinitions.Count;
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var instance = new MarkerInstance(piece.Id, doc.Sizes.BaseIndex, 0);
+            var instance = new MarkerInstance(id, doc.ForMarkers.SizesOf(id).BaseIndex, 0);
             var name = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            name.Children.Add(new TrayPicture(MarkerGeometry.InstanceShape(doc, instance), doc.Sizes.BaseIndex, 1) { Width = 36, Height = 26, Margin = new Thickness(0, 0, 8, 0) });
+            name.Children.Add(new TrayPicture(MarkerGeometry.InstanceShape(doc, marker, instance), MarkerBook.ColorOf(instance), 1) { Width = 36, Height = 26, Margin = new Thickness(0, 0, 8, 0) });
             name.Children.Add(new TextBlock { Text = piece.Name, ToolTip = piece.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             Put(name, k, 0);
             Put(row.HalfTurn, k, 1);
@@ -317,6 +340,14 @@ internal sealed class MarkerFabricWindow : Window
             if (!TryDegrees(box.Text, out var v)) error ??= $"{what}: los grados no son un número.";
             return v ?? 0;
         }
+        double Percent(TextBox box)
+        {
+            var text = box.Text.Trim().TrimEnd('%').Trim();
+            if (text.Length == 0) return 0;
+            if (double.TryParse(text.Replace('.', ',').Replace('−', '-'), NumberStyles.Float, Es, out var v)) return v;
+            error ??= "Lo que encoge la tela es un tanto por ciento, por ejemplo 3.";
+            return 0;
+        }
         int? most = null;
         if (plies.Text.Trim().Length > 0)
         {
@@ -327,6 +358,7 @@ internal sealed class MarkerFabricWindow : Window
             longest.Text.Trim().Length == 0 ? null : Length(longest, "Largo máximo"))
         {
             Doubled = doubled.IsChecked == true, Bundling = bundling, MaxTiltDeg = Degrees(tilt, "Inclinar"),
+            ShrinkLengthPct = Percent(shrinkLength), ShrinkWidthPct = Percent(shrinkWidth),
             Pattern = new FabricPattern(Length(stripe, "Rayas a lo largo"), Length(stripeAt, "Rayas a lo largo"), Length(plaid, "Rayas de orillo a orillo"), Length(plaidAt, "Rayas de orillo a orillo")),
         };
         static bool? Three(ComboBox box) => box.SelectedIndex switch { 1 => true, 2 => false, _ => null };
@@ -334,7 +366,8 @@ internal sealed class MarkerFabricWindow : Window
         foreach (var r in rows)
         {
             if (!TryDegrees(r.Tilt.Text, out var degrees)) error ??= $"{r.Name}: los grados no son un número.";
-            var own = new PieceLimits { HalfTurn = Three(r.HalfTurn), Flip = Three(r.Flip), MaxTiltDeg = degrees, ExtraGapMm = Length(r.Gap, r.Name) };
+            // El hueco de cada lado tiene su ventana: aquí se conserva.
+            var own = new PieceLimits { Sides = marker.Limits.GetValueOrDefault(r.PieceId)?.Sides, HalfTurn = Three(r.HalfTurn), Flip = Three(r.Flip), MaxTiltDeg = degrees, ExtraGapMm = Length(r.Gap, r.Name) };
             if (!own.IsDefault) limits[r.PieceId] = own;
         }
         if (error is not null) return (null, error);
@@ -350,6 +383,7 @@ internal sealed class MarkerFabricWindow : Window
         Note(message, error ?? "", error: true);
         if (made is null) return;
         picture.Show(made);
+        SayShrink(made.Options);
         var pieces = MarkerGeometry.RequiredInstances(doc, made).Count;
         count.Text = (made.Options.Spread == FabricSpread.Folded ? $"Doblada queda en {Units.Format(made.LayWidthMm)} {Units.Symbol} de ancho. " : "")
             + $"{(pieces == 1 ? "Se coloca 1 pieza" : $"Se colocan {pieces} piezas")}" + (made.Options.PerPlacement == 2 ? ", y de cada una salen dos." : ".");

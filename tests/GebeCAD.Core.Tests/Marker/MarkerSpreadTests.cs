@@ -152,7 +152,7 @@ public class MarkerSpreadTests
         var m = MarkerGeometry.Folded(doc, M(On(FabricSpread.Folded) with { FlipAllowed = false }, P(I(back), 40, 200)), [0]);
         var turned = MarkerGeometry.Turned(doc, m, [0], 180);
         Assert.True(turned.Placements[0].Rotated180);
-        Assert.Equal(0, MarkerGeometry.PlacedShape(doc, turned.Placements[0]).Min(v => v.Y), 6);
+        Assert.Equal(0, MarkerGeometry.PlacedShape(doc, doc.Marker, turned.Placements[0]).Min(v => v.Y), 6);
         Assert.Empty(MarkerGeometry.Issues(doc, turned));
     }
 
@@ -176,7 +176,7 @@ public class MarkerSpreadTests
         var folded = MarkerGeometry.Folded(doc, m, [0]);
         var p = folded.Placements[0];
         Assert.True(p.Folded);
-        var shape = MarkerGeometry.PlacedShape(doc, p);
+        var shape = MarkerGeometry.PlacedShape(doc, doc.Marker, p);
         Assert.Equal((0.0, 80.0), (shape.Min(v => v.Y), Math.Round(shape.Max(v => v.Y), 6)));
         Assert.Equal(40, shape.Min(v => v.X), 6);
         Assert.Empty(MarkerGeometry.Issues(doc, folded));
@@ -194,7 +194,7 @@ public class MarkerSpreadTests
     {
         var m = MarkerGeometry.Folded(doc, M(On(FabricSpread.Tubular), P(I(back), 0, 0)), [0]);
         var up = MarkerGeometry.Flipped(doc, m, [0]);
-        Assert.Equal(1000, MarkerGeometry.PlacedShape(doc, up.Placements[0]).Max(v => v.Y), 6);
+        Assert.Equal(1000, MarkerGeometry.PlacedShape(doc, doc.Marker, up.Placements[0]).Max(v => v.Y), 6);
         Assert.Empty(MarkerGeometry.Issues(doc, up));
     }
 
@@ -307,7 +307,7 @@ public class MarkerSpreadTests
         var m = M(MarkerSettings.Default, P(I(back), 100, 50));
         var split = MarkerGeometry.SplitPiece(doc, m, 0, across: true, 120, 10);
         Assert.Equal(2, split.Placements.Count);
-        var (a, b) = (MarkerGeometry.PlacedShape(doc, split.Placements[0]), MarkerGeometry.PlacedShape(doc, split.Placements[1]));
+        var (a, b) = (MarkerGeometry.PlacedShape(doc, doc.Marker, split.Placements[0]), MarkerGeometry.PlacedShape(doc, doc.Marker, split.Placements[1]));
         Assert.Equal((100.0, 230.0), (Math.Round(a.Min(v => v.X), 6), Math.Round(a.Max(v => v.X), 6))); // 12 cm y su costura
         Assert.Equal(190, b.Max(v => v.X) - b.Min(v => v.X), 6); // los 18 que quedan y la suya
         Assert.Equal(230, b.Min(v => v.X), 6);
@@ -323,7 +323,7 @@ public class MarkerSpreadTests
         Assert.Equal(m.Placements[0].Instance, Assert.Single(joined.Placements).Instance);
         Assert.Throws<ArgumentException>(() => MarkerGeometry.SplitPiece(doc, m, 0, true, 299, 10));
         // Lo de dentro de la pieza se reparte con ella.
-        Assert.All(MarkerGeometry.PlacedPaths(doc, split.Placements[0]).SelectMany(p => p.Points), v => Assert.True(v.X <= 230.001));
+        Assert.All(MarkerGeometry.PlacedPaths(doc, doc.Marker, split.Placements[0]).SelectMany(p => p.Points), v => Assert.True(v.X <= 230.001));
     }
 
     [Fact]

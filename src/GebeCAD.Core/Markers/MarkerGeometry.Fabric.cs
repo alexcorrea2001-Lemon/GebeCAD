@@ -33,10 +33,30 @@ public static partial class MarkerGeometry
     /// <summary>¿Sale ya con media vuelta al cogerla de la bandeja? Según el sentido que lleve su prenda.</summary>
     public static bool StartsRotated(PatternDocument doc, Marker m, MarkerInstance instance) => m.Options.Bundling switch
     {
-        Bundling.AlternateGarments => (m.SizeQuantities.Take(instance.SizeIndex).Sum() + GarmentOf(doc, m, instance)) % 2 == 1,
-        Bundling.AlternateSizes => m.SizeQuantities.Take(instance.SizeIndex).Count(q => q > 0) % 2 == 1,
+        Bundling.AlternateGarments => BundleOf(doc, m, instance) % 2 == 1,
+        Bundling.AlternateSizes => (Before(doc, m, instance).Sum(x => m.Quantities(x.Number).Count(q => q > 0)) + m.Quantities(MarkerBook.ModelOf(instance)).Take(instance.SizeIndex).Count(q => q > 0)) % 2 == 1,
         _ => false,
     };
+
+    /// <summary>Los modelos que van delante del suyo.</summary>
+    private static IEnumerable<MarkerModel> Before(PatternDocument doc, Marker m, MarkerInstance instance) =>
+        MarkerBook.ModelOf(instance) is > 0 and var own ? ModelsIn(doc, m).TakeWhile(x => x.Number != own) : [];
+
+    /// <summary>Qué prenda de la marcada es, contando todas desde 0: las de cada modelo, talla a talla.</summary>
+    public static int BundleOf(PatternDocument doc, Marker m, MarkerInstance instance) =>
+        Before(doc, m, instance).Sum(x => m.Quantities(x.Number).Sum()) + m.Quantities(MarkerBook.ModelOf(instance)).Take(instance.SizeIndex).Sum() + GarmentOf(doc, m, instance);
+
+    /// <summary>Qué prendas de la marcada salen de esa pieza colocada, contando desde 0: una o, con la tela en dos hojas, dos. Seguidas en toda la marcada o empezando en cada modelo.</summary>
+    public static IReadOnlyList<int> GarmentsOf(PatternDocument doc, Marker m, Placement p, bool perModel)
+    {
+        var instance = p.Instance;
+        var before = BundleOf(doc, m, instance) - GarmentOf(doc, m, instance) - (perModel ? Before(doc, m, instance).Sum(x => m.Quantities(x.Number).Sum()) : 0);
+        var per = Math.Max(1, CopiesOf(doc, m, instance.PieceId));
+        var each = m.Options.PerPlacement == 2 && !p.Folded && IsShared(doc, m, instance.PieceId) ? 2 : 1;
+        // Con las cuentas impares, de la última sale una de más: no es de ninguna prenda.
+        var last = Math.Max(1, m.QuantityOf(MarkerBook.ModelOf(instance), instance.SizeIndex)) - 1;
+        return [.. Enumerable.Range(0, each).Select(i => (instance.Copy * each + i) / per).Select(g => before + Math.Min(g, last)).Distinct()];
+    }
 
     // ---------- Dos hojas ----------
 
@@ -47,13 +67,25 @@ public static partial class MarkerGeometry
     private static bool IsShared(PatternDocument doc, Marker m, int pieceId)
     {
         var permits = PermitsOf(m, pieceId);
-        return doc.Model.CutOf(pieceId) is { Pairs: true } || permits.Flip || IsSymmetric(doc, pieceId, permits.HalfTurn);
+        return doc.ForMarkers.CutOf(pieceId) is { Pairs: true } || permits.Flip || IsSymmetric(doc, pieceId, permits.HalfTurn);
     }
 
     private sealed class Known
     {
         public int Version = -1;
         public readonly Dictionary<int, (bool Along, bool Across)> Symmetry = [];
+        public readonly Dictionary<(int Piece, int Size, PieceRetouch? With), (Vec2[] Shape, Affine2 Map, Vec2 Size)> Shapes = [];
+
+        /// <summary>Lo de ese patrón, tal como está ahora.</summary>
+        public static Known Of(PatternDocument doc)
+        {
+            var saved = known.GetOrCreateValue(doc);
+            if (saved.Version == doc.Version) return saved;
+            saved.Symmetry.Clear();
+            saved.Shapes.Clear();
+            saved.Version = doc.Version;
+            return saved;
+        }
     }
 
     private static readonly ConditionalWeakTable<PatternDocument, Known> known = [];
@@ -61,15 +93,10 @@ public static partial class MarkerGeometry
     /// <summary>¿Es igual que su reflejo? Se mira en la talla base y con el hilo a lo largo; reflejada de principio a fin, solo si se puede dar media vuelta.</summary>
     private static bool IsSymmetric(PatternDocument doc, int pieceId, bool halfTurn)
     {
-        var saved = known.GetOrCreateValue(doc);
-        if (saved.Version != doc.Version)
-        {
-            saved.Symmetry.Clear();
-            saved.Version = doc.Version;
-        }
+        var saved = Known.Of(doc);
         if (!saved.Symmetry.TryGetValue(pieceId, out var is_))
         {
-            Vec2[] shape = [.. InstanceShape(doc, new MarkerInstance(pieceId, doc.Sizes.BaseIndex, 0))];
+            var shape = InstanceMap(doc, new MarkerInstance(pieceId, doc.ForMarkers.SizesOf(pieceId).BaseIndex, 0)).Shape;
             var size = Bounds(shape).Max;
             Vec2[] closed = [.. shape, shape[0]];
             bool Same(Func<Vec2, Vec2> mirror) => shape.All(v => Polyline.Closest(closed, mirror(v)).Distance < 0.5);
@@ -92,7 +119,7 @@ public static partial class MarkerGeometry
 
     /// <summary>Piezas de las que, con la tela en dos hojas, una de cada dos sale del revés y no vale.</summary>
     private static IEnumerable<string> Wasted(PatternDocument doc, Marker m) => m.Options.PerPlacement == 1 ? [] :
-        doc.PiecesOnTable.Where(p => CopiesOf(doc, m, p.Id) > 0 && !IsShared(doc, m, p.Id)).Select(p => p.Name);
+        ModelsIn(doc, m).SelectMany(x => x.Doc.PiecesOnTable.Where(p => CopiesOf(doc, m, x.IdOf(p.Id)) > 0 && !IsShared(doc, m, x.IdOf(p.Id))).Select(p => p.Name));
 
     // ---------- Media pieza en el doblez ----------
 
@@ -113,8 +140,9 @@ public static partial class MarkerGeometry
     public static bool CanFold(PatternDocument doc, Marker m, MarkerInstance instance)
     {
         if (m.Options.Spread is not (FabricSpread.Folded or FabricSpread.Tubular) || instance.Part is not null) return false;
-        var sized = doc.ForSize(instance.SizeIndex).Whole;
-        return sized.FindPiece(instance.PieceId) is { } piece && FoldAt(sized, piece, InstanceMap(doc, instance).Map) is not null;
+        if (!doc.ForMarkers.Exists(instance)) return false;
+        var (sized, piece) = doc.ForMarkers.Sized(instance);
+        return FoldAt(sized, piece, InstanceMap(doc, instance).Map) is not null;
     }
 
     /// <summary>Dobla las piezas elegidas y las lleva al doblez, a la derecha de lo que ya haya allí, o las vuelve a abrir si ya lo estaban.</summary>
@@ -127,16 +155,16 @@ public static partial class MarkerGeometry
             var p = m.Placements[i];
             if (!open && !CanFold(doc, m, p.Instance))
                 throw new ArgumentException(m.Options.Spread is FabricSpread.Folded or FabricSpread.Tubular
-                    ? $"{doc.FindPiece(p.Instance.PieceId)!.Name} no se puede doblar: le hace falta la línea de lomo, y que vaya a lo largo del hilo."
+                    ? $"{doc.ForMarkers.PieceOf(p.Instance.PieceId).Name} no se puede doblar: le hace falta la línea de lomo, y que vaya a lo largo del hilo."
                     : "Para poner una pieza en el doblez, la tela tiene que ir doblada a lo largo o ser tubular. Se elige en «Tela y permisos».");
-            var x = BoxOf(doc, [p]).Min.X;
+            var x = BoxOf(doc, m, [p]).Min.X;
             var now = p with { Folded = !open, TiltDeg = open ? p.TiltDeg : 0, Group = 0, Offset = Vec2.Zero };
             var fitted = Fitted(doc, m, [now with { Offset = new Vec2(x, open ? p.Offset.Y : 0) }]);
             if (!open)
             {
                 Wall[] shape = [MovingWall(doc, m, fitted[0])];
                 Wall[] walls = [.. Walls(doc, m, [.. m.Placements.Where((o, j) => j != i && Exists(doc, o))]), .. FlawWalls(m)];
-                var end = walls.Select(w => w.Max.X).DefaultIfEmpty(0).Max() + BoxOf(doc, fitted).Max.X + 100;
+                var end = walls.Select(w => w.Max.X).DefaultIfEmpty(0).Max() + BoxOf(doc, m, fitted).Max.X + 100;
                 if (walls.Any(w => Sliding.Clash(shape[0], w)) && Sliding.Escape(shape, walls, new Vec2(1, 0), end) is double by)
                     fitted = [fitted[0] with { Offset = fitted[0].Offset + new Vec2(by, 0) }];
             }
@@ -153,7 +181,7 @@ public static partial class MarkerGeometry
     {
         if (!p.Folded) return p;
         if (m.Options.Spread == FabricSpread.Folded) p = p with { Flipped = p.Rotated180 };
-        var (min, max) = BoxOf(doc, [p]);
+        var (min, max) = BoxOf(doc, m, [p]);
         return p with { Offset = p.Offset + new Vec2(0, p.Flipped != p.Rotated180 ? m.LayWidthMm - max.Y : -min.Y) };
     }
 
@@ -166,14 +194,23 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>Cómo está colocada una pieza: a su sitio de partida (<c>First</c>), lo que se le quita allí si está partida o doblada, y de ahí a la tela.</summary>
-    private static (IReadOnlyList<Vec2> Cut, Affine2 First, Half[] Halves, Affine2 Onto) Posed(PatternDocument doc, Placement p)
+    /// <remarks><c>Shape</c>: el contorno que se corta, en su sitio de partida. <c>Space</c>: con el hueco de cada lado, si lo lleva y no se corta en bloque.</remarks>
+    private static (Vec2[] Shape, Vec2[]? Space, Affine2 First, Half[] Halves, Affine2 Onto) Posed(PatternDocument doc, Marker m, Placement p)
     {
-        var (cut, first, size) = InstanceMap(doc, p.Instance);
+        var (outline, first, size) = InstanceMap(doc, p.Instance, p.Retouch);
         var halves = HalvesOf(doc, p, first);
         var rest = Affine2.Identity;
-        if (halves.Length > 0)
+        var shape = halves.Length > 0 ? Clipped(outline, halves) : outline;
+        Vec2[]? space = null;
+        if (SidesOf(m, p) is { } sides)
         {
-            var box = Bounds(Clipped([.. cut.Select(first.Apply)], halves));
+            Vec2[] grown = [.. Polygon.Expanded(shape, sides.Start, sides.End, sides.Bottom, sides.Top)];
+            if (sides.Cut) shape = grown;
+            else space = grown;
+        }
+        if (!ReferenceEquals(shape, outline))
+        {
+            var box = Bounds(shape);
             (rest, size) = (Affine2.Translation(box.Min * -1), box.Max - box.Min);
         }
         if (p.Flipped) rest = rest.Then(new Affine2(1, 0, 0, -1, new Vec2(0, size.Y)));
@@ -181,11 +218,37 @@ public static partial class MarkerGeometry
         if (p.TiltDeg != 0)
         {
             rest = rest.Then(Affine2.Rotation(Vec2.Zero, p.TiltDeg * Math.PI / 180));
-            var whole = first.Then(rest);
-            var points = halves.Length > 0 ? Clipped([.. cut.Select(first.Apply)], halves).Select(rest.Apply).ToArray() : [.. cut.Select(whole.Apply)];
-            rest = rest.Then(Affine2.Translation(Bounds(points).Min * -1));
+            rest = rest.Then(Affine2.Translation(Bounds([.. shape.Select(rest.Apply)]).Min * -1));
         }
-        return (cut, first, halves, rest.Then(Affine2.Translation(p.Offset)));
+        // Lo que encoge va con la tela, no con la pieza: después de girarla.
+        if (m.Options is { ShrinkLengthPct: not 0 } or { ShrinkWidthPct: not 0 }) rest = rest.Then(new Affine2(m.Options.Growth.Length, 0, 0, m.Options.Growth.Width, Vec2.Zero));
+        return (shape, space, first, halves, rest.Then(Affine2.Translation(p.Offset)));
+    }
+
+    /// <summary>El hueco de cada lado de esa pieza, o null si no lleva. Por el doblez o por donde está partida, nada.</summary>
+    private static SideGaps? SidesOf(Marker m, Placement p)
+    {
+        if (m.Limits.Count == 0 || m.Limits.GetValueOrDefault(p.Instance.PieceId)?.Sides is not { IsNone: false } sides) return null;
+        if (p.Folded) sides = sides with { Bottom = 0 };
+        if (p.Instance.Part is { } part)
+            sides = (part.Across, part.Second) switch
+            {
+                (true, false) => sides with { End = 0 },
+                (true, true) => sides with { Start = 0 },
+                (false, false) => sides with { Top = 0 },
+                (false, true) => sides with { Bottom = 0 },
+            };
+        return sides.IsNone ? null : sides;
+    }
+
+    /// <summary>Lo que ocupa una pieza colocada con el hueco de cada lado (0.51), o null si no lleva o si se corta así de grande.</summary>
+    public static IReadOnlyList<Vec2>? SpaceOf(PatternDocument doc, Marker m, Placement p) => SpaceShape(doc, m, p);
+
+    private static Vec2[]? SpaceShape(PatternDocument doc, Marker m, Placement p)
+    {
+        if (SidesOf(m, p) is null or { Cut: true }) return null;
+        var posed = Posed(doc, m, p);
+        return [.. posed.Space!.Select(posed.Onto.Apply)];
     }
 
     private static Half[] HalvesOf(PatternDocument doc, Placement p, Affine2 first)
@@ -199,8 +262,8 @@ public static partial class MarkerGeometry
         }
         if (p.Folded)
         {
-            var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
-            if (FoldAt(sized, sized.PieceOf(p.Instance.PieceId), first) is double y) list.Add(new Half(new Vec2(0, -1), -y));
+            var (sized, piece) = doc.ForMarkers.Sized(p);
+            if (FoldAt(sized, piece, first) is double y) list.Add(new Half(new Vec2(0, -1), -y));
         }
         return [.. list];
     }
@@ -224,11 +287,13 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>Lo de dentro de una pieza colocada, ya en la tela y sin lo que cae fuera si está partida o doblada: costura, líneas, hilo, piquetes y taladros.</summary>
-    public static IReadOnlyList<PlotPath> PlacedPaths(PatternDocument doc, Placement p)
+    public static IReadOnlyList<PlotPath> PlacedPaths(PatternDocument doc, Marker m, Placement p)
     {
-        var sized = doc.ForSize(p.Instance.SizeIndex).Whole;
-        var details = PlotDrawing.Details(sized, sized.PieceOf(p.Instance.PieceId));
-        var (_, first, halves, rest) = Posed(doc, p);
+        var (sized, piece) = doc.ForMarkers.Sized(p);
+        var details = PlotDrawing.Details(sized, piece).ToList();
+        var (_, _, first, halves, rest) = Posed(doc, m, p);
+        // Cortada en bloque, el contorno de verdad va dentro.
+        if (SidesOf(m, p) is { Cut: true }) details.Add(new PlotPath(PlotKind.Internal, sized.PieceCutLine(piece), true));
         if (halves.Length == 0)
         {
             var map = first.Then(rest);
@@ -307,7 +372,7 @@ public static partial class MarkerGeometry
     // ---------- Partir ----------
 
     /// <summary>Lo que mide la pieza tal como entra en la tela.</summary>
-    public static Vec2 SizeOf(PatternDocument doc, MarkerInstance instance) => InstanceMap(doc, instance).Size;
+    public static Vec2 SizeOf(PatternDocument doc, Placement p) => InstanceMap(doc, p.Instance, p.Retouch).Size;
 
     /// <summary>
     /// Parte una pieza colocada, a esa distancia de su principio (<paramref name="across"/>) o de su borde de abajo, y añade la costura a los dos lados del
@@ -320,7 +385,7 @@ public static partial class MarkerGeometry
         if (p.Folded) throw new ArgumentException("Una pieza puesta en el doblez no se puede partir. Ábrela antes.");
         if (p.Group > 0) throw new ArgumentException("Esta pieza está unida a otras. Sepárala antes de partirla.");
         if (!double.IsFinite(seamMm) || seamMm < 0 || seamMm > 200) throw new ArgumentException("La costura debe estar entre 0 y 20 cm.");
-        var size = SizeOf(doc, p.Instance);
+        var size = SizeOf(doc, p);
         var length = across ? size.X : size.Y;
         if (!double.IsFinite(atMm) || atMm < 5 || atMm > length - 5) throw new ArgumentException($"La pieza mide {Cm(length)} por ahí: escribe una medida que deje algo a los dos lados.");
         var low = new PiecePart(across, atMm, seamMm, false);
@@ -328,7 +393,7 @@ public static partial class MarkerGeometry
         var parts = new[] { low, low with { Second = true } }.Select(part =>
         {
             var now = p with { Instance = p.Instance with { Part = part }, Offset = Vec2.Zero };
-            return now with { Offset = SameSpot(doc, p, now) + axis * (part.Second ? 2 * seamMm + m.Options.GapMm + 2 * PermitsOf(m, p.Instance.PieceId).ExtraGapMm : 0) };
+            return now with { Offset = SameSpot(doc, m, p, now) + axis * (part.Second ? 2 * seamMm + m.Options.GapMm + 2 * PermitsOf(m, p.Instance.PieceId).ExtraGapMm : 0) };
         }).ToArray();
         var fitted = Fitted(doc, m, parts);
         return m with
@@ -344,7 +409,7 @@ public static partial class MarkerGeometry
         var p = m.Placements[index];
         if (p.Instance.Part is null) throw new ArgumentException("Esta pieza no está partida.");
         var whole = p with { Instance = p.Instance.Whole, Offset = Vec2.Zero, Group = 0 };
-        whole = whole with { Offset = SameSpot(doc, p, whole) };
+        whole = whole with { Offset = SameSpot(doc, m, p, whole) };
         return m with
         {
             Placements = [.. m.Placements.Where((x, i) => i != index && x.Instance.Whole != p.Instance.Whole), Fitted(doc, m, [whole])[0]],
@@ -353,7 +418,7 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>Dónde va <paramref name="now"/> (sin mover) para que cada punto suyo caiga donde caía en <paramref name="before"/>.</summary>
-    private static Vec2 SameSpot(PatternDocument doc, Placement before, Placement now) => PlacedMap(doc, before).Apply(Vec2.Zero) - PlacedMap(doc, now).Apply(Vec2.Zero);
+    private static Vec2 SameSpot(PatternDocument doc, Marker m, Placement before, Placement now) => PlacedMap(doc, m, before).Apply(Vec2.Zero) - PlacedMap(doc, m, now).Apply(Vec2.Zero);
 
     /// <summary>Una dirección de la pieza tal como entra, vista en la tela con su giro y su volteo.</summary>
     private static Vec2 Oriented(Placement p, Vec2 v)
@@ -374,15 +439,16 @@ public static partial class MarkerGeometry
     /// <summary>Líneas de casado de una pieza colocada, las que van a lo largo o a través y tienen raya en la tela.</summary>
     public static IReadOnlyList<MatchMark> MarksOf(PatternDocument doc, Marker m, Placement p)
     {
-        if (doc.Order is not { MatchLines.Count: > 0 } order || m.Options.Pattern == FabricPattern.None) return [];
+        var (own, id) = doc.ForMarkers.Of(p.Instance.PieceId);
+        if (own.Order is not { MatchLines.Count: > 0 } order || m.Options.Pattern == FabricPattern.None) return [];
         var list = new List<MatchMark>();
         PatternDocument? sized = null;
-        foreach (var line in order.MatchLines.Where(l => l.PieceId == p.Instance.PieceId))
+        foreach (var line in order.MatchLines.Where(l => l.PieceId == id))
         {
-            sized ??= doc.ForSize(p.Instance.SizeIndex).Whole;
+            sized ??= doc.ForMarkers.Sized(p).Doc;
             if (sized.FindLine(line.LineId) is not { } entity) continue;
             var points = sized.LinePolyline(entity);
-            var map = PlacedMap(doc, p);
+            var map = PlacedMap(doc, m, p);
             var (a, b) = (map.Apply(points[0]), map.Apply(points[^1]));
             var d = b - a;
             if (d.Length < 1) continue;
@@ -408,7 +474,7 @@ public static partial class MarkerGeometry
             double? with = null;
             foreach (var o in others)
             {
-                if (o.Instance.SizeIndex != p.Instance.SizeIndex || GarmentOf(doc, m, o.Instance) != garment) continue;
+                if (o.Instance.SizeIndex != p.Instance.SizeIndex || MarkerBook.ModelOf(o.Instance) != MarkerBook.ModelOf(p.Instance) || GarmentOf(doc, m, o.Instance) != garment) continue;
                 foreach (var x in MarksOf(doc, m, o))
                     if (x.Along == mark.Along && x.Number == mark.Number) with ??= x.AtMm;
                 if (with is not null) break;
@@ -423,7 +489,7 @@ public static partial class MarkerGeometry
     private static (double? X, double? Y) Missing(PatternDocument doc, Marker m, IReadOnlyList<Placement> block, IReadOnlyList<Placement> others)
     {
         double? x = null, y = null;
-        if (doc.Order is not { MatchLines.Count: > 0 } || m.Options.Pattern == FabricPattern.None) return (x, y);
+        if (m.Options.Pattern == FabricPattern.None || !doc.ForMarkers.Models.Any(d => d.Doc.Order is { MatchLines.Count: > 0 })) return (x, y);
         foreach (var p in block)
             foreach (var mark in MarksOf(doc, m, p))
                 if (OffBy(doc, m, p, mark, others) is double off)
@@ -441,7 +507,7 @@ public static partial class MarkerGeometry
         if (x is null && y is null) return block;
         if (block.Any(p => p.Folded)) y = null; // en el doblez no se puede mover a lo ancho
         var pattern = m.Options.Pattern;
-        var (min, max) = BoxOf(doc, block);
+        var (min, max) = BoxOf(doc, m, block);
         var by = new Vec2(x ?? 0, y ?? 0);
         // Sin salirse: una raya más adentro.
         if (min.X + by.X < -Tol) by += new Vec2(pattern.PlaidMm, 0);
@@ -468,7 +534,7 @@ public static partial class MarkerGeometry
             return Enumerable.Range(0, 12).Select(i => back - way * i * repeat);
         }
         Wall[] shapes = [.. block.Select(p => MovingWall(doc, m, p))];
-        var (min, max) = Box(shapes.Select(s => s.Shape));
+        var (min, max) = Box(shapes.Select(s => s.Body));
         double[] ys = [.. Steps(y, dy, pattern.StripeMm)];
         foreach (var (bx, by) in Steps(x, dx, pattern.PlaidMm).SelectMany((a, i) => ys.Select((b, j) => (a, b, i + j))).OrderBy(t => t.Item3).Select(t => (t.a, t.b)))
         {
@@ -480,9 +546,17 @@ public static partial class MarkerGeometry
         return block;
     }
 
-    private static Wall MovingWall(PatternDocument doc, Marker m, Placement p) => new(ShapeOf(doc, p), PermitsOf(m, p.Instance.PieceId).ExtraGapMm);
+    private static Wall MovingWall(PatternDocument doc, Marker m, Placement p) => WallOf(doc, m, p, 0);
 
-    private static Wall StandingWall(PatternDocument doc, Marker m, Placement p) => new(ShapeOf(doc, p), m.Options.GapMm + PermitsOf(m, p.Instance.PieceId).ExtraGapMm);
+    private static Wall StandingWall(PatternDocument doc, Marker m, Placement p) => WallOf(doc, m, p, m.Options.GapMm);
+
+    private static Wall WallOf(PatternDocument doc, Marker m, Placement p, double gap)
+    {
+        var posed = Posed(doc, m, p);
+        Vec2[] shape = [.. posed.Shape.Select(posed.Onto.Apply)];
+        gap += PermitsOf(m, p.Instance.PieceId).ExtraGapMm;
+        return posed.Space is { } space ? new Wall([.. space.Select(posed.Onto.Apply)], gap, shape) : new Wall(shape, gap);
+    }
 
     // ---------- Alinear, abrir un hueco y repetir ----------
 
@@ -494,11 +568,11 @@ public static partial class MarkerGeometry
     {
         if (chosen.Count < 2) throw new ArgumentException("Elige dos piezas o más. Se alinean con la primera que elijas.");
         var first = WithGroups(m, [chosen[0]]);
-        var target = BoxOf(doc, first.Select(i => m.Placements[i]));
+        var target = BoxOf(doc, m, first.Select(i => m.Placements[i]));
         foreach (var unit in Units(doc, m, chosen.Where(i => !first.Contains(i))))
         {
             Placement[] block = [.. unit.Select(i => m.Placements[i])];
-            var box = BoxOf(doc, block);
+            var box = BoxOf(doc, m, block);
             var by = new Vec2(dx < 0 ? target.Min.X - box.Min.X : dx > 0 ? target.Max.X - box.Max.X : 0, dy < 0 ? target.Min.Y - box.Min.Y : dy > 0 ? target.Max.Y - box.Max.Y : 0);
             m = With(m, unit, Fitted(doc, m, Shift(block, by)));
         }
@@ -508,8 +582,8 @@ public static partial class MarkerGeometry
     /// <summary>Las piezas que quedan a la derecha de una, para moverlas juntas y abrir un hueco.</summary>
     public static IReadOnlyList<int> RightOf(PatternDocument doc, Marker m, int index)
     {
-        var edge = BoxOf(doc, [m.Placements[index]]).Max.X;
-        return [.. Enumerable.Range(0, m.Placements.Count).Where(i => i != index && Exists(doc, m.Placements[i]) && BoxOf(doc, [m.Placements[i]]) is var b && (b.Min.X + b.Max.X) / 2 > edge)];
+        var edge = BoxOf(doc, m, [m.Placements[index]]).Max.X;
+        return [.. Enumerable.Range(0, m.Placements.Count).Where(i => i != index && Exists(doc, m.Placements[i]) && BoxOf(doc, m, [m.Placements[i]]) is var b && (b.Min.X + b.Max.X) / 2 > edge)];
     }
 
     /// <summary>La misma marcada otra vez detrás, con el doble de prendas. Con rayas a través, se corre hasta que vuelven a caer igual, y si hay zonas malas, hasta que no pisa ninguna.</summary>
@@ -521,18 +595,19 @@ public static partial class MarkerGeometry
         if (m.Options.Pattern.PlaidMm > 0) by = Math.Ceiling(by / m.Options.Pattern.PlaidMm - 1e-9) * m.Options.Pattern.PlaidMm;
         if (m.Flaws.Count > 0)
         {
-            Vec2[][] shapes = [.. placed.Select(p => ShapeOf(doc, p))];
+            Vec2[][] shapes = [.. placed.Select(p => ShapeOf(doc, m, p))];
             bool Hits(double x) => shapes.Any(s => m.Flaws.Any(f => Overlaps([.. s.Select(v => v + new Vec2(x, 0))], f.Outline)));
             var end = m.Flaws.Max(f => f.Max.X) + 1;
             while (by < end && Hits(by)) by += m.Options.Pattern.PlaidMm > 0 ? m.Options.Pattern.PlaidMm : 10;
         }
         var groups = placed.Max(p => p.Group);
-        MarkerInstance Next(MarkerInstance i) => i with { Copy = i.Copy + m.QuantityOf(i.SizeIndex) * CopiesOf(doc, m, i.PieceId) };
+        MarkerInstance Next(MarkerInstance i) => i with { Copy = i.Copy + m.QuantityOf(MarkerBook.ModelOf(i), i.SizeIndex) * CopiesOf(doc, m, i.PieceId) };
         var splits = new Dictionary<MarkerInstance, PiecePart>(m.Splits);
         foreach (var (whole, part) in m.Splits) splits[Next(whole)] = part;
         return m with
         {
             SizeQuantities = [.. m.SizeQuantities.Select(q => q * 2)],
+            GuestQuantities = m.GuestQuantities.ToDictionary(g => g.Key, g => (IReadOnlyList<int>)[.. g.Value.Select(q => q * 2)]),
             Placements = [.. m.Placements, .. placed.Select(p => p with { Instance = Next(p.Instance), Offset = p.Offset + new Vec2(by, 0), Group = p.Group == 0 ? 0 : p.Group + groups })],
             Splits = splits,
         };

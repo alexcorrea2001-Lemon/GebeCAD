@@ -3,8 +3,8 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Markers;
 
-/// <summary>Una prenda de la que faltan piezas por colocar: talla, número dentro de su talla (desde 0) y las piezas que faltan.</summary>
-public sealed record PendingGarment(int SizeIndex, int Number, IReadOnlyList<MarkerInstance> Pieces);
+/// <summary>Una prenda de la que faltan piezas por colocar: modelo (0, el nuestro), talla, número dentro de su talla (desde 0) y las piezas que faltan.</summary>
+public sealed record PendingGarment(int Model, int SizeIndex, int Number, IReadOnlyList<MarkerInstance> Pieces);
 
 /// <summary>
 /// Colocar en la marcada (0.42), como en AccuMark: arrimar en ocho direcciones, girar, voltear, mover, centrar en un hueco, unir piezas, bajar prendas
@@ -12,7 +12,7 @@ public sealed record PendingGarment(int SizeIndex, int Number, IReadOnlyList<Mar
 /// </summary>
 public static partial class MarkerGeometry
 {
-    private static bool Exists(PatternDocument doc, Placement p) => doc.FindPiece(p.Instance.PieceId) is not null && p.Instance.SizeIndex < doc.CutSizes.Count;
+    private static bool Exists(PatternDocument doc, Placement p) => doc.ForMarkers.Exists(p.Instance);
 
     /// <summary>Las elegidas y las que van unidas a ellas.</summary>
     public static IReadOnlyList<int> WithGroups(Marker m, IEnumerable<int> chosen)
@@ -53,7 +53,7 @@ public static partial class MarkerGeometry
     }
 
     /// <summary>Lo que ocupan juntas esas piezas en la tela.</summary>
-    public static (Vec2 Min, Vec2 Max) BoxOf(PatternDocument doc, IEnumerable<Placement> placements) => Box(placements.Select(p => PlacedShape(doc, p)));
+    public static (Vec2 Min, Vec2 Max) BoxOf(PatternDocument doc, Marker m, IEnumerable<Placement> placements) => Box(placements.Select(p => PlacedShape(doc, m, p)));
 
     private static Placement[] Shift(IReadOnlyList<Placement> block, Vec2 by) => [.. block.Select(p => p with { Offset = p.Offset + by })];
 
@@ -62,7 +62,7 @@ public static partial class MarkerGeometry
     {
         if (block.Count == 0) return block;
         if (block is [{ Folded: true }]) block = [OnFold(doc, m, block[0])];
-        var (min, max) = BoxOf(doc, block);
+        var (min, max) = BoxOf(doc, m, block);
         var y = min.Y < 0 || max.Y - min.Y > m.LayWidthMm ? -min.Y : max.Y > m.LayWidthMm ? m.LayWidthMm - max.Y : 0;
         var x = min.X < 0 ? -min.X : 0;
         return x == 0 && y == 0 ? block : Shift(block, new Vec2(x, y));
@@ -71,7 +71,7 @@ public static partial class MarkerGeometry
     /// <summary>La pieza (o el grupo) con su centro en ese sitio y dentro de la tela.</summary>
     public static IReadOnlyList<Placement> CenteredAt(PatternDocument doc, Marker m, IReadOnlyList<Placement> block, Vec2 center)
     {
-        var (min, max) = BoxOf(doc, block);
+        var (min, max) = BoxOf(doc, m, block);
         return Fitted(doc, m, Shift(block, center - (min + max) * 0.5));
     }
 
@@ -88,12 +88,12 @@ public static partial class MarkerGeometry
     /// <summary>Transforma el grupo alrededor de su centro; <paramref name="change"/> dice cómo queda cada pieza y <paramref name="map"/>, adónde va.</summary>
     private static IReadOnlyList<Placement> Around(PatternDocument doc, Marker m, Placement[] block, Func<Placement, Placement> change, Func<Vec2, Affine2> map)
     {
-        var (min, max) = BoxOf(doc, block);
+        var (min, max) = BoxOf(doc, m, block);
         var turn = map((min + max) * 0.5);
         return Fitted(doc, m, [.. block.Select(p =>
         {
             var now = change(p) with { Offset = Vec2.Zero };
-            return now with { Offset = PlacedMap(doc, p).Then(turn).Apply(Vec2.Zero) - PlacedMap(doc, now).Apply(Vec2.Zero) };
+            return now with { Offset = PlacedMap(doc, m, p).Then(turn).Apply(Vec2.Zero) - PlacedMap(doc, m, now).Apply(Vec2.Zero) };
         })]);
     }
 
@@ -127,7 +127,7 @@ public static partial class MarkerGeometry
         var all = WithGroups(m, chosen).Where(i => Exists(doc, m.Placements[i])).ToArray();
         if (all.Length == 0) return m;
         var block = all.Select(i => m.Placements[i]).ToArray();
-        var (min, max) = BoxOf(doc, block);
+        var (min, max) = BoxOf(doc, m, block);
         by = new Vec2(Math.Max(by.X, Math.Min(0, -min.X)), Math.Clamp(by.Y, Math.Min(0, -min.Y), Math.Max(0, m.LayWidthMm - max.Y)));
         if (block.Any(p => p.Folded)) by = new Vec2(by.X, 0);
         return With(m, all, Shift(block, by));
@@ -164,7 +164,7 @@ public static partial class MarkerGeometry
         var units = Units(doc, m, chosen);
         double Front(int[] unit)
         {
-            var (min, max) = BoxOf(doc, unit.Select(i => m.Placements[i]));
+            var (min, max) = BoxOf(doc, m, unit.Select(i => m.Placements[i]));
             return (dx > 0 ? -max.X : dx < 0 ? min.X : 0) + (dy > 0 ? -max.Y : dy < 0 ? min.Y : 0);
         }
         // Los contornos se calculan una vez: solo cambia el de lo que se mueve.
@@ -201,9 +201,10 @@ public static partial class MarkerGeometry
             start = Shift(start, new Vec2(dx == 0 ? by1.X : 0, dy == 0 ? by1.Y : 0));
         }
         Wall[] shapes = [.. start.Select(p => MovingWall(doc, m, p))];
-        if (leaveMm > 0) shapes = [.. shapes.Select(s => new Wall(s.Shape, s.Gap + leaveMm))];
-        Wall[] walls = [.. pieces, .. FlawWalls(m)];
-        var end = pieces.Length == 0 ? 0 : pieces.Max(w => w.Max.X);
+        if (leaveMm > 0) shapes = [.. shapes.Select(s => new Wall(s.Shape, s.Gap + leaveMm, s.Body))];
+        // La línea de guía que ya se está pisando no cuenta: así se salta a propósito, como en AccuMark.
+        Wall[] walls = [.. pieces, .. FlawWalls(m), .. GuideWalls(m).Where(g => !shapes.Any(s => Crosses(s.Body, g)))];
+        var end = pieces.Length == 0 ? 0 : pieces.Max(w => w.Body.Max(v => v.X));
         var by = Vec2.Zero;
         void Go(Vec2 step)
         {
@@ -236,7 +237,7 @@ public static partial class MarkerGeometry
     /// <summary>Lo que queda hasta el borde de la tela en esa dirección. A la derecha no acaba: hasta <paramref name="end"/>, o de sobra si es null.</summary>
     private static double Room(PatternDocument doc, Marker m, Wall[] shapes, Vec2 d, double? end)
     {
-        var (min, max) = Box(shapes.Select(s => s.Shape));
+        var (min, max) = Box(shapes.Select(s => s.Body));
         var room = double.MaxValue;
         if (d.X < -1e-9) room = Math.Min(room, min.X / -d.X);
         if (d.X > 1e-9) room = Math.Min(room, ((end ?? Math.Max(Length(doc, m), m.Flaws.Select(f => f.Max.X).DefaultIfEmpty(0).Max()) + 2 * (max.X - min.X) + 1000) - max.X) / d.X);
@@ -251,8 +252,8 @@ public static partial class MarkerGeometry
         foreach (var unit in Units(doc, m, chosen))
         {
             var others = m.Placements.Where((p, i) => !unit.Contains(i) && Exists(doc, p)).ToArray();
-            Wall[] walls = [.. Walls(doc, m, others), .. FlawWalls(m)];
             var block = Fitted(doc, m, [.. unit.Select(i => m.Placements[i])]);
+            Wall[] walls = [.. Walls(doc, m, others), .. FlawWalls(m), .. GuideWalls(m).Where(g => !block.Any(p => Crosses(ShapeOf(doc, m, p), g)))];
             if (block.Any(p => walls.Any(w => Sliding.Clash(MovingWall(doc, m, p), w)))) continue; // encima de otra no hay hueco que centrar
             for (var round = 0; round < 3; round++)
                 foreach (var way in new[] { new Vec2(0, 1), new Vec2(1, 0) })
@@ -273,8 +274,8 @@ public static partial class MarkerGeometry
 
     /// <summary>Prendas a las que les faltan piezas por colocar, por talla.</summary>
     public static IReadOnlyList<PendingGarment> PendingGarments(PatternDocument doc, Marker m) =>
-        [.. Unplaced(doc, m).GroupBy(i => (i.SizeIndex, Number: GarmentOf(doc, m, i))).OrderBy(g => g.Key.SizeIndex).ThenBy(g => g.Key.Number)
-            .Select(g => new PendingGarment(g.Key.SizeIndex, g.Key.Number, [.. g]))];
+        [.. Unplaced(doc, m).GroupBy(i => (Model: MarkerBook.ModelOf(i), i.SizeIndex, Number: GarmentOf(doc, m, i))).OrderBy(g => g.Key.Model).ThenBy(g => g.Key.SizeIndex).ThenBy(g => g.Key.Number)
+            .Select(g => new PendingGarment(g.Key.Model, g.Key.SizeIndex, g.Key.Number, [.. g]))];
 
     /// <summary>
     /// Baja esas piezas a la tela, en columnas detrás de lo que ya hay y sin montarse y rodeando las zonas malas, para irlas arrimando. No busca el mejor sitio: solo las pone a mano.
@@ -283,7 +284,7 @@ public static partial class MarkerGeometry
     public static Marker LaidOut(PatternDocument doc, Marker m, IReadOnlyList<MarkerInstance> pieces)
     {
         var (guard, top) = (m.Options.LowSelvedgeMm, m.LayWidthMm - m.Options.HighSelvedgeMm);
-        var air = Math.Max(10, m.Options.GapMm) + 2 * m.Limits.Values.Select(l => l.ExtraGapMm).DefaultIfEmpty(0).Max();
+        var air = Math.Max(10, m.Options.GapMm) + 2 * m.Limits.Values.Select(l => l.ExtraGapMm + (l.Sides is { Cut: false } s ? Math.Max(Math.Max(s.Start, s.End), Math.Max(s.Bottom, s.Top)) : 0)).DefaultIfEmpty(0).Max();
         var end = Length(doc, m);
         var x = end > 0 ? end + 50 : 0;
         var (y, wide) = (guard, 0.0);
@@ -291,8 +292,11 @@ public static partial class MarkerGeometry
         foreach (var instance in pieces)
         {
             var p = new Placement(instance, Vec2.Zero, StartsRotated(doc, m, instance), StartsFlipped(doc, m, instance));
-            var size = BoxOf(doc, [p]).Max;
+            var size = BoxOf(doc, m, [p]).Max;
             var extra = PermitsOf(m, instance.PieceId).ExtraGapMm;
+            // Las líneas de guía, como una zona mala muy fina. La que va a lo largo solo cuenta si la pieza cabe a un lado de ella.
+            FabricFlaw[] blocks = [.. m.Flaws, .. m.Guides.Where(g => g.Kind == GuideKind.Across || (g.Kind == GuideKind.Along && (size.Y < g.From.Y - guard || size.Y < top - g.From.Y)))
+                .Select(g => g.Ends(m.LayWidthMm, 1_000_000)).Select(e => new FabricFlaw(e.A, e.B))];
             Vec2 by;
             while (true)
             {
@@ -308,7 +312,7 @@ public static partial class MarkerGeometry
                     (y, wide) = (guard, 0);
                     continue;
                 }
-                var hit = m.Flaws.Where(f => f.Min.X < high.X + extra && f.Max.X > low.X - extra && f.Min.Y < high.Y + extra && f.Max.Y > low.Y - extra).Select(f => (FabricFlaw?)f).FirstOrDefault();
+                var hit = blocks.Where(f => f.Min.X < high.X + extra && f.Max.X > low.X - extra && f.Min.Y < high.Y + extra && f.Max.Y > low.Y - extra).Select(f => (FabricFlaw?)f).FirstOrDefault();
                 if (hit is not { } flaw) break;
                 // Por encima de la zona mala si cabe; si no, en otra columna o detrás de ella.
                 if (flaw.Max.Y + extra + 1 + size.Y <= top) y = flaw.Max.Y + extra + 1;
@@ -333,8 +337,8 @@ public static partial class MarkerGeometry
         static string Key(string s) => GebeCAD.Core.Ui.CommandSearch.Normalize(s).Trim();
         var empty = m with { Placements = [], Splits = new Dictionary<MarkerInstance, PiecePart>() };
         var garments = PendingGarments(doc, empty);
-        var models = ValidPlacements(from, source).Where(p => p.Instance.Part is null).GroupBy(p => (p.Instance.SizeIndex, Number: GarmentOf(from, source, p.Instance)))
-            .OrderBy(g => g.Key.SizeIndex).ThenBy(g => g.Key.Number).Select(g => g.OrderBy(p => p.Instance.Copy).ToList()).ToArray();
+        var models = ValidPlacements(from, source).Where(p => p.Instance.Part is null).GroupBy(p => (Model: MarkerBook.ModelOf(p.Instance), p.Instance.SizeIndex, Number: GarmentOf(from, source, p.Instance)))
+            .OrderBy(g => g.Key.Model).ThenBy(g => g.Key.SizeIndex).ThenBy(g => g.Key.Number).Select(g => g.OrderBy(p => p.Instance.Copy).ToList()).ToArray();
         var list = new List<Placement>();
         for (var g = 0; g < Math.Min(garments.Count, models.Length); g++)
         {
@@ -347,7 +351,7 @@ public static partial class MarkerGeometry
                     var mine = key(doc, instance.PieceId);
                     var i = mine.Length == 0 ? -1 : left.FindIndex(p => key(from, p.Instance.PieceId) == mine);
                     if (i < 0) continue;
-                    var (min, max) = BoxOf(from, [left[i]]);
+                    var (min, max) = BoxOf(from, source, [left[i]]);
                     var model = left[i] with { Instance = instance };
                     if (model.Folded && !CanFold(doc, m, instance)) model = model with { Folded = false };
                     list.Add(CenteredAt(doc, m, [model], (min + max) * 0.5)[0]);
@@ -355,8 +359,8 @@ public static partial class MarkerGeometry
                     waiting.Remove(instance);
                 }
             }
-            Match((d, id) => Key(d.FindPiece(id)!.Name));
-            Match((d, id) => Key(d.InfoOfPiece(id).Category));
+            Match((d, id) => Key(d.ForMarkers.PieceOf(id).Name));
+            Match((d, id) => Key(d.ForMarkers.InfoOf(id).Category));
         }
         return (empty with { Placements = list }, garments.Sum(x => x.Pieces.Count) - list.Count);
     }
