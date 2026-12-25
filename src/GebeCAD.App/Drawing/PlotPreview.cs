@@ -27,7 +27,7 @@ internal sealed class PlotPreview : FrameworkElement
     private static readonly Brush PaperEdge = Solid(0xFFC9D1D9), Shade = Solid(0x22000000), LabelBack = Solid(0xD8FFFFFF), LabelInk = Solid(0xFF1B2733);
     private readonly ViewTransform view = new();
     private PlotInk? ink;
-    private bool onRoll;
+    private bool onRoll, empty = true;
     private IReadOnlyList<PrintTile> tiles = [];
     private IReadOnlyList<PlotPiece> pieces = [];
     private IReadOnlyList<(Brush Fill, Geometry Shape)> fills = [];
@@ -35,6 +35,9 @@ internal sealed class PlotPreview : FrameworkElement
     private bool fitted;
     private Point? grabbed;
     private PlotPiece? pointed;
+
+    /// <summary>Lo que se lee cuando no hay nada que sacar.</summary>
+    public string Nothing { get; set; } = "";
 
     public PlotPreview()
     {
@@ -54,6 +57,8 @@ internal sealed class PlotPreview : FrameworkElement
     {
         var before = box;
         ink = new PlotInk(sheet);
+        // Sin nada que sacar no hay papel que enseñar (1.1.1).
+        empty = sheet.Paths.Count == 0 && sheet.Texts.Count == 0;
         (tiles, pieces, pointed) = (sheets, drawings, null);
         // Las tallas grandes debajo: una encima de otra se ve el escalón de cada una.
         fills = [.. drawings.SelectMany(d => d.Cuts.Reverse()).Select(c => (MarkerSurface.SizeBrush(c.Size), Filled(c.Outline)))];
@@ -123,6 +128,12 @@ internal sealed class PlotPreview : FrameworkElement
     {
         dc.DrawRectangle(DialogParts.Res("SegmentBackBrush"), null, new Rect(0, 0, ActualWidth, ActualHeight));
         if (ink is null || ActualWidth < 80 || ActualHeight < 80) return;
+        if (empty)
+        {
+            var nothing = Text(Nothing, 14, DialogParts.Res("MutedTextBrush"));
+            dc.DrawText(nothing, new Point((ActualWidth - nothing.Width) / 2, (ActualHeight - nothing.Height) / 2));
+            return;
+        }
         if (!fitted) FitNow();
         if (onRoll) DrawRoll(dc);
         else
@@ -339,6 +350,7 @@ internal sealed class PlotPreview : FrameworkElement
     /// <summary>Marca el dibujo que haya ahí.</summary>
     internal void PointAt(Point p)
     {
+        if (empty) return;
         var at = view.ScreenToWorld(new Vec2(p.X, p.Y));
         var hit = p.X < RulerPx || p.Y < RulerPx ? null : pieces.FirstOrDefault(d => d.Cuts.Any(c => Polygon.Contains(c.Outline, at)));
         if (hit == pointed) return;

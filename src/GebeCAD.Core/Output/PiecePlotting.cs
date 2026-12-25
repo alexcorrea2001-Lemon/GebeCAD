@@ -173,7 +173,8 @@ public static class PiecePlotting
     public static PlotResult BuildForSheets(PatternDocument doc, PiecePlot plot, DateTime when, PaperPage page, IReadOnlyCollection<int>? only = null, IReadOnlyDictionary<int, int>? stacks = null)
     {
         var (drawings, warnings) = Drawings(doc, plot, when, only, stacks);
-        if (drawings.Count == 0 || OnTable(plot, drawings)) return Place(doc, plot, drawings, warnings, double.MaxValue);
+        if (drawings.Count == 0) return new PlotResult(new PlotSheet([], []), [], null, warnings);
+        if (OnTable(plot, drawings)) return Place(doc, plot, drawings, warnings, double.MaxValue);
         var step = page.HeightMm - PaperPage.FooterMm - PaperPage.OverlapMm;
         if (step <= 10) throw new ArgumentException("La hoja es demasiado pequeña.");
         // Con menos filas que esto no cabría alguna pieza; con más que la suma de todas no se gana nada.

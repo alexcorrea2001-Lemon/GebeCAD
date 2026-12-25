@@ -331,6 +331,21 @@ public class PiecePlottingTests
     }
 
     [Fact]
+    public void Sin_ninguna_pieza_no_sale_nada_y_el_papel_no_es_infinito()
+    {
+        // 1.1.1: con hojas, el papel salía de un ancho sin fin y la vista previa se quedaba dibujando la regla.
+        var page = new PaperPage(210, 297);
+        foreach (var layout in Enum.GetValues<PlotLayout>())
+        {
+            var none = PiecePlotting.BuildForSheets(doc, Plot with { Layout = layout }, When, page, []);
+            Assert.Empty(none.Items);
+            Assert.Null(none.PaperMm);
+            Assert.Empty(PrintTiles.For(none.Sheet, page));
+            Assert.Empty(PiecePlotting.Build(doc, Plot with { Layout = layout }, When, []).Items);
+        }
+    }
+
+    [Fact]
     public void Ajustes_guardados_con_valores_raros_vuelven_a_los_de_serie()
     {
         var odd = new PiecePlot { Sizes = (PlotSizes)99, Chosen = null!, PaperWidthMm = double.NaN, GapMm = -5, ScaleXPct = 0, Turn = (PlotTurn)7, Layout = (PlotLayout)9, TextAt = (PlotTextAt)3 }.Normalized();

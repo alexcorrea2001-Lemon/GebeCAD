@@ -51,6 +51,7 @@ El vestido y las prendas de las imágenes son inventados.
 ![Una foto de un patrón de papel junto a un folio, con la pieza ya reconocida y sus medidas](docs/img/digitalizar-foto.jpg)
 
 - Haces una foto del patrón con un folio al lado, y la pieza entra a su tamaño real. También vale un escaneo.
+- Puedes meter todas las fotos que quieras a la vez y repasar cada una antes de crear las piezas.
 - Sirve con patrones usados: dobleces, arrugas, celo y esquinas rotas.
 - Encuentra las esquinas, las curvas, los piquetes y el margen de costura que ya lleva el papel.
 - Cada lado se puede corregir con lo que mide con la cinta. Las esquinas y los puntos se arrastran, y un trozo se endereza con dos clics.
@@ -530,7 +531,7 @@ Abre cada apartado para ver su lista.
 | Mis patrones | Tus patrones ordenados en carpetas: búscalos por nombre, categoría o descripción, ábrelos o trae sus piezas |
 | Guardar | Guarda el proyecto |
 | Guardar como | Guarda el proyecto con otro nombre |
-| Digitalizar foto | Saca las piezas de una foto del patrón de papel, a su tamaño real |
+| Digitalizar foto | Saca las piezas de una o varias fotos del patrón de papel, a su tamaño real |
 | Importar DXF | Abre un patrón en DXF AAMA o ASTM, con todas sus tallas |
 | Exportar DXF | Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas |
 | Imprimir | Imprime el patrón o la marcada: las tallas y las piezas que quieras, viendo antes cómo sale |

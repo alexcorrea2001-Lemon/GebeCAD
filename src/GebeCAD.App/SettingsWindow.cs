@@ -187,7 +187,9 @@ internal sealed class SettingsWindow : Window
                     Row("Herramientas de la barra rápida", "Para poner o quitar una, clic derecho en ella o en el menú de arriba.", resetQuickBar));
                 break;
             case SettingsPage.Updates:
-                Add(Row(Head($"GEBECAD {App.CurrentVersion}"), checkSays, check), Row("Buscar al abrir GEBECAD", "Se conecta a GitHub solo para eso. Si está quitado, no se conecta nunca, salvo que pulses el botón.", updatesBox));
+                var web = new Button { Content = "Abrir la página", Padding = new Thickness(12, 5, 12, 5) };
+                web.Click += (_, _) => Update.UpdateService.OpenPage();
+                Add(Row(Head($"GEBECAD {App.CurrentVersion}"), checkSays, check), Row("Buscar al abrir GEBECAD", "Se conecta a GitHub solo para eso. Si está quitado, no se conecta nunca, salvo que pulses el botón.", updatesBox), Row("Descargarla a mano", "Por si el botón no puede. El instalador se pone encima de la que tienes.", web));
                 break;
             default:
                 AddAbout(Add);

@@ -117,6 +117,9 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>Lo que se marca está en el suelo (el folio, una medida): la foto se ve entera, sin tapete por encima.</summary>
     public bool WholePhoto { get; set; }
 
+    /// <summary>Solo se mira: las piezas no se tocan aquí (1.1.1).</summary>
+    public bool Locked { get; set; }
+
     /// <summary>Con la foto debajo, o solo las piezas.</summary>
     public bool PhotoVisible { get; set; } = true;
 
@@ -143,6 +146,7 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>Enseña esa foto y lo que se ha leído de ella. Con <paramref name="fit"/>, entera.</summary>
     public void Show(PhotoSession reading, PhotoBackdrop straight, bool fit)
     {
+        if (reading != session) (hot, over, held, heldAt, dragged) = (null, null, null, null, null);
         (session, photo) = (reading, straight);
         corners = reading.SheetCorners?.ToArray();
         if (fit) fitted = false;
@@ -452,7 +456,7 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>El punto de la costura que hay ahí, el más cercano.</summary>
     private Grip? GripAt(Point p)
     {
-        if (session is null) return null;
+        if (session is null || Locked) return null;
         Grip? best = null;
         var near = 9.0;
         for (var i = 0; i < session.Pieces.Count; i++)
@@ -468,7 +472,7 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>El piquete o la rayita propuesta que hay ahí.</summary>
     private (int Piece, Vec2 At, bool Proposed)? NotchAt(Point p)
     {
-        if (session is null) return null;
+        if (session is null || Locked) return null;
         for (var i = 0; i < session.Pieces.Count; i++)
         {
             if (!session.Pieces[i].Included) continue;
@@ -484,19 +488,14 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>El lado que hay ahí: vale pulsar en el borde del papel o en su costura.</summary>
     private (int Piece, int Side)? SideAt(Point p, double reach)
     {
-        if (session is null) return null;
+        if (session is null || Locked) return null;
         var at = World(p);
         (int, int)? best = null;
         var near = reach / view.PixelsPerMm;
         for (var i = 0; i < session.Pieces.Count; i++)
         {
-            var piece = session.Pieces[i];
-            for (var k = 0; k < piece.Sides.Count; k++)
-            {
-                var d = Polyline.Closest(piece.Sides[k].Points, at).Distance;
-                if (piece.Preview is { } made && k < made.Sides.Count) d = Math.Min(d, Polyline.Closest(made.Sides[k].Path, at).Distance);
-                if (d < near) (best, near) = ((i, k), d);
-            }
+            var (side, d) = session.Pieces[i].NearestSide(at);
+            if (d < near) (best, near) = ((i, side), d);
         }
         return best;
     }
@@ -606,6 +605,12 @@ internal sealed class PhotoCanvas : FrameworkElement
             InvalidateVisual();
             return;
         }
+        Hover(p);
+    }
+
+    /// <summary>El ratón pasa por ahí sin nada agarrado: se marca lo que hay debajo. También lo usa la prueba de humo.</summary>
+    internal void Hover(Point p)
+    {
         var sheet = !Picking && HandleAt(p) is not null;
         var notch = Picking || sheet ? null : NotchAt(p);
         var grip = Picking || sheet || notch is not null ? null : GripAt(p);

@@ -82,6 +82,10 @@ public partial class MainWindow
         window.Use(window.Pieces with { SizeOnEdge = false, Sizes = PlotSizes.Chosen, Chosen = "99" });
         Expect(window.Says.Contains("99"), "no avisa de una talla que no existe.");
         window.Use(PiecePlot.Default);
+        // 1.1.1: sin ninguna pieza no se cuelga, ni en rollo ni en hojas.
+        window.TogglePieces(false);
+        Picture(window, "imprimir-rollo-nada.png");
+        Expect(!window.CanPrint && window.Sheet.Paths.Count == 0, "deja imprimir sin piezas.");
         window.Close();
 
         // En hojas A4: las mismas que se ven son las que se imprimen, y ninguna en blanco.
@@ -94,6 +98,11 @@ public partial class MainWindow
         var pages = PlotWindow.PrintPages(window.Sheet, page, realSize: true);
         Expect(pages.Count == window.SheetCount && pages.Count > 1, $"se ven {window.SheetCount} hojas y se imprimen {pages.Count}.");
         if (shot("hoja.png") is { } sheetPath) SavePage(pages[0], page, sheetPath);
+        window.TogglePieces(false);
+        Picture(window, "imprimir-nada.png");
+        Expect(!window.CanPrint && window.SheetCount == 0 && window.Headline == "No hay nada que sacar", "deja imprimir hojas sin piezas. " + window.Headline);
+        window.TogglePieces(true);
+        Expect(window.CanPrint && window.SheetCount == pages.Count, "al volver a marcar las piezas no salen las hojas.");
         window.Close();
 
         // La marcada, con lo de dentro de cada pieza.

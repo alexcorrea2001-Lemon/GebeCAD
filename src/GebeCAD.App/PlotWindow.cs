@@ -135,6 +135,15 @@ internal sealed class PlotWindow : Window
         Recalculate();
     }
 
+    /// <summary>Marca o quita todas las piezas, como con «Todas» y «Ninguna» (prueba de humo).</summary>
+    internal void TogglePieces(bool on)
+    {
+        foreach (var (tile, _, _) in pieces) tile.IsChecked = on;
+        Recalculate();
+    }
+
+    internal bool CanPrint => print.IsEnabled;
+
     internal bool SizeOn(int size) => sizeChips[size].IsChecked == true;
 
     /// <summary>Marca el primer dibujo, como al poner el ratón encima (prueba de humo).</summary>
@@ -640,6 +649,7 @@ internal sealed class PlotWindow : Window
             Describe(drawings, width);
             warning.Text = string.Join(" ", warnings);
             warning.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            preview.Nothing = marker ? "Coloca alguna pieza en la tela y vuelve." : "Marca alguna pieza y se verá aquí.";
             preview.Show(sheet, width, tiles, drawings);
             print.IsEnabled = plt.IsEnabled = sheet.Paths.Count > 0;
         }

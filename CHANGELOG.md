@@ -1,5 +1,24 @@
 # Historial de versiones
 
+## [1.1.1]
+
+Arreglos de la 1.1.0, y «Digitalizar foto» con todas las fotos que quieras.
+
+**Arreglado**
+
+- **Imprimir**: al quitar la última pieza con el papel en hojas, la app se quedaba colgada. Ahora pide que marques alguna.
+- **Digitalizar foto**: al pasar el ratón por una pieza con una punta de esquina (una manga, un bajo) salía «La línea no tiene puntos».
+- **Digitalizar foto**: al arrastrar fotos con la ventana de elegir archivos abierta, esa ventana se quedaba encima. Ahora se cierra sola.
+- **Buscar actualizaciones**: si GitHub no deja preguntar más (el aviso «respondió 403»), la app mira la versión en su página normal. Si tampoco puede, dice a qué hora probar y abre la página de descarga.
+
+**Digitalizar foto con varias fotos**
+
+- **Sin máximo**: elige o arrastra todas las que quieras, de una vez o en varias, también una carpeta entera.
+- **Se ven todas**: están en fila arriba. Con un clic ves cada foto con sus piezas, y las puedes retocar antes de crear nada.
+- **Dos fotos de las mismas piezas** se juntan solas para medir mejor, como hasta ahora. Si se equivoca, pulsa «Son otras piezas».
+- Si una foto falla, las demás siguen, y esa dice qué le pasa.
+- «Crear» mete las piezas de todas las fotos a la vez, y se deshace de una vez.
+
 ## [1.1.0]
 
 «Digitalizar foto» con patrones usados, y Ajustes nuevo.

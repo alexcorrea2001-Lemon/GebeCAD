@@ -29,7 +29,7 @@ internal static class UpdateService
         var (release, problem) = await FetchLatestAsync();
         if (release is null)
         {
-            Warn(owner, problem);
+            if (AppDialog.Ask(owner, DialogKind.Warning, "Actualización", problem, ["Abrir la página de descarga", "Cerrar"], 0, 1) == 0) OpenPage();
             return;
         }
 
@@ -66,18 +66,8 @@ internal static class UpdateService
     /// </summary>
     public static async Task<AppVersion?> CheckQuietlyAsync()
     {
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            using var response = await Http.GetAsync(ReleaseInfo.LatestReleaseApi, cts.Token);
-            if (!response.IsSuccessStatusCode) return null;
-            var release = ReleaseInfo.ParseLatestRelease(await response.Content.ReadAsStringAsync(cts.Token));
-            return release is not null && release.Version > App.CurrentVersion ? release.Version : null;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
-        {
-            return null;
-        }
+        var (release, _) = await FetchLatestAsync();
+        return release is not null && release.Version > App.CurrentVersion ? release.Version : null;
     }
 
     /// <summary>Mira si hay una versión nueva (1.1.0, para Ajustes): cuál, y lo que hay que decir.</summary>
@@ -98,6 +88,12 @@ internal static class UpdateService
             using var response = await Http.GetAsync(ReleaseInfo.LatestReleaseApi, cts.Token);
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return (null, "Todavía no hay ninguna versión publicada.");
+            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                // Demasiadas preguntas desde la misma conexión (también cuentan las de otros programas): la página normal no tiene ese límite (1.1.1).
+                if (await FromPageAsync(cts.Token) is { } found) return (found, "");
+                return (null, ReleaseInfo.TooMany(response.Headers.TryGetValues("X-RateLimit-Reset", out var reset) ? reset.FirstOrDefault() : null, DateTimeOffset.Now));
+            }
             if (!response.IsSuccessStatusCode)
                 return (null, $"No se ha podido comprobar si hay actualizaciones (GitHub respondió {(int)response.StatusCode}). Inténtalo más tarde.");
             var release = ReleaseInfo.ParseLatestRelease(await response.Content.ReadAsStringAsync(cts.Token));
@@ -106,6 +102,33 @@ internal static class UpdateService
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             return (null, "No se ha podido comprobar si hay actualizaciones. Revisa tu conexión a Internet.");
+        }
+    }
+
+    /// <summary>La última versión, por la dirección a la que lleva la página de siempre. Null si tampoco contesta.</summary>
+    internal static async Task<ReleaseInfo?> FromPageAsync(CancellationToken stop)
+    {
+        try
+        {
+            using var page = await Http.GetAsync(ReleaseInfo.LatestReleasePage, HttpCompletionOption.ResponseHeadersRead, stop);
+            return page.IsSuccessStatusCode && page.RequestMessage?.RequestUri is { } landed ? ReleaseInfo.FromPage(landed) : null;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Abre en el navegador la página de la última versión, para descargarla a mano.</summary>
+    public static void OpenPage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(ReleaseInfo.LatestReleasePage.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+        {
+            // Sin navegador no hay nada que abrir.
         }
     }
 

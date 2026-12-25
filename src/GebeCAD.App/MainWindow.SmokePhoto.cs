@@ -190,6 +190,116 @@ public partial class MainWindow
         Expect(Doc().Pieces.Count == 2 && Doc().Pieces[1].Notches.Count == 3, "el patrón usado no entra con sus piquetes.");
         editor.Undo.Undo();
 
+        // 1.1.1: una pieza con una punta de esquina, que no lleva costura. Pasar el ratón por encima daba un error.
+        Vec2[] tipped = [new(0, 0), new(300, 0), new(300, 190), new(304, 200), new(0, 200)], sewn = [new(10, 10), new(290, 10), new(290, 190), new(10, 190)];
+        var corner = PhotoSample.Placed((tipped, [.. sewn.Select((p, i) => (p, sewn[(i + 1) % 4]))]), new Vec2(-60, -100));
+        window = Shown(NewDigitizeWindow());
+        window.Use(PhotoFile.Open(Save("Punta.jpg", new PhotoSample { HeightMm = 800, Over = new Vec2(20, 0) }.With(corner.Outline, corner.Pencil).WithSheet(new Vec2(-270, 0), 3))));
+        Expect(window.Session!.Pieces is [{ Preview: { } withTip }] && withTip.Sides.Any(s => s.Points.Count == 0), "la pieza de prueba no tiene ninguna punta sin costura.");
+        window.UpdateLayout();
+        Settle();
+        for (var y = 0.0; y < window.Canvas.ActualHeight; y += 9)
+            for (var x = 0.0; x < window.Canvas.ActualWidth; x += 9) window.Canvas.Hover(new Point(x, y));
+        var tipSide = Enumerable.Range(0, 5).First(i => withTip.Sides[i].Points.Count == 0);
+        window.Canvas.Press(window.Canvas.OnScreen((window.Session.Pieces[0].Sides[tipSide].Points[0] + window.Session.Pieces[0].Sides[tipSide].Points[^1]) * 0.5));
+        window.ChooseSide(0, tipSide);
+        Picture(window, "digitalizar-punta.png");
+        window.Close();
+        AfterDigitizing(window);
+
+        // 1.1.1: varias fotos, soltadas en dos veces. Las del mismo delantero se juntan solas y la que no lleva folio no para a las demás.
+        void Wait(DigitizeWindow w)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                Settle();
+                System.Threading.Thread.Sleep(15);
+            }
+            while (w.Reading && clock.Elapsed.TotalSeconds < 120);
+            Settle();
+            Expect(!w.Reading, "leer las fotos no acaba nunca.");
+        }
+        var alone = PhotoSample.Placed(PhotoSample.Waisted(), new Vec2(-200, -70));
+        Save("Cuello.jpg", new PhotoSample { HeightMm = 800, Over = new Vec2(60, 20) }.With(alone.Outline, alone.Pencil));
+        window = Shown(NewDigitizeWindow());
+        window.Dropped([Path.Combine(folder, "Vistas.jpg"), Path.Combine(folder, "Delantero 1.jpg")]);
+        window.Dropped([Path.Combine(folder, "Delantero 2.jpg"), Path.Combine(folder, "Cuello.jpg"), Path.Combine(folder, "Vistas.jpg")]);
+        Wait(window);
+        string All() => string.Join(" | ", Enumerable.Range(0, window.PhotoCount).Select(window.StatusOf));
+        Expect(All() == "2 piezas | Con Delantero 2 | Con Delantero 1 | Falta el folio", "las fotos no quedan como tienen que quedar: " + All());
+        Expect(window.Summary == "3 piezas de 2 fotos. Falta 1 foto por arreglar.", "la cuenta de abajo no es: " + window.Summary);
+        window.ShowPhotoAt(0);
+        Picture(window, "digitalizar-fotos.png");
+        window.ShowPhotoAt(1);
+        Expect(window.Showing == 1 && window.Session is { UsesBoth: true, Pieces.Count: 1 }, "no se ve la foto que se ha pulsado.");
+        Picture(window, "digitalizar-fotos-junta.png");
+        window.ShowPhotoAt(2);
+        var help = window.Session!.Pieces[0];
+        var helpAt = window.Canvas.OnScreen(help.PointsOf(0)[0]);
+        window.Canvas.Hover(helpAt);
+        Expect(window.Canvas.Press(helpAt), "la foto que solo ayuda deja retocar sus piezas.");
+        window.Canvas.LetGo();
+        Picture(window, "digitalizar-fotos-ayuda.png");
+        window.ShowPhotoAt(3);
+        Expect(window.Says.Contains("folio"), "no dice qué le pasa a la foto sin folio.");
+        Picture(window, "digitalizar-fotos-falta.png");
+        // Separarlas y volver a leer deja cada una con lo suyo.
+        window.ShowPhotoAt(2);
+        Expect(window.Press("apart"), "no se pueden separar dos fotos.");
+        Wait(window);
+        Expect(All() == "2 piezas | 1 pieza | 1 pieza | Falta el folio" && window.Showing == 2, "al separarlas no quedan sueltas: " + All());
+        window.Press("remove2");
+        Wait(window);
+        window.Press("remove2");
+        Wait(window);
+        Expect(All() == "2 piezas | 1 pieza" && window.Summary == "3 piezas de 2 fotos.", "quitar una foto quita otra cosa: " + All());
+        var known = Doc().Pieces.Count;
+        window.Accept();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces.Count == known + 3 && Doc().Pieces.Select(p => p.Name).Distinct().Count() == known + 3, "no entran las piezas de todas las fotos.");
+        Settle();
+        if (shot("digitalizadas-varias.png") is { } several) SaveScreenshot(several);
+        editor.Undo.Undo();
+        Expect(Doc().Pieces.Count == known, "deshacer no quita las piezas de todas las fotos de una vez.");
+
+        // Muchas: la fila se desplaza y la de añadir sigue a la vista. En oscuro.
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Dark);
+        var many = Path.Combine(folder, "muchas");
+        Directory.CreateDirectory(many);
+        foreach (var k in Enumerable.Range(1, 8)) File.Copy(Path.Combine(folder, "Vista.jpg"), Path.Combine(many, $"WhatsApp Image 2026-12-25 at 11.5{k}.31.jpg"));
+        window = Shown(NewDigitizeWindow());
+        window.Dropped([many]);
+        Wait(window);
+        Expect(window.PhotoCount == 8 && window.StatusOf(0) == "Con Foto 2" && window.StatusOf(7) == "Repetida" && window.Summary == "1 pieza de 1 foto.", $"con muchas fotos iguales sale otra cosa: {All()} {window.Summary}");
+        window.ShowPhotoAt(6);
+        Settle();
+        Picture(window, "digitalizar-muchas-oscuro.png");
+        window.Close();
+        Chrome.ThemeManager.Apply(GebeCAD.Core.Ui.AppTheme.Light);
+
+        // Soltar fotos con la ventana de Windows de elegir archivos abierta la cierra. Si no se cerrara, la prueba se quedaría aquí parada.
+        window = Shown(NewDigitizeWindow());
+        using (new System.Threading.Timer(_ =>
+        {
+            Console.Error.WriteLine("Digitalizar foto: al soltar fotos no se cierra la ventana de elegir.");
+            Environment.Exit(3);
+        }, null, 40_000, System.Threading.Timeout.Infinite))
+        {
+            var drop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            drop.Tick += (_, _) =>
+            {
+                drop.Stop();
+                window.Dropped([Path.Combine(folder, "Vista.jpg")]);
+            };
+            drop.Start();
+            Expect(window.Press("add"), "no está «Añadir fotos».");
+        }
+        Wait(window);
+        Expect(window.PhotoCount == 1 && window.Session?.Pieces.Count == 1, "la foto soltada no entra.");
+        window.Close();
+        AfterDigitizing(window);
+
         // Sin folio lo dice, y se puede dar una medida.
         var placed = PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-200, -70));
         window = Shown(NewDigitizeWindow());

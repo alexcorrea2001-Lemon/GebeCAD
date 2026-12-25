@@ -44,6 +44,13 @@ public class FixByHandTests
         Assert.InRange(tip.LengthMm, 27, 33);
         Assert.Equal(300 * 200, Math.Abs(Polygon.SignedArea(piece.Preview!.Cut)), 700.0);
         Assert.Equal(4, piece.Preview.Sides.Count(s => s.Points.Count > 0));
+
+        // 1.1.1: ese lado no tiene costura, y buscar qué lado hay bajo el ratón daba un error.
+        var side = piece.Sides.ToList().IndexOf(tip);
+        Assert.Equal(side, piece.NearestSide(Polyline.AtDistance(tip.Points, tip.LengthMm / 2).Point).Side);
+        var bottom = Enumerable.Range(0, 5).MaxBy(i => piece.Preview.Sides[i].LengthMm);
+        var sew = piece.Preview.Sides[bottom].Path;
+        Assert.Equal((bottom, 0), (piece.NearestSide((sew[0] + sew[^1]) * 0.5).Side, Math.Round(piece.NearestSide((sew[0] + sew[^1]) * 0.5).Distance, 1)));
     }
 
     [Fact]

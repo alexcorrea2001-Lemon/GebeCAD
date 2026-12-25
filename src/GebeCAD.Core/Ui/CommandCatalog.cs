@@ -20,7 +20,7 @@ public static class CommandCatalog
         new("library", "Mis patrones…", "Archivo", "", null, "IconLibrary", "carpetas temporada cliente marca modelo buscar piezas categoria descripcion traer biblioteca", "Tus patrones ordenados en carpetas: búscalos por nombre, categoría o descripción, ábrelos o trae sus piezas", A) { AltKey = "Ctrl+Mayús+O" },
         new("save", "Guardar", "Archivo", "", "Ctrl+S", "", "grabar", "Guarda el proyecto", A),
         new("saveAs", "Guardar como…", "Archivo", "", "Ctrl+Mayús+S", "", "grabar copia nombre", "Guarda el proyecto con otro nombre", A),
-        new("digitize", "Digitalizar foto…", "Archivo", "", null, "IconDigitize", "foto escaneo escanear patron papel digitalizar tableta camara movil folio scan accuscan", "Saca las piezas de una foto del patrón de papel, a su tamaño real", A),
+        new("digitize", "Digitalizar foto…", "Archivo", "", null, "IconDigitize", "foto escaneo escanear patron papel digitalizar tableta camara movil folio scan accuscan", "Saca las piezas de una o varias fotos del patrón de papel, a su tamaño real", A),
         new("importDxf", "Importar DXF…", "Archivo", "", null, "IconImportDxf", "dxf aama astm abrir importar accumark lectra optitex", "Abre un patrón en DXF AAMA o ASTM, con todas sus tallas", A),
         new("exportDxf", "Exportar DXF…", "Archivo", "", null, "IconExportDxf", "dxf aama astm guardar exportar accumark lectra optitex", "Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas", A),
         new("printScale", "Imprimir…", "Archivo", "", "Ctrl+P", "IconPrint", "imprimir escala real 1:1 hojas pegar plotter pdf tallas nido vista previa", "Imprime el patrón o la marcada: las tallas y las piezas que quieras, viendo antes cómo sale", A),

@@ -67,12 +67,12 @@ public static class PhotoReader
     /// Dos fotos de las mismas piezas, cada una con el folio en otro sitio. Se calculan juntas, y con lo que no casa entre las dos se corrige la
     /// cámara. Las medidas y el dibujo son los de la primera.
     /// </summary>
-    public static PhotoReading ReadPair(PhotoImage first, PhotoImage second, PhotoScale.Sheet scale, CameraGuess camera)
+    public static PhotoReading ReadPair(PhotoImage first, PhotoImage second, PhotoScale.Sheet scale, CameraGuess camera, IReadOnlyList<Vec2>? secondCorners = null)
     {
         Check(first);
         Check(second);
         var a = Seen(first, PaperFinder.Find(first), scale, camera);
-        var b = Seen(second, PaperFinder.Find(second), new PhotoScale.Sheet(scale.Size), camera);
+        var b = Seen(second, PaperFinder.Find(second), new PhotoScale.Sheet(scale.Size, secondCorners), camera);
         var (planeA, planeB) = (PlaneOf(first, a), PlaneOf(second, b));
 
         // Qué pieza de una es cada pieza de la otra.

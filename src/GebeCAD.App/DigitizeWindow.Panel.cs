@@ -17,63 +17,57 @@ internal sealed partial class DigitizeWindow
 {
     private void Refresh()
     {
-        strip.Children.Clear();
+        cards.Children.Clear();
+        wayRow.Children.Clear();
         options.Children.Clear();
         welcome.Visibility = HasPhoto ? Visibility.Collapsed : Visibility.Visible;
-        (canvas.SheetVisible, canvas.SheetName) = (way == 0, $"Folio {paper.Name}");
+        (canvas.SheetVisible, canvas.SheetName, canvas.Locked) = (now?.Way == 0, $"Folio {now?.Paper.Name}", Helping);
         var found = session?.Pieces.Count ?? 0;
-        var chosen = session?.Pieces.Count(p => p.Included) ?? 0;
+        var chosen = shots.Sum(s => s.Entry.Wanted.Count);
         keepPhoto.Visibility = chosen > 0 ? Visibility.Visible : Visibility.Collapsed;
-        create.IsEnabled = session?.HasScale == true;
-        create.Content = chosen > 1 ? $"Crear las {chosen} piezas" : chosen == 1 ? "Crear la pieza" : "Poner la foto de fondo";
+        create.IsEnabled = !reading && (chosen > 0 || shots.Any(s => s.Session.HasScale));
+        create.Content = chosen > 1 ? $"Crear las {chosen} piezas" : chosen == 1 ? "Crear la pieza" : shots.Count(s => s.Session.HasScale) > 1 ? "Poner las fotos de fondo" : "Poner la foto de fondo";
         create.Visibility = HasPhoto ? Visibility.Visible : Visibility.Collapsed;
+        Summarize(chosen);
         panel.Visibility = legend.Visibility = found > 0 ? Visibility.Visible : Visibility.Collapsed;
-        fix.Visibility = found > 0 && pick == Pick.None ? Visibility.Visible : Visibility.Collapsed;
+        fix.Visibility = found > 0 && pick == Pick.None && !Helping ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (button, can) in new[] { (undoButton, session?.CanUndo == true), (redoButton, session?.CanRedo == true) }) (button.IsEnabled, button.Opacity) = (can, can ? 1 : 0.38);
-        if (!HasPhoto) return;
-        strip.Children.Add(TopStrip());
-        if (WayHelp() is { } help) strip.Children.Add(help);
+        if (now is not { } shot) return;
+        foreach (var s in shots) cards.Children.Add(Card(s));
+        wayRow.Children.Add(WayStrip(shot));
+        if (WayHelp(shot.Way) is { } help) wayRow.Children.Add(help);
         if (found == 0) return;
-        if (found > 1) options.Children.Add(PiecesList());
-        if (canvas.Selected is { } s)
+        if (Helping)
         {
-            var piece = session!.Pieces[s.Piece];
-            options.Children.Add(PieceHeader(s.Piece, piece));
+            options.Children.Add(HelperPanel(shots.First(s => s.Entry == shot.Entry.Helps)));
+            return;
+        }
+        if (found > 1) options.Children.Add(PiecesList());
+        if (canvas.Selected is { } at)
+        {
+            var piece = session!.Pieces[at.Piece];
+            options.Children.Add(PieceHeader(at.Piece, piece));
             if (!piece.Included) return;
-            options.Children.Add(SidesTable(piece, s.Side));
+            options.Children.Add(SidesTable(piece, at.Side));
             options.Children.Add(GrainRow(piece));
         }
     }
 
     // ---------- Franja de arriba ----------
 
-    private WrapPanel TopStrip()
+    /// <summary>Cómo se sabe el tamaño en la foto que se ve, y si va con otra.</summary>
+    private WrapPanel WayStrip(Shot shot)
     {
-        var row = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(PhotoCard(first!, "Cambiar", ChoosePhotos, second is null ? "La foto que se ve" : "La foto que se ve, corregida con la otra"));
-        if (second is not null)
-            row.Children.Add(PhotoCard(second, "Quitar", () =>
-            {
-                second = null;
-                _ = Read(fit: false);
-            }, session?.UsesBoth == true ? "Las medidas salen de las dos" : "No se está usando", used: session?.UsesBoth == true));
-        else if (way == 0) row.Children.Add(AddCard());
-        row.Children.Add(new Border { Width = 1, Height = 40, Background = Res("CardBorderBrush"), Margin = new Thickness(6, 0, 18, 8) });
+        var row = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
 
         RadioButton Option(string text, string icon, int value, string tip)
         {
             var o = PlotWindow.Picked(text, icon, null);
-            (o.Padding, o.IsChecked, o.ToolTip, o.Height) = (new Thickness(9, 4, 11, 4), way == value, tip, 40);
+            (o.Padding, o.IsChecked, o.ToolTip, o.Height) = (new Thickness(9, 4, 11, 4), shot.Way == value, tip, 40);
             o.Checked += (_, _) =>
             {
-                way = value;
-                if (ScaleNow() is not null) _ = Read(fit: true);
-                else
-                {
-                    StopPicking();
-                    Refresh();
-                    create.IsEnabled = false;
-                }
+                shot.Way = value;
+                Go(Read(fit: true));
             };
             return o;
         }
@@ -86,76 +80,36 @@ internal sealed partial class DigitizeWindow
                 Option("Escaneo", "IconScan", 2, "El papel se ha escaneado: el tamaño sale de su resolución"),
             },
         });
-        row.Children.Add(WayOptions());
+        row.Children.Add(WayOptions(shot));
+        if (Together() is { } pair) row.Children.Add(pair);
         return row;
     }
 
-    /// <summary>Una foto en pequeño, su nombre y qué se puede hacer con ella.</summary>
-    private static StackPanel PhotoCard(PhotoFile file, string action, Action does, string tip, bool used = true)
-    {
-        var name = new TextBlock { Text = file.Name, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 104, ToolTip = file.Name, HorizontalAlignment = HorizontalAlignment.Left };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 8), ToolTip = tip, Opacity = used ? 1 : 0.55,
-            Children =
-            {
-                new Border { Width = 56, Height = 42, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 9, 0), Background = new ImageBrush(file.Thumb) { Stretch = Stretch.UniformToFill } },
-                new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, Link(action, does) } },
-            },
-        };
-    }
-
-    /// <summary>El hueco de la segunda foto.</summary>
-    private Button AddCard()
-    {
-        var hole = new Grid
-        {
-            Width = 56, Height = 42, Margin = new Thickness(0, 0, 9, 0),
-            Children =
-            {
-                new Rectangle { RadiusX = 5, RadiusY = 5, Stroke = Res("AccentBrush"), StrokeThickness = 1.4, StrokeDashArray = new DoubleCollection { 4, 3 } },
-                new TextBlock { Text = "+", FontSize = 20, Foreground = Res("AccentTextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -3, 0, 0) },
-            },
-        };
-        var words = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { new TextBlock { Text = "Añadir otra foto", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = Res("AccentTextBrush") }, new TextBlock { Text = "El doble de precisión", FontSize = 11.5, Foreground = Res("MutedTextBrush") } },
-        };
-        var b = new Button
-        {
-            Style = RowStyle, Focusable = true, Tag = "second", Margin = new Thickness(-10, -6, 4, 2), Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { hole, words } },
-            ToolTip = "Otra foto de las mismas piezas, moviendo el folio y girando un poco el papel. Con las piezas que hemos probado, el error baja de 1 mm a medio milímetro de media, y de 5 a 1,5 mm en el peor sitio.",
-        };
-        AutomationProperties.SetName(b, "Añadir otra foto");
-        b.Click += (_, _) => AddPhoto();
-        return b;
-    }
-
     /// <summary>Lo que hay que decir de esa manera de saber el tamaño.</summary>
-    private StackPanel WayOptions()
+    private StackPanel WayOptions(Shot shot)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 40, Margin = new Thickness(0, 0, 0, 8) };
-        switch (way)
+        switch (shot.Way)
         {
             case 0:
-                var sizes = new ComboBox { Width = 84, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Tamaño del folio" };
+                var sizes = new ComboBox { Width = 84, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = shots.Count > 1 ? "Tamaño del folio, el mismo en todas las fotos" : "Tamaño del folio" };
                 foreach (var s in PaperSize.All) sizes.Items.Add(s.Name);
-                sizes.SelectedItem = paper.Name;
+                sizes.SelectedItem = shot.Paper.Name;
                 sizes.SelectionChanged += (_, _) =>
                 {
-                    paper = PaperSize.All[sizes.SelectedIndex];
-                    _ = Read(fit: false);
+                    // Quien hace varias fotos usa el mismo folio en todas.
+                    foreach (var s in shots) s.Paper = PaperSize.All[sizes.SelectedIndex];
+                    Go(Read([.. shots.Where(s => s.Way == 0)], fit: false));
                 };
                 row.Children.Add(sizes);
                 row.Children.Add(Small("Marcar sus esquinas", () => StartPicking(Pick.Sheet, "Pulsa las cuatro esquinas del folio, una detrás de otra."), "sheet", "Si no lo encuentra solo, o lo ha confundido con otra cosa"));
                 break;
             case 1:
-                row.Children.Add(Small(known is null ? "Marcar los dos puntos" : "Marcarlos otra vez", () => StartPicking(Pick.Known, "Pulsa los dos puntos de los que sabes la medida."), "mark"));
-                if (known is not null) Written("known", Units.Symbol, knownText, t => knownText = t, "Lo que hay entre los dos puntos");
+                row.Children.Add(Small(shot.Known is null ? "Marcar los dos puntos" : "Marcarlos otra vez", () => StartPicking(Pick.Known, "Pulsa los dos puntos de los que sabes la medida."), "mark"));
+                if (shot.Known is not null) Written("known", Units.Symbol, shot.KnownText, t => shot.KnownText = t, "Lo que hay entre los dos puntos");
                 break;
             default:
-                Written("dpi", "puntos por pulgada", dpiText, t => dpiText = t, "La resolución que se eligió al escanear: 150, 200, 300…");
+                Written("dpi", "puntos por pulgada", shot.DpiText, t => shot.DpiText = t, "La resolución que se eligió al escanear: 150, 200, 300…");
                 break;
         }
         foreach (FrameworkElement e in row.Children) (e.VerticalAlignment, e.Margin) = (VerticalAlignment.Center, new Thickness(0, 0, 8, 0));
@@ -168,8 +122,8 @@ internal sealed partial class DigitizeWindow
             void Apply()
             {
                 set(box.Text.Trim());
-                if (ScaleNow() is null) Note(message, tag == "dpi" ? "Escribe la resolución con un número, por ejemplo 200." : $"Escribe la medida en {Units.Symbol}.", error: true);
-                else _ = Read(fit: true);
+                if (shot.Scale is null) Note(message, tag == "dpi" ? "Escribe la resolución con un número, por ejemplo 200." : $"Escribe la medida en {Units.Symbol}.", error: true);
+                else Go(Read(fit: true));
             }
             OnEnter(box, Apply);
             row.Children.Add(box);
@@ -179,7 +133,7 @@ internal sealed partial class DigitizeWindow
     }
 
     /// <summary>Con folio no hace falta explicar nada; con lo demás, sí.</summary>
-    private TextBlock? WayHelp() => way switch
+    private TextBlock? WayHelp(int way) => way switch
     {
         1 => Words("La foto tiene que estar hecha recta, desde arriba. Marca dos puntos y escribe cuánto hay entre ellos."),
         2 => Words("Si el papel es blanco sobre blanco no se encuentra el borde, pero la foto queda a su tamaño para calcarla."),
@@ -551,7 +505,7 @@ internal sealed partial class DigitizeWindow
         };
     }
 
-    private static Border Busy() => new()
+    private Border Busy() => new()
     {
         Background = CuttingMat.Solid(0x8C0E1614), Visibility = Visibility.Collapsed,
         Child = new Border
@@ -562,7 +516,7 @@ internal sealed partial class DigitizeWindow
                 Width = 290,
                 Children =
                 {
-                    new TextBlock { Text = "Leyendo la foto…", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 3) },
+                    busyTitle,
                     new TextBlock { Text = "Busca el papel, sus esquinas y la raya de la costura.", FontSize = 12.5, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) },
                     new ProgressBar { IsIndeterminate = true, Height = 5 },
                 },
@@ -583,7 +537,7 @@ internal sealed partial class DigitizeWindow
             },
         };
         const double width = 408;
-        var open = PrimaryBtn("Elegir la foto…", ChoosePhotos);
+        var open = PrimaryBtn("Elegir las fotos…", ChoosePhotos);
         (open.HorizontalAlignment, open.Padding, open.IsDefault, open.Margin) = (HorizontalAlignment.Stretch, new Thickness(20, 8, 20, 8), false, new Thickness(0, 8, 0, 8));
         var steps = new Border
         {
@@ -598,9 +552,9 @@ internal sealed partial class DigitizeWindow
                     Tip("1", "Pon un folio A4 al lado", "Entero, separado de las piezas y sin nada encima. De él sale el tamaño."),
                     Tip("2", "Deja el papel bien plano", "Pon algo de peso en las puntas y en los dobleces, sin tapar el borde."),
                     Tip("3", "Haz la foto desde arriba", "Sobre algo más oscuro que el papel y sin reflejos."),
-                    Tip("4", "Mejor, haz dos", "En la segunda, mueve el folio y gira un poco el papel: el doble de precisión."),
+                    Tip("4", "Haz todas las que necesites", "De otras piezas, o dos de las mismas moviendo el folio y girando un poco el papel: el doble de precisión."),
                     open,
-                    new TextBlock { Text = "También puedes soltar las fotos aquí.", FontSize = 12.5, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = "También puedes arrastrar las fotos hasta aquí.", FontSize = 12.5, Foreground = Res("MutedTextBrush"), HorizontalAlignment = HorizontalAlignment.Center },
                 },
             },
         };

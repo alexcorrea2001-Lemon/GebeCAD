@@ -88,6 +88,13 @@ public sealed class DigitizedPiece
     /// <summary>Los puntos de la costura de ese lado tal como se van a crear, con sus dos esquinas; vacío si es la punta de una esquina.</summary>
     public IReadOnlyList<Vec2> PointsOf(int side) => Preview?.Sides[side].Points ?? [];
 
+    /// <summary>El lado que hay más cerca de ahí: vale su borde y vale su costura. La punta de una esquina no tiene costura.</summary>
+    public (int Side, double Distance) NearestSide(Vec2 at) => Enumerable.Range(0, Sides.Count).Select(i =>
+    {
+        var edge = Polyline.Closest(Sides[i].Points, at).Distance;
+        return (Side: i, Distance: Preview?.Sides[i].Path is { Count: > 0 } sew ? Math.Min(edge, Polyline.Closest(sew, at).Distance) : edge);
+    }).MinBy(s => s.Distance);
+
     /// <summary>El lado con costura que llega a donde empieza ese.</summary>
     private int Before(int side)
     {
@@ -263,6 +270,9 @@ public sealed class PhotoSession
     /// <summary>Otra foto de las mismas piezas, con el folio en otro sitio. Solo cuenta si el tamaño sale del folio.</summary>
     public PhotoImage? Second { get; set; }
 
+    /// <summary>Las esquinas del folio en esa otra foto, si se han puesto a mano (1.1.1).</summary>
+    public IReadOnlyList<Vec2>? SecondCorners { get; set; }
+
     public PhotoScale? Scale { get; set; } = new PhotoScale.Sheet(PaperSize.A4);
 
     public PhotoPlane Plane { get; private set; }
@@ -337,7 +347,7 @@ public sealed class PhotoSession
         if (Scale is PhotoScale.Sheet sheet && Second is { } second)
             try
             {
-                read = PhotoReader.ReadPair(Photo, second, sheet, camera);
+                read = PhotoReader.ReadPair(Photo, second, sheet, camera, SecondCorners);
                 UsesBoth = true;
             }
             catch (ArgumentException e)
@@ -385,6 +395,16 @@ public sealed class PhotoSession
                 yield return pin;
             }
         }
+    }
+
+    /// <summary>Esta foto no se puede leer: se dice, y no salen piezas de ella.</summary>
+    internal void Fail(string why) => (Problem, HasScale, UsesBoth, Drift, Plane, SheetCorners, Pieces) = (why, false, false, null, Provisional(Photo), null, []);
+
+    /// <summary>La otra foto no servía: lo leído es solo de esta, y no hay nada que avisar.</summary>
+    internal void ForgetSecond()
+    {
+        (Second, SecondCorners) = (null, null);
+        if (HasScale) Problem = null;
     }
 
     /// <summary>De la foto tal como se enseña (enderezada y corregida) a los píxeles de la original, y al revés.</summary>
