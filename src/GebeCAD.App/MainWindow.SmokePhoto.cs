@@ -195,7 +195,9 @@ public partial class MainWindow
         var corner = PhotoSample.Placed((tipped, [.. sewn.Select((p, i) => (p, sewn[(i + 1) % 4]))]), new Vec2(-60, -100));
         window = Shown(NewDigitizeWindow());
         window.Use(PhotoFile.Open(Save("Punta.jpg", new PhotoSample { HeightMm = 800, Over = new Vec2(20, 0) }.With(corner.Outline, corner.Pencil).WithSheet(new Vec2(-270, 0), 3))));
-        Expect(window.Session!.Pieces is [{ Preview: { } withTip }] && withTip.Sides.Any(s => s.Points.Count == 0), "la pieza de prueba no tiene ninguna punta sin costura.");
+        Expect(window.Session!.Pieces.Count == 1, "no sale la pieza con una punta.");
+        var withTip = window.Session.Pieces[0].Preview!;
+        Expect(withTip.Sides.Any(s => s.Points.Count == 0), "la pieza de prueba no tiene ninguna punta sin costura.");
         window.UpdateLayout();
         Settle();
         for (var y = 0.0; y < window.Canvas.ActualHeight; y += 9)
