@@ -60,7 +60,7 @@ internal static class ExampleDress
 
         // Dobladillos anchos.
         foreach (var (piece, line) in new[] { (front.Id, front.Lines[0]), (back.Id, back.Lines[0]), (sleeve.Id, sleeve.Lines[0]), (pocket.Id, pocket.Lines[3]) })
-            Do(new SetSeamCommand(piece, doc.PieceOf(piece).EdgeIndexOf(line), piece == pocket.Id ? 25 : 30));
+            Do(new SetSeamCommand(piece, doc.FindPiece(piece)!.EdgeIndexOf(line), piece == pocket.Id ? 25 : 30));
 
         // Tallas: cada pieza crece de ancho y de alto.
         double[] Each(double mm) => [.. Enumerable.Repeat(mm, doc.Sizes.StepCount)];
