@@ -49,11 +49,71 @@ public static class SeamOutline
         for (var i = 0; i < edges.Count; i++)
         {
             var clean = Polyline.Dedupe(edges[i]);
+            if (seams[i] > 0) clean = WithoutHooks(clean);
             if (seams[i] <= 0 || clean.Count < 2) offsets[i] = clean;
             else if (tapers?[i] is { } taper) offsets[i] = Tapered(clean, taper.Start, taper.End, outward);
             else offsets[i] = Polyline.Offset(clean, outward * seams[i]).ToList();
+            if (seams[i] > 0) TrimBack(offsets[i], clean);
         }
         return offsets;
+    }
+
+    /// <summary>Quita de las puntas del margen las décimas que vuelven hacia atrás (1.0.0): pasa por dentro de una curva que empieza girando muy de golpe.</summary>
+    private static void TrimBack(List<Vec2> offset, List<Vec2> sew)
+    {
+        if (offset.Count < 3) return;
+        var length = Polyline.Length(sew);
+        for (var end = 0; end < 2; end++)
+        {
+            offset.Reverse();
+            var tip = end == 0 ? sew[^1] : sew[0];
+            var way = Polyline.AtDistance(sew, end == 0 ? Math.Max(length - 3, 0) : Math.Min(3, length)).Point - tip;
+            var back = 0;
+            for (var k = 1; k < offset.Count - 1 && offset[k].DistanceTo(offset[0]) < 1; k++)
+                if (way.Dot(offset[k] - offset[k - 1]) <= 0) back = k;
+            offset.RemoveRange(back > 0 ? 1 : 0, back);
+            while (offset.Count > 2 && offset[1].DistanceTo(offset[0]) < 1 && way.Dot(offset[1] - offset[0]) <= 0) offset.RemoveAt(1);
+        }
+    }
+
+    /// <summary>
+    /// El tramo sin el gancho que puede hacer una curva en sus últimos milímetros (1.0.0): a la vista no se nota, pero el margen, que va a escuadra con la punta,
+    /// saldría torcido. Un gancho gira mucho más en el último trecho que en el de al lado; una esquina redonda gira igual en los dos y no se toca.
+    /// </summary>
+    private static List<Vec2> WithoutHooks(List<Vec2> pts)
+    {
+        const double reach = 3, turnDeg = 8;
+        if (pts.Count < 4 || Polyline.Length(pts) < 4 * reach) return pts;
+        for (var end = 0; end < 2; end++)
+        {
+            pts.Reverse();
+            double Way(double along)
+            {
+                var t = Polyline.AtDistance(pts, along).Tangent;
+                return Math.Atan2(t.Y, t.X);
+            }
+            double Turn(double from, double to) => Math.Abs(Math.IEEERemainder(Way(to) - Way(from), 2 * Math.PI)) * 180 / Math.PI;
+            if (Turn(0, reach) < turnDeg || Turn(0, reach) < 3 * Turn(reach, 2 * reach)) continue;
+            var walked = 0.0;
+            var keep = 1;
+            while (keep < pts.Count - 1 && (walked += pts[keep - 1].DistanceTo(pts[keep])) < reach) keep++;
+            // La punta sigue en recto hacia donde iba la curva antes del gancho, y las décimas que le falten para acabar en su sitio se reparten por los
+            // primeros centímetros, donde ni se notan ni tuercen nada.
+            var tip = pts[0];
+            var way = pts[keep] - pts[keep + 1];
+            pts[0] = pts[keep] + way * (tip.DistanceTo(pts[keep]) / way.Length);
+            pts.RemoveRange(1, keep - 1);
+            var miss = tip - pts[0];
+            var spread = Math.Min(10 * reach, Polyline.Length(pts) / 2);
+            var from = 0.0;
+            var last = pts[0];
+            for (var k = 0; k < pts.Count && (from += pts[k].DistanceTo(last)) < spread; k++)
+            {
+                last = pts[k];
+                pts[k] += miss * (1 - from / spread);
+            }
+        }
+        return pts;
     }
 
     private static List<Vec2> Tapered(List<Vec2> pts, double start, double end, double outward)
@@ -233,6 +293,17 @@ public static class SeamOutline
             closed = [.. prev.Take(hit.SegA + 1), hit.Point, .. closedNext.Skip(hit.SegB + 1)];
         else if (prev[^1].NearlyEquals(closedNext[0]))
             closed = [.. prev, .. closedNext.Skip(1)];
+        else if (ExtendToMeet(prev, closedNext, corner, reach) is { } near
+            && near.DistanceTo(prev[^1]) + near.DistanceTo(closedNext[0]) <= 2.5 * prev[^1].DistanceTo(closedNext[0])
+            && (prev[^1] - prev[^2]).Dot(near - prev[^1]) >= 0 && (closedNext[1] - closedNext[0]).Dot(near - closedNext[0]) <= 0)
+            closed = [.. prev.Take(prev.Count - 1), near, .. closedNext.Skip(1)];
+        else if (Follow(prev, closedNext, reach) is { } smooth)
+            closed = smooth;
+        else if (EndInto(prev, closedNext, corner, reach) is { } into)
+            // Patas desiguales (1.0.0): al cerrar, un lado queda más adentro que el otro. Se alarga hasta dar con él, y lo que asoma por detrás se quita.
+            closed = [.. prev, into.Point, .. closedNext.Skip(into.Seg + 1)];
+        else if (EndInto(Reverse(closedNext), Reverse(prev), corner, reach) is { } back)
+            closed = [.. prev.Take(prev.Count - 1 - back.Seg), back.Point, .. closedNext];
         else if (ExtendToMeet(prev, closedNext, corner, reach) is { } meet)
             closed = [.. prev.Take(prev.Count - 1), meet, .. closedNext.Skip(1)];
         else
@@ -342,6 +413,37 @@ public static class SeamOutline
             }
         }
         return best;
+    }
+
+    /// <summary>
+    /// Las dos seguidas, si acaban cerca y <paramref name="b"/> sigue hacia donde iba <paramref name="a"/> (1.0.0): alargarlas no sirve, porque van a la par y
+    /// se cortarían muy lejos o nunca. Lo de <paramref name="b"/> que quede por detrás del final de la otra se quita.
+    /// </summary>
+    private static List<Vec2>? Follow(List<Vec2> a, List<Vec2> b, double maxGap)
+    {
+        if (a.Count < 2 || b.Count < 2 || a[^1].DistanceTo(b[0]) > maxGap) return null;
+        var way = a[^1] - a[^2];
+        if (Math.Abs(Math.Atan2(way.Cross(b[1] - b[0]), way.Dot(b[1] - b[0]))) > 60 * Math.PI / 180) return null;
+        way *= 1 / way.Length;
+        double Ahead(Vec2 p) => way.Dot(p - a[^1]);
+        // Si una va por fuera de la otra, se pasa de una a otra en diagonal, sin escalón.
+        var from = Math.Abs(way.Cross(b[0] - a[^1]));
+        var k = b.FindIndex(p => Ahead(p) > from);
+        if (k < 0) return null;
+        if (k == 0) return [.. a, .. b];
+        var t = (from - Ahead(b[k - 1])) / (Ahead(b[k]) - Ahead(b[k - 1]));
+        return [.. a, b[k - 1] + (b[k] - b[k - 1]) * t, .. b.Skip(k)];
+    }
+
+    /// <summary>Dónde da con <paramref name="b"/> el final de <paramref name="a"/> alargado en recto, y en qué tramo de ella.</summary>
+    private static (Vec2 Point, int Seg)? EndInto(List<Vec2> a, List<Vec2> b, Vec2 corner, double maxReach)
+    {
+        if (a.Count < 2 || b.Count < 2) return null;
+        var hits = RayHits(b, a[^1], a[^1] - a[^2]);
+        if (hits.Count == 0) return null;
+        var s = hits.Min();
+        var at = At(b, s);
+        return at.DistanceTo(corner) <= maxReach ? (at, Math.Min((int)Math.Floor(s), b.Count - 2)) : null;
     }
 
     private static Vec2? ExtendToMeet(List<Vec2> a, List<Vec2> b, Vec2 corner, double maxReach)

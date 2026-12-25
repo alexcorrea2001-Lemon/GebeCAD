@@ -7,6 +7,11 @@ La primera versión completa. No trae herramientas nuevas.
 - **Licencia**: GEBECAD es gratis para todos, también en talleres y empresas, y puedes vender la ropa que hagas con él. Lo que no se puede es vender el programa. La licencia es Apache 2.0 con Commons Clause, y se instala con el programa.
 - **Página del proyecto nueva**: cuenta todo lo que hace la app, con capturas.
 
+**Arreglado**
+
+- **La línea de corte con una pinza en un lado curvo**: se cruzaba junto a la boca de la pinza y podía torcer la esquina de al lado. Ahora sale limpia, también en los patrones que ya tenías guardados.
+- En algunos sitios de una curva no te dejaba poner la pinza y decía que una pata cruzaba el contorno. Ya se puede.
+
 ## [0.54.0]
 
 Costuras, escalado y detalles.

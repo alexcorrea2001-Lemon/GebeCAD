@@ -54,8 +54,10 @@ public static class DartGeometry
             for (var i = 0; i < polys.Count; i++)
             {
                 if (i == a || i == b) continue;
+                // Pegado a la boca, una curva puede cruzar la pata por centésimas de milímetro (1.0.0): eso no es cruzar el contorno.
+                var (mouth, apex) = leg == a ? (legPoly[0], legPoly[^1]) : (legPoly[^1], legPoly[0]);
                 foreach (var hit in Polyline.Intersections(legPoly, polys[i]))
-                    if (!hit.NearlyEquals(legPoly[0], Near) && !hit.NearlyEquals(legPoly[^1], Near))
+                    if (!hit.NearlyEquals(mouth, 0.5) && !hit.NearlyEquals(apex, Near))
                         return "Pinza no válida: una pata cruza el contorno.";
             }
         }
