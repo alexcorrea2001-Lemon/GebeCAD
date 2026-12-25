@@ -49,6 +49,8 @@ jobs:
           Copy-Item out/launcher/GebeCAD.exe "$pkg/GebeCAD.exe"
           Set-Content -Path "$pkg/current.txt" -Value $env:VERSION -NoNewline
           Copy-Item docs/INSTALAR.md "$pkg/LEEME.md"
+          Copy-Item LICENSE "$pkg/LICENCIA.txt"
+          Copy-Item NOTICE "$pkg/AVISOS.txt"
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pkg), "$PWD/out/GebeCAD-$env:VERSION-win-x64.zip")
 

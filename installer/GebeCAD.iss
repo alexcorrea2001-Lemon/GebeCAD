@@ -20,7 +20,7 @@ AppVersion={#MyVersion}
 AppVerName=GEBECAD Professional {#MyVersion}
 AppPublisher=GEBECAD
 AppPublisherURL=https://github.com/alexcorrea2001-Lemon/GebeCAD
-AppCopyright=Todos los derechos reservados.
+AppCopyright=© 2026 Jose Alejandro Correa Vargas (alexcorrea2001-Lemon)
 DefaultDirName={localappdata}\GebeCAD
 DisableDirPage=no
 DisableWelcomePage=no
@@ -58,6 +58,8 @@ Name: "startmenuicon"; Description: "Crear un acceso en el menú &Inicio"; Group
 [Files]
 Source: "{#PkgDir}\GebeCAD.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PkgDir}\LEEME.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PkgDir}\LICENCIA.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PkgDir}\AVISOS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PkgDir}\versions\{#MyVersion}\*"; DestDir: "{app}\versions\{#MyVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

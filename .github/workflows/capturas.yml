@@ -1,0 +1,49 @@
+# Saca las capturas del README con un vestido inventado. Se lanza a mano o al cambiar la escena.
+name: Capturas del README
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/GebeCAD.App/MainWindow.Readme.cs', 'src/GebeCAD.App/ExampleDress.cs', '.github/workflows/capturas.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capturas:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilar
+        run: dotnet build src/GebeCAD.App -c Release -o out/app
+      - name: Pantalla grande
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Sacar las capturas
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "out/app/GebeCAD.App.exe"
+          $env:GEBECAD_SCREENSHOTS = "$PWD\capturas"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "--capturas-readme" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          $ok = $p.WaitForExit(420000)
+          if (-not $ok) { $p.Kill() }
+          Get-Content out.txt, err.txt
+          foreach ($f in Get-ChildItem capturas -Filter *.png -ErrorAction SilentlyContinue) {
+            "CAPTURA-INICIO $($f.Name)"
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) { "B64 " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)) }
+            "CAPTURA-FIN"
+          }
+          if (-not $ok -or $p.ExitCode -ne 0) { throw "No salieron las capturas" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-readme
+          path: capturas/
+          if-no-files-found: ignore
+          retention-days: 3

@@ -63,6 +63,7 @@ public partial class App : Application
 
     private const string SmokeTestArg = "--smoke-test";
     private const string AllToolsArg = "--todas-las-herramientas";
+    private const string ReadmeArg = "--capturas-readme";
     private bool smokeTest;
 
     /// <summary>
@@ -82,6 +83,13 @@ public partial class App : Application
                 {
                     window.RunAllToolsSmokeTest();
                     Console.WriteLine("Repaso de herramientas correcto.");
+                    window.CloseWithoutPrompt();
+                    Shutdown(0);
+                    return;
+                }
+                if (Environment.GetCommandLineArgs().Contains(ReadmeArg))
+                {
+                    window.SaveReadmeShots(Environment.GetEnvironmentVariable("GEBECAD_SCREENSHOTS") ?? "capturas");
                     window.CloseWithoutPrompt();
                     Shutdown(0);
                     return;

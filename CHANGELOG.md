@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## [1.0.0]
+
+La primera versión completa. No trae herramientas nuevas.
+
+- **Licencia**: GEBECAD es gratis para todos, también en talleres y empresas, y puedes vender la ropa que hagas con él. Lo que no se puede es vender el programa. La licencia es Apache 2.0 con Commons Clause, y se instala con el programa.
+- **Página del proyecto nueva**: cuenta todo lo que hace la app, con capturas.
+
 ## [0.54.0]
 
 Costuras, escalado y detalles.

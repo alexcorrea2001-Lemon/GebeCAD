@@ -1308,7 +1308,7 @@ public partial class MainWindow : Window
         return new AppDialog(this, DialogKind.Info, $"GEBECAD Professional {App.CurrentVersion}",
             "CAD de patronaje textil para Windows, gratuito y sin conexión.\n" +
             "No recopila datos. Solo se conecta a Internet cuando pulsas «Buscar actualizaciones».",
-            ["Cerrar"], 0, 0, footnote: "Licencia pendiente de definir. Todos los derechos reservados.", icon: logo);
+            ["Cerrar"], 0, 0, footnote: "© 2026 Jose Alejandro Correa Vargas (alexcorrea2001-Lemon)\nGratis para todos, también en talleres y empresas. No se puede vender.\nLicencia Apache 2.0 con Commons Clause.", icon: logo);
     }
 
     private bool updating;
@@ -1425,6 +1425,9 @@ public partial class MainWindow : Window
         SaveElementImage((FrameworkElement)window.Content, path);
     }
 
+    /// <summary>A cuántos píxeles sale cada punto de las capturas: 1 en las pruebas y 2 en las del README, para que se lean bien.</summary>
+    internal static double ShotScale { get; set; } = 1;
+
     /// <summary>Guarda la imagen de un elemento (una parte de la ventana o el contenido de un panel emergente).</summary>
     internal static void SaveElementImage(FrameworkElement content, string path)
     {
@@ -1439,7 +1442,7 @@ public partial class MainWindow : Window
             dc.DrawRectangle(new VisualBrush(content) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, width, height), Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
                 null, new Rect(0, 0, width, height));
         }
-        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(width * ShotScale), (int)(height * ShotScale), 96 * ShotScale, 96 * ShotScale, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
