@@ -82,12 +82,12 @@ public partial class MainWindow
         }
         PatternDocument Doc() => editor.Document;
         PieceEntity Named(string name) => Doc().Pieces.First(p => p.Name == name);
-        void Open(PieceFillMode fill)
+        void Open(PieceFillMode fill, bool cuts = false)
         {
             PatternModeButton.IsChecked = true;
             SetValueMode(false);
             GradingToggle.IsChecked = false;
-            editor.Reset(ExampleDress.Build());
+            editor.Reset(ExampleDress.Build(cuts));
             filePath = @"C:\Patrones\Vestido de verano.gbc";
             settings.PieceFill = fill;
             ApplySettings(settings, Core.Input.LengthUnit.Cm);
@@ -122,8 +122,8 @@ public partial class MainWindow
             ribbon.SelectedTab = "Dibujar";
             Frame(new Vec2(-120, 200), new Vec2(420, 460), 80);
             Execute("curve");
-            foreach (var at in new Vec2[] { new(200, 402), new(182, 322) }) Click(at);
-            Picture("dibujar.png", new Vec2(206, 266));
+            foreach (var at in new Vec2[] { new(200, 402), new(182, 322), new(204, 274) }) Click(at);
+            Picture("dibujar.png", new Vec2(258, 251));
             tools["curve"].Cancel();
         });
 
@@ -132,13 +132,19 @@ public partial class MainWindow
         {
             Open(PieceFillMode.Piece);
             ribbon.SelectedTab = "Pieza";
-            Frame(new Vec2(800, 100), new Vec2(1250, 420), 80);
+            Frame(new Vec2(850, 110), new Vec2(1190, 330), 80);
             Execute("seamCorner");
-            tools["seamCorner"].Inputs!.Values[0] = $"{Array.FindIndex(CornerNames.List, x => x.Name == "Espejo")}";
-            BuildToolInputs(tools["seamCorner"].Inputs);
-            Click(new Vec2(896, 180));
-            Click(new Vec2(1144, 180));
-            Picture("costuras.png", new Vec2(1144, 180));
+            void Corner(string name, Vec2 at)
+            {
+                tools["seamCorner"].Inputs!.Values[0] = $"{Array.FindIndex(CornerNames.List, x => x.Name == name)}";
+                BuildToolInputs(tools["seamCorner"].Inputs);
+                Settle();
+                Click(at);
+                Settle();
+            }
+            Corner("Inglete", new Vec2(1134, 180));
+            Corner("Espejo", new Vec2(906, 180));
+            Picture("costuras.png", new Vec2(906, 180));
         });
 
         // Pinzas: la del pecho se lleva al hombro.
@@ -163,7 +169,7 @@ public partial class MainWindow
             GradingToggle.IsChecked = true;
             var shoulder = Doc().Points.MinBy(p => p.Position.DistanceTo(new Vec2(194, 890)))!;
             editor.SelectPoint(shoulder.Id);
-            Frame(new Vec2(-320, -40), new Vec2(1240, 990));
+            Frame(new Vec2(-330, -40), new Vec2(1420, 990));
             Picture("tallas.png");
             GradingToggle.IsChecked = false;
         });
@@ -179,14 +185,15 @@ public partial class MainWindow
             Surface.View.FitTo(new Vec2(800, 400), new Vec2(1300, 760), Surface.ActualWidth, Surface.ActualHeight, 46);
             Click(new Vec2(860, 600));
             Frame(new Vec2(-60, 480), new Vec2(640, 960), 80);
-            Picture("caminar.png", new Vec2(176, 812));
+            var armhole = Doc().Lines.First(l => l.PointIds.Count == 4 && Doc().LinePolyline(l)[0].NearlyEquals(new Vec2(238, 716), 1));
+            Picture("caminar.png", Polyline.AtDistance(Doc().LinePolyline(armhole), 105).Point);
             tools["walk"].Cancel();
         });
 
         // Marcada: tres tallas colocadas solas.
         Try("marcada", () =>
         {
-            Open(PieceFillMode.None);
+            Open(PieceFillMode.None, cuts: true);
             MarkerModeButton.IsChecked = true;
             Must(new SetMarkerCommand(Doc().Marker with { FabricWidthMm = 1500, SizeQuantities = [0, 1, 1, 1, 0] }, "Orden"));
             var laid = MarkerGeometry.PlaceAll(Doc(), Doc().Marker, new AutoPlacing(TimeSpan.FromSeconds(25)));
@@ -194,7 +201,10 @@ public partial class MainWindow
             Console.WriteLine($"Marcada: {MarkerGeometry.Unplaced(Doc(), Doc().Marker).Count} sin colocar, {MarkerGeometry.EfficiencyPercent(Doc(), Doc().Marker):0.0} %");
             BuildMarkerPanel();
             Settle();
-            MarkerArea.FitToFabric();
+            var length = MarkerGeometry.Length(Doc(), Doc().Marker);
+            MarkerArea.View.FitTo(new Vec2(0, 0), new Vec2(length + 330, 1500), MarkerArea.ActualWidth, MarkerArea.ActualHeight - 62, 48);
+            MarkerArea.View.OffsetPx += new Vec2(0, 62);
+            MarkerArea.InvalidateVisual();
             Picture("marcada.png");
             PatternModeButton.IsChecked = true;
         });
@@ -202,7 +212,7 @@ public partial class MainWindow
         // Imprimir: todas las tallas en el rollo.
         Try("imprimir", () =>
         {
-            Open(PieceFillMode.None);
+            Open(PieceFillMode.None, cuts: true);
             settings.PiecePlot = PiecePlot.Default with { Sizes = PlotSizes.All, PaperWidthMm = 1600 };
             var window = NewPlotWindow(sheets: false);
             window.ShowActivated = false;
