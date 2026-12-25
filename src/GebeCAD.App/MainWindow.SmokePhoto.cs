@@ -191,7 +191,7 @@ public partial class MainWindow
         editor.Undo.Undo();
 
         // 1.1.1: una pieza con una punta de esquina, que no lleva costura. Pasar el ratón por encima daba un error.
-        Vec2[] tipped = [new(0, 0), new(300, 0), new(300, 190), new(304, 200), new(0, 200)], sewn = [new(10, 10), new(290, 10), new(290, 190), new(10, 190)];
+        Vec2[] tipped = [new(0, 0), new(300, 0), new(300, 178), new(279, 200), new(0, 200)], sewn = [new(10, 10), new(290, 10), new(290, 190), new(10, 190)];
         var corner = PhotoSample.Placed((tipped, [.. sewn.Select((p, i) => (p, sewn[(i + 1) % 4]))]), new Vec2(-60, -100));
         window = Shown(NewDigitizeWindow());
         window.Use(PhotoFile.Open(Save("Punta.jpg", new PhotoSample { HeightMm = 800, Over = new Vec2(20, 0) }.With(corner.Outline, corner.Pencil).WithSheet(new Vec2(-270, 0), 3))));
