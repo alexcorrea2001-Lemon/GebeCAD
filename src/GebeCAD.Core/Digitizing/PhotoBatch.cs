@@ -85,7 +85,7 @@ public sealed class PhotoBatch
     {
         // Si cambia la que ayuda, cambia también la otra.
         PhotoEntry[] list = [.. which.Concat(which.Select(e => e.Helps).OfType<PhotoEntry>()).Distinct()];
-        var names = list.ToDictionary(e => e, e => e.Session.Pieces.Select(p => p.Name).ToArray());
+        var name = Naming(taken);
         var count = 0;
         Parallel.ForEach(list, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4) }, e =>
         {
@@ -99,24 +99,37 @@ public sealed class PhotoBatch
             if (e.Repeats is not null) Free(e);
         }
         foreach (var e in list) Match(e);
-        Name(list, names, taken);
+        name(null);
+    }
+
+    /// <summary>
+    /// Apunta cómo se llaman las piezas ahora. Lo que devuelve se llama al acabar: las fotos que se hayan vuelto a leer (al juntar una, también la otra)
+    /// recuperan sus nombres, y las piezas nuevas reciben el suyo; también las de la foto que se le diga.
+    /// </summary>
+    private Action<PhotoEntry?> Naming(IReadOnlySet<string> taken)
+    {
+        var before = entries.ToDictionary(e => e, e => e.Session.Pieces);
+        var names = before.ToDictionary(b => b.Key, b => b.Value.Select(p => p.Name).ToArray());
+        return fresh =>
+        {
+            if (fresh is not null) names.Remove(fresh);
+            Name([.. entries.Where(e => e == fresh || !ReferenceEquals(e.Session.Pieces, before[e]))], names, taken);
+        };
     }
 
     /// <summary>Son otras piezas: cada foto pone las suyas.</summary>
     public void Separate(PhotoEntry entry, IReadOnlySet<string> taken)
     {
-        var main = entry.Helps;
+        var (main, name) = (entry.Helps, Naming(taken));
         entry.Apart = true;
         Free(entry);
         if (main is not null)
         {
-            var names = main.Session.Pieces.Select(p => p.Name).ToArray();
             main.Helper = null;
             ReadOne(main);
-            Name([main], new() { [main] = names }, taken);
         }
-        // Los nombres que enseñaba eran los de la otra.
-        Name([entry], [], taken);
+        // Si ayudaba a otra, los nombres que enseñaba eran los de aquella.
+        name(main is null ? null : entry);
     }
 
     /// <summary>Son las mismas piezas: <paramref name="helper"/> ayuda a medir las de <paramref name="main"/>. Devuelve por qué no se puede, o null.</summary>
@@ -124,18 +137,16 @@ public sealed class PhotoBatch
     {
         if (main == helper) return null;
         if (main.Scale is not PhotoScale.Sheet || helper.Scale is not PhotoScale.Sheet) return "Para juntar dos fotos, las dos tienen que llevar su folio.";
+        var (name, helped) = (Naming(taken), helper.Helps is not null);
         foreach (var e in new[] { main, helper }.SelectMany(e => new[] { e, e.Helper, e.Helps }).OfType<PhotoEntry>().Distinct().ToArray()) Loosen(e);
-        var names = main.Session.Pieces.Select(p => p.Name).ToArray();
         Link(main, helper, Shared(main, helper));
         if (!main.Session.UsesBoth) Unlink(main);
-        Name([main], new() { [main] = names }, taken);
+        name(helped && main.Helper is null ? helper : null);
         if (main.Helper is not null)
         {
             helper.Apart = false;
-            helper.TakeNames();
             return null;
         }
-        Name([helper], [], taken);
         return $"En «{helper.Name}» no salen las mismas piezas que en «{main.Name}».";
 
         void Loosen(PhotoEntry e)

@@ -101,6 +101,17 @@ public class PhotoBatchTests
     }
 
     [Fact]
+    public void Al_juntarse_con_una_que_llega_despues_no_se_pierde_el_nombre()
+    {
+        var batch = Read(Front.Value, FacingA.Value);
+        batch.Entries[1].Session.Pieces[0].Name = "Vista";
+        var late = Add(batch, FacingB.Value)[0];
+        Assert.Same(batch.Entries[1], late.Helps);
+        Assert.Equal(["Pieza 1", "Vista"], batch.Requests().Select(r => r.Request.Name));
+        Assert.Equal("Vista", late.Session.Pieces[0].Name);
+    }
+
+    [Fact]
     public void La_misma_foto_dos_veces_no_estropea_las_medidas()
     {
         var alone = Read(FacingA.Value).Entries[0].Session.Pieces[0];
