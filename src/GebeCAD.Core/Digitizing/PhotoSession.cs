@@ -365,7 +365,8 @@ public sealed class PhotoSession
             var (sides, margins) = SeamReader.Read(p.InSecond is { } other && Second is { } photo ? [(Photo, read.Plane), (photo, other)] : [(Photo, read.Plane)], OutlineSides.Of(p.Outline));
             if (p.InSecond is not null) pins.AddRange([.. Every(p.Drift, 8), .. SeamReader.Drift(Photo, read.Plane, sides)]);
             var usual = MarginFinder.Proposed(margins);
-            Vec2[] marks = usual is null ? [] : [.. MarkFinder.Of(Photo, read.Plane, sides, usual).Concat(p.Strokes.Select(m => sides.Select(s => Polyline.Closest(s.Path, m)).MinBy(h => h.Distance).Point)).Where(m => !p.Notches.Any(q => q.DistanceTo(m) < 6))];
+            var strokes = p.Strokes.Select(m => sides.Select(s => Polyline.Closest(s.Path, m)).MinBy(h => h.Distance).Point).Where(m => usual is not null && !MarkFinder.FollowsSeam(sides, usual, m));
+            Vec2[] marks = usual is null ? [] : [.. MarkFinder.Of(Photo, read.Plane, sides, usual).Concat(strokes).Where(m => !p.Notches.Any(q => q.DistanceTo(m) < 6))];
             marks = [.. marks.Where((m, k) => !marks.Take(k).Any(q => q.DistanceTo(m) < 6))];
             return new DigitizedPiece($"Pieza {i + 1}", sides, usual, p) { Marks = marks };
         })];

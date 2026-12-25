@@ -79,6 +79,16 @@ public class WornPaperTests
     }
 
     [Fact]
+    public void La_costura_que_parece_un_corte_en_el_borde_tampoco_es_un_piquete()
+    {
+        var front = PhotoSample.Placed(PhotoSample.Front(), new Vec2(-110, -230));
+        var piece = Assert.Single(Read(new PhotoSample { Width = 2000, Height = 1500, Focal = 1290 * 1.25, TiltX = 4, TiltY = -3.4, HeightMm = 820, Over = new Vec2(20, 0), Glare = (new Vec2(-142, 5), 38, 75) }
+            .With(front.Outline, front.Pencil).WithSheet(new Vec2(-275, 0), 3)).Pieces);
+        Assert.Empty(piece.Notches);
+        Assert.Empty(piece.Marks);
+    }
+
+    [Fact]
     public void El_canto_de_la_mesa_y_las_manchas_del_suelo_no_son_piezas()
     {
         var front = PhotoSample.Placed(PhotoSample.Front(), Place);
