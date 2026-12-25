@@ -200,7 +200,7 @@ public class CommandCatalogTests
 
     [Fact]
     public void Tabs_AreTheAgreedOnes() =>
-        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"], CommandCatalog.Tabs);
+        Assert.Equal(["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver", "Ajustes"], CommandCatalog.Tabs);
 
     [Fact]
     public void Rectangle_IsM_And_Move_IsX()

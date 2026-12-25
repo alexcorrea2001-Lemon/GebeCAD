@@ -376,7 +376,7 @@ internal sealed partial class DigitizeWindow : Window
     private (int Piece, int Side, Vec2 At)? OnEdge(Vec2 mm)
     {
         var near = session!.Pieces.SelectMany((p, i) => p.Sides.Select((s, k) => (Piece: i, Side: k, p.Included, Hit: Polyline.Closest(s.Points, mm), Sew: p.Preview?.Sides[k].Path is { Count: > 1 } sew ? Polyline.Closest(sew, mm).Distance : double.MaxValue)))
-            .Where(x => x.Included).Select(x => (x.Piece, x.Side, x.Hit.Point, Distance: Math.Min(x.Hit.Distance, x.Sew))).DefaultIfEmpty((-1, 0, mm, double.MaxValue)).MinBy(x => x.Distance);
+            .Where(x => x.Included).Select(x => (x.Piece, x.Side, x.Hit.Point, Distance: Math.Min(x.Hit.Distance, x.Sew))).DefaultIfEmpty((Piece: -1, Side: 0, Point: mm, Distance: double.MaxValue)).MinBy(x => x.Distance);
         if (near.Distance <= canvas.Reach(18)) return (near.Piece, near.Side, near.Point);
         Note(message, "Pulsa en el borde de la pieza.", error: true);
         return null;

@@ -8,7 +8,7 @@ public class MenuLayoutTests
     [Fact]
     public void Las_dos_formas_tienen_todas_las_herramientas_una_sola_vez()
     {
-        var all = CommandCatalog.All.Where(c => c.Tab != "Archivo").Select(c => c.Id).Order();
+        var all = CommandCatalog.All.Where(c => c.Tab is not ("Archivo" or "Ajustes")).Select(c => c.Id).Order();
         foreach (var style in Enum.GetValues<MenuStyle>())
             Assert.Equal(all, MenuLayout.Of(style).SelectMany(t => t.Groups).SelectMany(g => g.Ids).Order());
     }
@@ -32,6 +32,20 @@ public class MenuLayoutTests
         Assert.Equal("Dibujar › Línea", MenuLayout.PlaceOf(MenuStyle.Tabs, "circle"));
         Assert.Equal("Línea › Crear", MenuLayout.PlaceOf(MenuStyle.Menus, "circle"));
         Assert.Equal("Archivo", MenuLayout.PlaceOf(MenuStyle.Tabs, "open"));
+    }
+
+    /// <summary>1.1.0: «Buscar actualizaciones» y «Acerca de» están en Ajustes, no en un menú, pero se siguen encontrando con Ctrl+K.</summary>
+    [Fact]
+    public void Lo_de_ajustes_no_esta_en_los_menus_pero_se_encuentra()
+    {
+        foreach (var style in Enum.GetValues<MenuStyle>())
+        {
+            Assert.Equal(["search", "shortcuts"], MenuLayout.Of(style).SelectMany(t => t.Groups).Single(g => g.Name == "Ayuda").Ids);
+            Assert.Equal("Ajustes › Actualizaciones", MenuLayout.PlaceOf(style, "update"));
+            Assert.Equal("Ajustes › Acerca de", MenuLayout.PlaceOf(style, "about"));
+        }
+        Assert.Contains(CommandSearch.Find("actualizaciones"), c => c.Id == "update");
+        Assert.Contains(CommandSearch.Find("licencia"), c => c.Id == "about");
     }
 
     [Fact]

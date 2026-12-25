@@ -26,8 +26,12 @@ internal static class UpdateService
             return;
         }
 
-        var release = await FetchLatestAsync(owner);
-        if (release is null) return;
+        var (release, problem) = await FetchLatestAsync();
+        if (release is null)
+        {
+            Warn(owner, problem);
+            return;
+        }
 
         if (release.Version <= App.CurrentVersion)
         {
@@ -76,31 +80,32 @@ internal static class UpdateService
         }
     }
 
-    private static async Task<ReleaseInfo?> FetchLatestAsync(Window owner)
+    /// <summary>Mira si hay una versión nueva (1.1.0, para Ajustes): cuál, y lo que hay que decir.</summary>
+    public static async Task<(AppVersion? Newer, string Says)> LookAsync()
+    {
+        var (release, problem) = await FetchLatestAsync();
+        if (release is null) return (null, problem);
+        if (release.Version <= App.CurrentVersion) return (null, "Ya tienes la última versión.");
+        return InstallLayout.FromAppDirectory(AppContext.BaseDirectory) is null ? (null, $"Hay una versión nueva, la {release.Version}, pero solo se instala sola en la versión instalada.") : (release.Version, $"Hay una versión nueva: la {release.Version}.");
+    }
+
+    /// <summary>La última versión publicada; si no se puede saber, por qué.</summary>
+    private static async Task<(ReleaseInfo? Release, string Problem)> FetchLatestAsync()
     {
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             using var response = await Http.GetAsync(ReleaseInfo.LatestReleaseApi, cts.Token);
             if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                Info(owner, "Todavía no hay ninguna versión publicada.");
-                return null;
-            }
+                return (null, "Todavía no hay ninguna versión publicada.");
             if (!response.IsSuccessStatusCode)
-            {
-                Warn(owner, $"No se ha podido comprobar si hay actualizaciones (GitHub respondió {(int)response.StatusCode}). Inténtalo más tarde.");
-                return null;
-            }
+                return (null, $"No se ha podido comprobar si hay actualizaciones (GitHub respondió {(int)response.StatusCode}). Inténtalo más tarde.");
             var release = ReleaseInfo.ParseLatestRelease(await response.Content.ReadAsStringAsync(cts.Token));
-            if (release is null)
-                Warn(owner, "La última versión publicada no tiene un paquete válido para Windows. Inténtalo más tarde.");
-            return release;
+            return (release, release is null ? "La última versión publicada no tiene un paquete válido para Windows. Inténtalo más tarde." : "");
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            Warn(owner, "No se ha podido comprobar si hay actualizaciones. Revisa tu conexión a Internet.");
-            return null;
+            return (null, "No se ha podido comprobar si hay actualizaciones. Revisa tu conexión a Internet.");
         }
     }
 

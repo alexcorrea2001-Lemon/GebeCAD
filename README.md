@@ -51,8 +51,9 @@ El vestido y las prendas de las imágenes son inventados.
 ![Una foto de un patrón de papel junto a un folio, con la pieza ya reconocida y sus medidas](docs/img/digitalizar-foto.jpg)
 
 - Haces una foto del patrón con un folio al lado, y la pieza entra a su tamaño real. También vale un escaneo.
-- Encuentra las esquinas, las curvas y el margen de costura que ya lleva el papel.
-- Cada lado se puede corregir con lo que mide con la cinta.
+- Sirve con patrones usados: dobleces, arrugas, celo y esquinas rotas.
+- Encuentra las esquinas, las curvas, los piquetes y el margen de costura que ya lleva el papel.
+- Cada lado se puede corregir con lo que mide con la cinta. Las esquinas y los puntos se arrastran, y un trozo se endereza con dos clics.
 - La foto se puede quedar debajo para calcar las pinzas y las marcas.
 
 ### Piezas y costuras
@@ -472,7 +473,7 @@ Abre cada apartado para ver su lista.
 </details>
 
 <details>
-<summary><b>Ver</b> (23)</summary>
+<summary><b>Ver</b> (21)</summary>
 
 **Vista**
 
@@ -514,8 +515,6 @@ Abre cada apartado para ver su lista.
 | --- | --- |
 | Buscar comando | Busca cualquier herramienta escribiendo su nombre |
 | Atajos de teclado | Lista de teclas |
-| Buscar actualizaciones | Descarga e instala la versión nueva, si la hay |
-| Acerca de | Versión y licencia |
 
 </details>
 
@@ -536,7 +535,7 @@ Abre cada apartado para ver su lista.
 | Exportar DXF | Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas |
 | Imprimir | Imprime el patrón o la marcada: las tallas y las piezas que quieras, viendo antes cómo sale |
 | Plotter (PLT) | Coloca las piezas o la marcada en el papel del plotter y lo guarda en HP-GL (.plt) |
-| Ajustes | Unidades, rejilla, tallas por defecto, guardado automático |
+| Ajustes | Colores, unidad, rejilla, tallas de serie, copias y actualizaciones |
 
 </details>
 
@@ -616,7 +615,7 @@ Está hecho para Windows 11 de 64 bits. En [Cómo se instala](docs/INSTALAR.md) 
 ## Privacidad
 
 - No recoge ni envía datos.
-- Solo se conecta a Internet para buscar actualizaciones: cuando tú lo pulsas, o al abrirse si lo activas en Ajustes.
+- Solo se conecta a Internet para buscar actualizaciones: cuando tú lo pulsas, o al abrirse si lo activas en Ajustes → Actualizaciones.
 - Cada actualización lleva una firma digital, que se comprueba antes de instalarla.
 
 Más en [Seguridad](SECURITY.md).

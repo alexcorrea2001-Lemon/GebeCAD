@@ -37,7 +37,7 @@ public static class MenuLayout
     private static readonly MenuGroup Zoom = G("Vista", "fit", "zoomIn", "zoomOut", "zoomPiece", "zoomReal");
     private static readonly MenuGroup OnTable = G("Piezas", "separatePieces", "focusPieces", "onlyPieces", "allPieces", "groupPieces", "ungroupPieces");
     private static readonly MenuGroup Show = G("Mostrar", "colors", "showGrid", "snapGrid", "showRulers", "showPhoto", "showPointNames", "hideLines", "showLines");
-    private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts", "update", "about");
+    private static readonly MenuGroup Help = G("Ayuda", "search", "shortcuts");
     private static readonly MenuGroup Sizes = G("Tallas", "sizes", "quickGrade", "nestPieces", "sizePiece", "showGrading", "sizesView", "measureSizes");
     private static readonly MenuGroup Special = G("Largos y a medida", "specialSizes", "alterPoints");
     private static readonly MenuGroup Rules = G("Reglas", "gradeRules", "moveSize", "copyGrade", "turnGrade", "addGradePoint", "saveRules");
@@ -113,7 +113,7 @@ public static class MenuLayout
         foreach (var tab in Of(style))
             foreach (var group in tab.Groups)
                 if (group.Ids.Contains(id)) return tab.Name == group.Name ? tab.Name : $"{tab.Name} › {group.Name}";
-        return "Archivo";
+        return CommandCatalog.Find(id) is { Tab: "Ajustes" } setting ? $"Ajustes › {setting.Group}" : "Archivo";
     }
 }
 

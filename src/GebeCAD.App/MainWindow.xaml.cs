@@ -237,7 +237,7 @@ public partial class MainWindow : Window
         if (fileToOpen is not null) OpenFile(fileToOpen);
         else OfferRecovery();
         if (settings.CheckUpdatesOnStart && await Update.UpdateService.CheckQuietlyAsync() is { } newer)
-            ShowResult($"Hay una versión nueva ({newer}). Instálala con Ayuda → Buscar actualizaciones.");
+            ShowResult($"Hay una versión nueva ({newer}). Instálala en Ajustes → Actualizaciones.");
     }
 
     /// <summary>Si la última vez GEBECAD se cerró mal y dejó trabajo sin guardar, ofrece recuperarlo.</summary>
@@ -285,15 +285,21 @@ public partial class MainWindow : Window
         recovery.Clear();
     }
 
-    private void Settings_Click(object? sender, RoutedEventArgs e)
+    private void Settings_Click(object? sender, RoutedEventArgs e) => OpenSettings(SettingsPage.Look);
+
+    /// <summary>Abre Ajustes en ese apartado. Con <paramref name="look"/>, busca ya si hay una versión nueva.</summary>
+    private void OpenSettings(SettingsPage page, bool look = false)
     {
-        var dialog = new SettingsWindow(settings) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
+        var dialog = new SettingsWindow(settings, page) { Owner = this };
+        if (look) dialog.Loaded += async (_, _) => await dialog.LookForUpdate();
+        dialog.ShowDialog();
+        if (!dialog.Saved) return;
         var oldUnit = Units.Current;
         settings = dialog.Result;
         settings.Save();
         ApplySettings(settings, oldUnit);
-        ShowResult("Ajustes guardados.");
+        if (dialog.InstallAfter) Update_Click(this, new RoutedEventArgs());
+        else ShowResult("Ajustes guardados.");
     }
 
     private void ApplySettings(UiSettings s, LengthUnit oldUnit)
@@ -1292,25 +1298,6 @@ public partial class MainWindow : Window
         else Surface.FitToDocument();
     }
 
-    private void About_Click(object? sender, RoutedEventArgs e) => AboutDialog().ShowDialog();
-
-    /// <summary>Acerca de: logo, nombre y versión.</summary>
-    internal AppDialog AboutDialog()
-    {
-        // El icono trae varios tamaños: se usa el más grande para que el logo se vea nítido.
-        var frames = BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/gebecad.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
-        var logo = new System.Windows.Controls.Image
-        {
-            Source = frames.OrderByDescending(f => f.PixelWidth).First(),
-            Width = 56, Height = 56,
-        };
-        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-        return new AppDialog(this, DialogKind.Info, $"GEBECAD Professional {App.CurrentVersion}",
-            "CAD de patronaje textil para Windows, gratuito y sin conexión.\n" +
-            "No recopila datos. Solo se conecta a Internet cuando pulsas «Buscar actualizaciones».",
-            ["Cerrar"], 0, 0, footnote: "© 2026 Jose Alejandro Correa Vargas (alexcorrea2001-Lemon)\nGratis para todos, también en talleres y empresas. No se puede vender.\nLicencia Apache 2.0 con Commons Clause.", icon: logo);
-    }
-
     private bool updating;
 
     private async void Update_Click(object? sender, RoutedEventArgs e)
@@ -1398,10 +1385,38 @@ public partial class MainWindow : Window
     /// <summary>Guarda una imagen PNG de la ventana (para revisar el diseño en la integración continua).</summary>
     internal void SaveScreenshot(string path) => SaveWindowImage(this, path);
 
-    /// <summary>Abre la ventana de Ajustes, guarda su imagen y la cierra (solo para la prueba de humo).</summary>
+    /// <summary>Abre la ventana de Ajustes y guarda la imagen de cada apartado (solo para la prueba de humo).</summary>
     internal void SaveSettingsScreenshot(string path)
     {
-        SaveDialogScreenshot(new SettingsWindow(settings) { Owner = this }, path);
+        var folder = System.IO.Path.GetDirectoryName(path)!;
+        var window = new SettingsWindow(settings) { Owner = this };
+        window.Show();
+        try
+        {
+            var tooTall = new List<SettingsPage>();
+            void Shot(SettingsPage page, string name)
+            {
+                window.Go(page);
+                SaveWindowImage(window, System.IO.Path.Combine(folder, name + ".png"));
+                if (!window.Fits) tooTall.Add(page);
+            }
+            Shot(SettingsPage.Look, "ajustes");
+            Shot(SettingsPage.Drawing, "ajustes-dibujo");
+            Shot(SettingsPage.NewProjects, "ajustes-proyectos");
+            Shot(SettingsPage.Copies, "ajustes-copias");
+            Shot(SettingsPage.Menus, "ajustes-menus");
+            Shot(SettingsPage.Updates, "ajustes-actualizaciones");
+            Shot(SettingsPage.About, "ajustes-acerca");
+            window.ShowFound(new Core.Update.AppVersion(9, 0, 0), "Hay una versión nueva: la 9.0.0.");
+            Shot(SettingsPage.Updates, "ajustes-version-nueva");
+            if (tooTall.Count > 0) throw new InvalidOperationException($"Ajustes: no cabe sin barra de desplazamiento: {string.Join(", ", tooTall)}.");
+            if (!window.RefusesWrongSeam()) throw new InvalidOperationException("Ajustes: un margen mal escrito no debe guardarse, y se enseña dónde está.");
+            SaveWindowImage(window, System.IO.Path.Combine(folder, "ajustes-error.png"));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     /// <summary>Muestra una ventana secundaria, guarda su imagen y la cierra (solo para la prueba de humo).</summary>

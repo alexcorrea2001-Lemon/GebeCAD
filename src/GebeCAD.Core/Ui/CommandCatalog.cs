@@ -7,7 +7,7 @@ namespace GebeCAD.Core.Ui;
 public static class CommandCatalog
 {
     public static IReadOnlyList<string> Tabs { get; } =
-        ["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver"];
+        ["Archivo", "Crear", "Editar", "Modificar", "Líneas", "Marcas", "Pieza", "Plegar", "Costuras", "Confección", "Verificar", "Escalado", "Producción", "Ver", "Ajustes"];
 
     private const UiCommandKind T = UiCommandKind.Tool;
     private const UiCommandKind A = UiCommandKind.Action;
@@ -25,7 +25,7 @@ public static class CommandCatalog
         new("exportDxf", "Exportar DXF…", "Archivo", "", null, "IconExportDxf", "dxf aama astm guardar exportar accumark lectra optitex", "Guarda las piezas en DXF AAMA o ASTM, en la talla base o en todas", A),
         new("printScale", "Imprimir…", "Archivo", "", "Ctrl+P", "IconPrint", "imprimir escala real 1:1 hojas pegar plotter pdf tallas nido vista previa", "Imprime el patrón o la marcada: las tallas y las piezas que quieras, viendo antes cómo sale", A),
         new("exportPlt", "Plotter (PLT)…", "Archivo", "", null, "IconPlotter", "plotter hpgl plt trazador exportar tallas nido papel rollo", "Coloca las piezas o la marcada en el papel del plotter y lo guarda en HP-GL (.plt)", A),
-        new("settings", "Ajustes…", "Archivo", "", "Ctrl+,", "", "preferencias opciones configuracion unidades", "Unidades, rejilla, tallas por defecto, guardado automático", A),
+        new("settings", "Ajustes…", "Archivo", "", "Ctrl+,", "", "preferencias opciones configuracion unidades", "Colores, unidad, rejilla, tallas de serie, copias y actualizaciones", A),
         new("exit", "Salir", "Archivo", "", null, "", "cerrar", "Cierra GEBECAD", A),
 
         new("point", "Punto", "Crear", "Punto", "P", "IconPoint", "marcar coordenada", "Crea un punto donde hagas clic o en unas coordenadas", T),
@@ -227,8 +227,9 @@ public static class CommandCatalog
         new("showLines", "Ver las ocultas", "Ver", "Mostrar", null, "IconShowLines", "mostrar lineas ocultas volver", "Vuelve a enseñar las líneas ocultas", A),
         new("search", "Buscar comando", "Ver", "Ayuda", "Ctrl+K", "", "buscar herramienta", "Busca cualquier herramienta escribiendo su nombre", A),
         new("shortcuts", "Atajos de teclado", "Ver", "Ayuda", null, "", "teclas teclado", "Lista de teclas", A),
-        new("update", "Buscar actualizaciones", "Ver", "Ayuda", null, "", "version nueva instalar", "Descarga e instala la versión nueva, si la hay", A),
-        new("about", "Acerca de", "Ver", "Ayuda", null, "", "version informacion licencia", "Versión y licencia", A),
+        // En la ventana de Ajustes (1.1.0): no salen en los menús, pero sí en el buscador.
+        new("update", "Buscar actualizaciones", "Ajustes", "Actualizaciones", null, "", "version nueva instalar", "Descarga e instala la versión nueva, si la hay", A),
+        new("about", "Acerca de", "Ajustes", "Acerca de", null, "", "version informacion licencia", "Versión y licencia", A),
     ];
 
     private static readonly Dictionary<string, UiCommand> ById = All.ToDictionary(c => c.Id);

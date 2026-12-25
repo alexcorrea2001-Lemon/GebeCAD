@@ -105,8 +105,8 @@ public partial class MainWindow
             case "zoomOut": ZoomActive(1 / 1.25); break;
             case "search": OpenCommandPalette(); break;
             case "shortcuts": new ShortcutsWindow { Owner = this }.ShowDialog(); break;
-            case "update": Update_Click(this, new RoutedEventArgs()); break;
-            case "about": About_Click(this, new RoutedEventArgs()); break;
+            case "update": OpenSettings(SettingsPage.Updates, look: true); break;
+            case "about": OpenSettings(SettingsPage.About); break;
             case "showGrading": GradingToggle.IsChecked = GradingToggle.IsChecked != true; break;
             case "showGrid":
                 settings.ShowGrid = !settings.ShowGrid;

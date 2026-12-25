@@ -301,7 +301,6 @@ public partial class MainWindow
         var save = SaveChangesDialog();
         if (save.Choice != 2) Fail("Cerrar el aviso de guardar no equivale a «Cancelar».");
         SaveDialogScreenshot(save, Shot("aviso-guardar.png"));
-        SaveDialogScreenshot(AboutDialog(), Shot("acerca.png"));
     }
 
     /// <summary>

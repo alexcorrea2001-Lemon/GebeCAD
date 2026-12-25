@@ -60,7 +60,7 @@ public static class QuickBar
         if (id is "piece" or "trace") return "Patronaje";
         return c.Tab switch
         {
-            "Archivo" or "Editar" or "Ver" => "Básico",
+            "Archivo" or "Editar" or "Ver" or "Ajustes" => "Básico",
             "Crear" or "Modificar" => "Geometría",
             _ => "Patronaje",
         };

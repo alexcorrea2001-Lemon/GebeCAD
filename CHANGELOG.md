@@ -1,5 +1,24 @@
 # Historial de versiones
 
+## [1.1.0]
+
+«Digitalizar foto» con patrones usados, y Ajustes nuevo.
+
+**Digitalizar foto**
+
+- **Papel en mal estado**: dobleces, arrugas, sombras y celo ya no meten el borde hacia dentro. Lo que está roto se marca, para que lo revises.
+- **Piquetes**: el borde pasa recto por encima y ahí queda puesto un piquete. Las rayitas a lápiz junto al borde se proponen como piquetes, y tú las aceptas o las quitas.
+- **Lados cortos y puntas de esquina**: los de la bocamanga, el bajo o una vista salen con su costura. Antes bloqueaban la pieza entera.
+- **La pieza ya no se bloquea**: si en un lado no cabe el margen, ese lado sale en rojo y el aviso dice cuál es. Los demás siguen con su costura.
+- **Arreglar a mano**: arrastra las esquinas y los puntos del borde, endereza un trozo con dos clics y pon o quita piquetes. Con Deshacer y Rehacer (Ctrl+Z y Ctrl+Y).
+- El canto de la mesa y las manchas de luz del suelo ya no salen como piezas.
+- Los números de los lados cortos no se montan unos encima de otros.
+
+**Ajustes**
+
+- **Ventana nueva**, con apartados a la izquierda. El modo de color y los colores se eligen viéndolos.
+- **«Buscar actualizaciones» y «Acerca de» están ahora en Ajustes**, y ya no en Ver › Ayuda. El resultado de la búsqueda sale en la misma ventana. Con Ctrl+K se siguen encontrando.
+
 ## [1.0.0]
 
 La primera versión completa. No trae herramientas nuevas.

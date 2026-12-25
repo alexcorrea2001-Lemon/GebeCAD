@@ -14,7 +14,7 @@ y sirve para usarlo sin instalar (descomprimir y abrir GebeCAD.exe).
 
 ## Actualizar
 
-**Ayuda → Buscar actualizaciones.** GEBECAD descarga la nueva versión, comprueba su firma,
+**Ajustes → Actualizaciones → Buscar actualizaciones.** GEBECAD descarga la nueva versión, comprueba su firma,
 la instala y se vuelve a abrir. Es la única vez que el programa usa Internet.
 
 ## Volver a la versión anterior

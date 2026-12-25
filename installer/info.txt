@@ -6,7 +6,7 @@ Antes de instalar, conviene que sepas:
   • Funciona sin conexión a Internet.
   • No recoge ni envía datos tuyos.
   • Solo se conecta a Internet cuando tú pulsas
-    «Ayuda → Buscar actualizaciones», y comprueba la firma
+    «Ajustes → Actualizaciones», y comprueba la firma
     digital de cada actualización antes de instalarla.
   • No necesita permisos de administrador: se instala
     solo para tu usuario.
