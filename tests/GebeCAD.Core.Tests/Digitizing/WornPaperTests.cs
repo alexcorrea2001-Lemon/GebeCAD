@@ -62,6 +62,22 @@ public class WornPaperTests
         Assert.True(errors[^1] < 2.2, $"{errors[^1]:0.00} mm");
     }
 
+    [Theory]
+    [InlineData(4, -3)]
+    [InlineData(5, -4.4)]
+    [InlineData(0, 0.6)]
+    public void Una_rayita_a_lapiz_se_propone_y_la_costura_que_llega_al_borde_no(double tiltX, double tiltY)
+    {
+        // En las esquinas, la costura de un lado sigue hasta el borde del otro: no es un piquete.
+        var front = PhotoSample.Placed(PhotoSample.Front(), Place);
+        PhotoSample With(params (Vec2, Vec2)[] more) => new PhotoSample { TiltX = tiltX, TiltY = tiltY, HeightMm = 820, Over = new Vec2(-20, 0) }.With(front.Outline, [.. front.Pencil, .. more]).WithSheet(new Vec2(-270, 0), 3);
+        Assert.Empty(Assert.Single(Read(With()).Pieces).Marks);
+
+        var piece = Assert.Single(Read(With((Place + new Vec2(1, 210), Place + new Vec2(6, 210)), (Place + new Vec2(6, 206), Place + new Vec2(6, 214)))).Pieces);
+        var fit = RigidFit.Onto([.. piece.Sides.SelectMany(s => s.Path)], PhotoSample.Front().Outline);
+        Assert.True(fit.Apply(Assert.Single(piece.Marks)).DistanceTo(new Vec2(0, 210)) < 2);
+    }
+
     [Fact]
     public void El_canto_de_la_mesa_y_las_manchas_del_suelo_no_son_piezas()
     {

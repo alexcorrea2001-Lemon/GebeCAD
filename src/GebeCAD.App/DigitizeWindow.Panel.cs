@@ -266,10 +266,17 @@ internal sealed partial class DigitizeWindow
             var area = Math.Abs(Polygon.SignedArea(made.Cut)) / 100;
             var sides = made.Sides.Count(s => s.Points.Count > 0);
             part.Children.Add(Words($"{sides} lados con {made.PointCount} puntos. Con el margen ocupa {area:0} cm²."));
-            foreach (var side in made.Refused)
+            foreach (var (which, says) in PhotoPreview.Refusals(made.Refused, i => $"{Units.Format(piece.Margins[i])} {Units.Symbol}"))
             {
-                part.Children.Add(Warn($"En el lado {side + 1} no caben {Units.Format(piece.Margins[side])} {Units.Symbol} de margen: se queda sin él. Míralo antes de crear la pieza."));
-                part.Children.Add(Link($"Ver el lado {side + 1}", () => Choose(index, side), "refused" + side));
+                part.Children.Add(Warn(says));
+                var links = new WrapPanel();
+                foreach (var side in which)
+                {
+                    var link = Link(which.Length == 1 ? $"Ver el lado {side + 1}" : $"Lado {side + 1}", () => Choose(index, side), "refused" + side);
+                    link.Margin = new Thickness(-10, -3, 14, -4);
+                    links.Children.Add(link);
+                }
+                part.Children.Add(links);
             }
             if (made.Refused.Count > 0) part.Children.Add(new Border { Height = 10 });
         }

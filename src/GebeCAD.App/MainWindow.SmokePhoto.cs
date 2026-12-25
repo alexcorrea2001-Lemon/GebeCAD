@@ -157,6 +157,7 @@ public partial class MainWindow
         var old = window.Session!.Pieces[0];
         Expect(old.Sides.Count == 6 && old.Notches.Count == 3 && old.Preview is { Refused.Count: 0 }, $"el patrón usado sale mal: {old.Sides.Count} lados y {old.Notches.Count} piquetes.");
         Picture(window, "digitalizar-usado.png");
+        Expect(!window.CoversPiece(), "la barra de arreglar a mano tapa la pieza.");
         var grips = old.Notches.Count;
         if (old.Marks.Count > 0) Expect(window.Press("marks") && old.Marks.Count == 0 && old.Notches.Count > grips && window.Press("undo") && old.Notches.Count == grips, "las rayitas no se ponen o no se deshacen.");
         var curved = Enumerable.Range(0, 6).First(i => old.PointsOf(i).Count > 2);

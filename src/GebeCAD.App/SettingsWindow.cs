@@ -50,7 +50,7 @@ internal sealed class SettingsWindow : Window
     private readonly Dictionary<SettingsPage, FrameworkElement> built = [];
     private readonly TextBlock errorText = new() { Foreground = Res("ErrorBrush"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 0) };
 
-    private readonly ComboBox unitBox = Combo(190), menuBox = Combo(250), snapPxBox = Combo(150), baseBox = Combo(110), autosaveBox = Combo(190);
+    private readonly ComboBox unitBox = Combo(190), menuBox = Combo(290), snapPxBox = Combo(150), baseBox = Combo(110), autosaveBox = Combo(190);
     private readonly CheckBox gridBox = new(), snapGridBox = new(), rulersBox = new(), namesBox = new(), snapBox = new(), updatesBox = new(), railBox = new();
     private readonly TextBox gridStepBox = Field(100), seamBox = Field(100), sizesBox = Field(240);
     private readonly TextBlock gridStepTitle = Head(""), seamTitle = Head(""), accentName = Muted("");
@@ -323,6 +323,14 @@ internal sealed class SettingsWindow : Window
         return new DockPanel { Background = Of("InspectorBackBrush"), Children = { bar, side, piece } };
     }
 
+    /// <summary>Cuatro cuadritos blancos: el color que tenga Windows.</summary>
+    private static UniformGrid WindowsMark()
+    {
+        var mark = new UniformGrid { Rows = 2, Columns = 2, Width = 10, Height = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < 4; i++) mark.Children.Add(new Border { Background = Brushes.White, Margin = new Thickness(0.5) });
+        return mark;
+    }
+
     private void FillChoices()
     {
         foreach (var (theme, name) in new[] { (AppTheme.Light, "Claro"), (AppTheme.Dark, "Oscuro"), (AppTheme.System, "Windows") })
@@ -357,7 +365,7 @@ internal sealed class SettingsWindow : Window
             var sample = Chrome.ThemeManager.Brush(ThemePalette.Ui(false, name, Chrome.ThemeManager.SystemAccentColor())["AccentBrush"]);
             UIElement dot = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = sample };
             // El de Windows lleva su dibujo: su color puede ser igual que otro.
-            if (name == ThemePalette.SystemAccent) dot = new Grid { Children = { dot, new TextBlock { Style = (Style)Application.Current.FindResource("GlyphOnly"), Text = "\uE782", FontSize = 10, Foreground = Brushes.White } } };
+            if (name == ThemePalette.SystemAccent) dot = new Grid { Children = { dot, WindowsMark() } };
             var option = new RadioButton { Style = (Style)Application.Current.FindResource("PlotChip"), GroupName = "acento", Tag = name, Content = dot, Padding = new Thickness(5), Margin = new Thickness(6, 0, 0, 0), ToolTip = name };
             AutomationProperties.SetName(option, name);
             option.Checked += (_, _) =>

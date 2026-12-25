@@ -15,6 +15,16 @@ public sealed record PhotoPreview(IReadOnlyList<Vec2> Cut, IReadOnlyList<Vec2> S
     /// <summary>Lados donde el margen no cabe (1.1.0): se quedan sin él y hay que mirarlos.</summary>
     public IReadOnlyList<int> Refused { get; init; } = [];
 
+    /// <summary>Un aviso por cada margen que no cabe, con sus lados. <paramref name="margin"/> escribe el margen de un lado, con su unidad.</summary>
+    public static IReadOnlyList<(int[] Sides, string Says)> Refusals(IReadOnlyList<int> refused, Func<int, string> margin) =>
+        [.. refused.Order().GroupBy(margin).Select(g =>
+        {
+            int[] sides = [.. g];
+            return (sides, sides.Length == 1
+                ? $"En el lado {sides[0] + 1} no caben {g.Key} de margen: se queda sin él. Míralo antes de crear la pieza."
+                : $"En los lados {string.Join(", ", sides.SkipLast(1).Select(i => i + 1))} y {sides[^1] + 1} no caben {g.Key} de margen: se quedan sin él. Míralos antes de crear la pieza.");
+        })];
+
     /// <exception cref="ArgumentException">No se puede crear así; el mensaje dice por qué.</exception>
     internal static PhotoPreview Of(DigitizedPiece piece)
     {

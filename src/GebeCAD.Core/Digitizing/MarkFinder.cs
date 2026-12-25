@@ -47,6 +47,16 @@ internal static class MarkFinder
             return b < a ? 0 : sum / (b - a + 1);
         }
 
+        // La costura de un lado, alargada, llega hasta el borde del de al lado: va siempre a su margen de aquél, y no es una rayita.
+        bool FollowsSeam(int s)
+        {
+            var way = (At(s + 10) - At(s - 10)).Normalized();
+            var normal = new Vec2(-way.Y, way.X) * inward;
+            var own = Enumerable.Range(0, sides.Count).MinBy(i => Polyline.Closest(sides[i].Path, ring[s]).Distance);
+            return Enumerable.Range(0, sides.Count).Any(i => i != own && margins[i] > 3
+                && new[] { 1.5, margin * 0.7 }.All(deep => Math.Abs(Polyline.Closest(sides[i].Path, ring[s] + (normal * deep)).Distance - margins[i]) < 1.8));
+        }
+
         var score = new double[n];
         for (var s = 0; s < n; s++)
         {
@@ -71,7 +81,7 @@ internal static class MarkFinder
             if (corner < 3) continue;
             var ends = stroke > 2.6 * inside && stroke > (corner < 1.5 * margin ? 47 : 24);
             var barred = bar > 14 && stroke > 13;
-            if (ends || barred) score[s] = stroke + bar;
+            if ((ends && !FollowsSeam(s)) || barred) score[s] = stroke + bar;
         }
         var found = new List<Vec2>();
         for (var s = 0; s < n; s++)

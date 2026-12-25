@@ -173,6 +173,14 @@ internal sealed partial class DigitizeWindow : Window
 
     internal void Accept() => Create();
 
+    /// <summary>¿Tapa la barra de arriba alguna pieza recién encajada? (Prueba de humo.)</summary>
+    internal bool CoversPiece()
+    {
+        UpdateLayout();
+        var end = fix.TranslatePoint(new Point(0, fix.ActualHeight), canvas).Y;
+        return fix.IsVisible && session!.Pieces.SelectMany(p => p.Sides).SelectMany(s => s.Points).Any(p => canvas.OnScreen(p).Y < end);
+    }
+
     internal void ScrollDown() => scroller.ScrollToEnd();
 
     /// <summary>Elige ese lado, como al pulsarlo en la lista.</summary>

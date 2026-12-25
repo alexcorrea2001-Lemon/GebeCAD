@@ -175,9 +175,11 @@ internal sealed class PhotoCanvas : FrameworkElement
         var (min, max) = (photo!.Min, photo.Max);
         Vec2[] seen = [.. session!.Pieces.SelectMany(p => p.Sides).SelectMany(s => s.Points), .. SheetVisible && corners is { Length: 4 } c ? c.Select(session.ToMm) : Enumerable.Empty<Vec2>()];
         if (session.Pieces.Count > 0 && !WholePhoto) (min, max) = (new Vec2(seen.Min(p => p.X), seen.Min(p => p.Y)), new Vec2(seen.Max(p => p.X), seen.Max(p => p.Y)));
-        // Sitio para las medidas, que van por fuera, y para lo que hay abajo encima del tapete.
+        // Sitio para las medidas, que van por fuera, y para lo que hay arriba y abajo encima del tapete.
         const double below = 58;
-        view.FitTo(min, max, ActualWidth, Math.Max(60, ActualHeight - below), Math.Min(ActualWidth, ActualHeight) * 0.09);
+        var (above, aside) = session.Pieces.Count > 0 && !WholePhoto ? (30, 32) : (0, 0);
+        view.FitTo(min, max, Math.Max(60, ActualWidth - (2 * aside)), Math.Max(60, ActualHeight - below - above), Math.Min(ActualWidth, ActualHeight) * 0.09);
+        view.Pan(new Vec2(aside, above));
     }
 
     private Point P(Vec2 mm)
@@ -328,6 +330,8 @@ internal sealed class PhotoCanvas : FrameworkElement
             dc.DrawEllipse(Chosen, PointPen, mouth, 4, 4);
         }
         foreach (var at in piece.Marks) dc.DrawEllipse(Hollow, MarkPen, P(at), 7, 7);
+        // Que ninguna medida tape un piquete.
+        taken.AddRange(piece.Notches.Concat(piece.Marks).Select(at => new Rect(P(at) - new Vector(8, 8), new Size(16, 16))));
         if (piece.Grain is { } g) DrawGrain(dc, P(g.Start), P(g.End));
 
         // El número de cada lado, como en la lista, y lo que mide su borde. Primero el elegido y los largos; si uno no cabe sin montarse en otro, se aparta, se

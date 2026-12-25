@@ -60,4 +60,18 @@ public class PhotoPreviewTests
         // 1.1.0: la pieza no se bloquea; dice qué lados se quedan sin margen.
         Assert.NotEmpty(piece.Preview!.Refused);
     }
+
+    [Fact]
+    public void Los_lados_sin_margen_se_dicen_juntos()
+    {
+        // 1.1.0: un aviso por margen, no uno por lado.
+        string[] margins = ["1,50", "15,00", "15,00", "1,50", "15,00", "2,00"];
+        Assert.Equal(
+            [
+                ("0", "En el lado 1 no caben 1,50 cm de margen: se queda sin él. Míralo antes de crear la pieza."),
+                ("1 2 4", "En los lados 2, 3 y 5 no caben 15,00 cm de margen: se quedan sin él. Míralos antes de crear la pieza."),
+            ],
+            PhotoPreview.Refusals([4, 1, 0, 2], i => margins[i] + " cm").Select(r => (string.Join(" ", r.Sides), r.Says)));
+        Assert.Empty(PhotoPreview.Refusals([], _ => ""));
+    }
 }
