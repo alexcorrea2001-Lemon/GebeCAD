@@ -143,6 +143,52 @@ public partial class MainWindow
         AfterDigitizing(window);
         Expect(Doc().Pieces.Count == 1, "cerrar sin crear no tiene que hacer nada.");
 
+        // 1.1.0: un patrón usado, con dobleces, celo, una esquina rota, piquetes cortados y uno a lápiz. Sale entero y se retoca a mano.
+        var used = PhotoSample.Placed(PhotoSample.Front(), new Vec2(-20, -230));
+        Vec2 On(double x, double y) => new(x - 20, y - 230);
+        window = Shown(NewDigitizeWindow());
+        window.Use(PhotoFile.Open(Save("Usado.jpg", new PhotoSample { Width = 2000, Height = 1500, Focal = 1290 * 1.25, TiltX = 4, TiltY = -3, HeightMm = 900, Over = new Vec2(-20, 0), Cloth = true, TableEdge = (-500, -470) }
+            .With(new PhotoSample.Paper(used.Outline, [.. used.Pencil, (On(1, 210), On(6, 210)), (On(6, 206), On(6, 214))])
+            {
+                Creases = [(On(0, 383), On(262, 383), 0.24, 34), (On(0, 170), On(262, 170), 0.2, 26)], Dents = [(On(250, 0), 0.34, 26), (On(262, 260), 0.3, 20)],
+                Tapes = [(On(-5, 40), On(16, 95))], Cuts = [(On(16, -1), On(16, 6)), (On(130, -1), On(130, 5)), (On(256, 130), On(249.5, 130.3))],
+            }).WithSheet(new Vec2(-270, 0), 3))));
+        Expect(window.Session is { Problem: null, Pieces.Count: 1 }, "no sale el patrón usado: " + window.Session!.Problem);
+        var old = window.Session!.Pieces[0];
+        Expect(old.Sides.Count == 6 && old.Notches.Count == 3 && old.Preview is { Refused.Count: 0 }, $"el patrón usado sale mal: {old.Sides.Count} lados y {old.Notches.Count} piquetes.");
+        Picture(window, "digitalizar-usado.png");
+        var grips = old.Notches.Count;
+        if (old.Marks.Count > 0) Expect(window.Press("marks") && old.Marks.Count == 0 && old.Notches.Count > grips && window.Press("undo") && old.Notches.Count == grips, "las rayitas no se ponen o no se deshacen.");
+        var curved = Enumerable.Range(0, 6).First(i => old.PointsOf(i).Count > 2);
+        foreach (var point in new[] { 0, 1 })
+        {
+            var (was, start) = (old.PointsOf(curved)[point], window.Canvas.OnScreen(old.PointsOf(curved)[point]));
+            window.Canvas.Press(start);
+            window.Canvas.Carry(start + new Vector(14, 9));
+            if (point == 0) Picture(window, "digitalizar-arrastrar.png");
+            window.Canvas.LetGo();
+            Expect(window.Says.Length == 0 && old.PointsOf(curved)[point].DistanceTo(was) > 2, "el punto no se mueve al arrastrarlo. " + window.Says);
+            var moved = old.PointsOf(curved)[point];
+            Expect(window.Shortcut(System.Windows.Input.Key.Right, System.Windows.Input.ModifierKeys.None) && Math.Abs(old.PointsOf(curved)[point].X - moved.X - 1) < 1e-6, "las flechas no mueven el punto.");
+            Expect(window.Shortcut(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control) && window.Shortcut(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control) && old.PointsOf(curved)[point].NearlyEquals(was), "deshacer no devuelve el punto a su sitio.");
+        }
+        var straightSide = Enumerable.Range(0, 6).MaxBy(i => old.Sides[i].IsStraight ? old.Sides[i].LengthMm : 0);
+        Expect(window.Press("bridge"), "no está «Enderezar trozo».");
+        Picture(window, "digitalizar-enderezar.png");
+        foreach (var part in new[] { 0.3, 0.6 }) window.Canvas.Press(window.Canvas.OnScreen(old.Sides[straightSide].Points[0] + ((old.Sides[straightSide].Points[^1] - old.Sides[straightSide].Points[0]) * part)));
+        Expect(window.Says.Length == 0 && old.Sides.Count == 6 && window.Session.CanUndo, "enderezar un trozo falla. " + window.Says);
+        // Un margen imposible no bloquea la pieza: lo dice y marca el lado.
+        window.ChooseSide(0, straightSide);
+        window.BoxOf("margin")!.Text = Units.Format(150);
+        window.Press("marginAll");
+        Expect(old.Preview is { Refused.Count: > 0 }, "un margen imposible no se avisa.");
+        Picture(window, "digitalizar-sin-margen.png");
+        window.Press("undo");
+        window.Accept();
+        AfterDigitizing(window);
+        Expect(Doc().Pieces.Count == 2 && Doc().Pieces[1].Notches.Count == 3, "el patrón usado no entra con sus piquetes.");
+        editor.Undo.Undo();
+
         // Sin folio lo dice, y se puede dar una medida.
         var placed = PhotoSample.Placed(PhotoSample.Facing(), new Vec2(-200, -70));
         window = Shown(NewDigitizeWindow());

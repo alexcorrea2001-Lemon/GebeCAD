@@ -3,14 +3,17 @@ using GebeCAD.Core.Model;
 
 namespace GebeCAD.Core.Digitizing;
 
-/// <summary>Un lado como quedará en el patrón: sus puntos, por dónde va y lo que mide la costura.</summary>
+/// <summary>Un lado como quedará en el patrón: sus puntos, por dónde va y lo que mide la costura. Sin puntos: es solo la punta de una esquina, y ahí no hay costura.</summary>
 public sealed record PreviewSide(IReadOnlyList<Vec2> Points, IReadOnlyList<Vec2> Path, double LengthMm);
 
 /// <summary>Una pieza de la foto tal como se va a crear (0.50), en los mm de la foto: el corte, la costura y los puntos de cada lado.</summary>
 public sealed record PhotoPreview(IReadOnlyList<Vec2> Cut, IReadOnlyList<Vec2> Sew, IReadOnlyList<PreviewSide> Sides)
 {
     /// <summary>Cuántos puntos lleva: los de las esquinas se comparten.</summary>
-    public int PointCount => Sides.Sum(s => s.Points.Count - 1);
+    public int PointCount => Sides.Sum(s => Math.Max(0, s.Points.Count - 1));
+
+    /// <summary>Lados donde el margen no cabe (1.1.0): se quedan sin él y hay que mirarlos.</summary>
+    public IReadOnlyList<int> Refused { get; init; } = [];
 
     /// <exception cref="ArgumentException">No se puede crear así; el mensaje dice por qué.</exception>
     internal static PhotoPreview Of(DigitizedPiece piece)
@@ -20,8 +23,9 @@ public sealed record PhotoPreview(IReadOnlyList<Vec2> Cut, IReadOnlyList<Vec2> S
         double[] margins = [.. piece.Margins.Select((m, i) => i == piece.FoldSide ? 0 : m)];
         PhotoPattern.One(new PhotoPieceRequest("Pieza", piece.Sides, margins), Affine2.Identity).Do(doc);
         var made = doc.Pieces[0];
-        // Las líneas se crean en el orden de los lados.
-        return new PhotoPreview(doc.PieceCutLine(made), doc.PieceSewLine(made),
-            [.. doc.Lines.OrderBy(l => l.Id).Select(l => new PreviewSide(doc.LineVertices(l), doc.LinePolyline(l), doc.LineLength(l)))]);
+        // Las líneas se crean en el orden de los lados; las puntas de esquina no llevan.
+        var plan = SeamInside.Plan(piece.Sides, margins);
+        var lines = new Queue<PreviewSide>(doc.Lines.OrderBy(l => l.Id).Select(l => new PreviewSide(doc.LineVertices(l), doc.LinePolyline(l), doc.LineLength(l))));
+        return new PhotoPreview(doc.PieceCutLine(made), doc.PieceSewLine(made), [.. plan.Paths.Select(p => p is null ? new PreviewSide([], [], 0) : lines.Dequeue())]) { Refused = plan.Refused };
     }
 }

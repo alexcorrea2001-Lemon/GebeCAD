@@ -219,12 +219,14 @@ public class PhotoPatternTests
     }
 
     [Fact]
-    public void Un_margen_que_no_cabe_se_dice_y_no_deja_nada_a_medias()
+    public void Donde_el_margen_no_cabe_el_lado_se_queda_sin_el()
     {
+        // 1.1.0: antes no dejaba crear la pieza. Una tira de 1,5 cm no admite 1 cm por cada largo.
         var stack = Stack();
-        var e = Assert.Throws<ArgumentException>(() => stack.Execute(PhotoPattern.Create([new PhotoPieceRequest("Tira", Sides(new(0, 0), new(300, 0), new(300, 15), new(0, 15)), [10, 10, 10, 10])])));
-        Assert.Contains("Tira", e.Message);
-        Assert.Empty(stack.Document.Pieces);
-        Assert.Empty(stack.Document.Points);
+        stack.Execute(PhotoPattern.Create([new PhotoPieceRequest("Tira", Sides(new(0, 0), new(300, 0), new(300, 15), new(0, 15)), [10, 10, 10, 10])]));
+        var piece = Assert.Single(stack.Document.Pieces);
+        Assert.Contains(0, piece.SeamMm);
+        Assert.Contains(10, piece.SeamMm);
+        Assert.False(PieceCheck.SelfCrossing([.. stack.Document.PieceSewLine(piece), stack.Document.PieceSewLine(piece)[0]]));
     }
 }

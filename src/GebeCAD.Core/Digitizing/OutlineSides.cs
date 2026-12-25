@@ -12,9 +12,25 @@ public sealed record TracedSide(IReadOnlyList<Vec2> Path, bool IsStraight)
     /// <summary>Por dónde va la raya de lápiz de la costura en ese lado, si se ve en la foto.</summary>
     public IReadOnlyList<Vec2>? Seam { get; init; }
 
-    public TracedSide AsStraight(bool straight) => this with { IsStraight = straight };
+    /// <summary>Los puntos de su costura puestos a mano (1.1.0), con sus dos esquinas: mandan sobre lo que se lee en la foto.</summary>
+    public IReadOnlyList<Vec2>? Drawn { get; init; }
 
-    public TracedSide Scaled(double factor) => this with { Path = [.. Path.Select(p => p * factor)], Seam = Seam?.Select(p => p * factor).ToArray() };
+    /// <summary>Es la punta rota o cortada de una esquina (1.1.0), no un lado: la costura pasa del anterior al siguiente.</summary>
+    public bool IsTip { get; init; }
+
+    /// <summary>Por dónde pasa la costura puesta a mano.</summary>
+    public IReadOnlyList<Vec2>? DrawnPath => Drawn is null ? null : Drawn.Count == 2 ? Drawn : CatmullRom.Sample(Drawn, 24);
+
+    public TracedSide AsStraight(bool straight) => this with { IsStraight = straight, Drawn = Drawn is null || !straight ? null : [Drawn[0], Drawn[^1]] };
+
+    public TracedSide Scaled(double factor)
+    {
+        IReadOnlyList<Vec2> By(IReadOnlyList<Vec2> points) => [.. points.Select(p => p * factor)];
+        return this with { Path = By(Path), Seam = Seam is null ? null : By(Seam), Drawn = Drawn is null ? null : By(Drawn) };
+    }
+
+    /// <summary>Lo puesto a mano pasa a ser como una raya de lápiz: se puede cortar y juntar con otras.</summary>
+    internal TracedSide Settled() => DrawnPath is { } path ? this with { Seam = path, Drawn = null } : this;
 }
 
 /// <summary>Parte el borde de una pieza por sus esquinas y dice qué lados son rectos (0.50).</summary>
@@ -70,12 +86,19 @@ public static class OutlineSides
         static IReadOnlyList<Vec2> Middle(IReadOnlyList<Vec2> path) => [.. path.Skip(3).Take(Math.Max(3, path.Count - 6))];
     }
 
+    /// <summary>¿Es recto lo que se lee de ese lado en la foto?</summary>
+    internal static bool LooksStraight(TracedSide side) => side.Seam is { } seam ? CurvePoints.IsStraight(seam) : IsStraight(side.Path);
+
     /// <summary>Quita la esquina entre ese lado y el siguiente: quedan en uno.</summary>
     public static IReadOnlyList<TracedSide> Join(IReadOnlyList<TracedSide> sides, int index)
     {
         if (sides.Count <= 2) throw new ArgumentException("La pieza necesita al menos dos esquinas.");
         var next = (index + 1) % sides.Count;
-        Vec2[] path = [.. sides[index].Path, .. sides[next].Path.Skip(1)];
+        sides = [.. sides.Select((s, i) => i == index || i == next ? s.Settled() : s)];
+        // La punta de una esquina que no lo es se alargó de más: por ahí se pasa seguido.
+        var meet = sides[index].Path[^1];
+        Vec2[] first = [.. sides[index].Path.Where((p, i) => i == 0 || p.DistanceTo(meet) > 4)], second = [.. sides[next].Path.Where((p, i) => i == sides[next].Path.Count - 1 || p.DistanceTo(meet) > 4)];
+        Vec2[] path = [.. first, .. second];
         var seam = sides[index].Seam is { } a && sides[next].Seam is { } b ? a.Concat(b).ToArray() : null;
         var joined = new TracedSide(path, seam is null ? IsStraight(path) : CurvePoints.IsStraight(seam)) { Seam = seam };
         return next == 0 ? [.. sides.Skip(1).Take(sides.Count - 2), joined] : [.. sides.Take(index), joined, .. sides.Skip(next + 1)];
@@ -84,7 +107,7 @@ public static class OutlineSides
     /// <summary>Pone una esquina en el sitio de ese lado más cercano a <paramref name="near"/>.</summary>
     public static IReadOnlyList<TracedSide> Split(IReadOnlyList<TracedSide> sides, int index, Vec2 near)
     {
-        var side = sides[index];
+        var side = sides[index].Settled();
         var at = Polyline.Closest(side.Points, near).Along;
         if (at < 8 || side.LengthMm - at < 8) throw new ArgumentException("Ahí ya hay una esquina: pulsa más lejos de la punta.");
         var (a, b) = Polyline.Split(side.Points, at);
@@ -95,6 +118,42 @@ public static class OutlineSides
             if (one.Count > 1 && other.Count > 1) (first, second) = (first with { Seam = one }, second with { Seam = other });
         }
         return [.. sides.Take(index), first, second, .. sides.Skip(index + 1)];
+    }
+
+    /// <summary>
+    /// Deja seguido lo que hay entre dos sitios del borde, por el camino corto (1.1.0): si entre medias había esquinas, se quitan y los lados quedan en uno.
+    /// Devuelve los lados y cuál es el nuevo.
+    /// </summary>
+    public static (IReadOnlyList<TracedSide> Sides, int Index) Bridge(IReadOnlyList<TracedSide> sides, (int Side, Vec2 At) a, (int Side, Vec2 At) b)
+    {
+        var n = sides.Count;
+        double Along((int Side, Vec2 At) p) => sides.Take(p.Side).Sum(s => s.LengthMm) + Polyline.Closest(sides[p.Side].Points, p.At).Along;
+        var total = sides.Sum(s => s.LengthMm);
+        var ahead = ((Along(b) - Along(a)) % total + total) % total;
+        if (ahead > total / 2) (a, b, ahead) = (b, a, total - ahead);
+        if (ahead < 4) throw new ArgumentException("Los dos sitios están muy juntos: pulsa a los dos lados del trozo malo.");
+        int[] run = [a.Side];
+        while (run[^1] != b.Side) run = [.. run, (run[^1] + 1) % n];
+        // Dando casi toda la vuelta por un mismo lado no queda nada que unir.
+        if (run.Length == 1 && Polyline.Closest(sides[a.Side].Points, a.At).Along > Polyline.Closest(sides[a.Side].Points, b.At).Along) throw new ArgumentException("Pulsa los dos sitios en el mismo lado, o en dos seguidos.");
+        if (n - run.Length < 1) throw new ArgumentException("La pieza necesita al menos dos esquinas.");
+        var (first, last) = (sides[a.Side].Settled(), sides[b.Side].Settled());
+        IReadOnlyList<Vec2>? Patched(IReadOnlyList<Vec2>? before, IReadOnlyList<Vec2>? after)
+        {
+            if (before is null || after is null) return null;
+            var (from, to) = (Polyline.Closest(before, a.At), Polyline.Closest(after, b.At));
+            Vec2[] head = from.Along < 0.5 ? [before[0]] : [.. Polyline.Split(before, from.Along).First];
+            Vec2[] tail = Polyline.Length(after) - to.Along < 0.5 ? [after[^1]] : [.. Polyline.Split(after, to.Along).Second];
+            // Con puntos por medio, para que el trozo nuevo pese lo que mide.
+            var gap = tail[0] - head[^1];
+            var steps = (int)(gap.Length / 2);
+            return [.. head, .. Enumerable.Range(1, Math.Max(0, steps - 1)).Select(k => head[^1] + (gap * ((double)k / steps))), .. tail];
+        }
+        var (path, seam) = (Patched(first.Path, last.Path)!, Patched(first.Seam, last.Seam));
+        var joined = new TracedSide(path, seam is null ? IsStraight(path) : CurvePoints.IsStraight(seam)) { Seam = seam };
+        // El lado nuevo, donde estaba el primero de los que une.
+        var kept = Enumerable.Range(0, n).Where(i => i == a.Side || !run.Contains(i)).ToList();
+        return ([.. kept.Select(i => i == a.Side ? joined : sides[i])], kept.IndexOf(a.Side));
     }
 
     private static Vec2[] Run(Vec2[] ring, int from, int to) => [.. Enumerable.Range(from, to - from + 1).Select(i => ring[i % ring.Length])];
@@ -129,8 +188,10 @@ public static class OutlineSides
     private static int? Bend(Vec2[] ring, int from, int to)
     {
         const int least = 40; // 2 cm
+        const int tip = 6; // las esquinas salen redondeadas en la foto: sus últimos 3 mm no cuentan
         var run = Run(ring, from, to);
-        if (run.Length < 2 * least || IsStraight(run)) return null;
+        if (run.Length < (2 * least) + (2 * tip) || IsStraight(run)) return null;
+        run = run[tip..^tip];
         double Gap(int a, int b)
         {
             var d = (run[b] - run[a]).Normalized();
@@ -142,7 +203,7 @@ public static class OutlineSides
         var at = Enumerable.Range(least, run.Length - (2 * least)).Where(i => i % 2 == 0).MinBy(i => Math.Max(Gap(0, i), Gap(i, run.Length - 1)));
         var (u, v) = ((run[at] - run[0]).Normalized(), (run[^1] - run[at]).Normalized());
         var turn = Math.Abs(Math.Atan2(u.Cross(v), u.Dot(v))) * 180 / Math.PI;
-        return turn >= 6 && Math.Max(Gap(0, at), Gap(at, run.Length - 1)) <= Math.Max(0.5, 0.1 * whole) ? from + at : null;
+        return turn >= 6 && Math.Max(Gap(0, at), Gap(at, run.Length - 1)) <= Math.Max(0.5, 0.1 * whole) ? from + tip + at : null;
     }
 
     /// <summary>Hacia dónde va el borde entre dos sitios.</summary>
@@ -162,14 +223,24 @@ public static class OutlineSides
     private static Vec2 Tip(Vec2[] ring, int at, int before, int after)
     {
         var n = ring.Length;
-        (Vec2 At, Vec2 Way)? Arm(int toward, int sign)
+        (Vec2 At, Vec2 Way)? Arm(int toward, int sign, bool whole)
         {
             var room = sign > 0 ? (toward - at + n) % n : (at - toward + n) % n;
             if (room == 0) room = n;
-            var reach = Math.Min(36, (int)(room * 0.45));
-            return reach < 10 ? null : SheetView.FitLine([.. Enumerable.Range(5, reach - 4).Select(k => ring[(at + (sign * k) + n) % n])]);
+            // En una curva, cuanto más lejos se mira más se tuerce la recta: solo se llega hasta donde sigue siendo recta (1.1.0).
+            for (var reach = Math.Min(36, (int)(room * 0.45)); reach >= 10; reach -= 4)
+            {
+                Vec2[] part = [.. Enumerable.Range(5, reach - 4).Select(k => ring[(at + (sign * k) + n) % n])];
+                var line = SheetView.FitLine(part);
+                double Aside(int from, int to) => Enumerable.Range(from, to - from).Average(k => line.Way.Cross(part[k] - line.At));
+                var third = part.Length / 3;
+                if (whole || reach < 14 || Math.Abs(Aside(third, part.Length - third) - ((Aside(0, third) + Aside(part.Length - third, part.Length)) / 2)) < 0.45) return line;
+            }
+            return null;
         }
-        if (Arm(before, -1) is not { } a || Arm(after, 1) is not { } b) return ring[at];
+        if (Arm(before, -1, true) is not { } a || Arm(after, 1, true) is not { } b) return ring[at];
+        // En un quiebro suave hacen falta los brazos enteros: con dos trocitos, el cruce baila mucho.
+        if (Math.Abs(a.Way.Cross(b.Way)) > 0.5) (a, b) = (Arm(before, -1, false) ?? a, Arm(after, 1, false) ?? b);
         var cross = a.Way.Cross(b.Way);
         if (Math.Abs(cross) < 0.05) return ring[at];
         var tip = a.At + (a.Way * ((b.At - a.At).Cross(b.Way) / cross));

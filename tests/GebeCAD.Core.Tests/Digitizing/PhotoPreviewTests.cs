@@ -55,7 +55,9 @@ public class PhotoPreviewTests
         var fold = Enumerable.Range(0, piece.Sides.Count).First(i => i != side && piece.Sides[i].IsStraight);
         piece.FoldSide = fold;
         Assert.True(Polyline.Closest(piece.Sides[fold].Points, piece.Preview!.Sides[fold].Path[0]).Distance < 1);
+        Assert.Empty(piece.Preview!.Refused);
         piece.SetMargin(0, 90, true);
-        Assert.Null(piece.Preview);
+        // 1.1.0: la pieza no se bloquea; dice qué lados se quedan sin margen.
+        Assert.NotEmpty(piece.Preview!.Refused);
     }
 }

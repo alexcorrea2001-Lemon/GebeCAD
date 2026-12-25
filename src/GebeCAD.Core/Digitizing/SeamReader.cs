@@ -8,17 +8,38 @@ namespace GebeCAD.Core.Digitizing;
 /// </summary>
 internal static class SeamReader
 {
+    /// <summary>Lo más que se da por roto de una esquina.</summary>
+    private const double LongestTearMm = 42;
+
     /// <summary>Los lados con su raya (los que la tienen) y el margen medido en cada uno. <paramref name="views"/>: las fotos, cada una con su paso a los mm de estos lados.</summary>
     public static (IReadOnlyList<TracedSide> Sides, IReadOnlyList<double?> Margins) Read(IReadOnlyList<(PhotoImage Photo, PhotoPlane Plane)> views, IReadOnlyList<TracedSide> sides)
     {
         var (photo, plane) = views[0];
         var found = MarginFinder.Of(photo, plane, sides);
         if (MarginFinder.Proposed(found) is not { } usual) return (sides, found);
-        if (SeamInside.Paths(sides, [.. found.Select((f, i) => f ?? usual[i])]) is not { } guess) return (sides, found);
-        IReadOnlyList<Vec2>? Follow(IReadOnlyList<Vec2> path) =>
-            PencilTracer.Follow(views, path, 5) is { } first ? PencilTracer.Follow(views, first, 1.6) ?? first : null;
+        var guess = SeamInside.Plan(sides, [.. found.Select((f, i) => f ?? usual[i])]).Paths;
+        IReadOnlyList<Vec2>? Follow(IReadOnlyList<Vec2>? path) =>
+            path is not null && PencilTracer.Follow(views, path, 5) is { } first ? PencilTracer.Follow(views, first, 1.6) ?? first : null;
 
         var list = sides.Select((s, i) => s with { Seam = Follow(guess[i]) }).ToList();
+
+        // Una esquina rota o doblada (1.1.0): el papel la corta, pero las rayas de los dos lados siguen hasta cruzarse.
+        for (var i = 0; i < list.Count && list.Count > 3; i++)
+        {
+            var (before, after) = (list[(i + list.Count - 1) % list.Count], list[(i + 1) % list.Count]);
+            if (list[i].Seam is null && list[i].LengthMm < LongestTearMm && before.Seam is { } u && after.Seam is { } v && Goes(u, [.. v.Reverse()]) && Goes([.. v.Reverse()], u)) list[i] = list[i] with { IsTip = true };
+        }
+
+        // ¿La primera raya sigue recta, y se ve, hasta la segunda?
+        bool Goes(IReadOnlyList<Vec2> one, IReadOnlyList<Vec2> other)
+        {
+            var ((p, a), (q, b)) = (SheetView.FitLine([.. one.TakeLast(20)]), SheetView.FitLine([.. other.TakeLast(20)]));
+            var cross = a.Cross(b);
+            if (Math.Abs(cross) < 0.3) return false;
+            var meet = p + (a * ((q - p).Cross(b) / cross));
+            var far = (meet - one[^1]).Dot(a);
+            return far is > 2 and < 1.5 * LongestTearMm && PencilTracer.Follow(views, [meet - (a * Math.Max(far, 14)), meet], 1.2) is not null;
+        }
 
         // Un lado muy corto no deja ver hacia dónde va la raya: si sigue sin esquina en el de más allá, se mira también ese.
         IReadOnlyList<Vec2> Longer(int side, int way)

@@ -43,6 +43,9 @@ public sealed class DigitizedPiece
 
     public IReadOnlyList<Vec2> Notches { get; private set; }
 
+    /// <summary>Rayitas a lápiz que parecen marcar un piquete (1.1.0). No se ponen si no se aceptan.</summary>
+    public IReadOnlyList<Vec2> Marks { get; internal set; } = [];
+
     /// <summary>Donde se ha quitado un bulto del borde.</summary>
     public IReadOnlyList<Vec2> Smoothed { get; private set; }
 
@@ -80,6 +83,108 @@ public sealed class DigitizedPiece
 
     public (Vec2 Start, Vec2 End)? Grain { get; set; }
 
+    // ---------- Arreglar a mano (1.1.0) ----------
+
+    /// <summary>Los puntos de la costura de ese lado tal como se van a crear, con sus dos esquinas; vacío si es la punta de una esquina.</summary>
+    public IReadOnlyList<Vec2> PointsOf(int side) => Preview?.Sides[side].Points ?? [];
+
+    /// <summary>El lado con costura que llega a donde empieza ese.</summary>
+    private int Before(int side)
+    {
+        for (var k = 1; k < Sides.Count; k++)
+            if ((side + Sides.Count - k) % Sides.Count is var i && PointsOf(i).Count > 0) return i;
+        return side;
+    }
+
+    /// <summary>Mueve un punto de la costura: 0 es la esquina donde empieza el lado, y se mueve también en el anterior.</summary>
+    public void MovePoint(int side, int point, Vec2 to)
+    {
+        var mine = PointsOf(side);
+        if (point < 0 || point >= mine.Count) throw new ArgumentException("Ese punto ya no está.");
+        if (!to.IsWithinLimits) throw new ArgumentException("El punto queda demasiado lejos.");
+        if (point == mine.Count - 1)
+        {
+            var next = Enumerable.Range(1, Sides.Count - 1).Select(k => (side + k) % Sides.Count).First(i => PointsOf(i).Count > 0);
+            (side, point, mine) = (next, 0, PointsOf(next));
+        }
+        var moved = new Dictionary<int, Vec2[]> { [side] = [.. mine.Select((p, i) => i == point ? to : p)] };
+        if (point == 0 && Before(side) is var before && before != side) moved[before] = [.. PointsOf(before).SkipLast(1), to];
+        foreach (var points in moved.Values)
+            for (var i = 1; i < points.Length; i++)
+                if (points[i].DistanceTo(points[i - 1]) < 1) throw new ArgumentException("Ese punto queda encima de otro.");
+        Sides = [.. Sides.Select((s, i) => moved.TryGetValue(i, out var points) ? s with { Drawn = points, IsStraight = points.Length == 2 } : s)];
+    }
+
+    /// <summary>Quita un punto de la curva de ese lado.</summary>
+    public void RemovePoint(int side, int point)
+    {
+        var points = PointsOf(side);
+        if (point <= 0 || point >= points.Count - 1) throw new ArgumentException("Las esquinas se quitan con «Quitar una esquina».");
+        Vec2[] left = [.. points.Where((_, i) => i != point)];
+        Sides = [.. Sides.Select((s, i) => i == side ? s with { Drawn = left, IsStraight = left.Length == 2 } : s)];
+    }
+
+    /// <summary>Deja seguido lo que hay entre dos sitios del borde. Devuelve qué número tiene el lado que queda.</summary>
+    public int Bridge((int Side, Vec2 At) a, (int Side, Vec2 At) b)
+    {
+        var (before, folded) = (Sides, FoldSide is { } f ? Sides[f] : null);
+        var (made, index) = OutlineSides.Bridge(Sides, a, b);
+        // Cada lado que queda sigue con su margen; el nuevo, con el del más largo de los que une.
+        var old = before.ToList();
+        var gone = Enumerable.Range(0, old.Count).Where(i => !made.Contains(old[i])).ToArray();
+        var margin = margins[gone.MaxBy(i => old[i].LengthMm)];
+        margins = [.. made.Select((s, i) => i == index ? margin : margins[old.IndexOf(s)])];
+        Sides = made;
+        FoldSide = folded is not null && made.ToList().IndexOf(folded) is var at and >= 0 ? at : null;
+        return index;
+    }
+
+    /// <summary>Ese lado es la punta de una esquina, o deja de serlo.</summary>
+    public void SetTip(int side, bool tip)
+    {
+        if (tip && Sides.Count(s => !s.IsTip) <= 3) throw new ArgumentException("La pieza necesita al menos tres lados.");
+        Sides = [.. Sides.Select((s, i) => i == side ? s with { IsTip = tip, Drawn = null } : s)];
+        if (tip && FoldSide == side) FoldSide = null;
+    }
+
+    /// <summary>Un clic en el borde: pone un piquete, o quita el que haya ahí. En una rayita propuesta, la acepta. Devuelve si queda puesto.</summary>
+    public bool ToggleNotch(Vec2 at, double reachMm)
+    {
+        if (Notches.Count > 0 && Notches.MinBy(p => p.DistanceTo(at)) is var near && near.DistanceTo(at) <= reachMm)
+        {
+            Notches = [.. Notches.Where(p => p != near)];
+            return false;
+        }
+        if (Marks.Count > 0 && Marks.MinBy(p => p.DistanceTo(at)) is var mark && mark.DistanceTo(at) <= reachMm)
+        {
+            (Notches, Marks) = ([.. Notches, mark], [.. Marks.Where(p => p != mark)]);
+            return true;
+        }
+        var edge = Sides.Select(s => Polyline.Closest(s.Path, at)).MinBy(h => h.Distance).Point;
+        Notches = [.. Notches, edge];
+        return true;
+    }
+
+    /// <summary>Pone como piquetes todas las rayitas propuestas.</summary>
+    public void AcceptMarks() => (Notches, Marks) = ([.. Notches, .. Marks], []);
+
+    /// <summary>Descarta las rayitas propuestas.</summary>
+    public void DropMarks() => Marks = [];
+
+    /// <summary>La costura de ese lado vuelve a ser la que se lee en la foto.</summary>
+    public void Forget(int side) => Sides = [.. Sides.Select((s, i) => i == side && s.Drawn is not null ? s with { Drawn = null, IsStraight = OutlineSides.LooksStraight(s) } : s)];
+
+    /// <summary>Cómo está la pieza ahora, para poder volver. El nombre no cuenta: escribirlo no es un cambio que se deshaga.</summary>
+    internal Action Remember()
+    {
+        var (s, m, n, k, z, f, g, i) = (Sides, margins.ToArray(), Notches, Marks, Smoothed, FoldSide, Grain, Included);
+        return () =>
+        {
+            (Sides, margins, Notches, Marks, Smoothed, Grain, Included) = (s, [.. m], n, k, z, g, i);
+            FoldSide = f;
+        };
+    }
+
     /// <summary>Cambia el margen de un lado o de todos.</summary>
     public void SetMargin(int side, double mm, bool all)
     {
@@ -90,7 +195,8 @@ public sealed class DigitizedPiece
             margins[i] = mm;
             previewed = false;
             // Con otro margen, la costura ya no es la raya: va a esa distancia del borde.
-            Sides = [.. Sides.Select((s, k) => k == i ? s with { Seam = null } : s)];
+            // Si la costura se ha puesto a mano, se queda donde está y es el corte el que se mueve (1.1.0).
+            Sides = [.. Sides.Select((s, k) => k == i && s.Drawn is null ? s with { Seam = null } : s)];
         }
     }
 
@@ -130,12 +236,12 @@ public sealed class DigitizedPiece
 
     /// <summary>Por dónde irá la costura con los márgenes puestos (contorno cerrado, para enseñarlo).</summary>
     public IReadOnlyList<Vec2> SewingLine() =>
-        SeamInside.Paths(Sides, [.. margins.Select((m, i) => i == FoldSide ? 0 : m)]) is { } paths ? [.. paths.SelectMany(p => p.Skip(1))] : [];
+        [.. SeamInside.Plan(Sides, [.. margins.Select((m, i) => i == FoldSide ? 0 : m)]).Paths.SelectMany(p => p?.Skip(1) ?? [])];
 
     internal void Scale(double factor)
     {
         Sides = [.. Sides.Select(s => s.Scaled(factor))];
-        (Notches, Smoothed) = ([.. Notches.Select(p => p * factor)], [.. Smoothed.Select(p => p * factor)]);
+        (Notches, Marks, Smoothed) = ([.. Notches.Select(p => p * factor)], [.. Marks.Select(p => p * factor)], [.. Smoothed.Select(p => p * factor)]);
         if (Grain is { } g) Grain = (g.Start * factor, g.End * factor);
     }
 }
@@ -177,10 +283,56 @@ public sealed class PhotoSession
 
     public bool UsesBoth { get; private set; }
 
+    private readonly Stack<Action> undo = new(), redo = new();
+
+    public bool CanUndo => undo.Count > 0;
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Hace un cambio en las piezas que se puede deshacer. Si falla, se queda todo como estaba.</summary>
+    public void Do(Action change)
+    {
+        var back = Remember();
+        try
+        {
+            change();
+        }
+        catch
+        {
+            back();
+            throw;
+        }
+        undo.Push(back);
+        redo.Clear();
+    }
+
+    public void Undo() => Swap(undo, redo);
+
+    public void Redo() => Swap(redo, undo);
+
+    private void Swap(Stack<Action> from, Stack<Action> to)
+    {
+        if (from.Count == 0) return;
+        to.Push(Remember());
+        from.Pop()();
+    }
+
+    private Action Remember()
+    {
+        var (plane, drift) = (Plane, Drift);
+        Action[] pieces = [.. Pieces.Select(p => p.Remember())];
+        return () =>
+        {
+            (Plane, Drift) = (plane, drift);
+            foreach (var back in pieces) back();
+        };
+    }
+
     /// <summary>Lee la foto con lo que se ha dicho. Tarda unos segundos: no hay que llamarlo desde la ventana directamente.</summary>
     public void Read()
     {
         (Problem, UsesBoth, Drift) = (null, false, null);
+        undo.Clear();
+        redo.Clear();
         PhotoReading? read = null;
         if (Scale is PhotoScale.Sheet sheet && Second is { } second)
             try
@@ -212,7 +364,10 @@ public sealed class PhotoSession
         {
             var (sides, margins) = SeamReader.Read(p.InSecond is { } other && Second is { } photo ? [(Photo, read.Plane), (photo, other)] : [(Photo, read.Plane)], OutlineSides.Of(p.Outline));
             if (p.InSecond is not null) pins.AddRange([.. Every(p.Drift, 8), .. SeamReader.Drift(Photo, read.Plane, sides)]);
-            return new DigitizedPiece($"Pieza {i + 1}", sides, MarginFinder.Proposed(margins), p);
+            var usual = MarginFinder.Proposed(margins);
+            Vec2[] marks = usual is null ? [] : [.. MarkFinder.Of(Photo, read.Plane, sides, usual).Concat(p.Strokes.Select(m => sides.Select(s => Polyline.Closest(s.Path, m)).MinBy(h => h.Distance).Point)).Where(m => !p.Notches.Any(q => q.DistanceTo(m) < 6))];
+            marks = [.. marks.Where((m, k) => !marks.Take(k).Any(q => q.DistanceTo(m) < 6))];
+            return new DigitizedPiece($"Pieza {i + 1}", sides, usual, p) { Marks = marks };
         })];
         Drift = PhotoDrift.From(pins);
         // Se deja hecho aquí, que esto no corre en la ventana.

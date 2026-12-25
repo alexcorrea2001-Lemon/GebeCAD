@@ -30,6 +30,8 @@ internal sealed partial class DigitizeWindow : Window
         Known,
         Grain,
         Corner,
+        Bridge,
+        Notch,
     }
 
     private readonly PatternDocument doc;
@@ -39,7 +41,8 @@ internal sealed partial class DigitizeWindow : Window
     private readonly ScrollViewer scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock message = Message();
     private readonly TextBlock hint = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
-    private readonly Border hintBar, busy, top, panel, zoom, legend;
+    private readonly Border hintBar, busy, top, panel, zoom, legend, fix;
+    private Button undoButton = null!, redoButton = null!;
     private readonly Grid welcome;
     private readonly Button create;
     private readonly CheckBox keepPhoto = new() { Content = "Dejar la foto debajo para calcar lo de dentro", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
@@ -85,8 +88,15 @@ internal sealed partial class DigitizeWindow : Window
         welcome = Welcome();
         zoom = ZoomPill();
         legend = Legend();
+        fix = FixPill();
         canvas.SideClicked += Choose;
         canvas.Picked += PointPicked;
+        canvas.PointMoved += (g, to) =>
+        {
+            canvas.Selected = (g.Piece, g.Side);
+            Change(() => session!.Pieces[g.Piece].MovePoint(g.Side, g.Point, to));
+        };
+        canvas.NotchClicked += (piece, at) => Change(() => session!.Pieces[piece].ToggleNotch(at, 1));
         canvas.SheetMoved += c =>
         {
             sheetByHand = c;
@@ -108,13 +118,17 @@ internal sealed partial class DigitizeWindow : Window
         row.Children.Add(keepPhoto);
         var foot = new Border { Background = Res("CardBrush"), BorderBrush = Res("CardBorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10, 16, 12), Child = new StackPanel { Children = { message, row } } };
         DockPanel.SetDock(foot, Dock.Bottom);
-        var table = new DockPanel { Children = { top, panel, new Grid { Children = { canvas, legend, zoom, hintBar } } } };
+        var table = new DockPanel { Children = { top, panel, new Grid { Children = { canvas, legend, zoom, fix, hintBar } } } };
         Content = new DockPanel { Children = { foot, new Grid { Children = { table, welcome, busy } } } };
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape || pick == Pick.None) return;
-            StopPicking();
-            e.Handled = true;
+            if (e.Key == Key.Escape && (canvas.Release() || pick != Pick.None))
+            {
+                StopPicking();
+                e.Handled = true;
+            }
+            // Escribiendo en una casilla, las teclas son de la casilla.
+            else if (Keyboard.FocusedElement is not TextBox && Shortcut(e.Key, Keyboard.Modifiers)) e.Handled = true;
         };
         Refresh();
     }
@@ -137,7 +151,7 @@ internal sealed partial class DigitizeWindow : Window
         AfterReading(fit: true);
     }
 
-    internal bool Press(string button) => (Find<Button>(strip, b => b.Tag as string == button) ?? Find<Button>(options, b => b.Tag as string == button)) is { } found && Clicked(found);
+    internal bool Press(string button) => (Find<Button>(strip, b => b.Tag as string == button) ?? Find<Button>(options, b => b.Tag as string == button) ?? Find<Button>(fix, b => b.Tag as string == button)) is { } found && Clicked(found);
 
     internal TextBox? BoxOf(string name) => Find<TextBox>(strip, b => b.Tag as string == name) ?? Find<TextBox>(options, b => b.Tag as string == name);
 
@@ -249,7 +263,7 @@ internal sealed partial class DigitizeWindow : Window
             while (used.Contains($"Pieza {number}"));
             piece.Name = $"Pieza {number}";
         }
-        canvas.Selected = session.Pieces.Count > 0 ? (0, Longest(session.Pieces[0])) : null;
+        (canvas.Selected, canvas.Grabbed) = (session.Pieces.Count > 0 ? (0, Longest(session.Pieces[0])) : null, null);
         Straighten(fit);
         if (session.Problem is { } problem) Note(message, problem, error: true);
         else if (session.Pieces.Count == 0) Note(message, "No encuentro ninguna pieza de papel. Puedes dejar la foto de fondo y calcarla a mano.", error: true);
@@ -280,7 +294,7 @@ internal sealed partial class DigitizeWindow : Window
         pick = what;
         points.Clear();
         hint.Text = text + "  (Esc para dejarlo)";
-        hintBar.Visibility = Visibility.Visible;
+        (hintBar.Visibility, fix.Visibility) = (Visibility.Visible, Visibility.Collapsed);
         (canvas.Picking, canvas.Points, canvas.WholePhoto) = (true, [], what is Pick.Sheet or Pick.Known);
         if (canvas.WholePhoto) canvas.Fit();
         canvas.InvalidateVisual();
@@ -291,7 +305,7 @@ internal sealed partial class DigitizeWindow : Window
     {
         pick = Pick.None;
         points.Clear();
-        hintBar.Visibility = Visibility.Collapsed;
+        (hintBar.Visibility, fix.Visibility) = (Visibility.Collapsed, session?.Pieces.Count > 0 ? Visibility.Visible : Visibility.Collapsed);
         if (canvas.WholePhoto) canvas.Fit();
         (canvas.Picking, canvas.Points, canvas.WholePhoto) = (false, [], false);
         canvas.InvalidateVisual();
@@ -316,14 +330,37 @@ internal sealed partial class DigitizeWindow : Window
                 BoxOf("known")?.Focus();
                 break;
             case Pick.Grain when points.Count == 2:
-                if (piece is not null) piece.Grain = (points[0], points[1]);
+                var (tail, tip) = (points[0], points[1]);
                 StopPicking();
-                Refresh();
+                if (piece is not null) Change(() => piece.Grain = (tail, tip));
                 break;
             case Pick.Corner:
-                Try(() => piece!.Split(canvas.Selected!.Value.Side, mm));
                 StopPicking();
-                Refresh();
+                Change(() => piece!.Split(canvas.Selected!.Value.Side, mm));
+                break;
+            case Pick.Notch:
+                points.Clear();
+                canvas.Points = [];
+                // Se sigue poniendo hasta pulsar Esc.
+                if (OnEdge(mm) is { } edge) Change(() => session!.Pieces[edge.Piece].ToggleNotch(edge.At, canvas.Reach(9)));
+                break;
+            case Pick.Bridge:
+                if (OnEdge(mm) is not { } spot || (points.Count == 2 && spot.Piece != canvas.Selected!.Value.Piece))
+                {
+                    points.RemoveAt(points.Count - 1);
+                    canvas.Points = [.. points];
+                    break;
+                }
+                points[^1] = spot.At;
+                canvas.Points = [.. points];
+                if (points.Count == 1)
+                {
+                    canvas.Selected = (spot.Piece, spot.Side);
+                    break;
+                }
+                var (from, to) = ((canvas.Selected!.Value.Side, points[0]), (spot.Side, spot.At));
+                StopPicking();
+                Change(() => canvas.Selected = (spot.Piece, session!.Pieces[spot.Piece].Bridge(from, to)));
                 break;
         }
     }
@@ -333,6 +370,62 @@ internal sealed partial class DigitizeWindow : Window
         canvas.Selected = (piece, side);
         canvas.InvalidateVisual();
         Refresh();
+    }
+
+    /// <summary>El sitio del borde de una pieza donde se ha pulsado; si se ha pulsado lejos, lo dice y no devuelve nada.</summary>
+    private (int Piece, int Side, Vec2 At)? OnEdge(Vec2 mm)
+    {
+        var near = session!.Pieces.SelectMany((p, i) => p.Sides.Select((s, k) => (Piece: i, Side: k, p.Included, Hit: Polyline.Closest(s.Points, mm), Sew: p.Preview?.Sides[k].Path is { Count: > 1 } sew ? Polyline.Closest(sew, mm).Distance : double.MaxValue)))
+            .Where(x => x.Included).Select(x => (x.Piece, x.Side, x.Hit.Point, Distance: Math.Min(x.Hit.Distance, x.Sew))).DefaultIfEmpty((-1, 0, mm, double.MaxValue)).MinBy(x => x.Distance);
+        if (near.Distance <= canvas.Reach(18)) return (near.Piece, near.Side, near.Point);
+        Note(message, "Pulsa en el borde de la pieza.", error: true);
+        return null;
+    }
+
+    /// <summary>Hace un cambio en las piezas, que se puede deshacer, y pone al día la ventana.</summary>
+    private void Change(Action change)
+    {
+        var plane = session!.Plane;
+        Try(() => session.Do(change));
+        AfterChange(plane);
+    }
+
+    private void Step(Action step)
+    {
+        if (session is null || pick != Pick.None) return;
+        var plane = session.Plane;
+        step();
+        Note(message, "");
+        AfterChange(plane);
+    }
+
+    private void AfterChange(PhotoPlane before)
+    {
+        // Al quitar esquinas quedan menos lados.
+        if (canvas.Selected is { } s) canvas.Selected = (s.Piece, Math.Min(s.Side, session!.Pieces[s.Piece].Sides.Count - 1));
+        if (canvas.Grabbed is { } g && (g.Side >= session!.Pieces[g.Piece].Sides.Count || g.Point >= session.Pieces[g.Piece].PointsOf(g.Side).Count - 1)) canvas.Grabbed = null;
+        if (!ReferenceEquals(before, session!.Plane)) Straighten(fit: false);
+        Refresh();
+        canvas.InvalidateVisual();
+    }
+
+    /// <summary>Deshacer, rehacer y el último punto tocado: moverlo con las flechas o quitarlo.</summary>
+    internal bool Shortcut(Key key, ModifierKeys held)
+    {
+        if (session is null) return false;
+        if (held == ModifierKeys.Control && (key == Key.Z || key == Key.Y))
+        {
+            Step(key == Key.Z ? session.Undo : session.Redo);
+            return true;
+        }
+        if (pick != Pick.None || canvas.Grabbed is not { } g || session.Pieces[g.Piece] is not { Included: true } piece) return false;
+        var step = held == ModifierKeys.Shift ? 10 : 1;
+        Vec2? by = key switch { Key.Left => new Vec2(-step, 0), Key.Right => new Vec2(step, 0), Key.Up => new Vec2(0, step), Key.Down => new Vec2(0, -step), _ => null };
+        if (by is { } move && (held == ModifierKeys.None || held == ModifierKeys.Shift)) Change(() => piece.MovePoint(g.Side, g.Point, piece.PointsOf(g.Side)[g.Point] + move));
+        else if (key == Key.Delete && g.Point > 0) Change(() => piece.RemovePoint(g.Side, g.Point));
+        else if (key == Key.Delete) Change(() => canvas.Selected = (g.Piece, piece.Join((g.Side + piece.Sides.Count - 1) % piece.Sides.Count)));
+        else return false;
+        return true;
     }
 
     private bool Try(Action change)

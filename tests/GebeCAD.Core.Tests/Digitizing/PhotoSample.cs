@@ -25,7 +25,29 @@ public sealed class PhotoSample
     public List<Paper> Papers { get; } = [];
 
     /// <summary>Papel recortado, con sus rayas de lápiz.</summary>
-    public sealed record Paper(IReadOnlyList<Vec2> Outline, IReadOnlyList<(Vec2 A, Vec2 B)> Pencil, double White = 224);
+    public sealed record Paper(IReadOnlyList<Vec2> Outline, IReadOnlyList<(Vec2 A, Vec2 B)> Pencil, double White = 224)
+    {
+        /// <summary>Dobleces: a la izquierda de la raya de A a B, una sombra que se aclara al alejarse esos mm.</summary>
+        public IReadOnlyList<(Vec2 A, Vec2 B, double Dark, double WidthMm)> Creases { get; init; } = [];
+
+        /// <summary>Esquinas arrugadas: una sombra redonda.</summary>
+        public IReadOnlyList<(Vec2 At, double Dark, double RadiusMm)> Dents { get; init; } = [];
+
+        /// <summary>Trozos de celo: un poco más oscuros y amarillos, con los cantos marcados.</summary>
+        public IReadOnlyList<(Vec2 Min, Vec2 Max)> Tapes { get; init; } = [];
+
+        /// <summary>Cortes de piquete: del borde hacia dentro.</summary>
+        public IReadOnlyList<(Vec2 Mouth, Vec2 End)> Cuts { get; init; } = [];
+    }
+
+    /// <summary>Encima de una tela verde oscura en vez de un suelo de madera.</summary>
+    public bool Cloth { get; init; }
+
+    /// <summary>Canto de mesa: una tira clara y lisa de arriba abajo de la foto, entre esas dos X.</summary>
+    public (double From, double To)? TableEdge { get; init; }
+
+    /// <summary>Manchas claras y lisas del suelo, sin canto: se van apagando.</summary>
+    public IReadOnlyList<(Vec2 At, double RadiusMm)> Stains { get; init; } = [];
 
     /// <summary>Un folio con su centro ahí y girado esos grados.</summary>
     public PhotoSample WithSheet(Vec2 center, double degrees = 0, double w = 210, double h = 297)
@@ -38,6 +60,12 @@ public sealed class PhotoSample
     public PhotoSample With(IReadOnlyList<Vec2> outline, params (Vec2, Vec2)[] pencil)
     {
         Papers.Add(new Paper(outline, pencil));
+        return this;
+    }
+
+    public PhotoSample With(Paper paper)
+    {
+        Papers.Add(paper);
         return this;
     }
 
@@ -69,30 +97,59 @@ public sealed class PhotoSample
         {
             for (var x = 0; x < Width; x++)
             {
-                var light = 0.0;
-                for (var s = 0; s < 4; s++) light += Light(Ground(x + (s % 2) * 0.5 - 0.25, y + (s / 2) * 0.5 - 0.25), boxes);
+                var (light, green, yellow) = (0.0, 0.0, 0.0);
+                for (var s = 0; s < 4; s++)
+                {
+                    var (l, tint) = Light(Ground(x + (s % 2) * 0.5 - 0.25, y + (s / 2) * 0.5 - 0.25), boxes);
+                    light += l;
+                    if (tint == Tint.Green) green += 0.25;
+                    if (tint == Tint.Yellow) yellow += 0.25;
+                }
                 // Grano de la cámara, siempre el mismo.
                 var value = Math.Clamp(light / 4 + (Noise(x * 7 + 3, y * 13 + 5) - 0.5) * 5, 0, 255);
                 var i = (y * Width + x) * 3;
-                (data[i], data[i + 1], data[i + 2]) = ((byte)(value * 0.96), (byte)value, (byte)Math.Min(255, value * 1.02));
+                (data[i], data[i + 1], data[i + 2]) = ((byte)(value * (0.96 - (0.05 * yellow) - (0.1 * green))), (byte)Math.Min(255, value * (1 + (0.2 * green))), (byte)Math.Min(255, value * (1.02 - (0.6 * green))));
             }
         });
         return data;
     }
 
-    private double Light(Vec2 at, (Vec2 Min, Vec2 Max)[] boxes)
+    private enum Tint
+    {
+        Plain,
+        Green,
+        Yellow,
+    }
+
+    private (double Light, Tint Tint) Light(Vec2 at, (Vec2 Min, Vec2 Max)[] boxes)
     {
         for (var i = Papers.Count - 1; i >= 0; i--)
         {
             if (at.X < boxes[i].Min.X || at.Y < boxes[i].Min.Y || at.X > boxes[i].Max.X || at.Y > boxes[i].Max.Y || !Polygon.Contains(Papers[i].Outline, at)) continue;
             // Sombra suave de un lado a otro, y las rayas.
             var white = Papers[i].White - 16 * Smooth(at * (1 / 190.0));
+            if (Papers[i].Cuts.Any(c => Polyline.Closest([c.Mouth, c.End], at).Distance < 0.9)) break;
+            foreach (var (a, b, dark, width) in Papers[i].Creases)
+                if ((b - a).Normalized().Cross(at - a) is var away && away >= 0 && away < width) white *= 1 - (dark * (1 - (away / width)));
+            foreach (var (center, dark, radius) in Papers[i].Dents) white *= 1 - (dark * Math.Max(0, 1 - (at.DistanceTo(center) / radius)));
+            var tint = Tint.Plain;
+            foreach (var (min, max) in Papers[i].Tapes)
+                if (at.X > min.X && at.X < max.X && at.Y > min.Y && at.Y < max.Y) (white, tint) = (white * (Math.Min(at.X - min.X, max.X - at.X) < 0.8 ? 0.8 : 0.93), Tint.Yellow);
             foreach (var (a, b) in Papers[i].Pencil)
                 if (at.X > Math.Min(a.X, b.X) - 1 && at.X < Math.Max(a.X, b.X) + 1 && at.Y > Math.Min(a.Y, b.Y) - 1 && at.Y < Math.Max(a.Y, b.Y) + 1 && Polyline.Closest([a, b], at).Distance < 0.3)
-                    return white - 85;
-            return white;
+                    return (white - 85, tint);
+            return (white, tint);
         }
-        return Wood(at);
+        if (TableEdge is { } table && at.X > table.From && at.X < table.To) return (205 - (8 * Smooth(at * (1 / 150.0))), Tint.Plain);
+        if (Cloth) return (44 + (14 * Smooth(at * (1 / 120.0))) + (5 * Smooth(at)), Tint.Green);
+        var wood = Wood(at);
+        // La mancha deja la veta casi borrada en el centro, y hacia fuera vuelve poco a poco.
+        foreach (var (center, radius) in Stains)
+        {
+            var near = Math.Clamp(1.6 - (1.6 * at.DistanceTo(center) / radius), 0, 1);
+            wood = (wood * (1 - near)) + ((176 + ((wood - 150) * 0.05)) * near);
+        }
+        return (wood, Tint.Plain);
     }
 
     /// <summary>Tablas con veta de abajo arriba y juntas oscuras.</summary>

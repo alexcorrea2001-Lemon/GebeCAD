@@ -1,0 +1,77 @@
+using GebeCAD.Core.Digitizing;
+using GebeCAD.Core.Geometry;
+
+namespace GebeCAD.Core.Tests.Digitizing;
+
+/// <summary>1.1.0: patrones de papel usados, con dobleces, sombras, esquinas arrugadas, celo y piquetes.</summary>
+public class WornPaperTests
+{
+    private static readonly Vec2 Place = new(-20, -230);
+
+    private static readonly (Vec2 Mouth, Vec2 End)[] Cuts = [(new(16, -1), new(16, 6)), (new(130, -1), new(130, 5)), (new(256, 130), new(249.5, 130.3))];
+
+    /// <summary>El delantero inventado, doblado en cuatro y con las esquinas tocadas.</summary>
+    internal static PhotoSample Worn(bool cloth, bool cuts = false, bool scars = true)
+    {
+        var front = PhotoSample.Placed(PhotoSample.Front(), Place);
+        return new PhotoSample { TiltX = 4, TiltY = -3, HeightMm = 900, Over = new Vec2(-20, 0), Cloth = cloth }
+            .With(new PhotoSample.Paper(front.Outline, front.Pencil)
+            {
+                Creases = scars ? [(Place + new Vec2(0, 383), Place + new Vec2(262, 383), 0.24, 34), (Place + new Vec2(0, 170), Place + new Vec2(262, 170), 0.2, 26)] : [],
+                Dents = scars ? [(Place + new Vec2(250, 0), 0.34, 26), (Place + new Vec2(262, 260), 0.3, 20)] : [],
+                Tapes = scars ? [(Place + new Vec2(-5, 40), Place + new Vec2(16, 95))] : [],
+                Cuts = cuts ? [.. Cuts.Select(c => (c.Mouth + Place, c.End + Place))] : [],
+            })
+            .WithSheet(new Vec2(-270, 0), 3);
+    }
+
+    private static PhotoSession Read(PhotoSample sample)
+    {
+        var session = new PhotoSession(PhotoTests.Shot(sample), new CameraGuess(1290.0 / 1600, 0.02));
+        session.Read();
+        Assert.Null(session.Problem);
+        return session;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Los_dobleces_y_las_sombras_no_rompen_el_borde(bool cloth)
+    {
+        var piece = Assert.Single(Read(Worn(cloth)).Pieces);
+        Assert.Equal(6, piece.Sides.Count);
+        Assert.Empty(piece.Preview!.Refused);
+        var errors = PhotoTests.Errors(PaperFinder.Even(piece.Preview.Cut, 2), PhotoSample.Front().Outline);
+        Assert.True(errors[(int)(errors.Length * 0.97)] < 1.3 && errors[^1] < 2, $"{errors[(int)(errors.Length * 0.97)]:0.00} y {errors[^1]:0.00} mm");
+        Assert.All(piece.Margins, m => Assert.Equal(10, m));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void Los_piquetes_se_ponen_y_el_borde_pasa_recto(bool cloth, bool scars)
+    {
+        var piece = Assert.Single(Read(Worn(cloth, true, scars)).Pieces);
+        Assert.Equal(6, piece.Sides.Count);
+        Assert.Equal(Cuts.Length, piece.Notches.Count);
+        // Los sitios de verdad, puestos donde ha salido la pieza.
+        var fit = RigidFit.Onto([.. piece.Sides.SelectMany(s => s.Path)], PhotoSample.Front().Outline);
+        foreach (var (mouth, _) in Cuts) Assert.Contains(piece.Notches, n => fit.Apply(n).DistanceTo(mouth) < 2.5);
+        var errors = PhotoTests.Errors([.. piece.Sides.SelectMany(s => s.Path)], PhotoSample.Front().Outline);
+        Assert.True(errors[^1] < 2.2, $"{errors[^1]:0.00} mm");
+    }
+
+    [Fact]
+    public void El_canto_de_la_mesa_y_las_manchas_del_suelo_no_son_piezas()
+    {
+        var front = PhotoSample.Placed(PhotoSample.Front(), Place);
+        PhotoSample Over(bool cloth) => new PhotoSample
+        {
+            HeightMm = 900, Over = new Vec2(-20, 0), Cloth = cloth, TableEdge = cloth ? (-500, -470) : null,
+            Stains = cloth ? [] : [(new Vec2(360, 180), 85), (new Vec2(-420, 260), 100)],
+        }.With(front.Outline, front.Pencil).WithSheet(new Vec2(-270, 0), 3);
+        Assert.Single(Read(Over(true)).Pieces);
+        Assert.Single(Read(Over(false)).Pieces);
+    }
+}

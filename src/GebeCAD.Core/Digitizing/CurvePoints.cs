@@ -20,6 +20,30 @@ public static class CurvePoints
     /// <paramref name="edge"/>: lo que de verdad se ha medido, si es otra línea paralela a esta (el borde del papel, a <paramref name="outMm"/>; más de cero, a la izquierda).</summary>
     public static IReadOnlyList<Vec2> Fit(IReadOnlyList<Vec2> path, double loose = 1, bool curve = false, IReadOnlyList<Vec2>? edge = null, double outMm = 0)
     {
+        // Al retocar un lado, los demás siguen igual y buscar sus puntos cuesta: se recuerdan los últimos (1.1.0).
+        var hash = new HashCode();
+        foreach (var p in path) hash.Add(p);
+        foreach (var p in edge ?? []) hash.Add(p);
+        hash.Add((loose, curve, outMm));
+        var key = hash.ToHashCode();
+        lock (Remembered)
+            foreach (var r in Remembered)
+                if (r.Key == key && r.Loose == loose && r.Curve == curve && r.OutMm == outMm && r.Path.SequenceEqual(path) && (r.Edge ?? []).SequenceEqual(edge ?? [])) return r.Points;
+        var points = Search(path, loose, curve, edge, outMm);
+        lock (Remembered)
+        {
+            Remembered.Enqueue(new Fitted(key, [.. path], loose, curve, edge is null ? null : [.. edge], outMm, points));
+            if (Remembered.Count > 120) Remembered.Dequeue();
+        }
+        return points;
+    }
+
+    private sealed record Fitted(int Key, Vec2[] Path, double Loose, bool Curve, Vec2[]? Edge, double OutMm, IReadOnlyList<Vec2> Points);
+
+    private static readonly Queue<Fitted> Remembered = new();
+
+    private static IReadOnlyList<Vec2> Search(IReadOnlyList<Vec2> path, double loose, bool curve, IReadOnlyList<Vec2>? edge, double outMm)
+    {
         var length = Polyline.Length(path);
         if (length < 1e-6 || path.Count <= 2) return [path[0], path[^1]];
         var count = Math.Clamp((int)(length / 2), 24, 160);

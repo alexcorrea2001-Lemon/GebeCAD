@@ -26,6 +26,9 @@ public sealed record PhotoPiece(IReadOnlyList<Vec2> Outline, bool CutOff, IReadO
     /// <summary>Con dos fotos: de los píxeles de la segunda a los mm de esta pieza.</summary>
     public PhotoPlane? InSecond { get; init; }
 
+    /// <summary>Rayas de lápiz que llegan hasta el borde (1.1.0): puede que marquen un piquete.</summary>
+    public IReadOnlyList<Vec2> Strokes { get; init; } = [];
+
     /// <summary>Con dos fotos: cada sitio del borde y lo que se separa de él el de la primera foto.</summary>
     public IReadOnlyList<(Vec2 At, Vec2 Shift)> Drift { get; init; } = [];
 }
@@ -55,7 +58,7 @@ public static class PhotoReader
             case PhotoScale.Sheet sheet:
                 var view = Seen(photo, papers, sheet, camera);
                 var plane = PlaneOf(photo, view);
-                return new PhotoReading([.. view.Pieces.Select(p => Cleaned(p, plane))], plane, view.Corners);
+                return new PhotoReading([.. view.Pieces.Select(p => Cleaned(p, plane)).Where(IsPiece)], plane, view.Corners);
             default: throw new ArgumentException("Falta decir cómo se sabe el tamaño.");
         }
     }
@@ -100,18 +103,28 @@ public static class PhotoReader
                 var theirs = Cleaned(pairs[k].B, planeB).Outline;
                 var move = RigidFit.Onto(theirs, piece.Outline);
                 var middle = Middle(piece.Outline, [.. theirs.Select(move.Apply)]);
-                piece = piece with { Outline = middle, InSecond = planeB.Then(move), Drift = [.. middle.Zip(piece.Outline, (m, own) => (m, own - m))] };
+                // Un piquete que solo se ve en una de las dos también cuenta.
+                Vec2[] more = [.. Cleaned(pairs[k].B, planeB).Notches.Select(move.Apply).Where(q => !piece.Notches.Any(o => o.DistanceTo(q) < SameNotchMm))];
+                piece = piece with { Outline = middle, Notches = [.. piece.Notches, .. more], InSecond = planeB.Then(move), Drift = [.. middle.Zip(piece.Outline, (m, own) => (m, own - m))] };
             }
             pieces.Add(piece);
         }
-        return new PhotoReading(pieces, planeA, a.Corners);
+        return new PhotoReading([.. pieces.Where(IsPiece)], planeA, a.Corners);
     }
 
     private static PhotoPiece Cleaned(PaperOutline paper, PhotoPlane plane)
     {
         var clean = OutlineCleaner.Clean([.. paper.Outline.Select(plane.ToMm)]);
-        return new PhotoPiece(clean.Outline, paper.CutOff, clean.Notches, clean.Smoothed);
+        // Los del borde ya limpio son los que se vieron cortados en el papel, más los que asoman al limpiarlo.
+        Vec2[] cut = [.. paper.Notches.Select(plane.ToMm).Select(p => Polyline.Closest([.. clean.Outline, clean.Outline[0]], p).Point)];
+        return new PhotoPiece(clean.Outline, paper.CutOff, [.. cut, .. clean.Notches.Where(p => !cut.Any(o => o.DistanceTo(p) < SameNotchMm))],
+            [.. clean.Smoothed.Where(p => !cut.Any(o => o.DistanceTo(p) < 8))]) { Strokes = [.. paper.Strokes.Select(plane.ToMm)] };
     }
+
+    private const double SameNotchMm = 5;
+
+    /// <summary>El canto de una mesa o una regla: una tira estrecha que entra por un lado de la foto (1.1.0). Cortada no sirve de pieza.</summary>
+    private static bool IsPiece(PhotoPiece piece) => !piece.CutOff || 2 * Math.Abs(Polygon.SignedArea(piece.Outline)) / Polygon.Perimeter(piece.Outline) > 45;
 
     /// <summary>El contorno a medio camino entre los dos; donde se separan mucho, el de la primera.</summary>
     private static Vec2[] Middle(IReadOnlyList<Vec2> a, IReadOnlyList<Vec2> b)
@@ -188,7 +201,7 @@ public static class PhotoReader
     private static PhotoReading Flat(PhotoImage photo, IReadOnlyList<PaperOutline> papers, double mmPerPixel)
     {
         var plane = PhotoPlane.Scaled(mmPerPixel, new Vec2((photo.OriginalWidth - 1) / 2.0, (photo.OriginalHeight - 1) / 2.0));
-        return new PhotoReading([.. papers.Select(p => Cleaned(p, plane))], plane, null);
+        return new PhotoReading([.. papers.Select(p => Cleaned(p, plane)).Where(IsPiece)], plane, null);
     }
 
     private static void Check(PhotoImage photo)

@@ -95,26 +95,36 @@ public static class PhotoPattern
         double[] seams = [.. request.SeamsMm.Select((s, i) => i == request.FoldSide ? 0 : s)];
         foreach (var s in seams) if (PieceEntity.ValidateSeam(s) is { } wrong) throw new ArgumentException(wrong);
 
-        var paths = SeamInside.Paths(request.Sides, seams) ?? throw new ArgumentException($"«{name}»: ese margen no cabe por dentro de la pieza.");
+        var plan = SeamInside.Plan(request.Sides, seams);
+        foreach (var side in plan.Refused) seams[side] = 0;
+        // Los lados que son solo la punta de una esquina no llevan línea: su forma la pone la esquina del margen.
+        int[] kept = [.. Enumerable.Range(0, n).Where(i => plan.Paths[i] is not null)];
 
         var outward = Polygon.SignedArea([.. request.Sides.SelectMany(s => s.Points.Skip(1))]) > 0 ? -1 : 1;
 
         // Las esquinas las comparten dos lados; las curvas, con los puntos justos.
         var points = new List<Vec2>();
         var lines = new List<(LineKind, IReadOnlyList<VertexRef>, IReadOnlyCollection<int>)>();
-        for (var i = 0; i < n; i++) points.Add(move.Apply(paths[i][0]));
-        for (var i = 0; i < n; i++)
+        foreach (var i in kept) points.Add(move.Apply(plan.Paths[i]![0]));
+        for (var k = 0; k < kept.Length; k++)
         {
-            var path = paths[i];
+            var i = kept[k];
+            var path = plan.Paths[i]!;
             var middle = new List<int>();
-            if (!request.Sides[i].IsStraight && path.Count > 2)
+            if (request.Sides[i].Drawn is { } drawn)
+                foreach (var p in drawn.Skip(1).SkipLast(1))
+                {
+                    middle.Add(points.Count);
+                    points.Add(move.Apply(p));
+                }
+            else if (!request.Sides[i].IsStraight && path.Count > 2)
                 // El borde cortado a mano tiembla más que una raya: se sigue un poco menos, pero es él lo que se ha medido, no la costura.
                 foreach (var p in (request.Sides[i].Seam is null ? CurvePoints.Fit(path, 1.5 * loose, true, request.Sides[i].Points, outward * seams[i]) : CurvePoints.Fit(path, loose, true)).Skip(1).SkipLast(1))
                 {
                     middle.Add(points.Count);
                     points.Add(move.Apply(p));
                 }
-            lines.Add((middle.Count == 0 ? LineKind.Straight : LineKind.Curve, [VertexRef.New(i), .. middle.Select(VertexRef.New), VertexRef.New((i + 1) % n)], []));
+            lines.Add((middle.Count == 0 ? LineKind.Straight : LineKind.Curve, [VertexRef.New(k), .. middle.Select(VertexRef.New), VertexRef.New((k + 1) % kept.Length)], []));
         }
         var draw = AddGeometryCommand.WithCorners(points, lines, "Contorno");
         CreatePieceCommand? create = null;
@@ -123,15 +133,58 @@ public static class PhotoPattern
             _ => draw,
             _ => create = new CreatePieceCommand(draw.CreatedLineIds, name, 0),
         };
-        for (var i = 0; i < n; i++)
+        for (var i = 0; i < kept.Length; i++)
         {
-            var side = i;
-            if (seams[side] > 0) steps.Add(d => new SetSeamCommand(create!.CreatedId, d.PieceOf(create.CreatedId).EdgeIndexOf(draw.CreatedLineIds[side]), seams[side]));
+            var (line, seam) = (i, seams[kept[i]]);
+            if (seam > 0) steps.Add(d => new SetSeamCommand(create!.CreatedId, d.PieceOf(create.CreatedId).EdgeIndexOf(draw.CreatedLineIds[line]), seam));
+        }
+        for (var i = 0; i < kept.Length; i++)
+        {
+            var (before, after) = (i, (i + 1) % kept.Length);
+            if (seams[kept[before]] <= 0 || seams[kept[after]] <= 0) continue;
+            // Si el borde no enseña una punta aparte, tiene que casar bastante mejor para no ser la esquina de siempre.
+            var better = (kept[before] + 1) % n == kept[after] ? 2 : 0.7;
+            List<Vec2> paper = [];
+            for (var side = kept[before]; ; side = (side + 1) % n)
+            {
+                paper.AddRange(request.Sides[side].Points.Skip(paper.Count == 0 ? 0 : 1).Select(move.Apply));
+                if (side == kept[after]) break;
+            }
+            steps.Add(d => Corner(d, d.PieceOf(create!.CreatedId), draw.CreatedLineIds[before], draw.CreatedLineIds[after], paper, better));
         }
         if (request.Grain is { } grain) steps.Add(_ => new SetGrainCommand(create!.CreatedId, move.Apply(grain.Start), move.Apply(grain.End)));
-        foreach (var at in request.Notches) steps.Add(d => Notch(d, create!.CreatedId, move.Apply(at)));
-        if (request.FoldSide is { } fold) steps.Add(d => PieceEdits.MakeMirrored(d, create!.CreatedId, draw.CreatedLineIds[fold], MirrorNotches.None));
+        for (var i = 0; i < request.Notches.Count; i++)
+        {
+            // Dos pegados son el mismo.
+            var at = request.Notches[i];
+            if (!request.Notches.Take(i).Any(o => o.DistanceTo(at) < 2)) steps.Add(d => Notch(d, create!.CreatedId, move.Apply(at)));
+        }
+        if (request.FoldSide is { } fold) steps.Add(d => PieceEdits.MakeMirrored(d, create!.CreatedId, draw.CreatedLineIds[Array.IndexOf(kept, fold)], MirrorNotches.None));
         return new SequenceCommand("Pieza desde una foto", [.. steps]);
+    }
+
+    /// <summary>La forma de esquina del margen que mejor casa con el papel cortado: en espejo, biselada… o la de siempre.</summary>
+    private static SetCornersCommand Corner(PatternDocument d, PieceEntity piece, int before, int after, IReadOnlyList<Vec2> paper, double better)
+    {
+        var ends = d.LineOf(before).PointIds;
+        var corner = d.LineOf(after).PointIds.First(p => p == ends[0] || p == ends[^1]);
+        var at = d.PointOf(corner).Position;
+        // Solo cuenta lo de alrededor de la esquina.
+        var reach = 3.2 * Math.Max(piece.SeamMm[piece.EdgeIndexOf(before)], piece.SeamMm[piece.EdgeIndexOf(after)]);
+        Vec2[] near = [.. PaperFinder.Even([.. paper, .. paper.Reverse()], 1).Where(p => p.DistanceTo(at) < reach)];
+        double Apart(SeamCorner shape)
+        {
+            var cut = d.PieceCutLine(piece.WithStyle(piece.Style.With(shape)));
+            Vec2[] ring = [.. cut, cut[0]];
+            var there = near.Max(p => Polyline.Closest(ring, p).Distance);
+            var back = PaperFinder.Even(cut, 1).Where(p => p.DistanceTo(at) < reach * 0.8).Select(p => Polyline.Closest(paper, p).Distance).DefaultIfEmpty(0).Max();
+            return Math.Max(there, back);
+        }
+        var plain = new SeamCorner(corner, CornerKind.Regular);
+        if (near.Length == 0) return new SetCornersCommand(piece.Id, [plain]);
+        SeamCorner[] shapes = [new(corner, CornerKind.Mirrored, LineId: before), new(corner, CornerKind.Mirrored, LineId: after), new(corner, CornerKind.Slant)];
+        var best = shapes.Where(s => d.CornerWorks(piece, s)).Select(s => (Shape: s, Apart: Apart(s))).OrderBy(s => s.Apart).FirstOrDefault();
+        return new SetCornersCommand(piece.Id, [best.Shape.PointId == corner && best.Apart < Apart(plain) - better ? best.Shape : plain]);
     }
 
     private static ICommand Notch(PatternDocument d, int pieceId, Vec2 at)

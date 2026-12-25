@@ -125,6 +125,9 @@ internal static class Pixels
         return Array.ConvertAll(d, v => v > limit);
     }
 
+    /// <summary>Lo que hay de cada píxel de la mancha a lo que queda fuera de ella, al cuadrado.</summary>
+    public static int[] Reach(bool[] mask, int w, int h) => Distances(mask, w, h, false);
+
     /// <summary>Quita lo que sobresale y es más estrecho que el doble del radio.</summary>
     public static bool[] Open(bool[] mask, int w, int h, double radius) => Dilate(Erode(mask, w, h, radius), w, h, radius);
 
@@ -202,12 +205,15 @@ internal static class Pixels
     }
 
     /// <summary>Media de los valores que cuentan en la ventana de cada píxel, y qué parte de la ventana cuenta.</summary>
-    public static (float[] Mean, float[] Share) MeanWhere(byte[] gray, bool[] counts, int w, int h, int radius)
+    public static (float[] Mean, float[] Share) MeanWhere(byte[] gray, bool[] counts, int w, int h, int radius) => MeanWhere(Array.ConvertAll(gray, g => (float)g), counts, w, h, radius);
+
+    /// <inheritdoc cref="MeanWhere(byte[], bool[], int, int, int)"/>
+    public static (float[] Mean, float[] Share) MeanWhere(float[] gray, bool[] counts, int w, int h, int radius)
     {
-        var (sum, number) = (new long[(w + 1) * (h + 1)], new int[(w + 1) * (h + 1)]);
+        var (sum, number) = (new double[(w + 1) * (h + 1)], new int[(w + 1) * (h + 1)]);
         for (var y = 0; y < h; y++)
         {
-            long s = 0;
+            double s = 0;
             var n = 0;
             for (var x = 0; x < w; x++)
             {
@@ -230,7 +236,7 @@ internal static class Pixels
                 int A = (y0 * (w + 1)) + x0, B = (y0 * (w + 1)) + x1, C = (y1 * (w + 1)) + x0, D = (y1 * (w + 1)) + x1;
                 var n = number[D] - number[B] - number[C] + number[A];
                 share[(y * w) + x] = (float)n / ((x1 - x0) * (y1 - y0));
-                mean[(y * w) + x] = n == 0 ? 0 : (float)(sum[D] - sum[B] - sum[C] + sum[A]) / n;
+                mean[(y * w) + x] = n == 0 ? 0 : (float)((sum[D] - sum[B] - sum[C] + sum[A]) / n);
             }
         });
         return (mean, share);

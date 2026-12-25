@@ -3,7 +3,14 @@ using GebeCAD.Core.Geometry;
 namespace GebeCAD.Core.Digitizing;
 
 /// <summary>Papel encontrado en la foto. <c>Outline</c>: su borde cerrado, en píxeles de la foto original (Y hacia abajo). <c>CutOff</c>: se sale de la foto.</summary>
-public sealed record PaperOutline(IReadOnlyList<Vec2> Outline, bool CutOff);
+public sealed record PaperOutline(IReadOnlyList<Vec2> Outline, bool CutOff)
+{
+    /// <summary>Piquetes cortados en el borde (1.1.0): dónde está la boca de cada uno, en los mismos píxeles.</summary>
+    public IReadOnlyList<Vec2> Notches { get; init; } = [];
+
+    /// <summary>Rayas de lápiz que llegan hasta el borde y siguen por dentro: no son cortes, pero pueden marcar un piquete.</summary>
+    public IReadOnlyList<Vec2> Strokes { get; init; } = [];
+}
 
 /// <summary>
 /// Busca los papeles de una foto hecha encima de una mesa o del suelo (0.50). El papel es claro y liso; la veta del suelo, los reflejos
@@ -32,9 +39,10 @@ public static class PaperFinder
         var narrow = Pixels.Percentiles(gray, w, h, 2, 0.32, 0.5).Low;
         var (calmLow, calmHigh) = Pixels.Percentiles(gray, w, h, 3, 0.32, 0.88);
         var found = new List<PaperOutline>();
+        var unit = Math.Max(w, h) / 1600.0;
         foreach (var blob in blobs.Take(40))
         {
-            const int air = 34;
+            var air = (int)Math.Ceiling(60 * unit);
             var (x0, y0) = (Math.Max(0, blob.Left - air), Math.Max(0, blob.Top - air));
             var (cw, ch) = (Math.Min(w, blob.Right + air + 1) - x0, Math.Min(h, blob.Bottom + air + 1) - y0);
             T[] Crop<T>(Func<int, T> of)
@@ -61,14 +69,93 @@ public static class PaperFinder
             var (parts, pieces) = Pixels.Split(all, cw, ch, 1);
             if (pieces.Count == 0) continue;
             all = Pixels.Filled(Array.ConvertAll(parts, p => p == pieces[0].Id), cw, ch);
+
+            // Lo que falta por una sombra, un celo o una punta estrecha (1.1.0): se reparte lo dudoso por el color del papel y del suelo de ahí.
+            all = PaperEdge.Of((Crop(i => photo.Color.Blue[i]), Crop(i => photo.Color.Green[i]), Crop(i => photo.Color.Red[i])), all, others, cw, ch, unit);
+            (parts, pieces) = Pixels.Split(all, cw, ch, 1);
+            all = Pixels.Filled(Array.ConvertAll(parts, p => p == pieces[0].Id), cw, ch);
+            var (notches, strokes, blind) = Notches(all, part, cw, ch, unit);
             var ring = Trace(all, cw, ch);
             if (ring.Count < 40) continue;
             Vec2[] outline = [.. ring.Select(p => new Vec2(p.X + x0, p.Y + y0))];
             var cut = outline.Count(p => p.X < 3 || p.Y < 3 || p.X > w - 4 || p.Y > h - 4) > 12;
-            outline = Refine(photo, outline);
-            found.Add(new PaperOutline([.. outline.Select(photo.ToOriginal)], cut));
+            // Una mancha de luz del suelo no acaba de golpe (1.1.0).
+            if (Crisp(photo, outline, unit) < 0.6) continue;
+            outline = Refine(photo, outline, p => blind[(Math.Clamp((int)Math.Round(p.Y) - y0, 0, ch - 1) * cw) + Math.Clamp((int)Math.Round(p.X) - x0, 0, cw - 1)]);
+            found.Add(new PaperOutline([.. outline.Select(photo.ToOriginal)], cut) { Notches = [.. notches.Select(p => photo.ToOriginal(p + new Vec2(x0, y0)))], Strokes = [.. strokes.Select(p => photo.ToOriginal(p + new Vec2(x0, y0)))] });
         }
         return found;
+    }
+
+    /// <summary>La parte del borde marcada de golpe, sin contar lo que toca el canto de la foto. En un papel, casi todo; en una mancha de luz del suelo, poco.</summary>
+    private static double Crisp(PhotoImage photo, Vec2[] ring, double unit)
+    {
+        var n = ring.Length;
+        var (sharp, all) = (0, 0);
+        var reach = 2.5 * unit;
+        for (var i = 0; i < n; i += 2)
+        {
+            var (t, p) = ((ring[(i + 4) % n] - ring[(i + n - 4) % n]).Normalized(), ring[i]);
+            if (p.X < 6 || p.Y < 6 || p.X > photo.Width - 7 || p.Y > photo.Height - 7) continue;
+            var normal = new Vec2(t.Y, -t.X) * reach;
+            all++;
+            // Media de un trocito a lo largo del borde: la veta no cuenta como cambio.
+            var gap = 0.0;
+            for (var k = -4; k <= 4; k++) gap += photo.At(p.X + normal.X + (t.X * k), p.Y + normal.Y + (t.Y * k)) - photo.At(p.X - normal.X + (t.X * k), p.Y - normal.Y + (t.Y * k));
+            if (Math.Abs(gap) / 9 > 14) sharp++;
+        }
+        return all == 0 ? 0 : (double)sharp / all;
+    }
+
+    /// <summary>
+    /// Los piquetes: cortes estrechos que entran en el papel. Se tapan en la mancha, para que el borde pase recto por encima, y se devuelve la
+    /// boca de cada uno y dónde no hay que fiarse de la luz al afinar el borde.
+    /// </summary>
+    private static (List<Vec2> Mouths, List<Vec2> Strokes, bool[] Blind) Notches(bool[] paper, byte[] gray, int w, int h, double unit)
+    {
+        var closed = Pixels.Close(paper, w, h, 4 * unit);
+        var gaps = new bool[paper.Length];
+        for (var i = 0; i < gaps.Length; i++) gaps[i] = closed[i] && !paper[i];
+        var (map, blobs) = Pixels.Split(gaps, w, h, 4);
+        var outside = Pixels.Reach(closed, w, h);
+        var (mouths, strokes) = (new List<Vec2>(), new List<Vec2>());
+        var filled = new bool[paper.Length];
+        foreach (var blob in blobs)
+        {
+            var (deep, mouth, count, tip) = (0.0, Vec2.Zero, 0, Vec2.Zero);
+            var inside = new List<int>();
+            for (var y = blob.Top; y <= blob.Bottom; y++)
+                for (var x = blob.Left; x <= blob.Right; x++)
+                {
+                    var i = (y * w) + x;
+                    if (map[i] != blob.Id) continue;
+                    inside.Add(i);
+                    var d = Math.Sqrt(outside[i]);
+                    if (d > deep) (deep, tip) = (d, new Vec2(x, y));
+                    if (d >= 1.5) continue;
+                    mouth += new Vec2(x, y);
+                    count++;
+                }
+            // Un rincón o el temblor de la tijera entran poco.
+            if (count == 0 || deep < 4 * unit) continue;
+            mouth *= 1.0 / count;
+            foreach (var i in inside) filled[i] = paper[i] = true;
+            (GoesOn(mouth, tip) ? strokes : mouths).Add(mouth);
+        }
+        return (mouths, strokes, Pixels.Dilate(filled, w, h, 3 * unit));
+
+        // Una raya de lápiz que llega al borde y sigue igual por dentro no es un corte.
+        bool GoesOn(Vec2 from, Vec2 to)
+        {
+            var way = (to - from).Normalized();
+            var side = new Vec2(-way.Y, way.X);
+            double Light(Vec2 p) => gray[(Math.Clamp((int)Math.Round(p.Y), 0, h - 1) * w) + Math.Clamp((int)Math.Round(p.X), 0, w - 1)];
+            double White(Vec2 p) => Math.Min(Light(p + (side * (6 * unit))), Light(p - (side * (6 * unit))));
+            double Dark(Vec2 p) => White(p) - Enumerable.Range(-2, 5).Min(k => Light(p + (side * k)));
+            var cut = Enumerable.Range(1, 5).Select(k => Dark(from + ((to - from) * (k / 6.0)))).Order().ElementAt(2);
+            // Un corte se ve mucho más oscuro que un lápiz.
+            return cut < 0.46 * White(to) && Enumerable.Range(3, 10).Count(k => Dark(to + (way * (k * unit))) > 0.5 * cut) >= 5;
+        }
     }
 
     /// <summary>El blanco de alrededor de cada sitio: con él se sabe si algo es claro, haya luz o sombra.</summary>
@@ -135,7 +222,7 @@ public static class PaperFinder
     /// Lleva cada punto del borde al sitio exacto donde el papel pasa a suelo. Se mira un poco a cada lado y se elige el camino que mejor deja
     /// lo claro dentro y lo oscuro fuera sin dar saltos.
     /// </summary>
-    private static Vec2[] Refine(PhotoImage photo, IReadOnlyList<Vec2> traced)
+    private static Vec2[] Refine(PhotoImage photo, IReadOnlyList<Vec2> traced, Func<Vec2, bool> blindAt)
     {
         const int reach = 14;       // medios píxeles a cada lado
         const int offsets = (2 * reach) + 1;
@@ -150,6 +237,8 @@ public static class PaperFinder
         // En la imagen la Y va hacia abajo: con la mancha a la derecha, la normal así puesta sale hacia fuera.
         if (Polygon.SignedArea(ring) < 0) for (var i = 0; i < n; i++) normals[i] *= -1;
 
+        // Encima de un piquete la luz no dice nada: el borde sigue como venía.
+        var blind = Array.ConvertAll(ring, p => blindAt(p));
         var light = new double[n, offsets];
         var (inside, outside) = (new double[n], new double[n]);
         for (var i = 0; i < n; i++)
@@ -168,6 +257,7 @@ public static class PaperFinder
         var cost = new double[n, offsets];
         for (var i = 0; i < n; i++)
         {
+            if (blind[i]) continue;
             var drop = Math.Max(30, inside[i] - outside[i]);
             var dark = new double[offsets];
             for (var k = 0; k < offsets; k++) dark[k] = Math.Clamp((inside[i] - light[i, k]) / drop, 0, 1);
@@ -207,6 +297,7 @@ public static class PaperFinder
         // Entre los dos medios píxeles, donde la luz va justo por la mitad.
         for (var i = 0; i < n; i++)
         {
+            if (blind[i]) continue;
             var half = (inside[i] + outside[i]) / 2;
             var k0 = (int)Math.Round(shift[i] * 2) + reach;
             for (var d = 0; d <= 3; d++)
@@ -221,6 +312,14 @@ public static class PaperFinder
                     }
                 if (done) break;
             }
+        }
+        for (var i = 0; i < n; i++)
+        {
+            if (!blind[i] || blind[(i + n - 1) % n]) continue;
+            var end = 1;
+            while (end < n && blind[(i + end) % n]) end++;
+            var (before, after) = (shift[(i + n - 1) % n], shift[(i + end) % n]);
+            for (var k = 0; k < end; k++) shift[(i + k) % n] = before + ((after - before) * (k + 1) / (end + 1));
         }
         shift = Mean(Median(shift, 3), 2);
         return [.. Enumerable.Range(0, n).Select(i => ring[i] + (normals[i] * shift[i]))];

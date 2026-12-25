@@ -28,6 +28,8 @@ internal sealed partial class DigitizeWindow
         create.Content = chosen > 1 ? $"Crear las {chosen} piezas" : chosen == 1 ? "Crear la pieza" : "Poner la foto de fondo";
         create.Visibility = HasPhoto ? Visibility.Visible : Visibility.Collapsed;
         panel.Visibility = legend.Visibility = found > 0 ? Visibility.Visible : Visibility.Collapsed;
+        fix.Visibility = found > 0 && pick == Pick.None ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (button, can) in new[] { (undoButton, session?.CanUndo == true), (redoButton, session?.CanRedo == true) }) (button.IsEnabled, button.Opacity) = (can, can ? 1 : 0.38);
         if (!HasPhoto) return;
         strip.Children.Add(TopStrip());
         if (WayHelp() is { } help) strip.Children.Add(help);
@@ -224,10 +226,9 @@ internal sealed partial class DigitizeWindow
             var on = new CheckBox { IsChecked = piece.Included, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -4, 8, -4), MinWidth = 0, ToolTip = "Crear esta pieza" };
             on.Click += (_, _) =>
             {
-                piece.Included = on.IsChecked == true;
-                canvas.Selected = (index, Longest(piece));
-                canvas.InvalidateVisual();
-                Refresh();
+                var wanted = on.IsChecked == true;
+                (canvas.Selected, canvas.Grabbed) = ((index, Longest(piece)), null);
+                Change(() => piece.Included = wanted);
             };
             var points = new TextBlock { Text = piece.Preview is { } made ? $"{made.PointCount} puntos" : "", FontSize = 12, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(points, Dock.Right);
@@ -263,13 +264,40 @@ internal sealed partial class DigitizeWindow
         if (piece.Preview is { } made)
         {
             var area = Math.Abs(Polygon.SignedArea(made.Cut)) / 100;
-            part.Children.Add(Words($"{piece.Sides.Count} lados con {made.PointCount} puntos. Con el margen ocupa {area:0} cm²."));
+            var sides = made.Sides.Count(s => s.Points.Count > 0);
+            part.Children.Add(Words($"{sides} lados con {made.PointCount} puntos. Con el margen ocupa {area:0} cm²."));
+            foreach (var side in made.Refused)
+            {
+                part.Children.Add(Warn($"En el lado {side + 1} no caben {Units.Format(piece.Margins[side])} {Units.Symbol} de margen: se queda sin él. Míralo antes de crear la pieza."));
+                part.Children.Add(Link($"Ver el lado {side + 1}", () => Choose(index, side), "refused" + side));
+            }
+            if (made.Refused.Count > 0) part.Children.Add(new Border { Height = 10 });
         }
-        else part.Children.Add(Warn("Con esos márgenes la costura no cabe por dentro de la pieza."));
+        else part.Children.Add(Warn("Esta pieza no se puede crear así. Deshaz el último cambio o quita la esquina que sobra."));
         if (piece.CutOff) part.Children.Add(Warn("Esta pieza se sale de la foto."));
         if (piece.Smoothed.Count > 0) part.Children.Add(Words(piece.Smoothed.Count == 1 ? "Círculo naranja: el borde tenía ahí un bulto (un reflejo o un trozo de celo) y se ha quitado. Míralo." : "Círculos naranjas: el borde tenía ahí bultos (reflejos o trozos de celo) y se han quitado. Míralos."));
-        if (piece.Notches.Count > 0) part.Children.Add(Words(piece.Notches.Count == 1 ? "Punto naranja del borde: un piquete cortado en el papel." : "Puntos naranjas del borde: piquetes cortados en el papel."));
+        if (piece.Marks.Count > 0) part.Children.Add(Proposal(piece));
+        if (piece.Notches.Count > 0) part.Children.Add(Words(piece.Notches.Count == 1 ? "Lleva un piquete (raya naranja del borde). Con un clic encima se quita." : $"Lleva {piece.Notches.Count} piquetes (rayas naranjas del borde). Con un clic encima se quitan."));
         return part;
+    }
+
+    /// <summary>Las rayitas a lápiz que parecen piquetes: se ponen todas, ninguna, o una a una en el dibujo.</summary>
+    private Border Proposal(DigitizedPiece piece)
+    {
+        var many = piece.Marks.Count > 1;
+        return new Border
+        {
+            Background = Res("AccentSoftBrush"), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 9, 8, 5), Margin = new Thickness(0, 0, 0, 10),
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = many ? $"{piece.Marks.Count} rayitas a lápiz parecen piquetes" : "Una rayita a lápiz parece un piquete", FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = many ? "Son los círculos naranjas a rayas. Pulsa en uno para poner solo ese." : "Es el círculo naranja a rayas.", FontSize = 12, Foreground = Res("MutedTextBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 7) },
+                    new WrapPanel { Children = { Small(many ? "Ponerlas todas" : "Ponerla", () => Change(piece.AcceptMarks), "marks"), Small("No son piquetes", () => Change(piece.DropMarks), "dropMarks") } },
+                },
+            },
+        };
     }
 
     private static Grid Columns(params UIElement[] cells)
@@ -299,15 +327,16 @@ internal sealed partial class DigitizeWindow
             var (side, line, on) = (i, piece.Sides[i], i == chosen);
             var ball = new Border
             {
-                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Background = on ? PhotoCanvas.Chosen : Res("CardBorderBrush"),
-                Child = new TextBlock { Text = $"{i + 1}", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = on ? Brushes.White : Res("TextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Background = on ? PhotoCanvas.Chosen : made?.Refused.Contains(i) == true ? Res("ErrorBrush") : Res("CardBorderBrush"),
+                Child = new TextBlock { Text = $"{i + 1}", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = on || made?.Refused.Contains(i) == true ? Brushes.White : Res("TextBrush"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
+            var tip = made?.Sides[i].Points.Count == 0;
             var shape = PlotWindow.Glyph(line.IsStraight ? "IconLine" : "IconCurve", 16, 1.3);
             shape.HorizontalAlignment = HorizontalAlignment.Left;
             var row = new Button
             {
-                Style = RowStyle, Focusable = true, Tag = on ? "on" : null, ToolTip = line.IsStraight ? "Recto" : "Curvo",
-                Content = Columns(ball, shape, Cell(Units.Format(line.LengthMm), on), Cell(made is null ? "" : Units.Format(made.Sides[i].LengthMm), on), Cell(made is null ? "" : $"{made.Sides[i].Points.Count}")),
+                Style = RowStyle, Focusable = true, Tag = on ? "on" : null, ToolTip = tip ? "La punta de una esquina: sin costura" : line.IsStraight ? "Recto" : "Curvo",
+                Content = Columns(ball, shape, Cell(Units.Format(line.LengthMm), on), Cell(made is null ? "" : tip ? "—" : Units.Format(made.Sides[i].LengthMm), on), Cell(made is null || tip ? "" : $"{made.Sides[i].Points.Count}")),
             };
             AutomationProperties.SetName(row, $"Lado {i + 1}: {Units.Format(line.LengthMm)} {Units.Symbol}");
             row.Click += (_, _) => Choose(canvas.Selected!.Value.Piece, side);
@@ -330,7 +359,7 @@ internal sealed partial class DigitizeWindow
             void Apply()
             {
                 if (!Units.TryParse(box.Text, out var value)) Note(message, $"Escribe la medida en {Units.Symbol}.", error: true);
-                else if (Try(() => set(value))) Refresh();
+                else Change(() => set(value));
             }
             OnEnter(box, Apply);
             var press = Small(button, Apply, tag + "Apply");
@@ -349,26 +378,45 @@ internal sealed partial class DigitizeWindow
         margin = Value("margin", piece.Margins[side], mm => piece.SetMargin(side, mm, false), "Solo aquí", $"Margen que ya lleva el papel ({Units.Symbol})", Small("En todos", () =>
         {
             if (!Units.TryParse(margin.Text, out var mm)) Note(message, $"Escribe el margen en {Units.Symbol}.", error: true);
-            else if (Try(() => piece.SetMargin(side, mm, true))) Refresh();
+            else Change(() => piece.SetMargin(side, mm, true));
         }, "marginAll"));
-        part.Children.Add(Words(line.Seam is not null ? "La costura va por encima de tu raya de lápiz." : piece.Margins[side] > 0 ? "La costura va a esa distancia del borde del papel." : "No se ve la raya de la costura. Si el papel lleva margen, escríbelo."));
+        var gone = piece.Preview?.Sides[side].Points.Count == 0;
+        if (line.Drawn is not null)
+        {
+            part.Children.Add(Words("La costura la has puesto tú a mano. Al cambiar el margen se mueve el corte."));
+            part.Children.Add(Link("Volver a la de la foto", () => Change(() => piece.Forget(side)), "forget"));
+            part.Children.Add(new Border { Height = 12 });
+        }
+        else part.Children.Add(Words(gone ? "Es la punta de una esquina: la costura pasa del lado de antes al de después." : line.Seam is not null ? "La costura va por encima de tu raya de lápiz." : piece.Margins[side] > 0 ? "La costura va a esa distancia del borde del papel." : "No se ve la raya de la costura. Si el papel lleva margen, escríbelo."));
 
         var straight = new CheckBox { Content = "Es recto", IsChecked = line.IsStraight, Margin = new Thickness(0, 0, 0, 0) };
         straight.Click += (_, _) =>
         {
-            piece.SetStraight(side, straight.IsChecked == true);
-            canvas.InvalidateVisual();
-            Refresh();
+            var wanted = straight.IsChecked == true;
+            Change(() => piece.SetStraight(side, wanted));
         };
         var fold = new CheckBox { Content = "Va al doblez de la tela (es media pieza)", IsChecked = piece.FoldSide == side, IsEnabled = line.IsStraight, Margin = new Thickness(0, 0, 0, 8), ToolTip = "La otra mitad se hace sola, como con «Pieza simétrica»" };
         fold.Click += (_, _) =>
         {
-            piece.FoldSide = fold.IsChecked == true ? side : null;
-            canvas.InvalidateVisual();
-            Refresh();
+            int? wanted = fold.IsChecked == true ? side : null;
+            Change(() => piece.FoldSide = wanted);
         };
-        part.Children.Add(straight);
-        part.Children.Add(fold);
+        // Solo un lado corto puede ser la punta de una esquina. Si es más corto que su margen, ya se trata así solo.
+        if (line.IsTip || (!gone && line.LengthMm < 45))
+        {
+            var tip = new CheckBox { Content = "Es la punta de una esquina, no un lado", IsChecked = line.IsTip, ToolTip = "La esquina está rota, doblada o cortada en punta: la costura pasa de largo" };
+            tip.Click += (_, _) =>
+            {
+                var wanted = tip.IsChecked == true;
+                Change(() => piece.SetTip(side, wanted));
+            };
+            part.Children.Add(tip);
+        }
+        if (!gone)
+        {
+            part.Children.Add(straight);
+            part.Children.Add(fold);
+        }
         part.Children.Add(new WrapPanel
         {
             Margin = new Thickness(0, 0, 0, 4),
@@ -378,16 +426,12 @@ internal sealed partial class DigitizeWindow
                 {
                     // De las dos esquinas del lado, se quita la que menos gira.
                     var join = Turn(piece, side) <= Turn(piece, (side + piece.Sides.Count - 1) % piece.Sides.Count) ? side : (side + piece.Sides.Count - 1) % piece.Sides.Count;
-                    if (Try(() => canvas.Selected = (canvas.Selected!.Value.Piece, piece.Join(join)))) Refresh();
+                    Change(() => canvas.Selected = (canvas.Selected!.Value.Piece, piece.Join(join)));
                 }, "join", "Junta este lado con el de al lado por la esquina que menos gira"),
                 Small("Poner una esquina", () => StartPicking(Pick.Corner, "Pulsa en el lado elegido, donde va la esquina."), "split"),
             },
         });
-        var real = Value("real", null, mm =>
-        {
-            session!.Adjust(piece, side, mm);
-            Straighten(fit: false);
-        }, "Ajustar", $"Con la cinta, el borde mide ({Units.Symbol})");
+        var real = Value("real", null, mm => session!.Adjust(piece, side, mm), "Ajustar", $"Con la cinta, el borde mide ({Units.Symbol})");
         real.ToolTip = "Escribe lo que mide de verdad y toda la foto se ajusta a esa medida";
         return new Border { BorderBrush = PhotoCanvas.Chosen, BorderThickness = new Thickness(2, 0, 0, 0), Margin = new Thickness(19, 4, 0, 8), Padding = new Thickness(17, 6, 0, 0), Child = part };
     }
@@ -404,12 +448,7 @@ internal sealed partial class DigitizeWindow
     {
         var row = new WrapPanel { Children = { Small(piece.Grain is null ? "Marcar la flecha del hilo" : "Marcar el hilo otra vez", () => StartPicking(Pick.Grain, "Pulsa donde empieza la flecha del hilo y luego en su punta."), "grain") } };
         if (piece.Grain is not null)
-            row.Children.Add(Small("Quitar", () =>
-            {
-                piece.Grain = null;
-                canvas.InvalidateVisual();
-                Refresh();
-            }));
+            row.Children.Add(Small("Quitar", () => Change(() => piece.Grain = null)));
         return new StackPanel { Children = { row, Words(piece.Grain is null ? "Sin marcarla, el hilo queda horizontal tal como está la foto." : "La pieza se girará para que el hilo quede horizontal.") } };
     }
 
@@ -446,6 +485,40 @@ internal sealed partial class DigitizeWindow
         return pill;
     }
 
+    /// <summary>Lo que se arregla a mano (1.1.0): deshacer, enderezar un trozo y los piquetes.</summary>
+    private Border FixPill()
+    {
+        Button One(UIElement content, Action action, string name, string tag, string tip)
+        {
+            var b = new Button { Content = content, Style = RowStyle, Focusable = true, Tag = tag, ToolTip = tip };
+            AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => action();
+            return b;
+        }
+        TextBlock Glyph(string code) => new() { Style = (Style)Application.Current.FindResource("GlyphOnly"), Text = code };
+        StackPanel Words(string icon, string text)
+        {
+            var picture = PlotWindow.Glyph(icon, 16, 1.4);
+            picture.Margin = new Thickness(0, 0, 7, 0);
+            return new StackPanel { Orientation = Orientation.Horizontal, Children = { picture, new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center } } };
+        }
+        undoButton = One(Glyph("\uE7A7"), () => Step(() => session!.Undo()), "Deshacer", "undo", "Deshacer (Ctrl+Z)");
+        redoButton = One(Glyph("\uE7A6"), () => Step(() => session!.Redo()), "Rehacer", "redo", "Rehacer (Ctrl+Y)");
+        var pill = Floating(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                undoButton, redoButton,
+                new Border { Width = 1, Margin = new Thickness(4, 5, 4, 5), Background = Res("CardBorderBrush") },
+                One(Words("IconSmoothLine", "Enderezar trozo"), () => StartPicking(Pick.Bridge, "Pulsa en el borde a un lado del trozo malo y luego al otro lado: lo de en medio queda seguido."), "Enderezar trozo", "bridge", "Para un doblez, una rotura o una esquina de más: lo que hay entre los dos clics queda recto, o en curva suave"),
+                One(Words("IconNotch", "Piquetes"), () => StartPicking(Pick.Notch, "Pulsa en el borde donde va cada piquete. En uno que ya está, se quita."), "Piquetes", "notch", "Poner o quitar piquetes"),
+            },
+        });
+        (pill.HorizontalAlignment, pill.VerticalAlignment, pill.Margin, pill.Visibility) = (HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(12, 24, 12, 12), Visibility.Collapsed);
+        return pill;
+    }
+
     /// <summary>Qué es cada cosa del dibujo.</summary>
     private static Border Legend()
     {
@@ -458,13 +531,14 @@ internal sealed partial class DigitizeWindow
         Border Bar(Brush ink, double thick) => new() { Width = 18, Height = 5, Background = Brushes.White, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Child = new Border { Height = thick, Background = ink, VerticalAlignment = VerticalAlignment.Center } };
         return new Border
         {
-            Background = CuttingMat.Solid(0xA0101A18), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 7, 0, 7), Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+            Background = CuttingMat.Solid(0xA0101A18), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 7, 0, 7), Margin = new Thickness(12, 12, 262, 12), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
             Child = new WrapPanel
             {
                 Children =
                 {
                     One(Bar(PhotoCanvas.Seam, 2.4), "Costura", "La línea del patrón. Sigue tu raya de lápiz si se ve"), One(Bar(PhotoCanvas.Ink, 1.6), "Corte", "La costura con su margen"),
                     One(Ball(Brushes.White, PhotoCanvas.Seam, 12), "Esquina", "Punto donde se juntan dos lados"), One(Ball(PhotoCanvas.Seam, Brushes.White, 9, 1.2), "Punto de curva", "Los justos para que la curva siga el papel"),
+                    One(new Border { Width = 3, Height = 12, Background = PhotoCanvas.Chosen, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Center }, "Piquete", "Cortado en el papel, o puesto a mano"),
                 },
             },
         };

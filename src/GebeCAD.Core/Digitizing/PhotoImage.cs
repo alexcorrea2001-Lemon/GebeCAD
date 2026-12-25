@@ -3,7 +3,7 @@ using GebeCAD.Core.Geometry;
 namespace GebeCAD.Core.Digitizing;
 
 /// <summary>
-/// Foto en grises lista para buscar el papel (0.50). Las muy grandes se reducen: con eso sobra para medir y va deprisa.
+/// Foto lista para buscar el papel (0.50): sus grises y, desde la 1.1.0, también sus colores. Las muy grandes se reducen: con eso sobra para medir y va deprisa.
 /// <c>Factor</c>: cuántos de estos píxeles hacen uno de la foto original (1 o menos).
 /// </summary>
 public sealed class PhotoImage
@@ -14,15 +14,19 @@ public sealed class PhotoImage
     /// <summary>Por debajo de esto no hay detalle para sacar un patrón.</summary>
     public const int SmallestSide = 500;
 
-    private PhotoImage(int width, int height, byte[] gray, int originalWidth, int originalHeight)
+    private PhotoImage(int width, int height, byte[] gray, (byte[] Blue, byte[] Green, byte[] Red) color, int originalWidth, int originalHeight)
     {
-        (Width, Height, Gray) = (width, height, gray);
+        (Width, Height, Gray, Color) = (width, height, gray, color);
         (OriginalWidth, OriginalHeight) = (originalWidth, originalHeight);
     }
 
     public int Width { get; }
     public int Height { get; }
     public byte[] Gray { get; }
+
+    /// <summary>Cada color por separado, del mismo tamaño que <see cref="Gray"/>.</summary>
+    internal (byte[] Blue, byte[] Green, byte[] Red) Color { get; }
+
     public int OriginalWidth { get; }
     public int OriginalHeight { get; }
 
@@ -41,15 +45,21 @@ public sealed class PhotoImage
     {
         if (width <= 0 || height <= 0 || bgr.Length < (long)width * height * 3) throw new ArgumentException("La foto está incompleta.");
         var gray = new byte[width * height];
+        var color = (Blue: new byte[gray.Length], Green: new byte[gray.Length], Red: new byte[gray.Length]);
         Parallel.For(0, height, y =>
         {
-            for (int x = 0, i = y * width; x < width; x++, i++) gray[i] = (byte)((bgr[i * 3] * 29 + bgr[(i * 3) + 1] * 150 + bgr[(i * 3) + 2] * 77 + 128) >> 8);
+            for (int x = 0, i = y * width; x < width; x++, i++)
+            {
+                (color.Blue[i], color.Green[i], color.Red[i]) = (bgr[i * 3], bgr[(i * 3) + 1], bgr[(i * 3) + 2]);
+                gray[i] = (byte)((color.Blue[i] * 29 + color.Green[i] * 150 + color.Red[i] * 77 + 128) >> 8);
+            }
         });
         var side = Math.Max(width, height);
-        if (side <= WorkingSide) return new PhotoImage(width, height, gray, width, height);
+        if (side <= WorkingSide) return new PhotoImage(width, height, gray, color, width, height);
         var factor = (double)WorkingSide / side;
         var (w, h) = ((int)Math.Round(width * factor), (int)Math.Round(height * factor));
-        return new PhotoImage(w, h, Shrunk(gray, width, height, w, h), width, height);
+        byte[] Small(byte[] from) => Shrunk(from, width, height, w, h);
+        return new PhotoImage(w, h, Small(gray), (Small(color.Blue), Small(color.Green), Small(color.Red)), width, height);
     }
 
     /// <summary>Cada píxel nuevo es la media de lo que tapa del viejo.</summary>
