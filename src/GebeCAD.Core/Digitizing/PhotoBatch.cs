@@ -99,21 +99,23 @@ public sealed class PhotoBatch
             if (e.Repeats is not null) Free(e);
         }
         foreach (var e in list) Match(e);
-        name(null);
+        name();
     }
 
     /// <summary>
     /// Apunta cómo se llaman las piezas ahora. Lo que devuelve se llama al acabar: las fotos que se hayan vuelto a leer (al juntar una, también la otra)
-    /// recuperan sus nombres, y las piezas nuevas reciben el suyo; también las de la foto que se le diga.
+    /// recuperan sus nombres, y las piezas nuevas reciben el suyo; también las de una que ayudaba a otra y ya no, porque enseñaba los de aquella.
     /// </summary>
-    private Action<PhotoEntry?> Naming(IReadOnlySet<string> taken)
+    private Action Naming(IReadOnlySet<string> taken)
     {
         var before = entries.ToDictionary(e => e, e => e.Session.Pieces);
         var names = before.ToDictionary(b => b.Key, b => b.Value.Select(p => p.Name).ToArray());
-        return fresh =>
+        PhotoEntry[] helped = [.. entries.Where(e => e.Helps is not null)];
+        return () =>
         {
-            if (fresh is not null) names.Remove(fresh);
-            Name([.. entries.Where(e => e == fresh || !ReferenceEquals(e.Session.Pieces, before[e]))], names, taken);
+            var free = helped.Where(e => e.Helps is null).ToHashSet();
+            foreach (var e in free) names.Remove(e);
+            Name([.. entries.Where(e => free.Contains(e) || !ReferenceEquals(e.Session.Pieces, before[e]))], names, taken);
         };
     }
 
@@ -128,8 +130,7 @@ public sealed class PhotoBatch
             main.Helper = null;
             ReadOne(main);
         }
-        // Si ayudaba a otra, los nombres que enseñaba eran los de aquella.
-        name(main is null ? null : entry);
+        name();
     }
 
     /// <summary>Son las mismas piezas: <paramref name="helper"/> ayuda a medir las de <paramref name="main"/>. Devuelve por qué no se puede, o null.</summary>
@@ -137,11 +138,11 @@ public sealed class PhotoBatch
     {
         if (main == helper) return null;
         if (main.Scale is not PhotoScale.Sheet || helper.Scale is not PhotoScale.Sheet) return "Para juntar dos fotos, las dos tienen que llevar su folio.";
-        var (name, helped) = (Naming(taken), helper.Helps is not null);
+        var name = Naming(taken);
         foreach (var e in new[] { main, helper }.SelectMany(e => new[] { e, e.Helper, e.Helps }).OfType<PhotoEntry>().Distinct().ToArray()) Loosen(e);
         Link(main, helper, Shared(main, helper));
         if (!main.Session.UsesBoth) Unlink(main);
-        name(helped && main.Helper is null ? helper : null);
+        name();
         if (main.Helper is not null)
         {
             helper.Apart = false;

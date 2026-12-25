@@ -85,6 +85,7 @@ internal sealed partial class DigitizeWindow : Window
         zoom = ZoomPill();
         legend = Legend();
         fix = FixPill();
+        canvas.Covered = () => new[] { fix, zoom, legend }.Where(b => b.IsVisible && b.ActualWidth > 0).Select(b => new Rect(b.TranslatePoint(new Point(0, 0), canvas), b.RenderSize));
         canvas.SideClicked += Choose;
         canvas.Picked += PointPicked;
         canvas.PointMoved += (g, to) =>

@@ -109,6 +109,15 @@ public class PhotoBatchTests
         Assert.Same(batch.Entries[1], late.Helps);
         Assert.Equal(["Pieza 1", "Vista"], batch.Requests().Select(r => r.Request.Name));
         Assert.Equal("Vista", late.Session.Pieces[0].Name);
+
+        // Si la primera pasa a medirse de otra forma, ya no van juntas: la otra repite sus piezas y se llama de otra manera.
+        var main = batch.Entries[1];
+        main.Scale = new PhotoScale.Known(new Vec2(100, 100), new Vec2(700, 100), 400);
+        batch.Read([main], new HashSet<string>());
+        Assert.Null(main.Helper);
+        Assert.Null(late.Helps);
+        string[] names = [.. batch.Entries.SelectMany(e => e.Session.Pieces).Select(p => p.Name)];
+        Assert.Equal(names.Length, names.Distinct().Count());
     }
 
     [Fact]

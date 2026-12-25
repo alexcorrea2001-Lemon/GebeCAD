@@ -120,6 +120,9 @@ internal sealed class PhotoCanvas : FrameworkElement
     /// <summary>Solo se mira: las piezas no se tocan aquí (1.1.1).</summary>
     public bool Locked { get; set; }
 
+    /// <summary>Lo que hay encima del dibujo: las barras y la leyenda (1.1.1).</summary>
+    public Func<IEnumerable<Rect>>? Covered { get; set; }
+
     /// <summary>Con la foto debajo, o solo las piezas.</summary>
     public bool PhotoVisible { get; set; } = true;
 
@@ -181,8 +184,9 @@ internal sealed class PhotoCanvas : FrameworkElement
         if (session.Pieces.Count > 0 && !WholePhoto) (min, max) = (new Vec2(seen.Min(p => p.X), seen.Min(p => p.Y)), new Vec2(seen.Max(p => p.X), seen.Max(p => p.Y)));
         // Sitio para las medidas, que van por fuera, y para lo que hay arriba y abajo encima del tapete.
         const double below = 58;
-        var (above, aside) = session.Pieces.Count > 0 && !WholePhoto ? (30, 32) : (0, 0);
-        view.FitTo(min, max, Math.Max(60, ActualWidth - (2 * aside)), Math.Max(60, ActualHeight - below - above), Math.Min(ActualWidth, ActualHeight) * 0.09);
+        var air = Math.Min(ActualWidth, ActualHeight) * 0.09;
+        var (above, aside) = session.Pieces.Count > 0 && !WholePhoto ? (Math.Max(30, 92 - air), 32) : (0, 0);
+        view.FitTo(min, max, Math.Max(60, ActualWidth - (2 * aside)), Math.Max(60, ActualHeight - below - above), air);
         view.Pan(new Vec2(aside, above));
     }
 
@@ -240,6 +244,8 @@ internal sealed class PhotoCanvas : FrameworkElement
         if (session.HasScale) CuttingMat.Ruler(dc, ActualWidth, ActualHeight, zero, view.PixelsPerMm, dpi);
         if (SheetVisible && corners is { Length: 4 }) DrawSheet(dc, dpi);
         taken.Clear();
+        // Ninguna medida debajo de lo que flota encima del tapete.
+        if (Covered is not null) taken.AddRange(Covered());
         // La elegida, la última: queda por encima.
         foreach (var i in Enumerable.Range(0, session.Pieces.Count).OrderBy(i => Selected?.Piece == i ? 1 : 0)) DrawPiece(dc, i, dpi);
         for (var i = 1; i < Points.Count; i++) dc.DrawLine(BumpPen, P(Points[i - 1]), P(Points[i]));

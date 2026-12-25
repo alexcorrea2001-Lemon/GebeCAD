@@ -357,11 +357,13 @@ internal sealed partial class DigitizeWindow
             cardsScroll.ScrollToHorizontalOffset(cardsScroll.HorizontalOffset - e.Delta);
             e.Handled = true;
         };
+        // Con muchas, la barra de desplazamiento va por debajo de las tarjetas, no encima.
+        cardsScroll.ScrollChanged += (_, _) => cards.Margin = new Thickness(0, 0, 0, cardsScroll.ScrollableWidth > 1 ? 10 : 0);
         DockPanel.SetDock(cardsScroll, Dock.Left);
         DockPanel.SetDock(add, Dock.Left);
         var row = new DockPanel { LastChildFill = false, Children = { cardsScroll, add } };
         // La de añadir va detrás de la última y no se esconde nunca, por muchas fotos que haya.
-        row.SizeChanged += (_, _) => cardsScroll.MaxWidth = Math.Max(CardWidth, row.ActualWidth - 118);
+        row.SizeChanged += (_, _) => cardsScroll.MaxWidth = Math.Max(CardWidth, row.ActualWidth - 122);
         return row;
     }
 
@@ -421,7 +423,7 @@ internal sealed partial class DigitizeWindow
         };
         return new Border
         {
-            Width = CardWidth, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(on ? 1.6 : 1), BorderBrush = Res(on ? "AccentBrush" : "CardBorderBrush"), Margin = new Thickness(0, 0, 9, 0), Child = press,
+            Width = CardWidth, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(on ? 1.6 : 1), BorderBrush = Res(on ? "AccentBrush" : "CardBorderBrush"), Margin = new Thickness(0, 0, shot == shots[^1] ? 0 : 9, 0), Child = press,
         };
     }
 
@@ -430,11 +432,11 @@ internal sealed partial class DigitizeWindow
     {
         var b = new Button
         {
-            Style = RowStyle, Focusable = true, Tag = "add", Width = 104, VerticalAlignment = VerticalAlignment.Stretch, Padding = new Thickness(0),
+            Style = RowStyle, Focusable = true, Tag = "add", Width = 104, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9, 0, 0, 0),
             ToolTip = "Más fotos, de otras piezas o de las mismas. También puedes arrastrarlas aquí.\nCon dos de las mismas piezas (moviendo el folio y girando un poco el papel) se mide el doble de bien.",
             Content = new Grid
             {
-                Margin = new Thickness(-9, -5, -9, -5), MinHeight = 92,
+                Margin = new Thickness(-9, -5, -9, -5), MinHeight = 102,
                 Children =
                 {
                     new Rectangle { RadiusX = 6, RadiusY = 6, Stroke = Res("AccentBrush"), StrokeThickness = 1.3, StrokeDashArray = new DoubleCollection { 4, 3 } },
@@ -459,7 +461,7 @@ internal sealed partial class DigitizeWindow
     private StackPanel? Together()
     {
         if (now is not { } shot || shots.Count < 2) return null;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 40, Margin = new Thickness(8, 0, 0, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 40, Margin = new Thickness(8, 0, 0, 8) };
         void Say(string text) => row.Children.Add(new TextBlock { Text = text, FontSize = 12.5, Foreground = Res("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
         void Do(string text, Action action, string tag, string tip)
         {
