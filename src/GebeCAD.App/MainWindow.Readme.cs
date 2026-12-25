@@ -142,7 +142,7 @@ public partial class MainWindow
                 Click(at);
                 Settle();
             }
-            Corner("Inglete", new Vec2(1134, 180));
+            Corner("Biselada", new Vec2(1134, 180));
             Corner("Espejo", new Vec2(906, 180));
             Picture("costuras.png", new Vec2(906, 180));
         });
@@ -169,7 +169,7 @@ public partial class MainWindow
             GradingToggle.IsChecked = true;
             var shoulder = Doc().Points.MinBy(p => p.Position.DistanceTo(new Vec2(194, 890)))!;
             editor.SelectPoint(shoulder.Id);
-            Frame(new Vec2(-330, -40), new Vec2(1420, 990));
+            Frame(new Vec2(-400, -70), new Vec2(1420, 990));
             Picture("tallas.png");
             GradingToggle.IsChecked = false;
         });

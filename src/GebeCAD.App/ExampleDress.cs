@@ -9,7 +9,7 @@ namespace GebeCAD.App;
 /// <summary>Un vestido inventado, para las capturas del README (1.0.0): no sale de ningún patrón de verdad.</summary>
 internal static class ExampleDress
 {
-    public const string Front = "Delantero", Back = "Espalda", Sleeve = "Manga", Facing = "Vista escote", Pocket = "Bolsillo";
+    public const string Front = "Delantero", Back = "Espalda", Sleeve = "Manga", Facing = "Vista", Pocket = "Bolsillo";
 
     /// <param name="cuts">Con cuántas veces se corta cada pieza y en qué tela; sin ello, en el dibujo solo sale su nombre.</param>
     public static PatternDocument Build(bool cuts)
@@ -37,7 +37,7 @@ internal static class ExampleDress
             body, new Vec2(36, 90), 330);
         var back = Piece(Back, new Vec2(760, 0), -1,
             [new(0, 0), new(150, 3), new(288, 16), new(254, 290), new(200, 520), new(236, 716), new(200, 750), new(188, 822), new(202, 894), new(80, 934), new(48, 916), new(0, 908)],
-            body, new Vec2(30, 90), 330);
+            body, new Vec2(64, 90), 330);
         var sleeve = Piece(Sleeve, new Vec2(860, 180), 1,
             [new(46, 0), new(274, 0), new(320, 420), new(284, 440), new(232, 506), new(162, 534), new(92, 510), new(38, 444), new(0, 420)],
             [[0, 1], [1, 2], [2, 3, 4, 5, 6, 7, 8], [8, 0]], new Vec2(250, 80), 260);
@@ -46,7 +46,7 @@ internal static class ExampleDress
             [[0, 1, 2], [2, 3], [3, 4, 5], [5, 0]], new Vec2(108, 96), 34);
         var pocket = Piece(Pocket, new Vec2(1230, 820), 1,
             [new(0, 24), new(70, 0), new(140, 24), new(140, 160), new(0, 160)],
-            [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], new Vec2(22, 46), 90);
+            [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], new Vec2(112, 46), 90);
 
         // Pinzas: la del pecho, en el costado, y la de la espalda, en el hombro.
         Do(Darts.Create(doc, front.Id, front.Lines[2], new Vec2(222, 634), new Vec2(120, 676), 24, 100, 0, DartPress.TowardA, true, DartAxis.Square));
@@ -56,7 +56,7 @@ internal static class ExampleDress
         foreach (var along in new[] { 70.0, 140 })
         {
             Do(new AddNotchCommand(front.Id, front.Lines[3], along));
-            Do(new AddNotchCommand(sleeve.Id, sleeve.Lines[2], along));
+            Do(new AddNotchCommand(sleeve.Id, sleeve.Lines[2], doc.LineLength(doc.FindLine(sleeve.Lines[2])!) - along));
         }
         Do(new AddNotchCommand(back.Id, back.Lines[3], 70));
         Do(new AddNotchCommand(sleeve.Id, sleeve.Lines[2], doc.LineLength(doc.FindLine(sleeve.Lines[2])!) / 2));
